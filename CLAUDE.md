@@ -1,0 +1,17 @@
+# mrydex-ai
+
+Instalador único de las skills `develop-back` y `develop-front`. Reemplaza a los repos
+`skills-backend-mrydex` y `skills-frontend-mrydex`.
+
+- Si el pedido es revisar, actualizar o poner al día una skill o el instalador: leer primero
+  `FUENTES.md` y repasar **todas** las filas del stack pedido (las dos tablas si no nombra uno).
+- Lo que cambia entre stacks vive en `lib/stacks.js`, `lib/roles.js` y `lib/external-skills.js`. El resto de
+  `lib/` es común: no agregar ahí un `if` por stack.
+- Todo archivo que también es del usuario se escribe con `writeFileSafe` / `removeFile` de `lib/state.js`
+  (dejan snapshot). Todo archivo propio se registra con `track`, o con `writeOwned` si el usuario puede querer
+  editarlo (guarda su hash y no lo pisa), así `uninstall` y la poda lo encuentran.
+- Rutas por agente: solo en `lib/agents.js`. Nunca crear la carpeta de un agente que no está instalado.
+- Antes de terminar un cambio: `npm test`. La prueba corre en un home temporal; nunca probar `install` real
+  contra el home de la máquina sin que el usuario lo pida.
+- `hooks/review.js` se copia suelto a `~/.mrydex-ai/` y a los hooks de Claude Code: no puede importar nada de `lib/`.
+- Sin dependencias: Node 18+ y la biblioteca estándar.

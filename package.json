@@ -1,0 +1,53 @@
+{
+  "name": "mrydex-ai",
+  "version": "4.0.0",
+  "description": "Instalador único de las skills del equipo (.NET 10 backend y Angular 22+ frontend) para agentes de IA: Claude Code, Codex, Cursor, Windsurf, Copilot, Antigravity y Gemini CLI",
+  "main": "bin/cli.js",
+  "bin": {
+    "mrydex-ai": "./bin/cli.js"
+  },
+  "scripts": {
+    "version": "node bin/sync-version.js && git add skills/develop-back/SKILL.md skills/develop-front/SKILL.md",
+    "sync-version": "node bin/sync-version.js",
+    "test": "node bin/cli.js --help && node bin/check.js && node bin/test.js",
+    "check": "node bin/check.js --online"
+  },
+  "keywords": [
+    "antigravity",
+    "claude-code",
+    "cursor",
+    "copilot",
+    "codex",
+    "agent-skills",
+    "skills",
+    "dotnet",
+    "aspnetcore",
+    "angular",
+    "signals",
+    "backend",
+    "frontend"
+  ],
+  "author": "MRydex",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MRydex/mrydex-ai.git"
+  },
+  "bugs": {
+    "url": "https://github.com/MRydex/mrydex-ai/issues"
+  },
+  "homepage": "https://github.com/MRydex/mrydex-ai#readme",
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "hooks",
+    "skills",
+    "templates",
+    "README.md",
+    "FUNCIONAMIENTO.md",
+    "LICENSE"
+  ]
+}

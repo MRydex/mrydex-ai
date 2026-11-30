@@ -1,0 +1,206 @@
+# Changelog
+
+## 4.0.0
+
+Primera versión pública.
+
+- Logo en el README y cartel nuevo en la consola.
+- El número salta a 4.0.0 para quedar por encima de todas las versiones anteriores: quien tiene una 2.x instalada
+  recibe el aviso de versión nueva. La 1.0.0, publicada un momento antes con la numeración reiniciada, no lo
+  lograba y queda reemplazada por esta.
+
+## 2.1.14
+
+- README con mejor presentación: insignias, índice, avisos destacados y tablas de comandos y de pasos de la revisión.
+  Sin cambios en el código.
+
+## 2.1.13
+
+- Si la copia de una skill editada falla al quitar un stack, la skill sigue registrada y la corrida siguiente
+  reintenta la copia antes de quitarla. Una copia que falla a mitad no deja restos en `~/.mrydex-ai/editadas/`.
+
+## 2.1.12
+
+- Si editaste la carpeta de una skill instalada, `install`, `sync` y `uninstall` dejan una copia en
+  `~/.mrydex-ai/editadas/` antes de reemplazarla o quitarla, y avisan dónde quedó. Vale desde la primera corrida de esta versión: lo editado
+  antes de actualizar no se detecta.
+
+## 2.1.11
+
+- El hook de formato solo ejecuta el prettier que dejó `npm install` dentro de un repo git. Uno versionado en el
+  repo, o en una carpeta sin git (un zip descargado), no se ejecuta.
+- Con `--agent`, el aviso de versión nueva se registra solo en los agentes elegidos y se quita de los demás.
+- `uninstall` no deja la carpeta `~/.claude/hooks` vacía.
+- README: qué guardan las copias de seguridad y qué pasa al restaurar una vieja.
+
+## 2.1.10
+
+- `uninstall` no deja carpetas vacías (`agents`, `hooks`...) ni un `mcp.json` de Cursor sin servidores. La carpeta
+  raíz de un agente no se borra nunca.
+- Aviso de versión en Codex: también detecta hooks en `config.toml` escritos como clave (`hooks = {…}`) o con
+  espacios y comillas, y un `config.toml` ilegible ya no corta la instalación.
+- Reinstalar no cambia de lugar el hook de aviso si sumaste hooks propios después.
+- El script de aviso solo acepta un agente conocido y una versión instalada con forma `X.Y.Z`.
+- Seguridad en Windows: el instalador y los hooks ya no corren un `git.exe`, `dotnet.exe` u otro ejecutable plantado
+  en la carpeta del repo; solo los del `PATH`. `review run -- <comando>` sigue usando los scripts de la carpeta (`gradlew`, `build.cmd`).
+- `tasks/lessons.md` no se carga si es un enlace, o si `tasks` lo es. Las copias de seguridad nuevas se guardan solo
+  para tu usuario (Linux y macOS). Las skills de terceros se copian sin enlaces.
+- El hook de formato no ejecuta un prettier versionado en el repo (vino con el clon); el que deja `npm install` sí.
+- De las copias de seguridad queda siempre la primera, con tus archivos como estaban antes de instalar, además de
+  las últimas 10.
+- Un `settings.json` u otro JSON guardado con BOM (PowerShell 5) se lee bien. `uninstall --stack` quita también el
+  `skillOverrides` de la skill que saca.
+- Una carpeta que es un enlace (dotfiles) no se borra aunque quede vacía.
+- Un comando escrito detrás de una opción (`mrydex-ai --yes uninstall`) ya no instala: avisa que el comando va primero.
+- `uninstall` con un `~/.claude/settings.json` que no es JSON válido no quita nada y pide corregirlo, en vez de dejar
+  hooks apuntando a scripts borrados.
+- El aviso de versión nueva dice también cómo actualizar sin el comando `mrydex-ai`. README: el aviso previo a
+  instalar lista todo lo que cambia en tu máquina.
+
+## 2.1.9
+
+- Aviso de versión nueva al abrir sesión también en Codex, Gemini CLI, Cursor, Copilot CLI y Antigravity: el
+  instalador registra un hook de inicio en el archivo de hooks de cada agente instalado, sin tocar los hooks que
+  ya tenías, y `uninstall` lo quita. Una consulta por día y por agente. En Codex y Gemini CLI el aviso va solo a
+  la persona (no gasta tokens); en los demás entra al contexto del modelo, unos 50 tokens el día del aviso. En
+  Codex hay que aprobar el hook una vez con `/hooks`. Windsurf y OpenCode no tienen un hook de inicio configurable.
+- `doctor` chequea ese hook en cada agente instalado.
+
+## 2.1.8
+
+- `mrydex-ai update`: baja la última versión y corre su `install`. Actualiza lo instalado y el comando global.
+- Aviso de versión nueva por consola: el comando `mrydex-ai` consulta una vez por día y avisa al terminar. No
+  consulta sin una terminal delante (CI, salida redirigida) ni con `--dry-run`. El aviso del hook de Claude Code
+  ahora nombra `mrydex-ai update`.
+- Cartel `MRYDEX-AI` en texto al empezar `install`, `doctor` y `help`.
+
+## 2.1.7
+
+- Claude Code: el modo de permisos por defecto pasa de `bypassPermissions` a `auto` (un clasificador revisa cada
+  acción). Quien tenía el `bypassPermissions` puesto por el instalador pasa a `auto` al actualizar; un modo elegido
+  a mano no se toca. `--bypass` lo pone a pedido, `--no-auto` no pone ninguno (`--no-bypass` sigue valiendo) y
+  `--auto` vuelve al modo por defecto. Si tu cuenta, modelo o versión de Claude Code no tiene el modo `auto`,
+  Claude Code arranca en el modo normal, que pide aprobación.
+- `mrydex-ai help` muestra los comandos y sus opciones, igual que `--help`. Antes instalaba.
+- Una palabra que no es un comando (`mrydex-ai docter`) corta con un error en vez de instalar.
+
+## 2.1.6
+
+- `FUNCIONAMIENTO.md` viaja dentro del paquete: el enlace del README también sirve en una instalación global.
+- Ayuda de `--no-memory`: nombra los agentes que reciben el protocolo de memoria (Claude Code, Codex, Gemini CLI).
+
+## 2.1.5
+
+- Memoria: el protocolo del bloque global va solo a los agentes que reciben el MCP `engram` (Claude Code, Codex,
+  Gemini CLI). Antes también se escribía en OpenCode, Kilo Code, Qwen Code y Copilot CLI, que no tienen el MCP.
+- `README.md` para quien llega por primera vez: frase corta y un comando por bloque. El detalle pasó a
+  `FUNCIONAMIENTO.md`.
+
+## 2.1.4
+
+- `install` por `npx`: ahora deja el comando `mrydex-ai` instalado (`npm install -g` de la misma versión), así
+  `mrydex-ai doctor` funciona sin el comando largo. Si falla, avisa el motivo y los comandos para hacerlo a mano.
+  No se intenta con `--no-external` ni en CI. `uninstall` indica cómo quitarlo.
+- `README.md`: más corto, con una sección final "Cómo funciona por dentro", y corregido contra el código.
+
+## 2.1.3
+
+- `install`: si una herramienta de terceros crea la carpeta de un agente durante la corrida (visto con `~/.gemini`),
+  sus skills se instalan en esa misma corrida. Antes quedaban para el próximo `install` y `doctor` las marcaba en falta.
+
+## 2.1.2
+
+- `--agent` acepta varios agentes separados por coma: `--agent claude,codex`.
+- `doctor` chequea según los agentes elegidos y los que están en la máquina: ya no marca en falta lo de Claude Code
+  si solo se instaló para Codex, y revisa el MCP de la memoria también en Cursor y Gemini CLI.
+- `install` termina con la lista real de agentes que recibieron las skills. Por `npx`, avisa que el comando
+  `mrydex-ai` no queda instalado y muestra el comando exacto de `doctor`.
+- El menú aclara que "Todos los agentes" incluye Cursor, Copilot, Gemini CLI y los demás que estén instalados.
+
+## 2.1.1
+
+- `README.md`: cada bloque copiable trae un solo comando, con una línea que dice qué hace. Tabla de qué recibe
+  cada agente. Explica que `npx` no deja el comando `mrydex-ai` en la terminal y cómo tenerlo.
+- `install` por `npx` termina diciendo cómo correr los comandos siguientes (`doctor`, `sync`, `restore`).
+- `doctor` sale con código 1 si falta algo y marca cuando lo instalado es de otra versión del paquete.
+
+## 2.1.0
+
+### Cambios
+
+- **La memoria (Engram) viene activa por defecto.** `install` baja el binario, lo registra como MCP y suma el
+  protocolo al bloque global sin pedir `--memory`. `--no-memory` la quita y se recuerda en el estado; `--memory` la
+  vuelve a poner. `sync` y `--no-external` no bajan nada: la dejan como estaba. Al actualizar desde 2.0.0, el
+  próximo `install` la suma; quien no la quiera corre `install --no-memory`.
+- `doctor` marca que falta la memoria cuando el estado no la tiene y nadie la quitó.
+- Engram se busca y se registra siempre por ruta absoluta: por nombre, Windows ejecutaba antes el `engram.exe` de
+  la carpeta actual, y un agente abierto desde el menú no hereda el `PATH` de la terminal. Un MCP registrado por
+  nombre se vuelve a registrar con la ruta.
+- El SHA-256 de Engram se compara contra la línea del archivo exacto de `checksums.txt`.
+- Si la bajada de Engram falla y la memoria ya estaba, no se quita el MCP ni el protocolo.
+- `develop-front` §2.15 y `develop-back` §2: reglas de lenguaje que marca SonarQube (complejidad cognitiva, ternarios
+  y templates anidados, asignación dentro de una expresión, `replaceAll`, `String.raw`, `sort` con comparador, regex
+  cortas, igualdad entre decimales, `// NOSONAR` solo con motivo), con su ítem en cada `checklists.md`.
+- El código del instalador y de los hooks queda sin avisos de SonarQube for IDE, sin cambio de comportamiento:
+  imports `node:`, funciones largas separadas por tarea, regex armadas desde listas con nombre.
+- `README.md`: sección "Cómo se usan las skills" (nombres, cuándo se cargan solas y cómo invocarlas a mano).
+
+## 2.0.0
+
+Primer release de `mrydex-ai`: une `skills-backend-mrydex` (1.39.0) y `skills-frontend-mrydex` (1.55.0) en un solo
+instalador. El historial anterior de cada skill está en el `CHANGELOG.md` de su repo original.
+
+### Nuevo
+
+- Un CLI con comandos: `install` (por defecto), `sync`, `uninstall`, `doctor` y `restore`.
+- `--stack back | front | all` elige qué skill instalar. En un repo se instala solo la del stack que el repo usa.
+- Estado en `~/.mrydex-ai/state.json`: stacks, agentes, repos, archivos propios y claves de `settings.json` que
+  agregó el instalador.
+- Snapshots en `~/.mrydex-ai/backups/` antes de cambiar o borrar un archivo que también es del usuario. Reemplazan
+  al `.bak` único por archivo. `restore --list | latest | <id>` los devuelve.
+- `uninstall`, total o por stack. Saca de `settings.json` solo lo que agregó el instalador.
+- `sync` no baja nada de terceros y es idempotente: la segunda corrida no cambia nada ni deja snapshot.
+- `install --memory`: memoria persistente con Engram (binario local verificado por SHA-256, MCP en Claude Code,
+  Codex, Cursor y Gemini CLI, protocolo corto en el bloque global). `--no-memory` la quita.
+- Agentes nuevos con `--agent all`, solo si están instalados: skills en OpenCode, Kilo Code, Qwen Code, Windsurf,
+  Kiro, Cursor, Gemini CLI y Copilot CLI; bloque global en OpenCode, Kilo Code, Qwen Code y Copilot CLI.
+- Se respetan `CODEX_HOME`, `COPILOT_HOME` y `XDG_CONFIG_HOME`.
+- Ledger SHA-256 de subagentes y archivos puente: uno editado por el usuario no se pisa ni se borra.
+- Si una corrida falla, los archivos ya cambiados vuelven a como estaban.
+- Reglas deny nuevas: credenciales de `gh` y del sistema, escritura sobre `~/.ssh` y `~/.aws/credentials`,
+  `rm -rf` de la raíz o del home.
+- Revisión con evidencia: comando `review` (`assess`, `start`, `run`, `record`, `approve`, `status`, `mode`). Ata la
+  revisión al hash del cambio y deja un recibo con riesgo, lentes y comandos corridos. Lentes nuevos
+  `revisor-confiabilidad`, `revisor-riesgo` y `refutador` en todos los agentes con subagentes (Claude Code, Codex,
+  Cursor, Gemini CLI, Antigravity, Copilot). En Claude Code, hooks `SessionStart` y `Stop` que recuerdan la revisión
+  de un cambio de alto riesgo hecho en la sesión.
+- Claude Code: `permissions.defaultMode: "bypassPermissions"` si no había un modo elegido. `--no-bypass` lo saca y
+  se recuerda; `--bypass` lo vuelve a poner.
+- Subagentes: la descripción va entre comillas en el frontmatter. Sin comillas, una descripción con `: ` no era YAML
+  válido y un parser estricto (Gemini CLI, Cursor, Copilot) descartaba el agente: pasaba en 9 de los 12 que ya existían.
+- `uninstall --all`: quita los plugins con el id del marketplace desde el que están activos (el oficial cambió de
+  nombre) y, si no queda ningún stack, también las skills externas de un stack que se había quitado antes sin `--all`.
+- Plugins de Claude Code: si el directorio integrado no lista un plugin oficial (`claude-security` falta en una
+  instalación nueva), se agrega el marketplace `anthropics/claude-plugins-official` y se reintenta.
+- Aviso de versión nueva con el repo privado: si la lectura pública de `package.json` falla, el hook lee los tags
+  `vX.Y.Z` con `git ls-remote`, que usa las credenciales de git.
+- Reglas deny de borrado: suma `rm -rf /*`, `rm -rf ~/`, `rm -rf ~/*` y `rm -rf $HOME` (las de Bash comparan el
+  comando exacto).
+- Revisión con evidencia: un problema que ya estaba antes del cambio y que el cambio no empeora va como `PREVIO`.
+  Se informa y no frena el recibo: en una sesión real, dos problemas anteriores al cambio lo bloqueaban.
+- Prueba de punta a punta del ciclo de vida en un home temporal (`bin/test.js`, corre en `npm test`).
+
+### Cambios respecto de los dos paquetes
+
+- Un solo bloque global (`<!-- mrydex-ai:start -->`) para los dos stacks: graphify, herramientas y delegación van
+  una vez. Reemplaza a los bloques `skills-backend-mrydex` y `skills-frontend-mrydex` del stack que se instala.
+- Hooks en `~/.claude/hooks/mrydex-ai/`. `session-start` y `guard-secrets` quedan con una sola entrada.
+- `investigador`, `auditor-contrato-api`, `revisor-auth` y `Explore` se escriben una vez: ya no los pisa el último
+  instalador que corrió.
+- Skills externas: con los dos stacks se instala la unión, una sola vez por repo de origen.
+- Una skill sin cambios no se vuelve a copiar.
+- Con `--agent all`, la carpeta de Antigravity (`~/.gemini/config`) ya no se crea si Antigravity no está: antes
+  eso hacía aparecer `~/.gemini` y se instalaban subagentes de Gemini CLI sin tenerlo.
+- `--target <ruta>` copia a `<ruta>/<skill>` y no configura nada más.
+- `--bridge` equivale a `--workspace`.
+- Versión única para el paquete y las dos skills.
