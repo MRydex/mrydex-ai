@@ -95,7 +95,8 @@ llevan guion bajo: `auditor_sql`.
 
 ## Memoria, doctor, estado y revisión: la letra chica
 
-- **Memoria**: el binario de Engram va a `%LOCALAPPDATA%\engram\bin` o `~/.local/bin`. El MCP `engram` se registra en
+- **Memoria**: el binario de Engram va a `%LOCALAPPDATA%\engram\bin` o `~/.local/bin`; cada `install` o `update`
+  lo lleva al último release si quedó viejo. El MCP `engram` se registra en
   Claude Code, Codex, Cursor y Gemini CLI, en los que estén. El protocolo de uso va en las instrucciones globales de
   Claude Code, Codex y Gemini CLI: ahí el agente busca y guarda solo. Cursor tiene las herramientas, sin el protocolo. `sync` y `--no-external` no la bajan. Un `uninstall`
   completo quita el MCP, no el binario ni lo guardado; con `--stack` y otro stack instalado, la memoria queda.

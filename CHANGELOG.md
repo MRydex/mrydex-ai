@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.0.1
+
+- `install` y `update` actualizan Engram: si el binario instalado es más viejo que el último release, se baja el
+  nuevo (verificado por SHA-256). Antes, uno ya instalado quedaba en su versión para siempre. Si el binario está en
+  uso por una sesión abierta se renombra a `.old`; si la bajada falla, la escritura queda a medias o el binario
+  nuevo no corre, sigue el que estaba. Un Engram de otro gestor (brew, scoop) no se toca: el MCP pasa a la copia nueva.
+- `install` y `update` actualizan la CLI `agent-browser` (frontend) en cada corrida. Antes, una ya instalada no se
+  tocaba. Si npm no puede actualizarla y la CLI ya funciona, se avisa sin marcarlo como fallo.
+- `README.md`: cómo ver y buscar lo que guardó la memoria (`engram tui`, `engram search`).
+
 ## 4.0.0
 
 Primera versión pública.

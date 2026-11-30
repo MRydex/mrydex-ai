@@ -339,7 +339,22 @@ try {
     assert.ok(fs.lstatSync(at2('.codex', 'agents')).isSymbolicLink(), 'el enlace de la persona queda');
     fs.rmdirSync(at2('.codex', 'agents'));
     // MCP de memoria en un JSON: al quitarlo no queda un mcp.json sin servidores, y el settings.json de Gemini CLI sigue
-    const { setJsonTarget, JSON_TARGETS } = require('../lib/memory');
+    const { setJsonTarget, JSON_TARGETS, needsDownload, replaceBinary } = require('../lib/memory');
+    // Engram ya instalado: se baja el release solo si el binario es más viejo o no dice su versión
+    assert.ok(needsDownload('Update available: 2.0.0 -> 3.7.2\nengram 2.0.0', '3.7.2') && needsDownload('engram 3.7.2', '3.10.0') && needsDownload('', '3.7.2'));
+    assert.ok(!needsDownload('engram 3.7.2', '3.7.2') && !needsDownload('engram 3.8.0', '3.7.2'), 'al día o más nuevo: no se baja');
+    assert.ok(needsDownload('engram 2.0.0\nUpdate available: 2.0.0 -> 3.7.2', '3.7.2') && !needsDownload('go1.22.1 engram v3.7.2', '3.7.2'), 'ni el aviso ni la versión de Go cuentan');
+    // Reemplazo del binario: el anterior queda como .old, y vuelve a su lugar si la escritura falla
+    const bin = at2('engram-bin');
+    fs.writeFileSync(bin, 'viejo');
+    assert.ok(replaceBinary(bin, (file) => fs.writeFileSync(file, 'nuevo')) && fs.readFileSync(bin, 'utf8') === 'nuevo' && fs.readFileSync(`${bin}.old`, 'utf8') === 'viejo');
+    assert.ok(!replaceBinary(bin, () => { throw new Error('en uso'); }) && fs.readFileSync(bin, 'utf8') === 'nuevo', 'si falla, queda el que estaba');
+    const half = (file) => { fs.writeFileSync(file, 'a medias'); throw new Error('disco lleno'); };
+    assert.ok(!replaceBinary(bin, half) && fs.readFileSync(bin, 'utf8') === 'nuevo', 'escritura a medias: vuelve el anterior');
+    assert.ok(!replaceBinary(bin, (file) => fs.writeFileSync(file, 'roto'), () => false) && fs.readFileSync(bin, 'utf8') === 'nuevo', 'el nuevo no corre: vuelve el anterior');
+    fs.rmSync(bin);
+    fs.rmSync(`${bin}.old`, { force: true });
+    assert.ok(!replaceBinary(bin, half) && !fs.existsSync(bin), 'instalación nueva que queda a medias: no deja el archivo roto');
     const [cursorMcp, geminiMcp] = JSON_TARGETS;
     fs.writeFileSync(at2('.cursor', 'mcp.json'), '{}');
     assert.ok(setJsonTarget(home2, cursorMcp, 'engram') && setJsonTarget(home2, geminiMcp, 'engram') && read2('.cursor', 'mcp.json').mcpServers.engram);

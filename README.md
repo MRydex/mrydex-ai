@@ -165,7 +165,23 @@ npx -y --allow-git=root github:MRydex/mrydex-ai install --no-auto
 Viene activa: el agente recuerda decisiones entre sesiones con
 [Engram](https://github.com/Gentleman-Programming/engram), un binario local con SQLite, sin cuenta ni servicio
 pago. Al instalarlo baja el binario y verifica su SHA-256. En Claude Code, Codex y Gemini CLI no hay que
-invocarla: el agente busca y guarda solo, en todas las sesiones.
+invocarla: el agente busca y guarda solo, en todas las sesiones. Cada `install` o `update` deja Engram en su
+último release.
+
+Ver lo que guardó:
+
+```bash
+engram tui
+```
+
+Buscar un texto:
+
+```bash
+engram search "<texto>"
+```
+
+Si `engram` no está en el PATH, usá su ruta: `%LOCALAPPDATA%\engram\bin\engram.exe` en Windows, `~/.local/bin/engram`
+en macOS y Linux.
 
 No instalarla, o quitarla si estaba:
 
