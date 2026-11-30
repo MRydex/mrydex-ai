@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.0.2
+
+- Protocolo de memoria del bloque global: ya no pide pasar `project` a las herramientas de Engram. En un repo sin
+  memorias todavía, `mem_context`, `mem_search` y `mem_save` con `project` explícito fallan con `unknown_project`;
+  sin él, Engram lo detecta por la carpeta de trabajo. `mem_current_project` queda solo para cuando el resultado
+  nombra otro proyecto o el error es `ambiguous_project`. Ahorra una llamada por sesión. Probado con Engram 3.7.2.
+
 ## 4.0.1
 
 - `install` y `update` actualizan Engram: si el binario instalado es más viejo que el último release, se baja el
