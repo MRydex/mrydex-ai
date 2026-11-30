@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.0.3
+
+- `install`, `sync`, `uninstall` y `update` muestran el avance: al terminar cada una de las 7 fases (skills, herramientas de
+  terceros, Claude Code, memoria, avisos de versión, subagentes y limpieza) se imprime una barra con el porcentaje y
+  el paso, por ejemplo `████████████░░░░░░░░  57% [4/7] Memoria`. El total es fijo y se cuenta al terminar la fase,
+  así el último paso es siempre 100%. Son líneas planas, sin redibujar ni mover el cursor: se leen igual en pipes,
+  CI y logs. `update` corre el `install` de la versión nueva, que es el que muestra la barra.
+
 ## 4.0.2
 
 - Protocolo de memoria del bloque global: ya no pide pasar `project` a las herramientas de Engram. En un repo sin

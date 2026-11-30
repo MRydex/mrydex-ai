@@ -15,7 +15,7 @@ const os = require('node:os');
 const readline = require('node:readline');
 // lib/util la cambia para todo el proceso; `review run` necesita la que traía (ver más abajo)
 const inheritedExeSearch = process.env.NoDefaultCurrentDirectoryInExePath;
-const { colors, opts, pkgVersion, PKG_NAME, INSTALL_CMD, logOk, logWarn, logDim, title, banner, runCommand, runShell, runNpx } = require('../lib/util');
+const { colors, opts, pkgVersion, PKG_NAME, INSTALL_CMD, logOk, logWarn, logDim, title, startProgress, stepDone, banner, runCommand, runShell, runNpx } = require('../lib/util');
 const state = require('../lib/state');
 const { STACKS, STACK_KEYS, hooksFor, parseStacks } = require('../lib/stacks');
 const project = require('../lib/project');
@@ -342,6 +342,9 @@ function reportEdited(edited) {
   logDim('    Para volver a la versión del paquete, borrá el archivo y corré sync.');
 }
 
+// Fases de applyChanges que llaman a stepDone: el total sale de acá, así el último paso es siempre 100%
+const APPLY_STEPS = 7;
+
 async function applyChanges(desired, prev, { external: withExternal }) {
   const { stacks, agents } = desired;
   const repos = desired.repos.filter((root) => fs.existsSync(root));
@@ -350,6 +353,7 @@ async function applyChanges(desired, prev, { external: withExternal }) {
   state.watch([...subagents.delegationPaths(homeDir), settingsPath]);
 
   const firstDirs = globalSkillDirs(agents);
+  startProgress(APPLY_STEPS);
   installGlobalSkills(stacks, firstDirs);
   installRepoFiles(stacks, repos);
 
@@ -357,6 +361,7 @@ async function applyChanges(desired, prev, { external: withExternal }) {
   // borraría el bloque si corriera después. Los bloques que ya estaban se guardan antes y se devuelven después.
   const savedBlocks = opts.dryRun ? [] : subagents.snapshotBlocks(homeDir);
   if (stacks.length) for (const root of repos) project.ensureAiGitignore(root);
+  stepDone('Skills y archivos del repo');
 
   if (withExternal) {
     installExternalTools(stacks, repos);
@@ -364,18 +369,24 @@ async function applyChanges(desired, prev, { external: withExternal }) {
     // Sus skills van en esta misma corrida: si no, doctor las marca en falta hasta el próximo install
     installGlobalSkills(stacks, lateSkillDirs(homeDir, agents, firstDirs));
   }
+  stepDone('Herramientas de terceros');
   configureClaude(stacks, withExternal, settingsState);
+  stepDone('Claude Code');
   const withMemory = await resolveMemory(desired, prev, withExternal);
+  stepDone('Memoria');
   configureNoticeHooks(stacks, agents);
+  stepDone('Avisos de versión');
 
   if (!opts.dryRun) subagents.restoreBlocks(savedBlocks);
   subagents.installSubagents({ homeDir, stacks, agents, settingsState, memoryBlock: withMemory ? memory.MEMORY_BLOCK : '', memoryAgents: memory.MCP_AGENTS, log: logOk });
+  stepDone('Subagentes y bloque global');
 
   const files = state.trackedFiles();
   reportEdited(pruneStale(prev, files));
 
   if (stacks.length) state.writeState({ stacks, agents, repos, files: state.trackedFiles(), hashes: state.trackedHashes(), settings: settingsState, memory: withMemory, memoryOff: Boolean(desired.memoryOff) });
   else state.removeState();
+  stepDone('Limpieza y estado');
   const snapshotId = opts.dryRun ? null : state.finishSnapshot();
   if (snapshotId) logDim(`\nSnapshot ${snapshotId} guardado. Deshacer los cambios en tus archivos: ${PKG_NAME} restore ${snapshotId}`);
 }

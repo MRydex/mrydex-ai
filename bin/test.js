@@ -223,6 +223,13 @@ try {
   const help = run('help');
   assert.ok(help.includes('COMANDOS') && ['install', 'update', 'sync', 'uninstall', 'doctor', 'restore', 'review', 'help'].every((name) => help.includes(name)), 'help lista los comandos');
   assert.strictEqual(help, run('--help'), 'help y --help muestran lo mismo');
+  // Avance: una línea por fase, en orden, el último paso en 100% y sin caracteres de control fuera de los colores
+  const stepLines = run('install', '--dry-run', '--yes').split('\n').filter((line) => /\d+\/\d+\]/.test(line));
+  const stepNums = stepLines.map((line) => line.match(/(\d+)%.*\[(\d+)\/(\d+)\]/).slice(1).map(Number));
+  assert.ok(stepNums.length >= 2 && stepNums.every(([, n, total], i) => n === i + 1 && total === stepNums.length), 'avance: pasos 1..N de N');
+  assert.ok(stepNums.every(([percent], i) => i === 0 || percent > stepNums[i - 1][0]) && stepNums.at(-1)[0] === 100, 'avance: sube y el último paso es 100%');
+  const progressOut = run('sync', '--dry-run');
+  assert.ok(progressOut.includes('100%') && !progressOut.includes('\r') && !/\x1b\[[0-9;]*[A-HJKfsu]/.test(progressOut), 'avance sin \r ni movimientos de cursor');
   assert.ok(run('update', '--dry-run', '--no-auto').includes('[dry-run] npx -y --allow-git=root github:MRydex/mrydex-ai install --no-auto'), 'update corre el install de la última versión con sus opciones');
   // Aviso de versión nueva: con el sello del día no consulta la red; el sello se va con uninstall
   const { newerVersion, isNewer, highestTag } = require('../hooks/update-notice');
