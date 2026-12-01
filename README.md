@@ -179,23 +179,29 @@ en macOS y Linux.
 Todo vive en un solo archivo: `~/.engram/engram.db` (`%USERPROFILE%\.engram\engram.db` en Windows). No hay cuenta
 ni nube: la memoria pasa de una máquina a otra con un archivo que vos movés.
 
-Exportar todo a un JSON:
+Pasarla a mano:
 
-```bash
-engram export memoria.json --all
-```
+1. En la máquina de origen, desde tu carpeta de usuario:
 
-Sin `--all` exporta solo el proyecto de la carpeta actual; `--project <nombre>` elige uno.
+   ```bash
+   cd ~
+   engram export memoria.json --all
+   ```
 
-Importar en la otra máquina:
+   Queda en `~/memoria.json` (`%USERPROFILE%\memoria.json` en Windows).
 
-```bash
-engram import memoria.json
-```
+2. Copiá `memoria.json` a la carpeta de usuario de la otra máquina: `~/memoria.json`
+   (`%USERPROFILE%\memoria.json` en Windows).
 
-Importar suma a lo que ya hay y se puede repetir: lo que ya estaba no se duplica. Por eso alcanza con exportar
-todo cada tanto e importarlo en la otra máquina, sin borrar nada antes; para que las dos queden iguales, hacelo
-en los dos sentidos.
+3. En la otra máquina:
+
+   ```bash
+   cd ~
+   engram import memoria.json
+   ```
+
+Importar suma a lo que ya hay y no duplica: se puede repetir sin borrar nada. Para que las dos queden iguales,
+hacelo en los dos sentidos.
 
 ### Elegir la carpeta
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.6
+
+- `README.md`: llevar la memoria a mano son 3 pasos con rutas fijas. Se exporta a `~/memoria.json`, se copia a la
+  misma ruta en la otra máquina y se importa desde ahí. No cambia el instalador.
+
 ## 4.0.5
 
 - `README.md`: cómo llevar la memoria a otra máquina (`engram export` / `engram import`), cómo sincronizarla (repo
