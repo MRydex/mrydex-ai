@@ -174,6 +174,84 @@ engram search "<texto>"
 Si `engram` no está en el PATH, usá su ruta: `%LOCALAPPDATA%\engram\bin\engram.exe` en Windows, `~/.local/bin/engram`
 en macOS y Linux.
 
+### Copia y otra máquina
+
+Todo vive en un solo archivo: `~/.engram/engram.db` (`%USERPROFILE%\.engram\engram.db` en Windows). No hay cuenta
+ni nube: la memoria pasa de una máquina a otra con un archivo que vos movés.
+
+Exportar todo a un JSON:
+
+```bash
+engram export memoria.json --all
+```
+
+Sin `--all` exporta solo el proyecto de la carpeta actual; `--project <nombre>` elige uno.
+
+Importar en la otra máquina:
+
+```bash
+engram import memoria.json
+```
+
+Importar suma a lo que ya hay y se puede repetir: lo que ya estaba no se duplica. Por eso alcanza con exportar
+todo cada tanto e importarlo en la otra máquina, sin borrar nada antes; para que las dos queden iguales, hacelo
+en los dos sentidos.
+
+### Elegir la carpeta
+
+Engram lee y escribe en una sola carpeta. Para que use otra en vez de `~/.engram`, definí la variable de entorno
+`ENGRAM_DATA_DIR` y cerrá y volvé a abrir el agente y la terminal:
+
+```bash
+# Windows
+setx ENGRAM_DATA_DIR "D:\engram"
+
+# macOS y Linux: en ~/.bashrc o ~/.zshrc
+export ENGRAM_DATA_DIR="$HOME/datos/engram"
+```
+
+La carpeta nueva arranca vacía: exportá antes de cambiarla e importá después. `engram stats` muestra qué base
+está usando.
+
+No puede leer de varias carpetas a la vez. Para juntar memorias de varios lados, importá cada una: `engram import`
+con cada JSON, o `engram sync --import` en cada carpeta que tenga un `.engram/`. Todo queda en la misma base.
+
+### Sincronizar
+
+**Con GitHub (recomendado).** `engram sync` escribe en la carpeta `.engram/` de donde lo corras solo las memorias
+nuevas, comprimidas, un archivo por tanda: dos máquinas no chocan al hacer `git pull`. Creá un repo **privado**
+para esto, clonalo en cada máquina y, adentro:
+
+```bash
+# subir lo nuevo de esta máquina
+engram sync --all
+git add .engram/ && git commit -m "sync engram" && git push
+
+# traer lo de las otras
+git pull
+engram sync --import
+```
+
+`engram sync --status` muestra cuánto falta importar. Dentro del repo de un proyecto, `engram sync` (sin `--all`)
+exporta solo las memorias de ese proyecto: sirve para compartirlas con el equipo, y quien clone el repo las ve.
+
+**Con Google Drive, OneDrive o Dropbox.** Exportá el JSON a la carpeta sincronizada y en la otra máquina importalo
+desde ahí:
+
+```bash
+engram export "G:\Mi unidad\engram\memoria.json" --all
+engram import "G:\Mi unidad\engram\memoria.json"
+```
+
+No pongas la base adentro de la carpeta sincronizada (ni con `ENGRAM_DATA_DIR`): es un SQLite que se escribe
+mientras el agente trabaja, y el cliente de sincronización puede subirlo a medias y corromperlo.
+
+**Con servidor propio.** `engram cloud` sincroniza contra un servidor que levantás vos (`engram cloud serve`, con
+Postgres). No hay servicio alojado al que registrarse.
+
+En los tres casos lo exportado va sin cifrar y tiene lo que el agente anotó de tus proyectos: repo privado o
+carpeta que solo veas vos.
+
 No instalarla, o quitarla si estaba:
 
 ```bash

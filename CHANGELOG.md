@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.0.5
+
+- `README.md`: cómo llevar la memoria a otra máquina (`engram export` / `engram import`), cómo sincronizarla (repo
+  privado de GitHub con `engram sync`, carpeta de Google Drive con el JSON, servidor propio con `engram cloud`) y
+  cómo elegir la carpeta de datos con `ENGRAM_DATA_DIR`. No cambia el instalador.
+
 ## 4.0.4
 
 - `install` y `update` reparan el CLI de Claude Code cuando queda sin su binario nativo (`claude native binary not
