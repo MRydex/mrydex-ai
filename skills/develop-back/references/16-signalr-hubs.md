@@ -135,7 +135,19 @@ services.AddSignalR(o =>
   `withStatefulReconnect()` en el cliente. Se negocia en `/negotiate`: no sirve si el cliente usa
   `skipNegotiation`. Solo si hace falta y con el runtime parcheado: CVE-2026-56170 (DoS) afecta a los hubs que lo
   habilitan (§11.8).
-- Protocolo MessagePack: solo si el repo ya lo usa, con el paquete en la versión parcheada (CVE-2026-45591, §11.8).
+- Protocolo MessagePack: solo si el repo ya lo usa, con el paquete en la versión parcheada (CVE-2026-45591, §11.8) y
+  `MessagePack`, que llega transitivo, en 2.5.303 o 3.1.9 (CVE-2026-92707; `dotnet list package --include-transitive`).
+  Con ese protocolo ningún método de hub alcanzable recibe `object` ni un DTO con miembros `object`: unos 31,5 KiB de
+  entrada reservan unos 114,7 MiB al deserializar.
+
+  ```csharp
+  // DON'T
+  public Task Enviar(object payload) => Clients.All.Recibir(payload);
+
+  // DO
+  public sealed record MensajeRequest(Guid SalaId, string Texto);
+  public Task Enviar(MensajeRequest request) => Clients.Group(request.SalaId.ToString()).Recibir(request);
+  ```
 
 ### 16.6 Gateway, IIS y escalado
 
@@ -181,6 +193,7 @@ services.AddSignalR(o =>
 | :--- | :--- |
 | `[AllowAnonymous]` + `?username=` como identidad | `[Authorize]`, token en `access_token`, claims |
 | `Hub` sin tipar, `SendAsync("Nombre", ...)` con strings | `Hub<TClient>` |
+| Método de hub con parámetro `object` (o DTO con miembros `object`) y protocolo MessagePack | `record` tipado (§16.5) |
 | Lógica de negocio o SQL en el hub | Servicio de Application |
 | Comando con validación como método de hub | Controller + handler; el handler publica |
 | Publicar antes del commit | Publicar después de `UnitOfWork` |

@@ -774,6 +774,24 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
   código distinto de 0. Para un parche urgente: `npm install <paquete>@<versión> --min-release-age=0`,
   después del `npm view` de arriba. Ese flujo se deja escrito en `tasks/lessons.md` o en el `CLAUDE.md` del
   repo.
+- **pnpm con registry privado** (solo repos que ya usan pnpm): si el registry usa una CA propia, pnpm 12.25.0 o
+  superior y la CA en `ca[]` de `.npmrc`. Antes de esa versión pnpm ignoraba `ca[]` y fallaba con
+  `invalid peer certificate: UnknownIssuer`. Nunca `strict-ssl=false` para saltear el error de certificado: deja
+  de validar el registry. En CI, `verifyDepsBeforeRun: error`: desde 12.25.0 un lockfile que falta cuenta como
+  desactualizado y el comando se niega a correr.
+
+  ```ini
+  # .npmrc
+  # DON'T
+  strict-ssl=false
+  # DO (pnpm >= 12.25.0)
+  ca[]="-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----"
+  ```
+
+  ```yaml
+  # pnpm-workspace.yaml
+  verifyDepsBeforeRun: error
+  ```
 - **Scripts de instalación de dependencias** (`preinstall`, `install`, `postinstall`, y el `node-gyp rebuild`
   implícito): npm 12 no los corre sin aprobación; npm ≥ 11.16 ya avisa. `npm approve-scripts
   --allow-scripts-pending` lista los pendientes, `npm approve-scripts <paquete>` aprueba solo los confiables
@@ -896,7 +914,7 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
 
 #### Versiones mínimas con parche: `@angular/*` y Node
 
-Repasado el 28/11/2026 (`FUENTES.md`). Antes de citarlo en un reporte, mirar si hay avisos más nuevos en
+Repasado el 01/12/2026 (`FUENTES.md`). Antes de citarlo en un reporte, mirar si hay avisos más nuevos en
 `github.com/angular/angular/security/advisories` y en `github.com/angular/angular-cli/security/advisories`
 (`@angular/build` y `@angular/ssr` publican sus avisos en ese otro repo).
 
@@ -949,6 +967,7 @@ SPA sobre IIS no los usa. En 22.x y 21.x el piso del CLI de arriba ya los cubre.
 
 | Aviso (`GHSA-…` · CVE) | Paquete | Tema | Aplica | 22.x | 21.x | 20.x |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| q63q-pgmf-mxhr · CVE-2025-62427 (alto) | `@angular/ssr` | SSRF: un path que empieza con `//` o `\\` cambia el host base de la página SSR y los pedidos relativos de `HttpClient` salen a otro dominio | SSR | no listada | 21.0.0-next.8 | 20.3.6 |
 | x288-3778-4hhx · CVE-2026-27739 (crítico) | `@angular/ssr` | SSRF y fuga de credenciales: confía en `Host` / `X-Forwarded-*` para el origen de los pedidos relativos de `HttpClient` | SSR | no listada | 21.1.5 | 20.3.17 |
 | xh43-g2fq-wjrj · CVE-2026-27738 | `@angular/ssr` | Open redirect con `X-Forwarded-Prefix: ///evil.com` | SSR detrás de proxy que reenvía la cabecera | no listada | 21.1.5 | 20.3.17 |
 | vfx2-hv2g-xj5f · CVE-2026-33397 | `@angular/ssr` | Open redirect con `X-Forwarded-Prefix: \evil.com`; envenena cachés (falta `Vary`) | Ídem | 22.0.0 | 21.2.3 | 20.3.21 |
@@ -959,7 +978,14 @@ SPA sobre IIS no los usa. En 22.x y 21.x el piso del CLI de arriba ya los cubre.
 
 "No listada": el aviso no nombra 22.x (el parche salió antes de 22.0.0 final); con una app SSR en
 producción se confirma contra el aviso. 19.x y anteriores no tienen parche para los dos de
-`@angular/build` ni para el de `CommonEngine`. Falta leer GHSA-q63q-pgmf-mxhr (SSRF en SSR, 16/10/2025).
+`@angular/build` ni para el de `CommonEngine`. GHSA-q63q-pgmf-mxhr (16/10/2025) sí tiene parche en 19.x: 19.2.18.
+Sin poder actualizar, un middleware antes del handler de SSR rechaza los paths con doble barra inicial:
+
+```ts
+// server.ts, antes del handler de Angular
+app.use((req, res, next) =>
+  /^[/\\]{2}/.test(req.originalUrl) ? res.status(400).end() : next());
+```
 
 #### Auditoría de dependencias: siempre, no solo en CI
 

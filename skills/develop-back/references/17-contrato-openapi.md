@@ -130,6 +130,7 @@ Antes de tocar un endpoint existente:
 - OAuth en la UI: flujo **authorization code con PKCE**, `client_id` público y **sin `client_secret`** en la UI ni en la config versionada. Redirect URI exacta de la UI registrada en el IdP.
 - El documento no expone endpoints internos ni de operación que no deban conocerse: excluirlos (§17.1).
 - Sin credenciales, tokens ni connection strings en ejemplos ni en `servers`.
+- Leer un documento OpenAPI en YAML de un tercero: solo con el lector parcheado (`Microsoft.OpenApi.YamlReader` 2.12.0 o 3.10.0; `Microsoft.OpenApi.Readers` 1.6.30; CVE-2026-72923, DoS por expansión de alias YAML, §11.8). Un documento subido por un usuario no se parsea en el proceso de la API. No aplica a una API que solo genera su propio documento con `AddOpenApi`.
 
 ### 17.10 Deprecar y retirar
 

@@ -68,6 +68,21 @@ internal class ItemCommandRepository(DbSession dbSession) : IItemCommandReposito
 - Dapper.AOT: solo con Native AOT o un problema de arranque medido; en ese caso, con su analyzer (Dapper.Advisor). Las llamadas con `CommandDefinition` (regla de arriba) corren por Dapper clásico y no generan código AOT (DapperAOT issue #173): medir antes de prometer el beneficio. Un `TypeHandler` propio se ignora en la llamada interceptada: probar el parámetro.
 - `DateOnly` / `TimeOnly`: nativos solo con Dapper 2.1.86 o superior (builds `net8.0` y `net10.0`; de 2.1.66 a 2.1.79 el soporte estuvo deshabilitado) y `Microsoft.Data.SqlClient`, no `System.Data.SqlClient`. Leer la versión del `.csproj` antes de escribir el mapeo. Con una versión anterior: `DateTime` + `DateOnly.FromDateTime(fecha)`. En esas versiones un parámetro `DateOnly` puede tirar `NotSupportedException` y un escalar (`QuerySingleAsync<DateOnly>`) puede volver `0001-01-01` sin error (medición de un tercero, sin confirmar acá): por eso el mapeo se cubre con un test de ida y vuelta contra la base real.
 - Al subir Dapper desde 2.1.79 o anterior: buscar handlers propios (`rg -n 'TypeHandler<(DateOnly|TimeOnly)>' --glob '*.cs'`). Con el soporte nativo pueden dejar de llamarse; si el handler formateaba (entero `yyyyMMdd`, string), ese formato se pierde. Mismo test de ida y vuelta antes de entregar.
+- Repo que ya está en Dapper 2.1.86 o superior: piso 2.1.100 (20/11/2026). Corrige regresiones de 2.1.86 (columnas array mapeadas a miembros de interfaz, `sql_variant` a primitivos) y bugs que solo aparecen bajo carga: `QueryMultiple` corrompía el `DynamicParameters` de un `Query` posterior, el comando se cancelaba al terminar bien `QueryUnbufferedAsync`, `MultiMapAsync` cerraba el reader antes de enumerar resultados sin buffer, había carreras en el cache de deserializadores y de type maps, y se perdía el `Size` que un type handler fija en un parámetro string. Se sube dentro de la misma mayor y se corre el test de ida y vuelta. En 2.1.99 o menor (y como costumbre en cualquier versión), un objeto de parámetros por comando:
+
+  ```csharp
+  // DON'T: el mismo DynamicParameters en QueryMultiple y en un Query posterior
+  var p = new DynamicParameters(new { clienteId });
+  await using (var grid = await cn.QueryMultipleAsync(new CommandDefinition(sqlA, p, tx, cancellationToken: ct)))
+  {
+      // leer todos los resultados del grid
+  }
+  var total = await cn.QuerySingleAsync<int>(new CommandDefinition(sqlB, p, tx, cancellationToken: ct));
+
+  // DO
+  var total = await cn.QuerySingleAsync<int>(
+      new CommandDefinition(sqlB, new { clienteId }, tx, cancellationToken: ct));
+  ```
 - PostgreSQL: nunca `dynamic` / `object` sobre columnas `date` o `time`. Con Npgsql 10 las lecturas no genéricas devuelven `DateOnly` / `TimeOnly` (antes `DateTime` / `TimeSpan`): el tipo cambia al subir el driver. Siempre DTO tipado. La vuelta atrás (`LegacyDateAndTimeResolverFactory`) solo con pedido.
 - Feed de MyGet de Dapper en `nuget.config`: se retiró (Dapper publica solo en nuget.org). Si aparece, se reporta y se propone quitarlo (también es superficie de *dependency confusion*, §11.4).
 

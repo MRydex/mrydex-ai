@@ -88,6 +88,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Índice nuevo: igualdad antes que rango, `INCLUDE` para lo que solo se proyecta, validado con el plan real; no uno cubriente por consulta. (§5.4)
 - [ ] `HybridCache`: identidad en la clave si el dato es por usuario o tenant, L1 más corta que L2, sin `IMemoryCache` a mano para la misma entidad. (§5.3)
 - [ ] `DateOnly` / `TimeOnly` con Dapper: versión 2.1.86 o superior y test de ida y vuelta; sin `TypeHandler` propio que formatee. Sin `dynamic` / `object` sobre columnas `date` / `time` de PostgreSQL. (§5.2)
+- [ ] Dapper en 2.1.86 o superior: 2.1.100 como piso. En 2.1.99 o menor, sin `DynamicParameters` compartido entre `QueryMultiple` y un `Query` posterior. (§5.2)
 - [ ] Índice parcial / filtrado: el predicado va literal en la consulta y el plan real lo usa. (§5.4)
 - [ ] PostgreSQL con `RepeatableRead` / `Serializable`: reintento del bloque entero ante `40001`. (§5.5)
 
@@ -137,6 +138,8 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Auditoría de dependencias §11.4 corrida después del último cambio de paquetes; hallazgos reportados.
 - [ ] Runtime e imagen base en o sobre el mínimo de §11.8 (self-contained y contenedores reconstruidos); `Microsoft.Data.SqlClient`, `Npgsql` y paquetes de SignalR referenciados, en versión parcheada. (§11.4, §11.8)
 - [ ] `Microsoft.Data.SqlClient` en 6.1.8, 7.0.4 o 7.1.2, con paquetes hermanos en la misma versión; conexión con TLS probada tras subir el driver (`HostNameInCertificate` presente en el certificado, sin `TrustServerCertificate=True`). `System.Security.Cryptography.Pkcs` en versión parcheada si se usa `SignedCms`. (§11.4, §11.8)
+- [ ] XML firmado de terceros: `CheckSignature(certificadoEsperado, verifySignatureOnly: false)`, nunca `CheckSignature()` sin argumentos; XML parseado con DTD prohibido y topes; firmante no conocido: integridad y cadena por separado. `System.Security.Cryptography.Xml` en 8.0.5, 9.0.21 o 10.0.13. (§11.2, §11.8)
+- [ ] Paquetes que el runtime no actualiza, también transitivos (`dotnet list package --include-transitive`): `MessagePack` en 2.5.303 o 3.1.9; si la app parsea OpenAPI en YAML que no es propio, `Microsoft.OpenApi.YamlReader` 2.12.0 o 3.10.0 (`Microsoft.OpenApi.Readers` 1.6.30). (§11.8, §17.9)
 - [ ] PostgreSQL en 18.7 / 17.12 / 16.16 / 15.20 o superior, sin 14.x, con los pasos posteriores al parche; rol de runtime sin DDL y migraciones con rol aparte. (§11.8, §5.1)
 - [ ] Build del motor SQL Server en o sobre el mínimo de su línea y rama (GDR / CU); se reporta build y KB. Health check sin DMVs. (§11.8)
 - [ ] Con cookies, antiforgery o tokens de Identity y más de una instancia: claves de Data Protection persistidas, cifradas y con `SetApplicationName`. (§8)
@@ -178,7 +181,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] `KeepAliveInterval` / `ClientTimeoutInterval` desde Options y coordinados con el front; `EnableDetailedErrors` solo en Development. (§16.5)
 - [ ] Gateway y middleware sin loguear `QueryString`; hubs excluidos de middleware que toca el body. (§16.6)
 - [ ] IIS con hubs: `maxQueryString` subido en `requestFiltering` para el `access_token`. (§16.6)
-- [ ] Sin *stateful reconnect* innecesario; backplane Redis y protocolo MessagePack en versión parcheada. (§16.5, §16.6, §11.8)
+- [ ] Sin *stateful reconnect* innecesario; backplane Redis y protocolo MessagePack en versión parcheada y, con ese protocolo, ningún método de hub con parámetro `object`. (§16.5, §16.6, §11.8)
 
 ### Proceso del agente ([13](./13-workflow-orchestration.md), [14](./14-agent-efficiency.md))
 

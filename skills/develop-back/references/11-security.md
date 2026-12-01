@@ -108,6 +108,33 @@ Preguntarse como atacante, para cada endpoint o cambio:
   }
   ```
 - 401 y 403 con `ProblemDetails`, mensajes genéricos (no revelar si el usuario existe). Un cliente de API no recibe una redirección al login: con auth por cookie, .NET 10 ya responde 401/403 en los endpoints que reconoce como API (`[ApiController]`, Minimal API que lee o escribe JSON, `TypedResults`, SignalR); en el resto y en `net8.0`, configurarlo en los eventos de la cookie.
+- **XML firmado de terceros (`SignedXml`: XML-DSig, XAdES, SAML)**: se valida contra el certificado que el sistema espera y con cadena. Nunca `CheckSignature()` sin argumentos: valida con la clave que trae el propio documento, o sea que solo prueba que el XML no cambió desde que alguien, cualquiera, lo firmó. El XML no confiable se parsea con DTD prohibido y sin resolver, y con topes antes de verificar: tamaño (`MaxCharactersInDocument`), profundidad y cantidad de firmas (cada firma se verifica aparte; sin tope, un XML con miles deja la CPU al 100%). Paquete `System.Security.Cryptography.Xml` en versión parcheada (§11.8).
+  - Verificador de documentos, donde el firmante no se conoce de antemano: el certificado embebido solo prueba integridad (`CheckSignature(certificadoEmbebido, verifySignatureOnly: true)`). La identidad sale de la cadena hasta una raíz de confianza (`X509Chain`, con revocación) y se informa aparte: el resultado nunca es un solo `bool` que mezcle "no cambió" con "lo firmó quien dice".
+
+  ```csharp
+  // DON'T
+  var valido = signedXml.CheckSignature();
+
+  // DO
+  var settings = new XmlReaderSettings
+  {
+      DtdProcessing = DtdProcessing.Prohibit,
+      XmlResolver = null,
+      MaxCharactersInDocument = 5_000_000, // según el documento más grande que se espera
+  };
+  var doc = new XmlDocument { PreserveWhitespace = true };
+  using (var reader = XmlReader.Create(stream, settings)) doc.Load(reader);
+
+  // La profundidad no tiene setting: se cuenta con reader.Depth en una pasada previa si el XML es de cualquiera.
+  var firmas = doc.GetElementsByTagName("Signature", SignedXml.XmlDsigNamespaceUrl);
+  // Una firma es el caso simple. Con más firmas legítimas (SAML: Response y Assertion firmadas), se sube el tope
+  // y cada una se valida contra el certificado esperado.
+  if (firmas.Count != 1) throw new CryptographicException("Se espera exactamente una firma.");
+
+  var signedXml = new SignedXml(doc);
+  signedXml.LoadXml((XmlElement)firmas[0]!);
+  var valido = signedXml.CheckSignature(certificadoEsperado, verifySignatureOnly: false);
+  ```
 - Dependencias: dependency-check y SonarCloud del pipeline en verde. Hallazgo crítico/alto ⇒ se resuelve o se documenta excepción en el PR.
 - **El agente no lee secretos.** En Claude Code el instalador suma a `permissions.deny`, sin quitar las
   reglas del usuario: `~/.ssh/**`, `~/.aws/credentials`, `.env`, `.env.*`, `*.pem`,
@@ -460,7 +487,7 @@ builder.Services.AddAuthorizationBuilder()
 
 ### 11.8 Avisos de seguridad vigentes (mínimos con parche)
 
-Repasado el 2026-11-28 (`FUENTES.md`). Es un piso, no la lista completa: la auditoría de §11.4 manda. Una versión por
+Repasado el 2026-12-01 (`FUENTES.md`). Es un piso, no la lista completa: la auditoría de §11.4 manda. Una versión por
 debajo de un mínimo que aplica al repo es hallazgo `High` (bloquea la entrega). Actualizar el servidor no alcanza para
 apps self-contained ni contenedores: rebuild y redeploy.
 
@@ -479,13 +506,21 @@ apps self-contained ni contenedores: rebuild y redeploy.
 | CVE-2026-118750 (DoS sin autenticación por multipart) | `Microsoft.AspNetCore.WebUtilities` 2.3.0 a 2.3.13 (ASP.NET Core 2.3 sobre .NET Framework; no aplica a `net10.0`) | 2.3.14; si llega transitivo, referencia directa. |
 | CVE-2026-62903 (bypass de autenticación por repetición, MITM) | `Microsoft.Data.SqlClient` | Corregido en 6.1.7, 7.0.3 y 7.1.0. Piso: el último parche de la línea, 6.1.8, 7.0.4 o 7.1.2 (13/11/2026: además cierran la conexión física ante respuestas malformadas, aíslan las sesiones de enclave y suben dependencias por CVE-2026-84008). Al subir, ver `HostNameInCertificate` y paquetes hermanos en §11.4. 5.x y anteriores: migrar a una línea soportada. Según el aviso puede exponer claves de Always Encrypted con secure enclaves: si se usan, prioridad máxima. El parche del motor SQL Server es aparte (abajo). |
 | CVE-2026-84008 (DoS, CPU cuadrática sin autenticación en `SignedCms.CheckSignature`) | Paquete `System.Security.Cryptography.Pkcs`: quien valida CMS / PKCS#7 o SAML (firma digital), o lo trae transitivo | 8.0.2, 9.0.21 o 10.0.13 según la línea; revisar con `dotnet list package --include-transitive`. Defensa en profundidad: límite de tamaño a la entrada no confiable antes de `CheckSignature`. |
+| CVE-2026-96222 (alto, CVSS 7.4, 13/10/2026, falsificación de certificado y de token: `KeyInfoX509Data` acepta formatos de certificado con metadata de cadena controlada por el atacante) | Paquete `System.Security.Cryptography.Xml` 8.0.0 a 8.0.4: quien valida XML firmado (XML-DSig, XAdES, SAML) en `net8.0`, o lo trae transitivo | 8.0.5. Validar contra el certificado esperado, no el del documento (§11.2). |
+| CVE-2026-96959 (alto, CVSS 7.5, 13/10/2026, DoS sin autenticación por XML sin límites: profundidad, DTD, C14N) | Paquete `System.Security.Cryptography.Xml` 8.0.0 a 8.0.4, 9.0.0 a 9.0.20 y 10.0.0 a 10.0.12 | 8.0.5, 9.0.21 o 10.0.13 según la línea; revisar con `dotnet list package --include-transitive`. DTD prohibido al parsear (§11.2). |
 | CVE-2026-56170 (DoS) | Hubs de SignalR con *stateful reconnect* (.NET 8, 9, 10) | Versión del aviso; no habilitarlo sin necesidad (§16.5). |
 | CVE-2026-45591 (DoS) | `Microsoft.AspNetCore.SignalR.Protocols.MessagePack` | Runtime al mínimo y, si se usa ese protocolo, también el paquete. |
+| CVE-2026-92707 (moderado, CVSS 5.3, 15/10/2026, DoS: unos 31,5 KiB reservan unos 114,7 MiB al deserializar a `object`) | Paquete `MessagePack` menor a 2.5.303 y 3.0.0 a 3.1.8 (transitivo de `Microsoft.AspNetCore.SignalR.Protocols.MessagePack`): hub con `AddMessagePackProtocol()` y parámetro `object` | 2.5.303 o 3.1.9; revisar con `dotnet list package --include-transitive`. Sin parámetros `object` en el hub (§16.5). |
+| CVE-2026-72923 (alto, CVSS 7.5, 14/10/2026, DoS por expansión de alias YAML) | `Microsoft.OpenApi.Readers` menor a 1.6.30; `Microsoft.OpenApi.YamlReader` 2.x menor a 2.12.0 y 3.x menor a 3.10.0: app que parsea OpenAPI en YAML que no es propio | 1.6.30, 2.12.0 o 3.10.0 (§17.9). No aplica a una API que solo genera su propio documento con `AddOpenApi`. |
+| CVE-2026-102870 (alto, CVSS 8.8, ejecución de código en la máquina del desarrollador al evaluar una expresión en el depurador de Blazor WebAssembly) | Paquete `Microsoft.AspNetCore.Components.WebAssembly.Server` 10.0.0 a 10.0.12: solo repos con Blazor WebAssembly | 10.0.14 (10.0.13 lo corrige, 10.0.14 corrige el empaquetado). El runtime no actualiza el paquete. |
 | CVE-2024-32655 (inyección SQL por tamaño de mensaje del protocolo) | `Npgsql` | 8.0.3 o superior (7.0.7, 6.0.11, 5.0.18, 4.1.13, 4.0.14 en sus líneas). Parametrizar no lo evita. |
 
 El resto de los avisos de noviembre de 2026 del runtime y de ASP.NET Core quedan cubiertos con el runtime al mínimo:
 CVE-2026-105544 y CVE-2026-114155 (elevación de privilegios), CVE-2026-109475 y CVE-2026-114149 (DoS)
-y CVE-2026-109476 (divulgación de información). Severidad y versión corregida de cada uno: `release-notes/10.0/cve.md`
+y CVE-2026-109476 (divulgación de información). También los del parche fuera de ciclo del 25/10/2026 (10.0.14):
+CVE-2026-70197 (corrupción de memoria en `SocketAsyncEventArgs`, Windows), CVE-2026-111497 (escritura fuera de límites
+en el decoder Brotli), CVE-2026-102870 (fila de arriba) y CVE-2026-114148 (solo tarballs source-built de Linux).
+Severidad y versión corregida de cada uno: `release-notes/10.0/cve.md`
 del repo `dotnet/core`. Al anotar el piso en un reporte o un PR se escribe la versión y el CVE, no "parche de noviembre".
 
 **Servidor PostgreSQL: 18.7, 17.12, 16.16 o 15.20 como mínimo** (12/11/2026: 52 CVE, entre ellos CVE-2026-6460,
@@ -517,7 +552,9 @@ se propone el upgrade, sin hacerlo sin pedido.
 | SQL Server 2025 | GDR | 17.0.1155.3 | KB5132748 |
 | SQL Server 2025 | CU10 | 17.0.5045.3 | KB5129299 |
 | SQL Server 2022 | GDR | 16.0.1220.3 | KB5132747 |
+| SQL Server 2022 | CU27 + GDR | 16.0.4315.2 | KB5129300 |
 | SQL Server 2019 | GDR | 15.0.2210.4 | KB5132751 |
+| SQL Server 2019 | CU32 + GDR | 15.0.4510.2 | KB5132745 |
 
 ```sql
 SELECT SERVERPROPERTY('ProductVersion') AS Build,
@@ -526,8 +563,10 @@ SELECT SERVERPROPERTY('ProductVersion') AS Build,
 ```
 
 - GDR y CU son ramas distintas: un servidor en rama CU (`CU` no nulo) no se compara contra el build GDR, que es menor.
-  Los builds de CU de 2022 y 2019, y los de 2017, no están confirmados acá: se leen del KB de la línea en
-  `support.microsoft.com` antes de dar el servidor por parcheado.
+  Servidor de 2022 o 2019 en rama CU: el mínimo es el build `CU + GDR` de la tabla. 2022 CU28 (16.0.4325.4, KB5125472,
+  12/11/2026) tiene build mayor, pero que incluya los arreglos del 10/11 no está confirmado contra su KB. Los builds de
+  2017 tampoco están confirmados acá: se leen del KB de la línea en `support.microsoft.com` antes de dar el servidor
+  por parcheado.
 - Problema conocido de 2025 CU10: consultar `sys.dm_exec_requests` con una base en recovery (`RESTORE`, arranque,
   réplica de AG que no levantó) puede dar access violation y dump. Workaround de Microsoft: trace flag 4696 o no
   consultar la DMV durante el recovery. Se avisa al dueño de la base si hay monitoreo que la consulta (scripts de DBA,

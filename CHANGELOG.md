@@ -1,5 +1,29 @@
 # Changelog
 
+## 4.0.8
+
+- `develop-back` §11.8: avisos de paquetes que el runtime no cubre. `System.Security.Cryptography.Xml`
+  (CVE-2026-96222 y CVE-2026-96959: 8.0.5, 9.0.21 o 10.0.13), `MessagePack` (CVE-2026-92707: 2.5.303 o 3.1.9),
+  `Microsoft.OpenApi.YamlReader` (CVE-2026-72923: 2.12.0 o 3.10.0) y `Microsoft.AspNetCore.Components.WebAssembly.Server`
+  (CVE-2026-102870: 10.0.14). Se nombran los CVE del parche fuera de ciclo del 25/10/2026 (10.0.14), ya cubiertos por
+  el piso.
+- `develop-back` §11.2: XML firmado de terceros se valida con `CheckSignature(certificado, false)`, nunca con
+  `CheckSignature()` a secas, y se parsea con DTD prohibido y con topes de tamaño, profundidad y cantidad de firmas.
+  En un verificador con firmante desconocido, integridad y cadena de confianza se informan por separado. Ítem en
+  `checklists.md`.
+- `develop-back` §16.5 y §16.8: con protocolo MessagePack, ningún método de hub recibe `object`.
+- `develop-back` §17.9: un OpenAPI en YAML de un tercero se lee solo con el lector parcheado.
+- `develop-back` §11.8: builds mínimos de rama CU de SQL Server 2022 (16.0.4315.2, KB5129300) y 2019 (15.0.4510.2,
+  KB5132745).
+- `develop-back` §5.2: Dapper 2.1.100 como piso en repos que ya están en 2.1.86 o superior (corrige regresiones de
+  2.1.86 y carreras de cache).
+- `develop-back` §15.1: cambios que rompen de Npgsql 11.0 al migrar a `net11.0`.
+- `develop-front` §15.10: fila de GHSA-q63q-pgmf-mxhr (CVE-2025-62427, SSRF en `@angular/ssr`); ya no queda ningún
+  aviso de `angular/angular-cli` sin leer.
+- `develop-front` §15.10 y §18.7: con pnpm 12.25.0 o superior, la CA del registry privado va en `ca[]` de `.npmrc`,
+  nunca `strict-ssl=false`; `verifyDepsBeforeRun: error` en CI.
+- `FUENTES.md`: fechas de repaso al 2026-12-01 y pendientes cerrados (notas de Dapper 2.1.100, builds CU).
+
 ## 4.0.7
 
 - `README.md`: la sincronización con un repo privado de GitHub queda paso a paso (crear y clonar una vez, subir,
