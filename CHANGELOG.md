@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.0.7
+
+- `README.md`: la sincronización con un repo privado de GitHub queda paso a paso (crear y clonar una vez, subir,
+  traer). Las rutas de Windows pasan a ser comandos para copiar (`cd ~`, `explorer $HOME`, ruta completa de
+  `engram` en PowerShell). No cambia el instalador.
+
 ## 4.0.6
 
 - `README.md`: llevar la memoria a mano son 3 pasos con rutas fijas. Se exporta a `~/memoria.json`, se copia a la

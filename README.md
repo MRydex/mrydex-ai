@@ -171,27 +171,41 @@ Buscar un texto:
 engram search "<texto>"
 ```
 
-Si `engram` no está en el PATH, usá su ruta: `%LOCALAPPDATA%\engram\bin\engram.exe` en Windows, `~/.local/bin/engram`
-en macOS y Linux.
+Si `engram` no está en el PATH, usá su ruta completa:
+
+```bash
+# Windows (PowerShell)
+& "$env:LOCALAPPDATA\engram\bin\engram.exe" tui
+
+# macOS y Linux
+~/.local/bin/engram tui
+```
 
 ### Copia y otra máquina
 
-Todo vive en un solo archivo: `~/.engram/engram.db` (`%USERPROFILE%\.engram\engram.db` en Windows). No hay cuenta
-ni nube: la memoria pasa de una máquina a otra con un archivo que vos movés.
+Todo vive en un solo archivo: `~/.engram/engram.db`. No hay cuenta ni nube: la memoria pasa de una máquina a otra
+con un archivo que vos movés. Los comandos de abajo andan igual en PowerShell, bash y zsh.
 
 Pasarla a mano:
 
-1. En la máquina de origen, desde tu carpeta de usuario:
+1. En la máquina de origen:
 
    ```bash
    cd ~
    engram export memoria.json --all
    ```
 
-   Queda en `~/memoria.json` (`%USERPROFILE%\memoria.json` en Windows).
+2. Abrí la carpeta donde quedó `memoria.json` y copialo (pendrive, mail, Drive) a la otra máquina:
 
-2. Copiá `memoria.json` a la carpeta de usuario de la otra máquina: `~/memoria.json`
-   (`%USERPROFILE%\memoria.json` en Windows).
+   ```bash
+   # Windows (PowerShell)
+   explorer $HOME
+
+   # macOS
+   open ~
+   ```
+
+   En la otra máquina, dejalo en la carpeta que abre el mismo comando.
 
 3. En la otra máquina:
 
@@ -224,19 +238,39 @@ con cada JSON, o `engram sync --import` en cada carpeta que tenga un `.engram/`.
 
 ### Sincronizar
 
-**Con GitHub (recomendado).** `engram sync` escribe en la carpeta `.engram/` de donde lo corras solo las memorias
-nuevas, comprimidas, un archivo por tanda: dos máquinas no chocan al hacer `git pull`. Creá un repo **privado**
-para esto, clonalo en cada máquina y, adentro:
+**Con GitHub (recomendado).** Un repo privado funciona como un pendrive compartido: cada máquina deja ahí lo que
+anotó y levanta lo que anotaron las otras. No tiene código, solo memorias. Tiene que ser **privado**: lleva lo que
+el agente anotó de tus proyectos.
+
+Una sola vez: creá en GitHub un repo privado vacío (por ejemplo `engram-memorias`) y clonalo en cada máquina:
 
 ```bash
-# subir lo nuevo de esta máquina
-engram sync --all
-git add .engram/ && git commit -m "sync engram" && git push
+cd ~
+git clone https://github.com/<tu-usuario>/engram-memorias.git
+```
 
-# traer lo de las otras
+Subir lo de esta máquina:
+
+```bash
+cd ~/engram-memorias
+engram sync --all
+git add .engram/
+git commit -m "sync engram"
+git push
+```
+
+`engram sync --all` guarda en `.engram/` solo las memorias que todavía no subió, en un archivo nuevo cada vez: dos
+máquinas que suben a la vez no se pisan.
+
+Traer lo de las otras máquinas:
+
+```bash
+cd ~/engram-memorias
 git pull
 engram sync --import
 ```
+
+`engram sync --import` suma a tu base lo que todavía no tenías. No borra nada.
 
 `engram sync --status` muestra cuánto falta importar. Dentro del repo de un proyecto, `engram sync` (sin `--all`)
 exporta solo las memorias de ese proyecto: sirve para compartirlas con el equipo, y quien clone el repo las ve.
