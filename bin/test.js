@@ -622,6 +622,10 @@ Regla mía.
   fs.writeFileSync(at('.cursor', 'mcp.json'), JSON.stringify({ mcpServers: { engram: { command: 'engram' } } }));
   assert.ok(marked(doctorOut().stdout, '✔', 'memoria: MCP engram en Cursor'), 'doctor ve el MCP de Cursor');
   fs.rmSync(at('.cursor'), { recursive: true });
+  // Con el CLI de Claude Code roto o ausente, doctor lee el MCP de usuario de ~/.claude.json
+  fs.writeFileSync(at('.claude.json'), JSON.stringify({ mcpServers: { engram: { command: 'engram' } } }));
+  assert.ok(marked(doctorOut().stdout, '✔', 'memoria: MCP engram en Claude Code'), 'doctor ve el MCP de Claude Code en ~/.claude.json');
+  fs.rmSync(at('.claude.json'));
   fs.writeFileSync(statePath, JSON.stringify(kept));
   // Por npx el comando no queda instalado: install termina con el comando exacto de doctor
   const npxEnv = { ...env, npm_command: 'exec', CI: '' };

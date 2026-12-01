@@ -639,18 +639,20 @@ function claudeChecks(stacks, agents, settings, hooksJson) {
     ['hook SessionStart', hooksJson.includes(`/${PKG_NAME}/session-start.js`)],
     ['hooks de edición', hooksFor(stacks).every(({ file }) => hooksJson.includes(`/${PKG_NAME}/${file}`))],
     ['permissions.deny de secretos', claude.SECRET_DENY.every((rule) => (settings.permissions?.deny ?? []).includes(rule))],
-    // CLI de Claude Code roto o ausente: el MCP de usuario se lee de ~/.claude.json
-    ['MCP context7', runShell('claude mcp get context7', homeDir).ok
-      || Boolean(subagents.readClaudeSettings(path.join(homeDir, '.claude.json'))?.mcpServers?.context7)],
+    ['MCP context7', claudeHasMcp('context7')],
   ];
 }
+
+// CLI de Claude Code roto o ausente: el MCP de usuario se lee de ~/.claude.json
+const claudeHasMcp = (name) => runShell(`claude mcp get ${name}`, homeDir).ok
+  || Boolean(subagents.readClaudeSettings(path.join(homeDir, '.claude.json'))?.mcpServers?.[name]);
 
 // doctor: binario y registro del MCP en los agentes que están en la máquina
 function memoryChecks(prev) {
   if (!prev) return [];
   if (!prev.memory) return prev.memoryOff ? [] : [['memoria: instalada (correr install)', false]];
   const checks = [['memoria: binario engram', Boolean(memory.findEngram())]];
-  if (fs.existsSync(path.join(homeDir, '.claude'))) checks.push(['memoria: MCP engram en Claude Code', runShell('claude mcp get engram', homeDir).ok]);
+  if (fs.existsSync(path.join(homeDir, '.claude'))) checks.push(['memoria: MCP engram en Claude Code', claudeHasMcp('engram')]);
   return [...checks, ...memory.jsonMcpStatus(homeDir).map(([label, ok]) => [`memoria: MCP engram en ${label}`, ok])];
 }
 

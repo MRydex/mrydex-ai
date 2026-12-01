@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.0.4
+
+- `install` y `update` reparan el CLI de Claude Code cuando queda sin su binario nativo (`claude native binary not
+  installed`): si `claude --version` sigue fallando después del `npm install -g`, se corre a mano el `install.cjs`
+  del paquete global. npm no reinstala ni corre el postinstall de una versión que ya está en disco, así que el CLI
+  quedaba roto y los MCP y plugins que se registran con él no se instalaban.
+- `doctor` ya no marca en falta `memoria: MCP engram en Claude Code` cuando el CLI está roto o ausente pero el
+  servidor está registrado: lo lee de `~/.claude.json`, igual que hacía con context7.
+
 ## 4.0.3
 
 - `install`, `sync`, `uninstall` y `update` muestran el avance: al terminar cada una de las 7 fases (skills, herramientas de
