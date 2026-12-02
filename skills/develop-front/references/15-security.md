@@ -228,6 +228,19 @@ front y en el backend):
 - **No editar el patrón a mano en un solo lado.** Un cambio se prueba con los mismos casos en el
   front y en el backend; un patrón "más simple" suele reabrir una evasión (`java\nscript:`,
   `" style=`, `&colon;`) o volver cuadrático el tiempo de validación.
+- **HTML de terceros con links (`[innerHTML]` de un CMS, mail o editor): `@angular/core` ≥ 22.3.2.** Desde esa
+  versión el sanitizador agrega `rel="noopener"` a un `<a>` o `<area>` con `target` que abre otro contexto y le
+  quita el token `opener`. Antes, `rel="opener"` pasaba tal cual: la pestaña abierta puede redirigir a la app
+  (`window.opener.location`). Sin poder subir: quitar `target` del HTML en el backend, o no permitir `<a>` con
+  `target` en el editor. Nunca `bypassSecurityTrustHtml` para "arreglar" un link que el sanitizador cambió.
+
+  ```html
+  <!-- Entrada de un tercero -->
+  <a href="https://externo.test" target="_blank" rel="opener">ver</a>
+  <!-- Salida de [innerHTML] en 22.3.0: igual a la entrada -->
+  <!-- Salida de [innerHTML] en 22.3.2: -->
+  <a href="https://externo.test" target="_blank" rel="noopener">ver</a>
+  ```
 
 ### 15.4 CSP y Trusted Types
 
@@ -760,8 +773,8 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
   limita con CSP.
 - **Cooldown de versiones nuevas** en `.npmrc` (npm ≥ 11.10; por defecto no hay): npm ignora lo publicado
   hace menos de N días, que es la ventana en la que se detecta un paquete comprometido. El valor lo decide
-  el equipo; 3 es un punto de partida, no una medición. En pnpm la opción es `minimumReleaseAge`
-  (confirmar el default en `pnpm.io`).
+  el equipo; 3 es un punto de partida, no una medición. En pnpm la opción es `minimumReleaseAge`, en
+  minutos y con default propio (punto de pnpm, más abajo).
 
   ```ini
   # .npmrc
@@ -774,6 +787,22 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
   código distinto de 0. Para un parche urgente: `npm install <paquete>@<versión> --min-release-age=0`,
   después del `npm view` de arriba. Ese flujo se deja escrito en `tasks/lessons.md` o en el `CLAUDE.md` del
   repo.
+- **Cooldown en pnpm** (solo repos que ya usan pnpm; pnpm ≥ 12.26.0): `minimumReleaseAge` va en **minutos** y
+  vale 1440 (1 día) por defecto. No copiar el `3` de npm, que son días. Fijado a mano,
+  `minimumReleaseAgeStrict` pasa a `true`: si ninguna versión cumple la edad, la instalación falla en vez de
+  bajar una más nueva. Para un parche urgente, una excepción con versión exacta (12.26.0 o superior), no bajar
+  el cooldown global. El scope propio del equipo es el otro caso que se excluye, entero.
+
+  ```yaml
+  # pnpm-workspace.yaml
+  # DON'T: 3 minutos, no 3 días
+  # minimumReleaseAge: 3
+  # DO: 3 días
+  minimumReleaseAge: 4320
+  minimumReleaseAgeExclude:
+    - '@empresa/*'                 # scope propio
+    - 'paquete-con-parche@1.2.3'   # parche urgente: versión exacta
+  ```
 - **pnpm con registry privado** (solo repos que ya usan pnpm): si el registry usa una CA propia, pnpm 12.25.0 o
   superior y la CA en `ca[]` de `.npmrc`. Antes de esa versión pnpm ignoraba `ca[]` y fallaba con
   `invalid peer certificate: UnknownIssuer`. Nunca `strict-ssl=false` para saltear el error de certificado: deja
@@ -826,6 +855,24 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
 
     Un `SessionStart`, un `folderOpen`, o un `.claude/setup.mjs`, `.claude/math_init.js` o
     `.vscode/setup.mjs` que nadie del equipo agregó: no se abre y se trata como incidente.
+  - Los archivos de build y de arranque también se ejecutan solos (campaña PolinRider, nov 2026: repos reales
+    envenenados con las credenciales de una máquina infectada; el payload corre al compilar, servir, testear o
+    abrir la carpeta, sin instalar ningún paquete, así que `npm audit` y el lockfile no lo ven). Antes de
+    `npm run build`, `ng serve` o de dejar que un agente corra algo ahí, se revisan `src/main.ts`,
+    `src/server.ts`, `eslint.config.*`, `tailwind.config.*`, `postcss.config.*` y `vite.config.*`. El rastro
+    es una línea de cientos de espacios seguida de código al final del archivo, o una fuente (`.woff2`) que
+    `file` no reconoce como fuente:
+
+    ```bash
+    # Un hit se revisa a mano antes de compilar.
+    # Sin ancla de fin de línea: sirve con CRLF y con el código antes o después de los espacios.
+    grep -rlE " {200,}" --include="*.ts" --include="*.js" --include="*.mjs" --include="*.cjs" --exclude-dir=node_modules .
+    grep -rlE "getAddressTransactions|eth_getTransactionByHash" --exclude-dir=node_modules .
+    ```
+
+  - La fecha y el autor de un commit tampoco prueban nada: ese gusano enmienda el último commit, conserva
+    autor, mensaje y fecha, y hace force-push. Vale la hora del push y `git log -S` sobre toda la historia,
+    no la punta de la rama. `main` y las ramas de release: sin force-push y con PR obligatorio.
   - El commit "Verified" no prueba nada: la firma dice que GitHub lo firmó, no que el mantenedor lo
     autorizó (el commit del implante venía de `github-actions[bot]` y figuraba verificado).
   - Con el compromiso confirmado **no se revocan ni rotan las credenciales primero**: la revocación es lo
@@ -914,7 +961,7 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
 
 #### Versiones mínimas con parche: `@angular/*` y Node
 
-Repasado el 01/12/2026 (`FUENTES.md`). Antes de citarlo en un reporte, mirar si hay avisos más nuevos en
+Repasado el 02/12/2026 (`FUENTES.md`). Antes de citarlo en un reporte, mirar si hay avisos más nuevos en
 `github.com/angular/angular/security/advisories` y en `github.com/angular/angular-cli/security/advisories`
 (`@angular/build` y `@angular/ssr` publican sus avisos en ese otro repo).
 
@@ -923,6 +970,9 @@ Repasado el 01/12/2026 (`FUENTES.md`). Antes de citarlo en un reporte, mirar si 
   parche para los avisos de jul a oct 2026: migrar ([20](./20-migracion-angular.md)) o dejar el riesgo
   aceptado por escrito. Se sube con el paso 1 de "Auditoría de dependencias", sin cambiar de major sin
   pedido.
+- **Con HTML de terceros en `[innerHTML]`, piso de `@angular/core`: 22.3.2** (01/12/2026; el sanitizador cierra
+  `window.opener`, §15.3). Es un endurecimiento sin aviso de seguridad; no está confirmado un backport a 21.x.
+  La 22.3.1 no existe en npm: antes de citar el piso, `npm view @angular/core dist-tags.latest`.
 - **Piso del CLI (`@angular/build` y `@angular/cli`), aparte del de `@angular/core`: 22.x ≥ 22.3.0,
   21.x ≥ 21.2.31.** Son las primeras que traen Vite con el parche del dev server (8.3.8 y 7.3.8). 20.x no
   tiene release con parche (20.3.43, la última, trae `vite` 7.3.7): hasta migrar,

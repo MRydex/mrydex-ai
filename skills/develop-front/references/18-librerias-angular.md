@@ -423,6 +423,8 @@ Si la librería se publica en un registry propio, la config va en `.npmrc` del r
 - **Siempre HTTPS**. Un registry en `http://` expone el token y permite alterar paquetes.
 - Registry con CA propia: la CA va en `ca[]` de `.npmrc`, nunca `strict-ssl=false`. Con pnpm hace falta
   12.25.0 o superior, que es la primera que respeta `ca[]` (§15.10).
+- Cooldown en pnpm: `minimumReleaseAge` va en minutos (1440 por defecto), no en días como `min-release-age` de
+  npm; la excepción para el scope propio va en `minimumReleaseAgeExclude` (§15.10).
 - El registry **debe exigir autenticación para publicar** (y para leer, si el código es interno).
   Un registry que acepta `npm publish` anónimo es un vector de supply chain.
 - Solo el scope del equipo apunta al registry privado (`@acme:registry=...`); el resto sigue en el

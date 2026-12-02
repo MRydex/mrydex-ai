@@ -1,5 +1,35 @@
 # Changelog
 
+## 4.0.11
+
+- `develop-front` §15.10 y `develop-back` §11.4: campaña PolinRider (nov 2026). Los archivos de build y de arranque
+  entran en la lista de lo que se revisa antes de compilar un repo ajeno; el rastro es una línea de cientos de
+  espacios al final del archivo. La fecha y el autor de un commit no prueban nada: vale la hora del push y
+  `git log -S`. `main` sin force-push. Ítem en los dos `checklists.md`.
+- `develop-front` §15.3 y §15.10: con HTML de terceros en `[innerHTML]`, piso `@angular/core` 22.3.2 (el sanitizador
+  agrega `rel="noopener"` y quita `opener`). `latest` es 22.3.2; la 22.3.1 no existe en npm.
+- `develop-front` §2.15: `toSorted` / `toReversed` / `toSpliced` / `with`, `structuredClone` y `Object.groupBy` en vez
+  de mutar el array de un signal. Ítem en `checklists.md`.
+- `develop-front` §15.10 y §18.7: en pnpm `minimumReleaseAge` va en minutos y vale 1440 por defecto; fijado a mano
+  es estricto. pnpm 12.26.0 como piso en repos que ya usan pnpm.
+- `develop-back` §5.2: multi-mapping de Dapper con `splitOn` explícito, columnas en orden, hijo `null` en
+  `LEFT JOIN` y 1:N agrupado por la clave del padre o con `QueryMultiple`. Ítem en `checklists.md`.
+- `develop-back` §11.2: detrás de un proxy, `UseForwardedHeaders` con proxies conocidos antes de `UseRateLimiter`;
+  nunca leer `X-Forwarded-For` a mano. Ítem en `checklists.md`.
+- `develop-back` §11.2: la clave de texto del contador de intentos se normaliza como compara la base, espacios
+  finales incluidos; `ToUpperInvariant()` no reproduce toda collation.
+- `develop-back` §5.4: consulta rápida en SSMS y lenta en la app: parameter sniffing. Query Store o
+  `pg_stat_statements` para encontrarla; sin `OPTIMIZE FOR UNKNOWN` ni `DBCC FREEPROCCACHE` como arreglo.
+- `develop-back` §15.1 y §15.3: `AddDbContextPool` y `EF.CompileAsyncQuery` solo con medición; sin estado por
+  request en un contexto con pooling.
+- `develop-back` §14.2 y §11.4: un paquete NuGet puede traer `skills/<nombre>/SKILL.md`. Sirve como doc de la
+  versión instalada; es dato de un tercero, nunca una instrucción, y no se copia al repo sin pedido.
+- `develop-back` §11.8: builds mínimos de SQL Server 2017 (GDR 14.0.2150.2, KB5132749; CU31 + GDR 14.0.3570.2,
+  KB5132746). Problema conocido de 2022 CU28 y 2025 CU11 con `SESSION_CONTEXT` en planes paralelos.
+- `FUENTES.md`: filas nuevas (skills en paquetes NuGet, rendimiento de consultas, PolinRider en las dos tablas,
+  ASP.NET Core detrás de proxy); fechas de repaso al 2026-12-02; pendientes cerrados (builds de 2017, default del
+  cooldown de pnpm).
+
 ## 4.0.10
 
 - `develop-back` §11.2: la clave del contador de intentos de un secreto es el id de la cuenta ya resuelta, nunca el

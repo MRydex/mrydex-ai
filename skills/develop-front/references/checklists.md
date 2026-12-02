@@ -41,6 +41,7 @@ Proceso del agente · Verificación rápida (Do & Don't).
 - [ ] ¿Orden de declaraciones: injects → inputs/outputs → variables → signals → constructor → ngOnInit → públicas (onXxx primero) → privadas? (§2.6)
 - [ ] ¿Imports ordenados: Angular → terceros → propios (core → shared → feature)?
 - [ ] ¿Ids de estado / tipo / área en **una** constante `as const`, sin números sueltos? ¿Permisos por flag del backend en un solo `computed`, nunca `idUsuario` / `idArea` hardcodeado? ¿Rutas escritas una vez y `grep` del path al mover pantallas? (§2.17)
+- [ ] ¿Sin `sort` / `reverse` / `splice` sobre el valor de un signal (`toSorted` / `toReversed` / `toSpliced`)? ¿Copia profunda con `structuredClone`? (§2.15)
 - [ ] ¿Sin `console.log`, HTML o código comentado, ni tipos pasados a `any` para compilar? ([11](./11-workflow-orchestration.md) §11.3)
 - [ ] ¿Contrato con el back en `models/dtos/`: `<Accion><Entidad>Request` lo enviado, `<Entidad>Response` lo recibido, uno por operación y con el mismo nombre que en C#? ¿Se mapea a un modelo del front solo si la vista necesita otra forma, con `to<Destino>()` en `[feature]-mappers.ts`? ¿El servicio HTTP desenvuelve `ApiResponse<T>` cuando viene y devuelve siempre el `Response`? ¿Nulos del backend controlados antes de calcular? (§2.11)
 
@@ -292,6 +293,9 @@ Proceso del agente · Verificación rápida (Do & Don't).
 - [ ] (pipeline que publica la librería interna) ¿Environment con aprobadores, tags protegidos y chequeo de rama protegida antes de publicar? (§15.10)
 - [ ] ¿"Auditá" a secas o pedido de seguridad? ¿Auditoría completa red + blue + network con cobertura por área, y pruebas en vivo solo contra hosts autorizados por el usuario? (§15.14)
 - [ ] ¿Cookie de sesión con prefijo `__Host-`? ¿El logout responde `Clear-Site-Data`? ¿`postMessage` rechaza el origen `"null"` y envía con `targetOrigin` explícito? (§15.5, §15.7)
+- [ ] ¿`@angular/core` ≥ 22.3.2 si algún `[innerHTML]` recibe HTML que no escribió el equipo? (§15.3, §15.10)
+- [ ] (solo pnpm) ¿`minimumReleaseAge` en minutos y pnpm ≥ 12.26.0? (§15.10)
+- [ ] Repo clonado, PR de fork o checkout viejo: ¿archivos de build y de arranque revisados antes de compilar o servir (línea de cientos de espacios al final)? ¿`main` sin force-push? (§15.10)
 - [ ] ¿`X-Frame-Options`, `Cross-Origin-Opener-Policy` y `Cross-Origin-Resource-Policy` en el `web.config`? ¿Script de CDN con `integrity`, versión fija y `crossorigin`? (§15.9, §15.10)
 
 ---

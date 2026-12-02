@@ -1235,6 +1235,24 @@ readonly totalTexto = computed(() => this._moneda.format(this.total())); // es-A
 - **`sort` siempre con comparador** (`S2871`): sin argumento ordena como texto (`[10, 9]` queda
   igual). Texto para el usuario: `localeCompare` o `Intl.Collator`. Texto que tiene que ordenar igual
   en cualquier máquina (claves, rutas): comparación por `<` / `>`.
+- **Copiar en vez de mutar.** En `update()` y `computed()`: `toSorted`, `toReversed`, `toSpliced`, `with`
+  (Baseline desde 2023). Nunca `sort`, `reverse` ni `splice` sobre el array de un signal: mutan en el lugar y
+  la vista no se entera. Copia profunda de datos planos (DTO, sin métodos): `structuredClone(x)`, nunca
+  `JSON.parse(JSON.stringify(x))` (pierde `Date`, `Map`, `undefined`); con funciones tira `DataCloneError` y una
+  instancia de clase pierde su prototipo. Agrupar: `Object.groupBy(items, fn)` (Baseline 2024), no un `reduce` a
+  mano. Requieren `lib` `ES2023` (`toSorted` y hermanos) y `ES2024` (`Object.groupBy`) en `tsconfig`: se mira
+  antes de usarlos.
+
+  ```ts
+  // DON'T: muta el array que está dentro del signal; computed y OnPush no lo ven
+  protected readonly ordenadas = computed(() => this.filas().sort((a, b) => a.fecha.localeCompare(b.fecha)));
+  quitar(i: number): void { this.filas().splice(i, 1); }
+
+  // DO
+  protected readonly ordenadas = computed(() => this.filas().toSorted((a, b) => a.fecha.localeCompare(b.fecha)));
+  quitar(i: number): void { this.filas.update(filas => filas.toSpliced(i, 1)); }
+  protected readonly porEstado = computed(() => Object.groupBy(this.filas(), f => f.estado));
+  ```
 - **`Number.parseInt` / `Number.parseFloat` / `Number.isNaN`** y no los globales (`S7773`).
 - **Regex cortas** (`S5843`, complejidad ≤ 20): una alternancia larga se arma desde una lista con
   nombre (`new RegExp(PARTES.join('|'))`) o se parte en dos chequeos. Sin cuantificadores anidados ni

@@ -61,6 +61,20 @@ Las reglas de la skill no cambian con EF: controllers delgados, handlers `intern
 - `EnableSensitiveDataLogging()` y `EnableDetailedErrors()` **solo** en Development. Nunca en otros
   ambientes: loguean valores de parámetros (§11).
 - Sin lazy loading (`UseLazyLoadingProxies` prohibido): genera N+1 invisibles.
+- `AddDbContextPool`: solo con un problema de asignaciones medido. El contexto se reutiliza entre requests: nada
+  de estado por request en el `DbContext` (tenant, usuario) ni en `OnConfiguring`, que corre una vez. Si se abrió
+  la conexión o se cambió estado de ADO.NET a mano, se restaura antes de devolverlo. Un contexto con pooling
+  tiene un solo constructor público, que recibe `DbContextOptions`: con otro parámetro (un `ITenant`) falla al
+  resolverlo. Nunca `EnableThreadSafetyChecks(false)`.
+
+  ```csharp
+  // DON'T: pooling + estado por request en el contexto (queda pegado al request siguiente)
+  builder.Services.AddDbContextPool<AppDbContext>(o => o.UseSqlServer(cs));
+  public sealed class AppDbContext(DbContextOptions<AppDbContext> o) : DbContext(o)
+  {
+      public string? TenantId { get; set; }   // lo asigna un middleware; el pool no lo limpia
+  }
+  ```
 - `DbContext` nunca se inyecta en controllers ni en handlers: solo en repositorios y en `UnitOfWork`.
 
 ### 15.2 Entidades y configuración
@@ -189,6 +203,17 @@ internal class ItemQueryRepository(AppDbContext dbContext) : IItemQueryRepositor
 - Consultas de solo lectura caras y repetidas: cache por decorator igual que en Dapper
   ([05](./05-data-access-dapper.md) §5.3).
 - Revisar el SQL generado en consultas no triviales (`ToQueryString()` en Development o el log de EF).
+- `EF.CompileAsyncQuery`: solo en una consulta caliente y medida. La guía oficial la trata como micro-optimización:
+  la red y la base pesan más. Parámetros escalares simples, un solo modelo, delegate estático.
+
+  ```csharp
+  private static readonly Func<AppDbContext, string, CancellationToken, Task<ItemResponse?>> PorCodigo =
+      EF.CompileAsyncQuery((AppDbContext db, string code, CancellationToken ct) =>
+          db.Items.AsNoTracking()
+              .Where(x => x.Code == code)
+              .Select(x => new ItemResponse(x.Code, x.Name, x.IsActive))
+              .FirstOrDefault());
+  ```
 
 ### 15.4 SQL a mano con EF (equivalente a §5.2)
 

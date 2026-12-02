@@ -84,6 +84,36 @@ internal class ItemCommandRepository(DbSession dbSession) : IItemCommandReposito
       new CommandDefinition(sqlB, new { clienteId }, tx, cancellationToken: ct));
   ```
 - PostgreSQL: nunca `dynamic` / `object` sobre columnas `date` o `time`. Con Npgsql 10 las lecturas no genéricas devuelven `DateOnly` / `TimeOnly` (antes `DateTime` / `TimeSpan`): el tipo cambia al subir el driver. Siempre DTO tipado. La vuelta atrás (`LegacyDateAndTimeResolverFactory`) solo con pedido.
+- Multi-mapping (`QueryAsync<A, B, A>`): `splitOn` siempre explícito, con el nombre real de la primera columna de cada objeto hijo. El default es `Id`: con otra PK Dapper corta mal o tira `ArgumentException`, y con dos columnas `Id` corta en la equivocada. El `SELECT` lista las columnas en el orden de los tipos, nunca `SELECT *` con `JOIN`. Con `LEFT JOIN` el hijo llega `null` y el mapper lo contempla. Un 1:N con `JOIN` devuelve una fila por hijo: se agrupa por la clave del padre. Con dos o más colecciones, o muchas columnas en el padre, `QueryMultipleAsync` (un resultado por tabla) en vez del producto cartesiano.
+
+  ```csharp
+  // DON'T: splitOn implícito ("Id") y un Pedido repetido por cada línea
+  var pedidos = await cn.QueryAsync<Pedido, Linea, Pedido>(
+      "SELECT * FROM dbo.Pedido p JOIN dbo.Linea l ON l.PedidoId = p.PedidoId",
+      (p, l) => { p.Lineas.Add(l); return p; });
+
+  // DO
+  const string sql = """
+      SELECT p.PedidoId, p.Fecha, l.LineaId, l.PedidoId, l.Cantidad
+      FROM dbo.Pedido p
+      LEFT JOIN dbo.Linea l ON l.PedidoId = p.PedidoId
+      WHERE p.ClienteId = @ClienteId
+      ORDER BY p.PedidoId;
+      """;
+  var porId = new Dictionary<int, PedidoRow>();
+  await dbSession.Connection.QueryAsync<PedidoRow, LineaRow?, PedidoRow>(
+      new CommandDefinition(sql, new { ClienteId = clienteId },
+          transaction: dbSession.Transaction, cancellationToken: cancellationToken),
+      (pedido, linea) =>
+      {
+          if (!porId.TryGetValue(pedido.PedidoId, out var actual))
+              porId[pedido.PedidoId] = actual = pedido;
+          if (linea is not null) actual.Lineas.Add(linea);
+          return actual;
+      },
+      splitOn: "LineaId");
+  // el resultado es porId.Values: la lista que devuelve QueryAsync repite el padre
+  ```
 - Feed de MyGet de Dapper en `nuget.config`: se retiró (Dapper publica solo en nuget.org). Si aparece, se reporta y se propone quitarlo (también es superficie de *dependency confusion*, §11.4).
 
 ### 5.3 Cache
@@ -158,6 +188,20 @@ await hybridCache.RemoveByTagAsync($"item:{id}", cancellationToken);   // en la 
 - No indexar "por las dudas": cada índice encarece `INSERT` / `UPDATE` / `DELETE`. El PR justifica el índice con lecturas lógicas antes / después, y va como script `.sql` idempotente (§5.2).
 - PostgreSQL 18, solo en repos que ya lo usan: tras migrar, re-evaluar los índices multicolumna con `EXPLAIN (ANALYZE)` (*skip scan* puede volver innecesario un índice extra; el plan ya muestra buffers y lookups), sin borrar ninguno sin medir en carga real. PK nueva en un esquema que ya usa UUID: `uuidv7()` (ordenado por tiempo), no UUID aleatorio. Autenticación SCRAM: `md5` está deprecado.
 - PostgreSQL 19 (GA 19/11/2026): `INSERT ... ON CONFLICT DO SELECT`, `REPACK` y `pg_plan_advice` solo con `SHOW server_version` ≥ 19 confirmado en el entorno y soporte del driver verificado en la doc de Npgsql (al 28/11/2026 las release notes de Npgsql 11.0 no nombran PostgreSQL 19). En un repo que no declara la versión del servidor sigue valiendo el patrón de PG 15 a 18 (`ON CONFLICT (...) DO UPDATE ... RETURNING`, `VACUUM FULL` / `CLUSTER`).
+- "Rápida en SSMS, lenta en la app", o una consulta que a veces vuela y a veces no sin cambio de código, o que "se arregla" al reiniciar: es *parameter sniffing* (el plan quedó cacheado para otro valor del parámetro), no un índice que falta. La consulta se encuentra con Query Store (SQL Server) o `pg_stat_statements` (PostgreSQL), no adivinando, y el plan se compara con el **mismo valor** y los mismos `SET` que usa la app (`ARITHABORT` difiere entre SSMS y SqlClient). `OPTION (RECOMPILE)` solo en la consulta medida y de baja frecuencia (un reporte), nunca en una que corre cientos de veces por segundo. Nunca `OPTIMIZE FOR UNKNOWN` ni variables locales como arreglo general (dan un plan estable y casi siempre malo), ni `DBCC FREEPROCCACHE` en producción como solución: vuelve.
+
+  ```sql
+  -- DON'T: receta aplicada a todo
+  SELECT ... FROM dbo.Orden WHERE EstadoId = @EstadoId OPTION (OPTIMIZE FOR UNKNOWN);
+
+  -- DO: primero medir cuál consulta y con qué valores (SQL Server, Query Store)
+  SELECT TOP (10) q.query_id, rs.avg_duration, rs.max_duration, rs.count_executions
+  FROM sys.query_store_runtime_stats rs
+  JOIN sys.query_store_plan p ON p.plan_id = rs.plan_id
+  JOIN sys.query_store_query q ON q.query_id = p.query_id
+  ORDER BY rs.max_duration DESC;
+  -- y recién ahí, en esa consulta: OPTION (RECOMPILE) si corre poco, o un índice que sirva a todos los valores
+  ```
 - Borrados o cargas masivas sobre tablas muy indexadas: por lotes (`DELETE TOP (n)` en loop) o por partición, nunca una sola transacción gigante.
 - Vale igual con EF Core (§15): el SQL que genera se analiza con el mismo plan.
 
