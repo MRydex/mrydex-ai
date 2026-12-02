@@ -23,7 +23,7 @@ El detalle de lo que hace el instalador. Para instalarlo y usarlo alcanza con el
   `~/.mrydex-ai/editadas/` (esa carpeta no se poda sola). Si la copia falla, la skill no se toca. Recibos de revisión: `~/.mrydex-ai/reviews/`.
 
 Se respetan `CODEX_HOME`, `COPILOT_HOME` y `XDG_CONFIG_HOME` (OpenCode). `MRYDEX_AI_HOME` cambia la carpeta de estado.
-`MRYDEX_AI_NO_UPDATE_CHECK` con cualquier valor apaga la consulta diaria de versión nueva, en el comando y en el hook de Claude Code.
+`MRYDEX_AI_NO_UPDATE_CHECK` con cualquier valor apaga la consulta diaria de versión nueva, en el comando y en el hook de Claude Code, y también la de `mrydex-ai version`.
 
 ## Qué herramientas de terceros baja
 

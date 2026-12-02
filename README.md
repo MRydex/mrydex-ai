@@ -400,6 +400,7 @@ se aplican aunque elijas otro agente.
 | `restore` | Vuelve tus archivos a una copia anterior. |
 | `uninstall` | Quita lo que instaló este paquete. |
 | `review` | Revisión con evidencia de un cambio. |
+| `version` | Muestra la versión que tenés y si hay una más nueva. |
 | `help` | Muestra todos los comandos y qué hace cada uno. |
 
 Todos menos `review` aceptan `--dry-run`, que muestra qué haría sin escribir nada.

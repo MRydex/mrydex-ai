@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.0.13
+
+- Comando nuevo `mrydex-ai version`: muestra la versión del comando, avisa si lo instalado quedó en otra y consulta
+  la última publicada cada vez que se corre (sin el sello diario). No escribe nada.
+- En Windows, un comando que consultaba la red podía terminar con `Assertion failed: !(handle->flags &
+  UV_HANDLE_CLOSING)` (Node 24) por salir con `process.exit` justo después de un `fetch`. Ahora el proceso termina
+  solo.
+
 ## 4.0.12
 
 - `develop-back` §11.8: el aviso de `SESSION_CONTEXT` en planes paralelos ya no se contradice sobre el KB: si el KB
@@ -311,7 +319,7 @@ instalador. El historial anterior de cada skill está en el `CHANGELOG.md` de su
   de un cambio de alto riesgo hecho en la sesión.
 - Claude Code: `permissions.defaultMode: "bypassPermissions"` si no había un modo elegido. `--no-bypass` lo saca y
   se recuerda; `--bypass` lo vuelve a poner.
-- Subagentes: la descripción va entre comillas en el frontmatter. Sin comillas, una descripción con `: ` no era YAML
+- Subagentes: la descripción va entre comillas en el frontmatter. Sin comillas, una descripción con `:` y un espacio no era YAML
   válido y un parser estricto (Gemini CLI, Cursor, Copilot) descartaba el agente: pasaba en 9 de los 12 que ya existían.
 - `uninstall --all`: quita los plugins con el id del marketplace desde el que están activos (el oficial cambió de
   nombre) y, si no queda ningún stack, también las skills externas de un stack que se había quitado antes sin `--all`.

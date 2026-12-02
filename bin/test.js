@@ -221,7 +221,7 @@ try {
 
   // `help` muestra los comandos; una palabra que no es un comando corta sin instalar
   const help = run('help');
-  assert.ok(help.includes('COMANDOS') && ['install', 'update', 'sync', 'uninstall', 'doctor', 'restore', 'review', 'help'].every((name) => help.includes(name)), 'help lista los comandos');
+  assert.ok(help.includes('COMANDOS') && ['install', 'update', 'sync', 'uninstall', 'doctor', 'restore', 'review', 'version', 'help'].every((name) => help.includes(name)), 'help lista los comandos');
   assert.strictEqual(help, run('--help'), 'help y --help muestran lo mismo');
   // Avance: una línea por fase, en orden, el último paso en 100% y sin caracteres de control fuera de los colores
   const stepLines = run('install', '--dry-run', '--yes').split('\n').filter((line) => /\d+\/\d+\]/.test(line));
@@ -440,6 +440,24 @@ try {
   assert.ok(!fs.existsSync(ranMark), 'prettier versionado en el repo: el hook no lo corre');
   fs.rmSync(prettierRepo, { recursive: true, force: true });
   const { newerVersion: checkVersion } = require('../hooks/update-notice');
+  // `version` sin consulta: muestra la versión del comando y avisa que no pudo consultar, sin fallar
+  const versionOut = spawnSync(process.execPath, [cli, 'version'], { env: { ...env, MRYDEX_AI_NO_UPDATE_CHECK: '1' }, cwd: home, encoding: 'utf8' });
+  assert.ok(versionOut.status === 0 && versionOut.stdout.includes(`mrydex-ai v${require('../package.json').version}`) && versionOut.stdout.includes('No se pudo consultar'), 'version muestra la versión del comando');
+  // `version` con la red simulada: cada respuesta lleva a su rama y, tras el `fetch`, el proceso termina solo con 0
+  {
+    const mock = at('fetch-simulado.js');
+    fs.writeFileSync(mock, `globalThis.fetch = async () => {
+  if (process.env.FAKE_VERSION === 'sin-red') throw new Error('sin red');
+  return { ok: true, json: async () => ({ version: process.env.FAKE_VERSION }) };
+};\n`);
+    const versionWith = (fake) => spawnSync(process.execPath, ['--require', mock, cli, 'version'], { env: { ...env, FAKE_VERSION: fake }, cwd: home, encoding: 'utf8', timeout: 20000 });
+    const local = require('../package.json').version;
+    for (const [fake, expected] of [['999.0.0', 'Hay una versión nueva: v999.0.0'], [local, `Estás en la última versión (publicada: v${local})`], ['0.0.1', 'Estás en la última versión'], ['<b>1.0.0</b>', 'No se pudo consultar'], ['sin-red', 'No se pudo consultar']]) {
+      const out = versionWith(fake);
+      assert.ok(out.status === 0 && out.stdout.includes(expected), `version con respuesta ${fake}: ${expected}`);
+    }
+    fs.rmSync(mock);
+  }
   process.env.MRYDEX_AI_NO_UPDATE_CHECK = '1';
   const silenced = checkVersion('mrydex-ai', '0.0.1', at('.mrydex-ai', 'sin-sello'));
   delete process.env.MRYDEX_AI_NO_UPDATE_CHECK;
@@ -601,6 +619,8 @@ Regla mía.
   fs.writeFileSync(statePath, JSON.stringify({ ...kept, version: '0.0.0' }));
   const stale = doctorOut();
   assert.ok(marked(stale.stdout, '✗', 'instalado en la versión') && stale.status === 1, 'doctor marca un estado de otra versión');
+  const staleVersion = spawnSync(process.execPath, [cli, 'version'], { env: { ...env, MRYDEX_AI_NO_UPDATE_CHECK: '1' }, cwd: home, encoding: 'utf8' });
+  assert.ok(staleVersion.status === 0 && staleVersion.stdout.includes('Lo instalado quedó en v0.0.0'), 'version avisa un estado de otra versión');
   fs.writeFileSync(statePath, JSON.stringify(kept));
   const current = doctorOut();
   assert.ok(marked(current.stdout, '✔', 'instalado en la versión'), 'doctor acepta el estado de esta versión');

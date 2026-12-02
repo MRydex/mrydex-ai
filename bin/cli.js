@@ -5,7 +5,7 @@
  * Instalador único de las skills del equipo (.NET 10 backend y Angular 22+ frontend) para
  * Antigravity, Claude Code, Cursor, Windsurf, GitHub Copilot, Codex y el estándar Agent Skills.
  *
- * Comandos: install (por defecto), sync, uninstall, doctor, restore, review. El estado de lo instalado vive en
+ * Comandos: install (por defecto), update, sync, uninstall, doctor, restore, review, version. El estado de lo instalado vive en
  * ~/.mrydex-ai/state.json y cada corrida que cambia archivos del usuario deja un snapshot para `restore`.
  */
 
@@ -27,10 +27,10 @@ const { mergeSkillLists } = require('../lib/external-skills');
 const memory = require('../lib/memory');
 const { SKILL_DIRS, skillDirs, lateSkillDirs } = require('../lib/agents');
 const { installGlobalCommand, updateToLatest } = require('../lib/global-command');
-const { newerVersion } = require('../hooks/update-notice');
+const { newerVersion, publishedVersion, isNewer } = require('../hooks/update-notice');
 const noticeHooks = require('../lib/notice-hooks');
 
-const COMMANDS = new Set(['install', 'sync', 'uninstall', 'doctor', 'restore', 'review', 'update', 'help']);
+const COMMANDS = new Set(['install', 'sync', 'uninstall', 'doctor', 'restore', 'review', 'update', 'version', 'help']);
 const AGENTS = new Set(['all', 'antigravity', 'claude', 'codex', 'cursor', 'windsurf', 'universal', 'copilot']);
 const ADVISOR_ALIASES = ['fable', 'opus', 'sonnet', 'off'];
 
@@ -74,6 +74,7 @@ ${c.bold}COMANDOS:${c.reset}
   ${c.green}restore${c.reset}                 Devuelve los archivos de un snapshot: --list | latest | <id>
   ${c.green}review${c.reset}                  Revisión con evidencia del cambio del repo actual: assess | start |
                           run -- <comando> | record | approve | status | mode on|off|status
+  ${c.green}version${c.reset}                 Muestra la versión que tenés y consulta si hay una más nueva
   ${c.green}help${c.reset}                    Muestra esta ayuda: todos los comandos y sus opciones
 
 ${c.bold}OPCIONES DE install:${c.reset}
@@ -547,12 +548,31 @@ function update() {
   if (!updateToLatest(args.filter((arg) => arg !== '--dry-run'))) fail(`No se pudo actualizar. A mano: ${INSTALL_CMD} install`);
 }
 
+// Solo lectura: versión de este comando, la de lo instalado y la última publicada (consulta la red cada vez)
+async function version() {
+  const prev = state.readState();
+  console.log(`${colors.bold}${PKG_NAME} v${pkgVersion}${colors.reset}`);
+  if (!prev) logDim(`Sin instalación registrada. Instalar: ${PKG_NAME} install`);
+  else if (prev.version !== pkgVersion) logWarn(`Lo instalado quedó en v${prev.version}. Ponerlo al día: ${PKG_NAME} install`);
+  const latest = await publishedVersion(PKG_NAME).catch(() => '');
+  if (!latest) logDim('No se pudo consultar la última versión (sin red, sin acceso al repo o consulta apagada).');
+  else if (isNewer(latest, pkgVersion)) logWarn(`Hay una versión nueva: v${latest}. Actualizar: ${PKG_NAME} update`);
+  else logOk(`Estás en la última versión (publicada: v${latest}).`);
+}
+
 async function sync() {
   const prev = state.readState();
   if (!prev) fail(`No hay una instalación de ${PKG_NAME} registrada. Correr primero: ${PKG_NAME} install`);
   console.log(`\n${colors.bold}${colors.magenta}=== ${PKG_NAME} sync ===${colors.reset} ${colors.dim}${prev.stacks.join(', ')}${colors.reset}`);
   await apply(prev, prev, { external: false });
   console.log(`\n${colors.bold}${colors.green}✔ Sincronizado.${colors.reset} ${colors.dim}Herramientas de terceros (caveman, skills externas, plugins, graphify): ${PKG_NAME} install${colors.reset}`);
+}
+
+// Con --yes o --dry-run no pregunta; sin terminal no hay a quién preguntar
+async function confirmUninstall() {
+  if (isYes || opts.dryRun) return true;
+  if (!process.stdin.isTTY) fail('Sin terminal interactiva: confirmar con --yes.');
+  return /^(s|si|sí|y|yes)$/i.test(await ask(`${colors.cyan}¿Continuar? [s/N]: ${colors.reset}`));
 }
 
 async function uninstall() {
@@ -569,10 +589,7 @@ async function uninstall() {
   const remainingNote = remaining.length ? ` (queda ${remaining.join(', ')})` : '';
   console.log(`Se quita: ${colors.bold}${removed.map((key) => STACKS[key].label).join(', ')}${colors.reset}${remainingNote}`);
   console.log(`${colors.dim}Skills, subagentes, bloque global, hooks y la configuración que agregó este instalador${withExternal ? ', más skills externas, plugins y context7' : ''}.${colors.reset}`);
-  if (!isYes && !opts.dryRun) {
-    if (!process.stdin.isTTY) fail('Sin terminal interactiva: confirmar con --yes.');
-    if (!/^(s|si|sí|y|yes)$/i.test(await ask(`${colors.cyan}¿Continuar? [s/N]: ${colors.reset}`))) return console.log(`${colors.yellow}Cancelado.${colors.reset}`);
-  }
+  if (!(await confirmUninstall())) return console.log(`${colors.yellow}Cancelado.${colors.reset}`);
 
   await apply({ ...prev, stacks: remaining }, prev, { external: false });
   if (withExternal) uninstallExternal(removed, remaining);
@@ -727,14 +744,29 @@ function restore() {
 // Aviso de versión nueva al terminar un comando: una consulta por día, solo con una instalación registrada y una
 // terminal delante (sin red en CI ni en las pruebas). `update` ya trae la última.
 async function printUpdateNotice() {
-  if (!process.stdout.isTTY || opts.dryRun || ['update', 'uninstall', 'review'].includes(command) || !state.readState()) return;
+  if (!process.stdout.isTTY || opts.dryRun || ['update', 'uninstall', 'review', 'version'].includes(command) || !state.readState()) return;
   const latest = await newerVersion(PKG_NAME, pkgVersion, state.updateStamp()).catch(() => '');
   if (latest) logWarn(`Hay una versión nueva de ${PKG_NAME}: v${pkgVersion} → v${latest}. Actualizar: ${PKG_NAME} update (sin ese comando: npx -y --allow-git=root github:MRydex/${PKG_NAME} install)`);
 }
 
 const review = () => fail('review: assess | start | run -- <comando> | record | approve | status | mode on|off|status');
 
-Promise.resolve({ install, sync, uninstall, doctor, restore, review, update }[command]()).then(printUpdateNotice).then(() => process.exit(process.exitCode ?? 0)).catch((err) => { // NOSONAR: CommonJS no admite await de nivel superior
+// Después de un `fetch`, `process.exit` inmediato aborta Node en Windows (aserción de libuv en async.c, visto en
+// v24.16): se deja terminar solo al proceso. El temporizador corta si algo lo deja abierto.
+let usedFetch = false;
+const realFetch = globalThis.fetch;
+globalThis.fetch = (...fetchArgs) => {
+  usedFetch = true;
+  return realFetch(...fetchArgs);
+};
+
+function finish() {
+  if (!usedFetch) process.exit(process.exitCode ?? 0);
+  setTimeout(() => process.exit(process.exitCode ?? 0), 2000).unref();
+}
+
+Promise.resolve({ install, sync, uninstall, doctor, restore, review, update, version }[command]()).then(printUpdateNotice).then(finish).catch((err) => { // NOSONAR: CommonJS no admite await de nivel superior
   console.error(`${colors.red}Error durante la ejecución:${colors.reset}`, err);
-  process.exit(1);
+  process.exitCode = 1;
+  finish();
 });

@@ -63,7 +63,7 @@ Un entry point secundario permite que el consumidor importe solo lo que usa (`@a
 y que el bundler descarte el resto. Cada entry point es una subcarpeta de la librería con su propio
 `public-api.ts`, y sale como un archivo aparte (`fesm2022/acme-ui-lib-table.mjs`):
 
-```
+```text
 projects/acme/ui-lib/
 ├── package.json               # name, version, peerDependencies, exports
 ├── ng-package.json            # solo ng-packagr: entry point primario, dest, assets
@@ -229,7 +229,7 @@ copian solos. Qué hacer según el recurso:
 
 **1. Declarar los assets** en la librería. Carpetas al lado de `src/`:
 
-```
+```text
 projects/acme/ui-lib/
 ├── styles/_theme.scss
 └── assets/

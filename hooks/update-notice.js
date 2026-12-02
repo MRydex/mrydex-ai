@@ -41,20 +41,27 @@ function latestTag(name) {
   return highestTag(result.stdout ?? '');
 }
 
-// Versión publicada más nueva que `installed`, o ''. `stamp` es el sello de la consulta diaria: se escribe antes
-// de consultar, así sin red no se reintenta en cada sesión. `MRYDEX_AI_NO_UPDATE_CHECK=1` apaga la consulta.
-async function newerVersion(name, installed, stamp) {
+// Última versión publicada, o '' si no se pudo leer. `MRYDEX_AI_NO_UPDATE_CHECK=1` apaga la consulta.
+async function publishedVersion(name) {
   if (process.env.MRYDEX_AI_NO_UPDATE_CHECK) return '';
-  const last = fs.existsSync(stamp) ? fs.statSync(stamp).mtimeMs : 0;
-  if (Date.now() - last < UPDATE_CHECK_HOURS * 3600e3) return '';
-  fs.writeFileSync(stamp, '');
   const response = await fetch(`https://raw.githubusercontent.com/MRydex/${name}/main/package.json`,
     { signal: AbortSignal.timeout(UPDATE_CHECK_TIMEOUT_MS) });
   // Si la lectura pública falla (repo privado: 404), los tags `vX.Y.Z` (los crea `npm version`) se leen con git,
   // que ya tiene las credenciales; sin ellas no pregunta nada y no hay aviso.
   const latest = response.ok ? String((await response.json()).version) : latestTag(name);
   // El valor viene de la red y termina en un aviso que lee el modelo: solo se acepta un número de versión
-  return VERSION.test(latest) && isNewer(latest, installed) ? latest : '';
+  return VERSION.test(latest) ? latest : '';
+}
+
+// Versión publicada más nueva que `installed`, o ''. `stamp` es el sello de la consulta diaria: se escribe antes
+// de consultar, así sin red no se reintenta en cada sesión.
+async function newerVersion(name, installed, stamp) {
+  if (process.env.MRYDEX_AI_NO_UPDATE_CHECK) return '';
+  const last = fs.existsSync(stamp) ? fs.statSync(stamp).mtimeMs : 0;
+  if (Date.now() - last < UPDATE_CHECK_HOURS * 3600e3) return '';
+  fs.writeFileSync(stamp, '');
+  const latest = await publishedVersion(name);
+  return latest && isNewer(latest, installed) ? latest : '';
 }
 
 const forModel = (text) => `Hay una versión nueva de ${NAME}. Avisale al usuario en una línea al empezar tu primera respuesta: ${text}`;
@@ -88,4 +95,4 @@ async function main() {
 
 if (require.main === module) main(); // NOSONAR: CommonJS no admite await de nivel superior
 
-module.exports = { newerVersion, isNewer, highestTag, FORMATS, VERSION };
+module.exports = { newerVersion, publishedVersion, isNewer, highestTag, FORMATS, VERSION };
