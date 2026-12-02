@@ -620,9 +620,9 @@ SELECT SERVERPROPERTY('ProductVersion') AS Build,
 - Problema conocido de 2022 CU28 y 2025 CU11, sin arreglo en el KB: `SESSION_CONTEXT` en planes paralelos puede
   devolver resultados incorrectos o dar access violation. Si la base lo usa en consultas (auditoría con
   `sp_set_session_context`, [18](./18-stored-procedures-sql.md); RLS), se avisa al dueño de la base antes de aplicar
-  ese CU. No es un CVE. Con el CU ya aplicado se avisa igual: la mitigación sale del KB, y forzar plan serie
-  (`OPTION (MAXDOP 1)`) en las consultas que leen `SESSION_CONTEXT` evita el plan paralelo a costo de rendimiento;
-  lo decide el dueño de la base, no se aplica sin pedido.
+  ese CU. No es un CVE. Con el CU ya aplicado se avisa igual. Si el KB suma una mitigación, esa manda; mientras no
+  la tenga, forzar plan serie (`OPTION (MAXDOP 1)`) en las consultas que leen `SESSION_CONTEXT` evita el plan
+  paralelo a costo de rendimiento. Lo decide el dueño de la base, no se aplica sin pedido.
 - Problema conocido de 2025 CU10: consultar `sys.dm_exec_requests` con una base en recovery (`RESTORE`, arranque,
   réplica de AG que no levantó) puede dar access violation y dump. Workaround de Microsoft: trace flag 4696 o no
   consultar la DMV durante el recovery. Se avisa al dueño de la base si hay monitoreo que la consulta (scripts de DBA,

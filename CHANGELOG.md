@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.0.12
+
+- `develop-back` §11.8: el aviso de `SESSION_CONTEXT` en planes paralelos ya no se contradice sobre el KB: si el KB
+  suma una mitigación, esa manda; mientras no la tenga, `OPTION (MAXDOP 1)` es la opción, que decide el dueño de la
+  base.
+
 ## 4.0.11
 
 - `develop-front` §15.10 y `develop-back` §11.4: campaña PolinRider (nov 2026). Los archivos de build y de arranque
