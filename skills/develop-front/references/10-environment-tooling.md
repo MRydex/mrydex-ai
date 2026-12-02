@@ -195,7 +195,9 @@ Solo sube el tamaño permitido: el log del sitio sigue sin registrar `cs-uri-que
 ### 10.4 Configuración en runtime vs. `environment.ts`
 
 Los `environment.ts` de Angular se compilan **dentro** del bundle: cualquier valor ahí queda fijo hasta
-el próximo build. Lo que tiene que cambiar sin rebuildear se lee en runtime de **`src/appsettings.json`**,
+el próximo build. Si el proyecto no tiene `src/environments/` y hace falta un valor de build,
+`ng generate environments` crea los archivos y agrega los `fileReplacements` a `angular.json`: no se
+arman a mano. Lo que tiene que cambiar sin rebuildear se lee en runtime de **`src/appsettings.json`**,
 publicado como asset junto al build. El proyecto base ya trae las tres piezas en
 `shared/services/appsettings/`:
 

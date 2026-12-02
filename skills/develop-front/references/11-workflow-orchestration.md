@@ -99,6 +99,17 @@ L1: <pedido del usuario, literal, sin resumir>
   variantes a ciegas.
 - Ante un arreglo que se siente parche: preguntarse si resuelve la causa raíz (§11.7) o solo tapa el
   síntoma.
+- **Un arreglo cubre todas las entradas al estado que arregla.** Antes de escribirlo, listar por dónde
+  se llega a ese estado: alta y edición, carga inicial y recarga, URL directa y navegación interna,
+  valor que entra por `input()` y por servicio. Al revisar, leer la función entera y sus hermanas (la
+  otra rama del `@switch` o del `if`, el alta junto a la edición), no solo las líneas del diff.
+- **Estado derivado o guardado: qué lo invalida.** Por cada cache, `Map` o signal con un valor
+  calculado que el cambio agrega o usa: qué pasa cuando la entrada cambia y cuando desaparece (ítem
+  borrado, logout, cambio de ruta). Un `Map` indexado por algo que va y viene necesita su borrado.
+- **Un fallo silencioso pesa un nivel más.** Si el cambio puede fallar sin error a la vista (`catch`
+  vacío, valor por defecto que tapa un dato faltante), se revisa con el riesgo de arriba. Un script o
+  una automatización falla cerrado: salida cortada, timeout o comando fallido nunca se lee como "nada
+  que hacer".
 - Antes de reportar el cambio, releer el diff completo (no solo el archivo pedido): código muerto,
   imports sin usar, `console.log` de depuración, HTML o código comentado, un tipo quitado o pasado
   a `any` para que compile, o el error original sin resolver de fondo no deberían llegar a revisión.

@@ -103,6 +103,24 @@ L1: <pedido del usuario, literal, sin resumir>
   local. No alcanza con "debería andar".
 - Ante un arreglo que se siente parche: preguntarse si resuelve la causa raíz (§13.7) o solo tapa el
   síntoma.
+- **El test muerde.** Con el arreglo puesto el test pasa; se revierte solo el arreglo y tiene que
+  fallar, por el motivo del bug (un proyecto que no compila también "falla"). Después se restaura. En
+  lógica de riesgo alto, además, mutar el arreglo de a una línea (negar una condición, sacar un guard,
+  correr un límite `<` / `<=`) y correr su test: una mutación que sobrevive es un assert que falta o una
+  línea que sobra. No sirve un test que no puede fallar: el assert se cumple sin el código bajo prueba
+  (un mock verificado contra sí mismo), el título promete un caso que el cuerpo no ejercita, o depende
+  del orden de ejecución, del reloj o de la cultura de la máquina.
+- **Un arreglo cubre todas las entradas al estado que arregla.** Antes de escribirlo, listar por dónde
+  se llega a ese estado: alta y modificación, endpoint y job, handler y SP, primer intento y reintento.
+  Al revisar, leer el método entero y sus hermanos (la otra rama del `switch`, el `Create` junto al
+  `Update`), no solo las líneas del diff.
+- **Estado derivado o guardado: qué lo invalida.** Por cada cache o diccionario que el cambio agrega o
+  usa: qué pasa cuando el dato cambia y cuando se borra. Un diccionario de vida larga indexado por
+  algo que va y viene necesita su borrado o un tope.
+- **Un fallo silencioso pesa un nivel más.** Si el cambio puede fallar sin error a la vista (`catch`
+  que traga, default que tapa un dato faltante, migración que saltea filas), se revisa con el riesgo
+  de arriba. Un script o un paso de pipeline falla cerrado: salida cortada, timeout o comando fallido
+  nunca se lee como "nada que hacer".
 - Antes de reportar el cambio, releer el diff completo (no solo el archivo pedido): código muerto,
   usings sin usar, registros de DI faltantes o el error original sin resolver de fondo no deberían
   llegar a revisión.

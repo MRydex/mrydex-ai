@@ -1,5 +1,23 @@
 # Changelog
 
+## 4.0.9
+
+- `develop-front` y `develop-back`: referencia nueva `21-pull-requests-issues.md`, que se carga solo ante un pedido
+  sobre un PR o un issue, sin atarse a una herramienta (Azure DevOps, GitLab, Bitbucket, GitHub). Revisar un PR (archivos enteros, hallazgo confirmado o
+  plausible, `PREVIO` a un issue aparte, nada publicado sin confirmación, prefijo `AGENTE:`), responder a una
+  revisión, mergear solo con pedido y atado al commit revisado, y pasos de un issue a un PR. Ítems en los dos
+  `checklists.md`.
+- `develop-front` §11.3 y `develop-back` §13.3: un arreglo cubre todas las entradas al estado que arregla y se lee
+  la función entera con sus hermanas; todo estado derivado o guardado dice qué lo invalida y qué lo borra; un
+  fallo silencioso sube un nivel el riesgo y los scripts fallan cerrado.
+- `develop-back` §13.3: el test muerde. Se revierte solo el arreglo y tiene que fallar por el motivo del bug; en
+  riesgo alto, mutar de a una línea. Ítem en `checklists.md`.
+- `develop-front` §20.2 y §20.4: migraciones `@angular/core:service` (`@Injectable` a `@Service`, v22.1+, después de
+  `inject`), `self-closing-tag`, `common-to-standalone` y `signals`.
+- `develop-front` §10.4: `ng generate environments` crea `src/environments/` y los `fileReplacements`.
+- `FUENTES.md`: fila nueva en las dos tablas para el flujo de agentes de `angular/angular` y `coralogix/ng-native`;
+  la fila de `angular/skills` ahora dice dónde se edita la skill y suma `10` y `20`.
+
 ## 4.0.8
 
 - `develop-back` §11.8: avisos de paquetes que el runtime no cubre. `System.Security.Cryptography.Xml`

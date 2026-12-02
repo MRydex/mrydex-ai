@@ -40,8 +40,8 @@ builder webpack (`@angular-devkit/build-angular`), `tslint`, Reactive Forms, est
 | 3 | Builder a `application` (esbuild) | migración `use-application-builder` |
 | 4 | Standalone | `ng generate @angular/core:standalone` |
 | 5 | Control flow | `ng generate @angular/core:control-flow` |
-| 6 | `inject()` | `ng generate @angular/core:inject` |
-| 7 | Signal inputs / outputs / queries | `signal-input-migration`, `output-migration`, `signal-queries-migration` |
+| 6 | `inject()` y `@Service` | `ng generate @angular/core:inject`, después `ng generate @angular/core:service` (v22.1+) |
+| 7 | Signal inputs / outputs / queries | `signal-input-migration`, `output-migration`, `signal-queries-migration` (o `signals`, que corre las tres) |
 | 8 | Rutas lazy | `ng generate @angular/core:route-lazy-loading` |
 | 9 | Zoneless (al final de los pasos con schematic, 4-8) | `provideZonelessChangeDetection()` |
 | 10 | Reactive Forms a Signal Forms | A mano, **por formulario**, solo si se toca |
@@ -121,7 +121,10 @@ ng generate @angular/core:standalone     # 3) "Bootstrap the project using stand
 **Paso 5 — Control flow.** `ng generate @angular/core:control-flow` reemplaza `*ngIf`, `*ngFor` y
 `*ngSwitch` por `@if`, `@for`, `@switch`. Revisar que cada `@for` tenga un `track` correcto (el
 schematic pone `$index` si no encuentra `trackBy`: pasar a una clave estable, [09](./09-performance-zoneless.md)).
-Después: `ng generate @angular/core:cleanup-unused-imports` para sacar `NgIf`/`NgFor` de `imports`.
+Después: `ng generate @angular/core:cleanup-unused-imports` para sacar `NgIf`/`NgFor` de `imports`, y
+`ng generate @angular/core:common-to-standalone` para reemplazar `CommonModule` por los imports
+sueltos que el template usa. `ng generate @angular/core:self-closing-tag` pasa a `<app-x />` los
+componentes sin contenido: un commit aparte, es solo formato.
 `[ngClass]` / `[ngStyle]` (§3.3): `ng generate @angular/core:ngclass-to-class-migration` y
 `ng generate @angular/core:ngstyle-to-style-migration`. Desde v22.2.4 el primero migra también los
 `ngClass` con string o array estático; lo dinámico que no migre se pasa a mano.
@@ -129,6 +132,12 @@ Después: `ng generate @angular/core:cleanup-unused-imports` para sacar `NgIf`/`
 **Paso 6 — `inject()`.** `ng generate @angular/core:inject` convierte la inyección por constructor.
 Revisar clases con herencia (el schematic tiene la opción `--backwards-compatible-constructors`,
 verificá con `--help`) y que el orden de campos siga §2.6.
+Con `inject()` ya aplicado y el proyecto en v22.1 o superior: `ng generate @angular/core:service`
+convierte `@Injectable({ providedIn: 'root' })` en `@Service()` (acepta `--path`). Un `@Injectable()`
+sin opciones queda como `@Service({ autoProvided: false })`, que conserva el comportamiento. Saltea
+las clases con inyección por constructor (propia o heredada), con opciones distintas de `providedIn`
+o con `providedIn` distinto de `'root'`: por eso va después de `inject`. Lo que saltea se deja como
+está, salvo que el servicio se toque.
 
 **Paso 7 — Signal inputs, outputs y queries.** Tres schematics independientes, un commit cada uno:
 
@@ -138,6 +147,8 @@ ng generate @angular/core:output-migration
 ng generate @angular/core:signal-queries-migration
 ```
 
+`ng generate @angular/core:signals` corre las tres juntas (pregunta cuáles): sirve en una carpeta
+chica, no para todo el proyecto en un commit.
 Piden el path a migrar: arrancar por una carpeta chica, validar y ampliar. Lo que no puede migrar
 (escrituras al input desde adentro, `@Input` con setter complejo) lo deja con un `TODO`: resolver a mano
 solo si ese componente se toca.

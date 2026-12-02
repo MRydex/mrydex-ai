@@ -127,6 +127,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Naming `<Metodo>_When<Condicion>_Should<Resultado>`, estructura AAA.
 - [ ] `dotnet build` limpio; desde riesgo medio, `dotnet test` de UnitTest verde (o se dijo por qué no se corrió) (§13.3).
 - [ ] Refactor de regla de negocio: tests de caracterización antes; la regla no cambió de paso. (§10.2)
+- [ ] El test del arreglo falla al revertir solo el arreglo, por el motivo del bug. (§13.3)
 - [ ] Reporte dice qué no se probó (base, API levantada, token real). (§13.3)
 
 ### Seguridad ([11](./11-security.md), [12](./12-tech-debt.md))
@@ -191,6 +192,8 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Revisión según el riesgo del cambio (trivial / medio / alto) (§13.3).
 - [ ] Dudas que cambian el resultado preguntadas juntas, antes de empezar, con opción recomendada (§13.6).
 - [ ] Sin ampliar alcance: deuda de §12 reportada, no arreglada sin pedido (§13.5).
+- [ ] El arreglo cubre todas las entradas al estado (alta y modificación, endpoint y job); cada cache nuevo tiene quién lo invalida y quién lo borra (§13.3).
+- [ ] PR o issue: reporte y comentarios verificados contra el código; hallazgos confirmados o plausibles; nada publicado, aprobado ni mergeado sin pedido ([21](./21-pull-requests-issues.md)).
 - [ ] Sin sobreingeniería: cada clase, método y parámetro nuevo tiene un uso hoy (§13.7.1).
 - [ ] Auditoría pedida: cubrió todas las áreas de §13.10 con tabla de cobertura, candidatos verificados y correcciones en tandas con `dotnet test` en verde; vulnerabilidades corregidas y auditoría repetida en limpio (§13.10).
 - [ ] Delegación solo si ahorra tokens (3+ archivos a leer, 8+ a editar) (§14.3.4).

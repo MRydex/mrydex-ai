@@ -3,7 +3,7 @@ name: develop-front
 description: >
   Convenciones del equipo para frontend Angular 22+ (signals, zoneless, Signal Forms, Resource API, SCSS con BEM, HTML semántico y WCAG AA, seguridad Red/Blue Team, sin archivos de test) y forma de trabajar del agente (caveman, graphify, subagentes). Usar siempre, antes de la primera herramienta, en cualquier repo con angular.json o con código .ts, .html, .scss o .css, para cualquier pedido: preguntas, explicaciones, revisión, depuración, refactor o cambios, aunque no mencione Angular. Incluye pedidos sobre pantallas, componentes, formularios, tablas, modales, estilos, layout o texto que rompe la UI; llamadas al backend (Request / Response, mapeo, httpResource, interceptores); tiempo real (WebSocket, SignalR) y microfrontends (Native Federation); rendimiento, accesibilidad, SEO o despliegue en IIS; seguridad del front ("auditá la seguridad", "¿es seguro?"); y auditorías ("auditá", "optimizá", "limpiá"): calidad, eficiencia, código duplicado y sin uso.
 metadata:
-  version: 4.0.8
+  version: 4.0.9
   triggers:
     files:
       - angular.json
@@ -135,6 +135,7 @@ Leer solo la referencia de la tarea. Cada archivo de más de 100 líneas empieza
 | [18-librerias-angular.md](./references/18-librerias-angular.md) | Crear la librería y sus entry points (`ng-packagr` y `@angular/build:library`), `peerDependencies`, SCSS / imágenes / archivos como assets, `provideUiLib()`, registry privado, semver, `npm pack` / `link`. | **Solo** con librería en el workspace (`projectType: "library"` en `angular.json`), consumo de la librería del equipo o pedido de crearla. Si no, `shared/`. |
 | [19-archivos-pdf-excel-editor.md](./references/19-archivos-pdf-excel-editor.md) | Descargas / subidas, CSV / Excel (`exceljs`), CSV injection, PDF (`pdfjs-dist`), TipTap v3. | **Solo** si la pantalla maneja archivos, exporta, muestra PDF o usa editor enriquecido. Plataforma antes que librería. |
 | [20-migracion-angular.md](./references/20-migracion-angular.md) | Migrar legacy en 12 pasos: `ng update`, builder `application`, schematics, zoneless, Signal Forms gradual, "si falla". | **Solo** si el usuario pide migrar o actualizar. Nunca por iniciativa propia. |
+| [21-pull-requests-issues.md](./references/21-pull-requests-issues.md) | Revisar un PR, responder a una revisión, mergear, de un issue a un PR. Sin atarse a una herramienta (Azure DevOps, GitLab, Bitbucket, GitHub). | **Solo** ante un pedido sobre un PR o un issue. |
 | [checklists.md](./references/checklists.md) | Checklists Angular, HTML / CSS, seguridad, producción, proceso; Do & Don't. | Antes de entregar o al revisar un PR. |
 
 ## Antes de entregar
