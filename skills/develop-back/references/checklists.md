@@ -133,7 +133,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 ### Seguridad ([11](./11-security.md), [12](./12-tech-debt.md))
 
 - [ ] Revisión Red Team §11.1 hecha sobre cada endpoint o cambio.
-- [ ] "Chequear y después escribir" sobre estado compartido: atómico en la base, no con `lock`; el límite de intentos de un secreto se reserva en la base antes de probarlo.
+- [ ] "Chequear y después escribir" sobre estado compartido: atómico en la base, no con `lock`; el límite de intentos de un secreto (contraseña, PIN, OTP del segundo factor) se reserva en la base antes de probarlo, con el id de la cuenta como clave, nunca el usuario como lo escribieron (`admin` / `admiN`).
 - [ ] Refresh token: rotación atómica, gracia corta y revocación de la familia ante reuso. Subidas con límite de body y streaming.
 - [ ] Si aplica §11.5, cambio revisado con `security-audit` en modo guía, o avisado que no está instalada.
 - [ ] Auditoría de dependencias §11.4 corrida después del último cambio de paquetes; hallazgos reportados.

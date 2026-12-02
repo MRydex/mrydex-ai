@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.0.10
+
+- `develop-back` §11.2: la clave del contador de intentos de un secreto es el id de la cuenta ya resuelta, nunca el
+  usuario como lo escribieron (`admin` / `admiN` daban un contador por variante). Vale también para el OTP del
+  segundo factor. Ítem de `checklists.md` ampliado.
+
 ## 4.0.9
 
 - `develop-front` y `develop-back`: referencia nueva `21-pull-requests-issues.md`, que se carga solo ante un pedido

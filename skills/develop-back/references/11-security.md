@@ -86,6 +86,14 @@ Preguntarse como atacante, para cada endpoint o cambio:
   ```
 
   La fila de `IntentosPin` se crea junto con la cuenta (con `Intentos = 0`); `Max` y `VentanaMin` salen de Options (§8).
+  La clave del contador es el id de la cuenta ya resuelta, nunca el texto que escribió el usuario: si la base compara
+  sin distinguir mayúsculas, `admin`, `Admin` y `admiN` entran a la misma cuenta, y con el texto crudo como clave (un
+  `Dictionary`, Redis o la partición de `AddRateLimiter`) cada variante tiene su propio contador: el límite se
+  multiplica por la cantidad de variantes (32 con un usuario de 5 letras). Lo mismo para el segundo factor (OTP / TOTP):
+  se cuenta por cuenta, no solo por sesión o por IP; el límite por IP de arriba sigue aplicando. Si la clave tiene que
+  ser el texto (el usuario no existe y no se quiere revelarlo), se normaliza con la misma regla con la que la base
+  compara el usuario (la collation de la columna: mayúsculas, y también acentos si es `_AI`), el contador tiene
+  vencimiento y lo acota el límite por IP, así no crece con cada nombre inventado.
 - Subidas de archivos, tres límites, cada uno donde corresponde. (1) `Limits.MaxRequestBodySize` de Kestrel bajo para
   toda la API (el default es ~30 MB) y `[RequestSizeLimit(n)]` solo en el endpoint que de verdad recibe más;
   `[DisableRequestSizeLimit]` no se usa. (2) `[RequestFormLimits(MultipartBodyLengthLimit = n)]` en el endpoint multipart
