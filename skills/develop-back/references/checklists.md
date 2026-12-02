@@ -85,7 +85,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Tabla editable por varios usuarios: `rowVersion` en el Response, vuelve en el PUT / PATCH, 409 si no coincide (§5.5, §15.5).
 - [ ] Sin llamadas HTTP ni esperas con una transacción abierta; SP dentro del `IUnitOfWork` hace `ROLLBACK` solo si abrió la transacción.
 - [ ] Script SQL idempotente y con rollback si cambia la base.
-- [ ] Índice nuevo: igualdad antes que rango, `INCLUDE` para lo que solo se proyecta, validado con el plan real; no uno cubriente por consulta. (§5.4)
+- [ ] Índice nuevo: igualdad antes que rango, `INCLUDE` para lo que solo se proyecta, validado con el plan real (PostgreSQL: `Index Only Scan` con `Heap Fetches` cerca de 0); no uno cubriente por consulta. (§5.4)
 - [ ] `HybridCache`: identidad en la clave si el dato es por usuario o tenant, L1 más corta que L2, sin `IMemoryCache` a mano para la misma entidad. (§5.3)
 - [ ] `DateOnly` / `TimeOnly` con Dapper: versión 2.1.86 o superior y test de ida y vuelta; sin `TypeHandler` propio que formatee. Sin `dynamic` / `object` sobre columnas `date` / `time` de PostgreSQL. (§5.2)
 - [ ] Dapper en 2.1.86 o superior: 2.1.100 como piso. En 2.1.99 o menor, sin `DynamicParameters` compartido entre `QueryMultiple` y un `Query` posterior. (§5.2)

@@ -174,6 +174,7 @@ await hybridCache.RemoveByTagAsync($"item:{id}", cancellationToken);   // en la 
   CREATE INDEX ix_orders_customer_id_order_date
       ON orders (customer_id, order_date) INCLUDE (total_amount, status);
   ```
+- PostgreSQL: el índice cubriente solo evita ir a la tabla en las páginas marcadas *all-visible* en el visibility map, que mantiene `VACUUM` (autovacuum). Se comprueba con `EXPLAIN (ANALYZE, BUFFERS)`: tiene que decir `Index Only Scan` con `Heap Fetches` en 0 o cerca. Si `Heap Fetches` es alto, la tabla recibe escrituras más rápido de lo que pasa autovacuum y el `INCLUDE` no rinde: se revisa el autovacuum de esa tabla antes de sumar columnas. Sin columnas anchas en `INCLUDE`: agrandan el índice y, si la fila del índice supera el máximo, el `INSERT` falla.
 - Índice parcial (PostgreSQL) / filtrado (SQL Server): para unicidad solo entre filas activas (soft delete) o colas de pendientes. La unicidad no se valida en C# (§5.5). El predicado del índice va **literal** en la consulta y el resto parametrizado: con el predicado como parámetro el planificador no puede probar que la consulta cae dentro del índice. Es una constante del código, no input: no es inyección. En EF Core un filtro global (`HasQueryFilter(u => !u.Eliminado)`) sale como constante; una variable capturada, como parámetro. Se valida con el plan real, igual que cualquier índice.
 
   ```sql

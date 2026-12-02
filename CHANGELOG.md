@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.0.14
+
+- `develop-back` §5.4: en PostgreSQL un índice cubriente solo evita ir a la tabla en las páginas *all-visible*, que
+  mantiene `VACUUM`. Se comprueba con `Heap Fetches` en `EXPLAIN (ANALYZE, BUFFERS)`; si es alto, primero el
+  autovacuum de esa tabla. Sin columnas anchas en `INCLUDE`. Ítem de `checklists.md` actualizado.
+
 ## 4.0.13
 
 - Comando nuevo `mrydex-ai version`: muestra la versión del comando, avisa si lo instalado quedó en otra y consulta
