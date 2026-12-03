@@ -537,12 +537,14 @@ builder.Services.AddAuthorizationBuilder()
 
 ### 11.8 Avisos de seguridad vigentes (mínimos con parche)
 
-Repasado el 2026-12-02 (`FUENTES.md`). Es un piso, no la lista completa: la auditoría de §11.4 manda. Una versión por
+Repasado el 2026-12-03 (`FUENTES.md`). Es un piso, no la lista completa: la auditoría de §11.4 manda. Una versión por
 debajo de un mínimo que aplica al repo es hallazgo `High` (bloquea la entrega). Actualizar el servidor no alcanza para
 apps self-contained ni contenedores: rebuild y redeploy.
 
 **Runtime de ASP.NET Core: 10.0.15 o superior** (servicing del 10/11/2026; 11.0.0 en .NET 11). 8.0.34 y 9.0.23 son los
-últimos parches de 8.x y 9.x: desde esa fecha no reciben más.
+últimos parches de 8.x y 9.x: desde esa fecha no reciben más. En un repo `net8.0`, 8.0.34 corrige además
+CVE-2026-109478 (CVSS 7.5, DoS sin autenticación por cabeceras HTTP con valores separados por coma), que afecta solo a
+ASP.NET Core 8.0.0 a 8.0.33.
 
 | Aviso | Afecta a | Qué hacer |
 | :--- | :--- | :--- |

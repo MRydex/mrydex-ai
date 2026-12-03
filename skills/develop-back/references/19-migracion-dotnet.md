@@ -89,12 +89,21 @@ app.Run();
 | 3.x → 5 / 6 | Hosting mínimo (opcional), nullable habilitado por plantilla (warnings nuevos), `Startup` sigue andando. |
 | 6 → 8 | Cambios de `HttpClient`, de EF Core (traducciones de LINQ), `System.Text.Json` más estricto. |
 | 8 → 9 / 10 | APIs marcadas `[Obsolete]` que pasan a error, cambios en OpenAPI (`AddOpenApi`), EF Core 10, versión de C# por defecto. |
+| 10 → 11 | `Microsoft.OpenApi` 3.x (transformers) y documento OpenAPI 3.2 por defecto, EF Core 11 (`Microsoft.Data.SqlClient` 7.0, split queries, migraciones), Kestrel más estricto con el protocolo HTTP, middleware `ConcurrencyLimiter` y opciones de compatibilidad de MVC quitados. |
 | Cualquiera | Consultar "Breaking changes in .NET N" y "Breaking changes in ASP.NET Core N" de **cada** versión que se atraviesa. |
 
 - Al llegar a 10, lo que cambia sin error de compilación: EF Core 10 (SQL de `Contains`, nombres de parámetros,
   `Application Name`, primera migración: §15.1, §15.7); los `IExceptionHandler` tienen que loguear ellos (§7);
   `KeyedService.AnyKey` lanza o no devuelve (§8); transformers de OpenAPI con `JsonNode` y enteros como string en el
   documento (§17.1, §17.5).
+- Al llegar a 11 (solo con pedido), lo que cambia sin error de compilación: el documento OpenAPI sale en 3.2 (§17.1);
+  una split query con escrituras concurrentes lanza y `Migrate()` lanza sin migraciones (§15.1); OIDC con `max_age`
+  valida `auth_time` (probar el login contra el proveedor de identidad real; si falla se corrige el proveedor, no se
+  apaga la validación); el hosting emite las etiquetas HTTP de OpenTelemetry, `http.route` cambia en rutas
+  convencionales y la métrica de duración suma `error.type` (revisar tableros y alertas antes del deploy); response
+  compression siempre emite `Vary: Accept-Encoding`; las claves de login externo de Identity se comparan en ordinal;
+  un `BackgroundService` que falla hace lanzar a `RunAsync` / `StopAsync` y el proceso sale con código distinto de 0
+  (revisar la política de reinicio del servicio o del contenedor).
 - Con el endpoint routing de 3.x, el orden `UseRouting` → `UseCors` → `UseAuthentication` → `UseAuthorization` → `UseEndpoints` / `MapControllers` es obligatorio.
 - Las APIs obsoletas se reemplazan por la que indica el mensaje del compilador (`CS0618`): no se suprime la advertencia para "que compile" (§13.7).
 - Código nuevo de la migración usa lo moderno (§0 regla maestra) solo donde la migración ya obliga a tocar esa línea; el resto, intacto (§13.5).

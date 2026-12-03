@@ -25,6 +25,12 @@ if (!app.Environment.IsProduction())      // la condición que el repo ya usa (�
 - Transformers en .NET 10 (`Microsoft.OpenApi` 2.0): los valores son `JsonNode`, no `OpenApiAny`
   (`schema.Example = new JsonObject { ["total"] = 0 };`), y `Nullable` salió de `OpenApiSchema`: la nulabilidad es
   `JsonSchemaType.Null` dentro de `schema.Type`. Un transformer escrito para .NET 9 no compila sin ese cambio.
+- Al migrar a .NET 11 (solo con pedido, [19](./19-migracion-dotnet.md) §19.6): `AddOpenApi()` genera OpenAPI 3.2 y
+  `Microsoft.OpenApi` sube a 3.x (un transformer que hace más que leer se revisa contra la guía de upgrade). Si el
+  front o una herramienta genera su cliente contra 3.1, la versión se fija:
+  `options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1`. Antes de avisar al front (§17.8), diff del documento
+  contra el anterior: versión, respuestas por status (salen todas las entradas `ProducesResponseType` de un mismo
+  status) y URL de server (sin barra final con `PathBase` vacío).
 - Un endpoint que debe quedar fuera del documento: `[ApiExplorerSettings(IgnoreApi = true)]` (controllers) o `.ExcludeFromDescription()` (minimal API).
 
 ### 17.2 Respuestas declaradas

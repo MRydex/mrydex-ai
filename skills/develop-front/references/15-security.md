@@ -961,7 +961,7 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
 
 #### Versiones mínimas con parche: `@angular/*` y Node
 
-Repasado el 02/12/2026 (`FUENTES.md`). Antes de citarlo en un reporte, mirar si hay avisos más nuevos en
+Repasado el 03/12/2026 (`FUENTES.md`). Antes de citarlo en un reporte, mirar si hay avisos más nuevos en
 `github.com/angular/angular/security/advisories` y en `github.com/angular/angular-cli/security/advisories`
 (`@angular/build` y `@angular/ssr` publican sus avisos en ese otro repo).
 
@@ -982,7 +982,8 @@ Repasado el 02/12/2026 (`FUENTES.md`). Antes de citarlo en un reporte, mirar si 
   de Node ([10](./10-environment-tooling.md) §10.13). Angular 22 no soporta Node 20.
 - No hay major de Angular hasta v23 (~jun 2027); v22 tiene soporte activo hasta 2027-06 y LTS hasta 2028-06.
   Hasta entonces, mantenerse en la última 22.x. **v20 perdió el LTS el 2026-11-28** y v21 lo pierde en
-  2027-06 (`angular.dev/reference/releases`): después de esa fecha no reciben parches de seguridad. Un
+  2027-06 (`angular.dev/reference/releases`): después de esa fecha no reciben parches de seguridad
+  (20.3.36, del 2026-12-02, es un backport puntual de `@angular/upgrade`: una excepción, no soporte). Un
   proyecto en `^20` necesita plan de migración ([20](./20-migracion-angular.md)) o el riesgo aceptado por
   escrito; con el aviso de Vite sin parche en 20.x, ese plan es urgente.
 
@@ -1009,8 +1010,10 @@ Repasado el 02/12/2026 (`FUENTES.md`). Antes de citarlo en un reporte, mirar si 
 | ffj9-42qx-f38h · sin CVE | XSS: `downgradeComponent()` de `@angular/upgrade` compila dos veces el contenido con AngularJS | Híbridas Angular / AngularJS | 22.2.4 | 21.2.26 | 20.3.35 |
 
 El piso de 20.x es 20.3.34 por el aviso de XSRF de §15.6 (GHSA-jfgx-762w-99vr). Una app híbrida que usa
-`downgradeComponent()` sube el piso a 22.2.4 / 21.2.26 / 20.3.35; el resto no carga `@angular/upgrade` y
-no le aplica.
+`downgradeComponent()` sube el piso a 22.3.2 / 21.2.27 / 20.3.36: el aviso se corrige en 22.2.4 / 21.2.26 /
+20.3.35, y 22.3.2 / 21.2.27 / 20.3.36 suman un segundo arreglo de `downgradeComponent()` (01 y 02/12/2026, sin
+aviso publicado).
+La app es híbrida si `npm ls @angular/upgrade` lista el paquete; el resto no lo carga y no le aplica.
 
 Avisos de `angular/angular-cli` (`@angular/build`, `@angular/ssr`). Aplican solo con SSR o prerender; una
 SPA sobre IIS no los usa. En 22.x y 21.x el piso del CLI de arriba ya los cubre.

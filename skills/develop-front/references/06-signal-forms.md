@@ -163,6 +163,14 @@ inválido o pendiente.
   > **Campo `hidden` ⇒ sacarlo del DOM con `@if`.** Angular avisa en dev mode si un campo marcado
   > `hidden` sigue renderizado. `hidden()` es un signal de estado, no aplica ningún CSS por sí
   > solo — hay que envolver el control en `@if (!registroForm.direccionEnvio().hidden()) { ... }`.
+- **`Infinity` no es un valor de campo numérico**: desde 22.3.2 `required` lo trata como vacío y el
+  `<input type="number">` nativo se limpia. "Sin límite" se modela con `null`:
+  ```ts
+  // DON'T
+  readonly modelo = signal({ tope: Infinity });
+  // DO
+  readonly modelo = signal<{ tope: number | null }>({ tope: null });
+  ```
 - **Arrays y objetos anidados**: ver §6.4.
 - **Validación con esquemas externos** (Zod / Valibot) vía `validateStandardSchema`, incluso dinámica
   (pasando una función que lee signals para alternar de esquema, ej.

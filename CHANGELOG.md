@@ -1,5 +1,21 @@
 # Changelog
 
+## 4.0.18
+
+- `develop-front` §15.10: app híbrida con `downgradeComponent()`, piso de `@angular/upgrade` 22.3.2 / 21.2.27 /
+  20.3.36 (segundo arreglo, 01 y 02/12/2026, sin aviso publicado). 20.x recibió ese backport después de su fin de
+  LTS: no es soporte.
+- `develop-front` §6.3: `Infinity` no se usa como valor de un campo numérico (desde 22.3.2 `required` lo trata como
+  vacío).
+- `develop-back` §11.8: se nombra CVE-2026-109478 (DoS por cabeceras con valores separados por coma), solo
+  ASP.NET Core 8.0.0 a 8.0.33, corregido en 8.0.34.
+- `develop-back` §19.6: fila "10 → 11" y lo que cambia sin error de compilación al llegar a .NET 11 (OpenAPI 3.2,
+  `max_age` de OIDC, etiquetas de OpenTelemetry, `BackgroundService` que falla). Detalle de EF Core 11 en §15.1
+  (`DbQueryConcurrencyException` en split queries, `Migrate()` sin migraciones, `PrimitiveCollection`,
+  `ComplexCollection` con `ToJson()`) y de OpenAPI en §17.1.
+- `FUENTES.md`: fila nueva (cambios que rompen de .NET 11) y fechas de repaso al 2026-12-03. Pendiente: repasar los
+  pisos de .NET, SQL Server y Node después del 09/12/2026.
+
 ## 4.0.17
 
 - `develop-back`, de arreglos vistos en un repo real con stored procedures:

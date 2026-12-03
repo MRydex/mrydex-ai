@@ -41,6 +41,22 @@ Las reglas de la skill no cambian con EF: controllers delgados, handlers `intern
   `NpgsqlLargeObjectStream` (en su lugar, las funciones `lo_get` / `lo_put`); y la métrica del pool usa
   `Application Name` como `db.client.connection.pool.name` si el data source no tiene nombre
   (`NpgsqlDataSourceBuilder.Name` explícito si hay tableros sobre esa etiqueta).
+- Al migrar a EF Core 11 (solo con pedido, [19](./19-migracion-dotnet.md) §19.6), además:
+  - Trae la línea 7.x de `Microsoft.Data.SqlClient` (piso: 7.0.4 o 7.1.2, §11.8; la 8.0 sigue sin subirse sin
+    pedido, §11.4): con autenticación Entra ID se agrega el paquete `Microsoft.Data.SqlClient.Extensions.Azure`.
+  - Una split query que detecta escrituras concurrentes lanza `DbQueryConcurrencyException`; antes devolvía la
+    colección vacía en silencio. No se traga: se reintenta la consulta. Si el resultado tiene que ser consistente,
+    `AsSingleQuery()` o una transacción snapshot.
+  - `Migrate()` / `MigrateAsync()` lanzan si el ensamblado no tiene migraciones. Si el esquema se maneja por otro
+    medio, se quita la llamada.
+  - Las clases de migración nuevas llevan el id en el nombre (`_20261118152232_AddBlog`): con CA1707 como error no
+    compilan. Se reporta; `.editorconfig` no se toca sin pedido.
+  - `Property()` ya no configura colecciones primitivas: va `PrimitiveCollection()`. `OwnsMany(...).ToJson()` sin
+    clave explícita queda obsoleto: va `ComplexCollection(b => b.Posts, b => b.ToJson())`.
+  - La misma instancia owned en dos navegaciones lanza. `EFOptimizeContext` se quitó (quedan `EFScaffoldModelStage`
+    y `EFPrecompileQueriesStage`). `Microsoft.EntityFrameworkCore.Tools` ya no trae
+    `Microsoft.EntityFrameworkCore.Design`: se referencia directo. Las propiedades `SqlVector<T>` no se cargan al
+    materializar la entidad: se leen con una proyección explícita.
 - EF Core 10 cambia SQL y conexión respecto de 8 y 9. Al subir de versión (solo con pedido, [19](./19-migracion-dotnet.md)):
   - **`Application Name` explícito** en la connection string si el repo mezcla EF con Dapper o ADO.NET, y una sola
     string para todos. EF 10 lo agrega cuando falta (no pisa el que está): con strings distintas SqlClient usa otro
