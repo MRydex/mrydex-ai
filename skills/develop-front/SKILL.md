@@ -3,7 +3,7 @@ name: develop-front
 description: >
   Convenciones del equipo para frontend Angular 22+ (signals, zoneless, Signal Forms, Resource API, SCSS con BEM, HTML semántico y WCAG AA, seguridad Red/Blue Team, sin archivos de test) y forma de trabajar del agente (caveman, graphify, subagentes). Usar siempre, antes de la primera herramienta, en cualquier repo con angular.json o con código .ts, .html, .scss o .css, para cualquier pedido: preguntas, explicaciones, revisión, depuración, refactor o cambios, aunque no mencione Angular. Incluye pedidos sobre pantallas, componentes, formularios, tablas, modales, estilos, layout o texto que rompe la UI; llamadas al backend (Request / Response, mapeo, httpResource, interceptores); tiempo real (WebSocket, SignalR) y microfrontends (Native Federation); rendimiento, accesibilidad, SEO o despliegue en IIS; seguridad del front ("auditá la seguridad", "¿es seguro?"); y auditorías ("auditá", "optimizá", "limpiá"): calidad, eficiencia, código duplicado y sin uso.
 metadata:
-  version: 4.0.15
+  version: 4.0.16
   triggers:
     files:
       - angular.json
@@ -121,7 +121,7 @@ Leer solo la referencia de la tarea. Cada archivo de más de 100 líneas empieza
 | [04-resource-api.md](./references/04-resource-api.md) | `httpResource`, `rxResource`, `resource`, estados, fetch condicional, mutaciones + `reload()`, sondeo de un trabajo largo. | Datos asíncronos, POST / PUT / DELETE. |
 | [05-http-interceptors.md](./references/05-http-interceptors.md) | Interceptores funcionales, `HttpContextToken`, `ErrorHandler`, orden, fetch vs `withXhr`, fechas. | Infraestructura HTTP. |
 | [06-signal-forms.md](./references/06-signal-forms.md) | `form()`, schema, validadores, `validateTree`, `applyEach`, errores accesibles, controles propios y NG-ZORRO. | Formularios. |
-| [07-styles-scss.md](./references/07-styles-scss.md) | `@use` / `@forward`, tokens, BEM anidado, `:host`, theming NG-ZORRO sin `::ng-deep`, Material M3 (`mat.theme`), ITCSS, layout propio (nunca `nz-row` / `nz-col`). | Estilos. |
+| [07-styles-scss.md](./references/07-styles-scss.md) | `@use` / `@forward`, tokens, BEM anidado, `:host`, theming NG-ZORRO sin `::ng-deep`, Material M3 (`mat.theme`), ITCSS, layout propio (nunca `nz-row` / `nz-col`), UI custom desde un `DESIGN.md` (§7.13). | Estilos. |
 | [08-sin-tests.md](./references/08-sin-tests.md) | Sin archivos de test, `skipTests`, hook `guard-spec`, verificar sin tests. | Al generar con el CLI o verificar. |
 | [09-performance-zoneless.md](./references/09-performance-zoneless.md) | Zoneless, `@defer`, `track`, lazy routes, guards y router, `shouldReuseRoute`, virtual scroll, hidratación, budgets, leaks, profiling. | UI lenta, input que se traba, vista que no se actualiza. |
 | [10-environment-tooling.md](./references/10-environment-tooling.md) | Schematics, IIS `web.config`, contrato .NET, config en runtime, MCP y hooks, `baseHref`, HTTPS local, Docker, Service Worker (§10.14), `.gitignore` de IA, setup NG-ZORRO 22 / Material, i18n. | Crear proyectos, desplegar, integrar backend, librería de UI. |

@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.0.16
+
+- `develop-front` §7.13 nueva: UI custom a partir de una referencia de diseño (`DESIGN.md`, colección
+  `VoltAgent/awesome-design-md`). Tener librería de UI no impide lo custom: se escribe con SCSS propio y todas las
+  reglas de la skill. Los valores van a tokens del proyecto (`px` a `rem` / `em`), sin fuentes propietarias ni
+  marca ajena, con el contraste medido, y el archivo no se republica (licencia propia, no la MIT del repo).
+  Fila en §14.9, ítem en `checklists.md` y fila en `FUENTES.md`.
+
 ## 4.0.15
 
 - `develop-back` suma NestJS: referencia nueva `22-nestjs.md` (módulos, `main.ts`, controllers, DTOs con
