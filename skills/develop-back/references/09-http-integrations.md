@@ -47,6 +47,7 @@ public static IAsyncPolicy<HttpResponseMessage> GetRetryPolicy(int retryCount) =
 
   Cancelación del request del cliente (`cancellationToken.IsCancellationRequested`) ⇒ relanzar, no
   mapear a 504. El endpoint que falló va en la excepción y en el log, no en el `detail` al cliente.
+- **API que solo reenvía a otra API propia (proxy entre el front y el backend)**: no se crea. Duplica cada contrato (controller, DTO y ruta por endpoint) y suma un salto de red. Si el repo ya la tiene: typed client async con el `CancellationToken` del request (nunca llamadas sincrónicas), los 4xx de validación y de negocio del backend llegan al front con su status y su `ProblemDetails` (en la tabla de arriba es el caso "su status", no `502`), sin re-armar el sobre de respuesta, y el endpoint del proxy y el del backend cambian en el mismo PR.
 - Tokens de servicio (Basic / Bearer) por handler o por request desde config/Key Vault; nunca hardcodeados ni logueados.
 - **Nunca** `ServerCertificateCustomValidationCallback = (...) => true` en código nuevo. Certificados internos ⇒ validar thumbprint/CA específica.
 - `CancellationToken` del request hasta `SendAsync` / `GetFromJsonAsync`.

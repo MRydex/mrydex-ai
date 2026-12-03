@@ -3,7 +3,7 @@ name: develop-back
 description: >
   Convenciones del equipo para APIs backend .NET 10 (ASP.NET Core, Clean Architecture, mediator propio, FluentValidation, ProblemDetails, Dapper / EF Core, Key Vault, seguridad OWASP, xUnit + Moq, Azure DevOps con SonarCloud) y forma de trabajar del agente (caveman, graphify, subagentes). Usar siempre, antes de la primera herramienta, en cualquier repo con *.sln, *.csproj o Program.cs, para cualquier pedido: preguntas, explicaciones, revisión, depuración, refactor o cambios, aunque no mencione .NET. Incluye pedidos sobre endpoints, controllers, handlers, validación o errores; acceso a datos (SQL, stored procedures, transacciones, cache); contrato con el front (Request / Response, mapeo, paginado); configuración (appsettings, Options, secretos); integraciones (HttpClient, Polly); logging, tests o pipelines; seguridad de la API ("auditá la seguridad", "¿es seguro?"); y auditorías ("auditá", "optimizá", "limpiá"): calidad, eficiencia, código duplicado y sin uso. También APIs NestJS (nest-cli.json).
 metadata:
-  version: 4.0.16
+  version: 4.0.17
   triggers:
     files:
       - "**/*.sln"
@@ -155,7 +155,7 @@ Leer solo la referencia (y la sección `§N.x`) que corresponde a la tarea.
 | [15-data-access-ef-core.md](./references/15-data-access-ef-core.md) | `DbContext`, `AsNoTracking`, N+1, `FromSql`, migraciones, cambios de EF Core 10 (§15.1). | Al tocar datos en un repo con EF Core. |
 | [16-signalr-hubs.md](./references/16-signalr-hubs.md) | Hub delgado, `IHubContext` tras commit, auth, grupos (BOLA), IIS. | Al crear o tocar un hub o eventos en tiempo real. |
 | [17-contrato-openapi.md](./references/17-contrato-openapi.md) | Respuestas tipadas, `operationId`, enums, fechas, cambios aditivos, deploy con pestañas abiertas (`426` + `X-App-Version`, §17.12). | Solo si la API ya expone OpenAPI/Swagger: al crear, cambiar o versionar un endpoint; §17.12 en todo deploy que cambie el contrato. |
-| [18-stored-procedures-sql.md](./references/18-stored-procedures-sql.md) | SP con Dapper/ADO.NET, T-SQL seguro, TVP, permisos. | Solo si el proyecto ya usa stored procedures o ADO.NET crudo. |
+| [18-stored-procedures-sql.md](./references/18-stored-procedures-sql.md) | SP con Dapper/ADO.NET, parámetros de salida, T-SQL seguro, TVP, permisos, SP paginado (§18.10). | Solo si el proyecto ya usa stored procedures o ADO.NET crudo. |
 | [19-migracion-dotnet.md](./references/19-migracion-dotnet.md) | Inventario, orden, `Startup` → `Program`, Newtonsoft, qué hacer si falla. | Solo si el usuario pide subir el target framework a net10. |
 | [20-librerias-nuget-ci.md](./references/20-librerias-nuget-ci.md) | Paquete NuGet, Azure DevOps YAML, Dockerfile, cambio de URL de actualizaciones de una app de escritorio (§20.7). | Solo si el repo publica un paquete NuGet, tiene pipelines/Dockerfile o cambia el feed de actualizaciones de una app de escritorio. |
 | [21-pull-requests-issues.md](./references/21-pull-requests-issues.md) | Revisar un PR, responder a una revisión, mergear, de un issue a un PR. Sin atarse a una herramienta (Azure DevOps, GitLab, Bitbucket, GitHub). | Solo ante un pedido sobre un PR o un issue. |

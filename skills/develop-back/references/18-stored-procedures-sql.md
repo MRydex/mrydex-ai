@@ -48,6 +48,9 @@ var result = parameters.Get<int>("@Result");   // RETURN del SP
 ```
 
 - Los valores de salida se leen **después** de que termina el `ExecuteAsync`.
+- El método que llama al SP es `async` y hace `await`. Un método sin `async` que lanza `ExecuteNonQueryAsync(...)` sin esperarlo y devuelve `Task.FromResult(...)` lee los `OUTPUT` antes de que el SP termine: llegan vacíos y la excepción del SP se pierde.
+- Los `OUTPUT` se leen por nombre (`parameters.Get<int>("@NewId")`, `command.Parameters["@NewId"].Value`), no por posición en la lista: agregar un parámetro en el medio corre los índices sin error de compilación.
+- Con `ExecuteReaderAsync` (ADO.NET), los `OUTPUT` y el `RETURN` recién tienen valor cuando el reader se cerró.
 - `RETURN` del SP es solo un código entero; los datos salen por `SELECT` o `OUTPUT`. No usar `RETURN` para devolver ids o importes.
 - Varios `SELECT` en un SP: `QueryMultipleAsync`, leyendo cada resultado en el orden en que el SP los devuelve.
 
@@ -84,7 +87,8 @@ while (await reader.ReadAsync(cancellationToken)) { /* mapear explícito */ }
 
 - `await using` en `SqlConnection`, `SqlCommand` y `SqlDataReader`. Nunca una conexión sin liberar.
 - **`SqlParameter` tipado** (`SqlDbType`, tamaño, precisión). Nunca `Parameters.AddWithValue`: infiere el tipo del valor, genera conversiones implícitas y planes de ejecución distintos por largo del string.
-- Valor opcional: `Value = (object?)x ?? DBNull.Value`.
+- Valor opcional: `Value = (object?)x ?? DBNull.Value`. Un `SqlParameter` con `Value = null` (el `null` de C#) no se envía: SQL Server responde `expects parameter '@x', which was not supplied`, o usa el default del SP sin avisar. Agregar el parámetro dentro de un `if (x is not null)` es el mismo error.
+- **La lista de parámetros es la firma del SP**: se agregan siempre todos, con el nombre exacto. Uno que el SP no declara falla en runtime con `has too many arguments specified`. Al tocar el SP o el repositorio, se compara la lista contra el `CREATE OR ALTER` (§18.4). Código existente que omite a propósito un parámetro con default y funciona: se deja como está (§13.5).
 - Métodos async con `CancellationToken` en `OpenAsync`, `ExecuteReaderAsync`, `ExecuteNonQueryAsync` y `ReadAsync`. Sin `.Result` ni `.Wait()` (§2).
 - La connection string viene de config / Key Vault (§8), nunca literal en el código.
 
@@ -188,7 +192,47 @@ parameters.Add("@Lines", table.AsTableValuedParameter("dbo.OrderLineType"));
 - [ ] Sin `AddWithValue`, sin `EXEC` concatenado, sin SQL dinámico por concatenación.
 - [ ] `await using` en ADO.NET; `CommandDefinition` con transacción y token en Dapper.
 - [ ] Script `.sql` en el repo con `CREATE OR ALTER`, idempotente, con rollback en el PR.
-- [ ] `SET NOCOUNT ON`, `SET XACT_ABORT ON`, `TRY / CATCH` con `THROW`.
+- [ ] `SET NOCOUNT ON`; en el SP que escribe, además `SET XACT_ABORT ON` y `TRY / CATCH` con `THROW`.
 - [ ] Lotes con TVP o `SqlBulkCopy`, con tope; nunca un SP por fila en loop.
 - [ ] `GRANT EXECUTE` mínimo en el mismo script; sin `db_owner`.
 - [ ] Cambio de columnas o resultados del SP y su repositorio en el mismo PR.
+- [ ] Método que llama al SP con `async` / `await`; `OUTPUT` leídos por nombre y después de terminar; todos los parámetros del SP agregados, con `DBNull.Value` para el nulo. (§18.2, §18.3)
+- [ ] SP paginado: tope de `@PageSize` dentro del SP, total por `OUTPUT`, orden con desempate por clave, datos caros solo para la página. (§18.10)
+
+### 18.10 SP paginado
+
+**Cuándo aplica**: el listado ya sale de un SP, o el SQL que arma LINQ se midió y es malo (§15.4). Un listado
+que anda bien con LINQ o con `SqlBuilder` (§5.2, §15.3) no se pasa a SP.
+
+```sql
+CREATE OR ALTER PROCEDURE dbo.Order_GetPage
+    @CustomerId INT,
+    @PageNumber INT = 1,
+    @PageSize   INT = 20,
+    @TotalCount INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @PageNumber < 1 SET @PageNumber = 1;
+    IF @PageSize < 1 SET @PageSize = 20;
+    IF @PageSize > 100 SET @PageSize = 100;
+
+    SELECT @TotalCount = COUNT(*) FROM dbo.Orders WHERE CustomerId = @CustomerId;
+
+    SELECT Id, Code, CreatedAt, TotalAmount
+    FROM dbo.Orders
+    WHERE CustomerId = @CustomerId
+    ORDER BY CreatedAt DESC, Id DESC
+    OFFSET CAST(@PageNumber - 1 AS BIGINT) * @PageSize ROWS FETCH NEXT @PageSize ROWS ONLY;
+END
+```
+
+- **Tope dentro del SP**, además de la validación del request ([06](./06-validation.md)): al SP lo puede llamar otro código. El `OFFSET` se calcula en `BIGINT`: con `INT`, un `@PageNumber` enorme da overflow aritmético.
+- Es un SP de solo lectura: lleva `SET NOCOUNT ON`; `SET XACT_ABORT ON` y `TRY / CATCH` (§18.5) son para el SP que escribe. El `GRANT EXECUTE` va en su script como en cualquier SP (§18.8).
+- **Orden único**: la última columna del `ORDER BY` es la clave. Sin desempate, dos filas con la misma fecha se repiten o se saltean entre páginas.
+- El `COUNT` y la página llevan el mismo `WHERE`. Son dos lecturas sin snapshot: con datos que cambian, el total y la página pueden no coincidir (aceptable en un listado, §15.3).
+- El total sale por `OUTPUT` y se lee por nombre después de leer las filas (§18.2).
+- Orden dinámico solo desde whitelist y filtros opcionales como en §18.6; nunca el nombre de columna del request.
+- **Datos caros por fila** (descripciones que vienen de otro servicio, joins pesados): se resuelven solo para las filas de la página, después de paginar. Nunca para el listado entero.
+- Páginas profundas en una tabla grande, con el problema medido: keyset (§15.3) en vez de `OFFSET`.

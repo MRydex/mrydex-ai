@@ -1,5 +1,18 @@
 # Changelog
 
+## 4.0.17
+
+- `develop-back`, de arreglos vistos en un repo real con stored procedures:
+  - §18.2: el método que llama al SP hace `await` (sin él los `OUTPUT` llegan vacíos y la excepción se pierde), los
+    `OUTPUT` se leen por nombre y, con un reader, recién cuando se cerró.
+  - §18.3: un `SqlParameter` con `null` de C# no se envía; la lista de parámetros es la firma del SP.
+  - §18.10 nueva: SP paginado (tope de `@PageSize` dentro del SP, total por `OUTPUT`, orden con desempate por
+    clave, datos caros solo para la página).
+  - §2: escrituras de una misma transacción, siempre secuenciales.
+  - §11.7: la autorización no depende de `#if DEBUG`.
+  - §9: no se crea una API que solo reenvía a otra API propia; reglas para la que ya existe.
+  - Ítems en `checklists.md` y fila en `FUENTES.md`.
+
 ## 4.0.16
 
 - `develop-front` §7.13 nueva: UI custom a partir de una referencia de diseño (`DESIGN.md`, colección
