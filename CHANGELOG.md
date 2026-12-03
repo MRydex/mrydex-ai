@@ -1,5 +1,28 @@
 # Changelog
 
+## 4.0.15
+
+- `develop-back` suma NestJS: referencia nueva `22-nestjs.md` (módulos, `main.ts`, controllers, DTOs con
+  `ValidationPipe`, errores con `HttpException`, TypeORM, configuración y secretos, guards, JWT y roles, rate
+  limiting, tests) y su bloque en `checklists.md`. Sale de la doc de Nest y de los errores vistos en un repo Nest
+  real. En un repo Nest las referencias de .NET no aplican; seguridad, flujo y PR sí.
+- El instalador reconoce como backend un repo con `nest-cli.json` o con `@nestjs/core` en `package.json`, y el bloque global dice que una API NestJS
+  carga `develop-back` y no `develop-front`.
+- Los subagentes `ejecutor-backend` y `revisor-checklist-backend`, y las líneas de delegación y de tests del bloque
+  global, también cubren repos NestJS.
+- Probada con una tarea real sobre un repo Nest 11: de ahí sale §22.13 (feature nuevo en un repo que no cumple:
+  pipe en el controller si los DTOs viejos no tienen decoradores, guard de las rutas vecinas, sin migraciones,
+  lint contra la línea base y fin de línea del repo) y que `SKILL.md` mande a la referencia 22 antes de las
+  reglas de .NET. Dos pruebas más (auditoría y arreglo de seguridad) suman §22.15: auditoría de seguridad de una
+  API Nest, con barridos para `.ts` y versiones mínimas con parche de `@nestjs/core`, `@nestjs/common`, `typeorm`,
+  `mysql2`, `multer`, `jsonwebtoken` / `jws` y `class-validator`.
+- §22.6: nunca `null` ni `undefined` en un `where` (TypeORM 0.3 ignora el filtro y devuelve la primera fila) y qué
+  rompe al subir a TypeORM 1.x. §22.0: tabla de qué secciones leer según el pedido.
+- El stack de backend también instala `format-prettier.js` (formatea el `.ts` de una API Nest si el repo usa
+  Prettier); con los dos stacks se registra una sola vez. `templates/back/` nombra la referencia 22.
+- Monorepo con Angular en la raíz y una API NestJS en una subcarpeta: `guard-spec.js` y `guard-rules.js` ya no
+  actúan sobre la carpeta que tiene `nest-cli.json` (gana el marcador más cercano al archivo).
+
 ## 4.0.14
 
 - `develop-back` §5.4: en PostgreSQL un índice cubriente solo evita ir a la tabla en las páginas *all-visible*, que

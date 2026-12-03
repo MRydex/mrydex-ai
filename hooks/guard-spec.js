@@ -4,7 +4,8 @@
  * Hook PreToolUse de Claude Code (Write) de mrydex-ai: la skill no crea archivos de
  * test salvo pedido del usuario (§08). Antes de crear `*.spec.ts` / `*.test.ts` en un repo Angular
  * (hay `angular.json` arriba del archivo) pide confirmación al usuario en vez de bloquear,
- * así un pedido explícito de tests sigue siendo posible. En otros repos no hace nada.
+ * así un pedido explícito de tests sigue siendo posible. En otros repos no hace nada, tampoco en la
+ * carpeta de una API NestJS (`nest-cli.json`) dentro de un workspace Angular.
  */
 
 const fs = require('node:fs');
@@ -20,11 +21,13 @@ function readStdin() {
   });
 }
 
-// Sube desde la carpeta del archivo hasta la raíz del repo (.git) o del disco
+// Sube desde la carpeta del archivo hasta la raíz del repo (.git) o del disco. En un monorepo con una API
+// NestJS dentro de un workspace Angular gana el marcador más cercano: en NestJS los tests son parte del trabajo
 function inAngularRepo(file) {
   let dir = path.dirname(file);
   for (;;) {
     if (fs.existsSync(path.join(dir, 'angular.json'))) return true;
+    if (fs.existsSync(path.join(dir, 'nest-cli.json'))) return false;
     if (fs.existsSync(path.join(dir, '.git'))) return false;
     const parent = path.dirname(dir);
     if (parent === dir) return false;

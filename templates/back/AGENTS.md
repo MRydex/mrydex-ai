@@ -10,6 +10,7 @@ This project strictly follows the **.NET 10 Backend Best Practices** defined in 
 
 | Task | Reference |
 | :--- | :--- |
+| **NestJS API** (`nest-cli.json`): any task. Read it first; the .NET rows below do not apply | `references/22-nestjs.md` |
 | New files, folders, naming, size limits | `references/01-solution-structure.md` |
 | Any C# code | `references/02-csharp-design.md` |
 | Endpoint | `references/03-controllers.md` |

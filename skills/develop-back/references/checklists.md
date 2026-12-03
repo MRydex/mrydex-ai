@@ -190,6 +190,20 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] IIS con hubs: `maxQueryString` subido en `requestFiltering` para el `access_token`. (§16.6)
 - [ ] Sin *stateful reconnect* innecesario; backplane Redis y protocolo MessagePack en versión parcheada y, con ese protocolo, ningún método de hub con parámetro `object`. (§16.5, §16.6, §11.8)
 
+### NestJS (solo en un repo Nest, [22](./22-nestjs.md))
+
+- [ ] `ValidationPipe` global con `whitelist`, `forbidNonWhitelisted` y `transform`; todo `@Body()`, query y param con DTO o pipe, nunca `any`. (§22.2, §22.3, §22.4)
+- [ ] La respuesta es un DTO: sin hash de contraseña, sin la entidad, sin `req`; rol, id y dueño no llegan en el cuerpo de un alta pública. (§22.4, §22.5)
+- [ ] Errores con `HttpException` y el código HTTP real; ningún sobre `{ httpCode }` con `200`, ningún `error.message` al cliente. (§22.5)
+- [ ] Sin secretos ni valores por defecto de secretos en el código; `ConfigModule` global y validado al arrancar; `.env` fuera de git. (§22.7)
+- [ ] Guard de autenticación global y `@Public()` explícito; un solo mecanismo de auth; roles por decorador + guard; token con `sub` y vida corta. (§22.8)
+- [ ] CORS con orígenes explícitos, `helmet`, rate limit más estricto en login y alta. (§22.2, §22.9)
+- [ ] TypeORM: parámetros, nunca SQL concatenado; `synchronize: false` con migraciones; unicidad por índice; transacción solo con `manager`; listados con `take` máximo y `order` estable. (§22.6)
+- [ ] Módulo nuevo importado en `AppModule`; sin módulos ni services vacíos; specs de la plantilla borrados; tests del service y e2e de los casos de error. (§22.1, §22.11)
+- [ ] Mayor de Nest, de TypeORM y formato de módulos (CommonJS / ESM) sin cambiar de paso. (§22.0)
+- [ ] Repo que no cumple: el feature nuevo valida y protege sus rutas sin romper las viejas (pipe en el controller si los DTOs viejos no tienen decoradores); pendientes reportados; lint sin fallas nuevas y con el fin de línea del repo. (§22.13)
+- [ ] Ningún `where` con `null` / `undefined`; paquetes en la versión mínima con parche (`@nestjs/core`, `typeorm`, `mysql2`, `multer`) o `npm audit` sin altos nuevos. (§22.6, §22.15)
+
 ### Proceso del agente ([13](./13-workflow-orchestration.md), [14](./14-agent-efficiency.md))
 
 - [ ] Búsqueda por nombre con `grep` / `Glob`; `graphify query` solo sin nombre conocido, con `graphify update .` justo antes (§14.5).

@@ -1,9 +1,9 @@
 ---
 name: develop-back
 description: >
-  Convenciones del equipo para APIs backend .NET 10 (ASP.NET Core, Clean Architecture, mediator propio, FluentValidation, ProblemDetails, Dapper / EF Core, Key Vault, seguridad OWASP, xUnit + Moq, Azure DevOps con SonarCloud) y forma de trabajar del agente (caveman, graphify, subagentes). Usar siempre, antes de la primera herramienta, en cualquier repo con *.sln, *.csproj o Program.cs, para cualquier pedido: preguntas, explicaciones, revisión, depuración, refactor o cambios, aunque no mencione .NET. Incluye pedidos sobre endpoints, controllers, handlers, validación o errores; acceso a datos (SQL, stored procedures, transacciones, cache); contrato con el front (Request / Response, mapeo, paginado); configuración (appsettings, Options, secretos); integraciones (HttpClient, Polly); logging, tests o pipelines; seguridad de la API ("auditá la seguridad", "¿es seguro?"); y auditorías ("auditá", "optimizá", "limpiá"): calidad, eficiencia, código duplicado y sin uso.
+  Convenciones del equipo para APIs backend .NET 10 (ASP.NET Core, Clean Architecture, mediator propio, FluentValidation, ProblemDetails, Dapper / EF Core, Key Vault, seguridad OWASP, xUnit + Moq, Azure DevOps con SonarCloud) y forma de trabajar del agente (caveman, graphify, subagentes). Usar siempre, antes de la primera herramienta, en cualquier repo con *.sln, *.csproj o Program.cs, para cualquier pedido: preguntas, explicaciones, revisión, depuración, refactor o cambios, aunque no mencione .NET. Incluye pedidos sobre endpoints, controllers, handlers, validación o errores; acceso a datos (SQL, stored procedures, transacciones, cache); contrato con el front (Request / Response, mapeo, paginado); configuración (appsettings, Options, secretos); integraciones (HttpClient, Polly); logging, tests o pipelines; seguridad de la API ("auditá la seguridad", "¿es seguro?"); y auditorías ("auditá", "optimizá", "limpiá"): calidad, eficiencia, código duplicado y sin uso. También APIs NestJS (nest-cli.json).
 metadata:
-  version: 4.0.14
+  version: 4.0.15
   triggers:
     files:
       - "**/*.sln"
@@ -13,6 +13,7 @@ metadata:
       - "**/appsettings*.json"
       - "**/*.sql"
       - "azure-pipelines*.yml"
+      - "**/nest-cli.json"
     keywords:
       - dotnet
       - c#
@@ -28,6 +29,8 @@ metadata:
       - transacción
       - validación
       - fluentvalidation
+      - nestjs
+      - typeorm
       - signalr
       - websocket
       - hub
@@ -53,6 +56,8 @@ metadata:
 # Desarrollo Backend — Buenas Prácticas del Equipo (.NET 10)
 
 Convenciones **obligatorias** para APIs ASP.NET Core (.NET 10) y reglas de cómo trabaja el agente. Orden: reglas, modo de operación. Stack en §0; detalle en `references/`.
+
+> **Repo NestJS** (`nest-cli.json` o `@nestjs/core` en `package.json`): es backend y lo rige [22-nestjs.md](./references/22-nestjs.md); leerla antes que el resto de este archivo. De acá aplican "Alcance de la skill", "Simplicidad", "Modo de operación" y "Antes de entregar", leyendo `dotnet build` / `dotnet test` como los scripts `build`, `lint` y `test` de `package.json`, xUnit + Moq como el runner del repo (§22.11), `dotnet list package` como `npm audit`, y el checklist como su bloque NestJS. **No aplican** la regla maestra, las 9 reglas de abajo (su traducción está en §22.0), §0 ni las referencias 01 a 10 y 15 a 20. Siguen aplicando flujo (§13, §14), PR (§21) y seguridad: de §11 solo el método (§11.1, §11.6), porque sus ejemplos son de C#; los controles, barridos y versiones mínimas de Nest están en §22.15. La tabla de §22.0 dice qué secciones de la 22 leer según el pedido. `develop-front` no se carga por tener TypeScript.
 
 > **Regla maestra**: si .NET 10 tiene una forma moderna y segura (primary constructors, records, `IExceptionHandler`, `ProblemDetails`, Options con `ValidateOnStart`, typed `HttpClient`, `CancellationToken`, `CommandDefinition` de Dapper), **siempre usarla**. La forma legacy solo por interoperabilidad con código existente, justificada en el PR.
 
@@ -154,6 +159,7 @@ Leer solo la referencia (y la sección `§N.x`) que corresponde a la tarea.
 | [19-migracion-dotnet.md](./references/19-migracion-dotnet.md) | Inventario, orden, `Startup` → `Program`, Newtonsoft, qué hacer si falla. | Solo si el usuario pide subir el target framework a net10. |
 | [20-librerias-nuget-ci.md](./references/20-librerias-nuget-ci.md) | Paquete NuGet, Azure DevOps YAML, Dockerfile, cambio de URL de actualizaciones de una app de escritorio (§20.7). | Solo si el repo publica un paquete NuGet, tiene pipelines/Dockerfile o cambia el feed de actualizaciones de una app de escritorio. |
 | [21-pull-requests-issues.md](./references/21-pull-requests-issues.md) | Revisar un PR, responder a una revisión, mergear, de un issue a un PR. Sin atarse a una herramienta (Azure DevOps, GitLab, Bitbucket, GitHub). | Solo ante un pedido sobre un PR o un issue. |
+| [22-nestjs.md](./references/22-nestjs.md) | Módulos, `main.ts`, controllers, DTOs y `ValidationPipe`, errores, TypeORM, config y secretos, guards, JWT y roles, tests. | Solo en un repo NestJS: en todo pedido. |
 | [checklists.md](./references/checklists.md) | Do & Don't; código, seguridad, proceso. | Antes de entregar código o al revisar un PR. |
 
 ---

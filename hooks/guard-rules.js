@@ -4,7 +4,7 @@
  * Hook Stop de Claude Code de mrydex-ai: revisa lo que cambió en el turno contra las
  * reglas de la skill que más se violan. Solo en repos Angular (`@angular/core` en el `package.json`
  * de la raíz) y solo sobre líneas agregadas (`git diff HEAD`) y archivos nuevos: el código legacy
- * que no se editó no se toca. Si encuentra algo devuelve `{"decision":"block"}` con la lista, una
+ * que no se editó no se toca, ni la carpeta de una API NestJS (`nest-cli.json`) del mismo repo. Si encuentra algo devuelve `{"decision":"block"}` con la lista, una
  * sola vez por turno (`stop_hook_active`). Sin hallazgos no imprime nada ni gasta tokens.
  *
  * Manual, otros agentes o CI: `node guard-rules.js --reporte` imprime los hallazgos y sale con 1.
@@ -111,6 +111,16 @@ function libraryRoots(root) {
   }
 }
 
+// Archivo de una API NestJS dentro del workspace: entre su carpeta y la raíz aparece `nest-cli.json` antes
+// que `angular.json`. Las reglas de Angular no le aplican (su `.ts` es backend).
+function inNestProject(root, file) {
+  for (let dir = path.dirname(file); ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(root, dir, 'angular.json'))) return false;
+    if (fs.existsSync(path.join(root, dir, 'nest-cli.json'))) return true;
+    if (dir === '.') return false;
+  }
+}
+
 const finding = (file, line, message) => `${file}:${line}: ${message}`;
 
 function newFileFindings(file, repoUsesSuffixes) {
@@ -161,7 +171,7 @@ function review(root, angular) {
   const repoUsesSuffixes = /\.(component|service)\.ts$/m.test(git(['ls-files', '*.component.ts', '*.service.ts'], root));
 
   return Object.entries(changes)
-    .filter(([file]) => EXTENSIONS.has(path.extname(file)) && !IGNORED.test(file))
+    .filter(([file]) => EXTENSIONS.has(path.extname(file)) && !IGNORED.test(file) && !inNestProject(root, file))
     .flatMap(([file, lines]) => {
       const ext = path.extname(file);
       const scope = libraries.some((library) => file.startsWith(library)) ? 'lib' : 'app';

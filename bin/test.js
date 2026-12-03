@@ -190,6 +190,27 @@ try {
   assert.strictEqual(modeAfter('--auto'), 'auto', '--auto lo vuelve a poner');
 
   // El resto de las combinaciones, sin corridas: [modo en el estado, opción, modo actual] -> [modo, estado, aviso]
+  // Detección de stack: una API NestJS es backend, por `nest-cli.json` o por `@nestjs/core` en package.json
+  {
+    const { stacksForRepo } = require('../lib/stacks');
+    const repo = (files) => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mrydex-ai-stack-'));
+      for (const [name, text] of Object.entries(files)) {
+        fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+        fs.writeFileSync(path.join(root, name), text);
+      }
+      const stacks = stacksForRepo(root, ['back', 'front']);
+      fs.rmSync(root, { recursive: true, force: true });
+      return stacks;
+    };
+    assert.deepStrictEqual(repo({ 'nest-cli.json': '{}', 'angular.json': '{}' }), ['back', 'front'], 'nest-cli.json en la raíz es back');
+    assert.deepStrictEqual(repo({ 'api/nest-cli.json': '{}', 'angular.json': '{}' }), ['back', 'front'], 'nest-cli.json un nivel abajo es back');
+    assert.deepStrictEqual(repo({ 'package.json': '{"dependencies":{"@nestjs/core":"^11.0.1"}}' }), ['back'], '@nestjs/core en package.json es back y no front');
+    assert.deepStrictEqual(repo({ 'package.json': '{"dependencies":{"@angular/core":"^22.0.0"}}' }), ['front'], 'un repo Angular no es back');
+    const { hooksFor } = require('../lib/stacks');
+    const prettier = (keys) => hooksFor(keys).filter((hook) => hook.file === 'format-prettier.js').length;
+    assert.deepStrictEqual([prettier(['back']), prettier(['front']), prettier(['back', 'front'])], [1, 1, 1], 'format-prettier.js: una vez con cualquier stack');
+  }
   const { applyPermissionMode } = require('../lib/claude');
   const { opts } = require('../lib/util');
   const MOVED = 'pasó de bypassPermissions a auto';
@@ -439,6 +460,30 @@ try {
   formatHook();
   assert.ok(!fs.existsSync(ranMark), 'prettier versionado en el repo: el hook no lo corre');
   fs.rmSync(prettierRepo, { recursive: true, force: true });
+  // Monorepo con Angular en la raíz y una API NestJS en `api/`: los hooks de front no actúan sobre la API
+  {
+    const mono = fs.mkdtempSync(path.join(os.tmpdir(), 'mrydex-ai-mono-'));
+    const put = (name, text) => {
+      fs.mkdirSync(path.dirname(path.join(mono, name)), { recursive: true });
+      fs.writeFileSync(path.join(mono, name), text);
+    };
+    put('angular.json', '{}');
+    put('package.json', '{"dependencies":{"@angular/core":"^22.0.0"}}');
+    put('api/nest-cli.json', '{}');
+    git(mono, 'init', '-q');
+    git(mono, 'add', '-A');
+    git(mono, 'commit', '-q', '-m', 'base');
+    const hook = (file, args, input) => spawnSync(process.execPath, [path.join(__dirname, '..', 'hooks', file), ...args], { env, cwd: mono, input, encoding: 'utf8' });
+    const specAsk = (file) => hook('guard-spec.js', [], JSON.stringify({ cwd: mono, tool_input: { file_path: file } })).stdout.includes('"ask"');
+    assert.ok(specAsk('src/app/user.spec.ts'), 'guard-spec pregunta en la parte Angular');
+    assert.ok(!specAsk('api/src/users/users.service.spec.ts'), 'guard-spec no actúa en la API NestJS');
+    const legacy = '@Input() nombre = \'\';\n';
+    put('src/app/user.ts', legacy);
+    put('api/src/users/users.service.ts', legacy);
+    const report = hook('guard-rules.js', ['--reporte']).stdout;
+    assert.ok(report.includes('src/app/user.ts:1') && !report.includes('api/src/'), 'guard-rules revisa Angular y saltea la API NestJS');
+    fs.rmSync(mono, { recursive: true, force: true });
+  }
   const { newerVersion: checkVersion } = require('../hooks/update-notice');
   // `version` sin consulta: muestra la versión del comando y avisa que no pudo consultar, sin fallar
   const versionOut = spawnSync(process.execPath, [cli, 'version'], { env: { ...env, MRYDEX_AI_NO_UPDATE_CHECK: '1' }, cwd: home, encoding: 'utf8' });

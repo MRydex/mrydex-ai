@@ -20,7 +20,7 @@ dos skills del equipo:
 
 | Skill | Para qué repos |
 | --- | --- |
-| `develop-back` | .NET 10: ASP.NET Core, Clean Architecture, Dapper / EF Core, SQL |
+| `develop-back` | .NET 10: ASP.NET Core, Clean Architecture, Dapper / EF Core, SQL. También APIs NestJS |
 | `develop-front` | Angular 22+: signals, zoneless, Signal Forms, SCSS |
 
 **Requisitos:** Node 18 o superior y `git` en el `PATH`. Sin dependencias.
@@ -92,7 +92,7 @@ Se cargan solas en los agentes con instrucciones globales (ver [la tabla de agen
 
 | Skill | Se carga en repos con | Para forzarla en otra carpeta |
 | --- | --- | --- |
-| `develop-back` | `*.sln`, `*.csproj` o `Program.cs` | `/develop-back` |
+| `develop-back` | `*.sln`, `*.csproj`, `Program.cs` o `nest-cli.json` | `/develop-back` |
 | `develop-front` | `angular.json` o código de frontend | `/develop-front` |
 
 No existe un `/mrydex-ai`: ese es el nombre del instalador.

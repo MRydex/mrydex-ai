@@ -3,6 +3,7 @@
 ## Backend / .NET Stack Conventions
 This project enforces the official **.NET 10 backend** standards in [`skills/develop-back/SKILL.md`](./skills/develop-back/SKILL.md) (or `~/.claude/skills/develop-back/SKILL.md`). Read `SKILL.md` first; then read only the reference that matches the task (paths relative to the skill folder):
 
+- **NestJS API** (`references/22-nestjs.md`): in a repo with `nest-cli.json` read this reference first; the .NET bullets below do not apply, security and workflow do. Global `ValidationPipe`, DTO classes (never `any`), `HttpException` with the real status code, no secrets in code, global auth guard with explicit `@Public()`, TypeORM with parameters and migrations.
 - **Architecture and size** (`references/01-solution-structure.md`): Clean Architecture (Api → Application → Domain; Infrastructure implements Application interfaces). Onion only when the domain has its own rules or more than one host uses it (§1.5); an existing repo keeps the shape it has. One class per file. Max 150 lines per controller or handler, 250 per repository, 300 per class, 40 per method.
 - **C#** (`references/02-csharp-design.md`): primary constructors, records, real nullable, `async` all the way. Never `.Result`, `.Wait()` or `async void`.
 - **Controllers** (`references/03-controllers.md`): thin. One action = receive the request, `await mediator.Send(request, cancellationToken)`, map to `ActionResult`. Every action has `[RoleAuthorization(...)]` and real `[ProducesResponseType]`.
