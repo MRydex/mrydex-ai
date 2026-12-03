@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.19
+
+- `develop-back` §19.6: la fila "10 → 11" nombra la línea 7.x de `Microsoft.Data.SqlClient` con el piso de §11.8,
+  no "7.0" a secas.
+
 ## 4.0.18
 
 - `develop-front` §15.10: app híbrida con `downgradeComponent()`, piso de `@angular/upgrade` 22.3.2 / 21.2.27 /

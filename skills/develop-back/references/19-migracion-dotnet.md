@@ -89,7 +89,7 @@ app.Run();
 | 3.x → 5 / 6 | Hosting mínimo (opcional), nullable habilitado por plantilla (warnings nuevos), `Startup` sigue andando. |
 | 6 → 8 | Cambios de `HttpClient`, de EF Core (traducciones de LINQ), `System.Text.Json` más estricto. |
 | 8 → 9 / 10 | APIs marcadas `[Obsolete]` que pasan a error, cambios en OpenAPI (`AddOpenApi`), EF Core 10, versión de C# por defecto. |
-| 10 → 11 | `Microsoft.OpenApi` 3.x (transformers) y documento OpenAPI 3.2 por defecto, EF Core 11 (`Microsoft.Data.SqlClient` 7.0, split queries, migraciones), Kestrel más estricto con el protocolo HTTP, middleware `ConcurrencyLimiter` y opciones de compatibilidad de MVC quitados. |
+| 10 → 11 | `Microsoft.OpenApi` 3.x (transformers) y documento OpenAPI 3.2 por defecto, EF Core 11 (`Microsoft.Data.SqlClient` 7.x con el piso de §11.8, split queries, migraciones), Kestrel más estricto con el protocolo HTTP, middleware `ConcurrencyLimiter` y opciones de compatibilidad de MVC quitados. |
 | Cualquiera | Consultar "Breaking changes in .NET N" y "Breaking changes in ASP.NET Core N" de **cada** versión que se atraviesa. |
 
 - Al llegar a 10, lo que cambia sin error de compilación: EF Core 10 (SQL de `Contains`, nombres de parámetros,
