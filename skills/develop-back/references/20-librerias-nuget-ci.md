@@ -254,7 +254,7 @@ Es riesgo alto (§13.3): un error deja a todos los equipos sin actualizaciones. 
 - [ ] Un YAML por ambiente existente se respeta.
 - [ ] Dockerfile multi-stage, `USER $APP_UID`, `ASPNETCORE_HTTP_PORTS`, `.dockerignore`, sin secretos en la imagen.
 - [ ] Contenedor: imagen base con soporte y por digest, escaneada; sin `--privileged`, capabilities, red del host ni `docker.sock`; con límites de memoria (§20.9).
-- [ ] Kubernetes: `runAsNonRoot`, sin escalada de privilegios, filesystem de solo lectura, capabilities en `drop: ALL`, sin token de service account montado, secretos desde un almacén, `NetworkPolicy` que niega por defecto (§20.9).
+- [ ] Kubernetes: `runAsNonRoot`, sin escalada de privilegios, filesystem de solo lectura, capabilities en `drop: ALL`, sin token de service account montado salvo en el pod que usa la API de Kubernetes (con un `Role` mínimo), secretos desde un almacén, `NetworkPolicy` que niega por defecto (§20.9).
 - [ ] Pipeline: ramas protegidas con PR y revisor, builds de forks sin secretos, tareas fijadas a versión, service connection por ambiente con permisos mínimos, agentes sin estado entre jobs, escaneo de dependencias, secretos e imagen (§20.10).
 - [ ] App de escritorio que cambia la URL de actualizaciones: versión puente publicada en el feed viejo con la URL nueva, y feed viejo vivo hasta que se actualicen los rezagados (§20.7).
 

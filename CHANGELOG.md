@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.0.22
+
+- `develop-back` §20.8: el ítem de Kubernetes del checklist nombra la excepción que §20.9 ya permitía (token de
+  service account montado solo en el pod que usa la API de Kubernetes, con un `Role` mínimo). `develop-front` §15.15
+  aclara que el front no usa esa API.
+
 ## 4.0.21
 
 - `develop-back` §11.9 (nueva): lo que corre antes que el código. Cada CVE se lee como cadena (superficie, disparador,

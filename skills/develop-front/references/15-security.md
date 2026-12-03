@@ -1334,8 +1334,8 @@ justifica saltear la sanitización, la CSP o un parche.
 
 **Contenedor y Kubernetes** (solo si el proyecto ya despliega así): imagen sin privilegios y por digest
 ([10](./10-environment-tooling.md) §10.13), sin `--privileged` ni `docker.sock`, con límites de memoria, filesystem de
-solo lectura, sin token de service account montado y con `NetworkPolicy`. El detalle es el mismo que en la API:
-skill `develop-back` §20.9.
+solo lectura, sin token de service account montado (el front no usa la API de Kubernetes) y con `NetworkPolicy`. El
+detalle es el mismo que en la API: skill `develop-back` §20.9.
 
 **El pipeline como superficie de ataque.** Un PR o un push es un punto de entrada: el pipeline ejecuta código solo, con
 permisos y secretos.
