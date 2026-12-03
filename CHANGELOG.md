@@ -1,5 +1,23 @@
 # Changelog
 
+## 4.0.21
+
+- `develop-back` §11.9 (nueva): lo que corre antes que el código. Cada CVE se lee como cadena (superficie, disparador,
+  causa, impacto, alcance del daño, detección, remediación) contra la versión real y el modo de despliegue (IIS en
+  proceso o fuera de proceso, Kestrel, contenedor). Límites: descompresión de pedidos apagada o acotada, timeouts de
+  Kestrel y por pedido. Middleware, protocolos y módulos de IIS sin uso, fuera. El WAF no cuenta como fix. SBOM como
+  entregable de la auditoría. Puesto del desarrollador (sin desactivar ni excluir del antivirus, sin túneles) y red
+  (una identidad por app y ambiente, recursos críticos sin acceso público).
+- `develop-back` §20.9 (nueva): endurecimiento de contenedores y de manifiestos de Kubernetes. §20.10 (nueva): el
+  pipeline como superficie de ataque (ramas protegidas, builds de forks sin secretos, mínimo privilegio, agentes sin
+  estado, escaneo y firma de artefactos).
+- `develop-back` §11.3: alertas de CPU, memoria, reinicios y 5xx. §10.2: tests negativos con entradas hostiles y
+  fuzzing básico a propuesta. §11.4: la consulta en vivo suma cualquier otro servidor o runtime que el repo declare.
+- `develop-front` §15.15 (nueva): lo mismo para el front (estáticos en IIS, NGINX, SSR), con límites del servidor,
+  SBOM con `npm sbom`, pipeline, puesto del desarrollador y entradas hostiles probadas a mano.
+- §11.6 y §15.14 suman las áreas nuevas a la tabla de la auditoría; las dos `checklists.md` y los seis `templates/`
+  las nombran.
+
 ## 4.0.20
 
 - `develop-back` §11.4 y `develop-front` §15.10: consulta de CVE en vivo, obligatoria en todo pedido de seguridad

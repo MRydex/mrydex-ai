@@ -163,6 +163,11 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Vulnerabilidades encontradas reportadas en prosa normal, aunque estén fuera del alcance.
 - [ ] "Auditá" a secas o pedido de seguridad: auditoría completa red + blue + network con cobertura por área, y pruebas en vivo solo contra hosts autorizados por el usuario (§11.6).
 - [ ] Pedido de seguridad: CVE consultados en vivo ese día (feed del fabricante y NVD por CPE con versión) para runtime, motor de base y Node; fuentes y fecha en el reporte. La tabla de §11.8 no cuenta como consulta. (§11.4)
+- [ ] Cada CVE leído como cadena (superficie, disparador, impacto, alcance del daño) contra el modo de despliegue real (IIS en proceso o fuera de proceso, Kestrel, contenedor); "no aplica" solo con el `archivo:línea` que lo prueba. (§11.9)
+- [ ] Descompresión de pedidos apagada o acotada a sus rutas y con tope de cuerpo; timeouts de Kestrel sin subir y timeout por pedido; middleware, protocolos y módulos de IIS sin uso, fuera. El WAF no cuenta como fix. (§11.9)
+- [ ] Alertas de CPU, memoria, reinicios y 5xx propuestas o el hueco reportado. (§11.3)
+- [ ] Sin desactivar ni excluir del antivirus, sin túneles ni acceso remoto sin pedido, una identidad por app y ambiente, recursos críticos sin acceso público. (§11.9)
+- [ ] Parser o endpoint que recibe entrada externa: tests negativos con entradas hostiles. (§10.2)
 - [ ] (si la API emite cookies) ¿Cookie de sesión con prefijo `__Host-`, `HttpOnly`, `Secure` y `SameSite`? ¿El logout responde `Clear-Site-Data`? (§11.2)
 - [ ] ¿`Cross-Origin-Resource-Policy` en las respuestas? ¿HSTS nuevo con `max-age` corto antes de subirlo a 365 días? (§11.2)
 

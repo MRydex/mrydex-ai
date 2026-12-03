@@ -218,7 +218,8 @@ ENTRYPOINT ["dotnet", "Corp.Api.dll"]
 - **No root**: `USER $APP_UID` (las imágenes de .NET 8+ traen el usuario `app`). Sin `USER root` ni `--privileged`.
 - Puerto: `ASPNETCORE_HTTP_PORTS=8080` (puerto no privilegiado; el 80 requiere root). TLS lo termina el proxy / ingress, no la imagen.
 - Sin secretos en `ENV`, `ARG` ni en `COPY`: se inyectan al correr (variables del orquestador, Key Vault). El `nuget.config` copiado no lleva credenciales (§20.2); para un feed privado, secreto de build con `--mount=type=secret`.
-- Tag de imagen con versión mayor fija (`10.0`), no `latest`.
+- Tag de imagen con versión mayor fija (`10.0`), no `latest`; en Producción, además, por digest (§20.9).
+- `ENTRYPOINT` en forma exec (`["dotnet", "Corp.Api.dll"]`), sin shell ni script de arranque que arme el comando con variables: la forma shell no pasa las señales al proceso y deja interpretar lo que venga en una variable.
 - **`.dockerignore`**: `bin/`, `obj/`, `.git/`, `.vs/`, `*.user`, `**/appsettings.Development.json`, `.env*`, `tests/`, archivos de agentes (`.claude/`, `graphify-out/`, `tasks/`, §13.9). Evita filtrar secretos y acelera el build.
 - Health check por `HEALTHCHECK` o del orquestador contra `Echo/HealthCheck` (§11.3).
 
@@ -252,4 +253,102 @@ Es riesgo alto (§13.3): un error deja a todos los equipos sin actualizaciones. 
 - [ ] Mismo artefacto por ambiente, aprobaciones en Prod, secretos en variable group o Key Vault.
 - [ ] Un YAML por ambiente existente se respeta.
 - [ ] Dockerfile multi-stage, `USER $APP_UID`, `ASPNETCORE_HTTP_PORTS`, `.dockerignore`, sin secretos en la imagen.
+- [ ] Contenedor: imagen base con soporte y por digest, escaneada; sin `--privileged`, capabilities, red del host ni `docker.sock`; con límites de memoria (§20.9).
+- [ ] Kubernetes: `runAsNonRoot`, sin escalada de privilegios, filesystem de solo lectura, capabilities en `drop: ALL`, sin token de service account montado, secretos desde un almacén, `NetworkPolicy` que niega por defecto (§20.9).
+- [ ] Pipeline: ramas protegidas con PR y revisor, builds de forks sin secretos, tareas fijadas a versión, service connection por ambiente con permisos mínimos, agentes sin estado entre jobs, escaneo de dependencias, secretos e imagen (§20.10).
 - [ ] App de escritorio que cambia la URL de actualizaciones: versión puente publicada en el feed viejo con la URL nueva, y feed viejo vivo hasta que se actualicen los rezagados (§20.7).
+
+### 20.9 Contenedores y Kubernetes: endurecimiento
+
+**Aplica solo si el repo despliega con contenedores.** En un repo que despliega en IIS no se agrega un `Dockerfile` ni
+un manifiesto. Un compromiso en una capa (app, contenedor, nodo, runtime de contenedores, host) sirve para escalar a
+la siguiente: cada regla corta uno de esos saltos.
+
+**Imagen** (suma a §20.6):
+
+- Base con soporte vigente y por digest en Producción (`mcr.microsoft.com/dotnet/aspnet:10.0@sha256:...`): un tag se
+  puede mover. Se reconstruye y se redespliega con cada parche del runtime o de la imagen base (§11.8).
+- Lo mínimo adentro: sin SDK, shell de más, `curl`, clientes de base ni herramientas de diagnóstico en la imagen final.
+- Las capas no se borran: un secreto copiado en un paso y eliminado en el siguiente sigue en la imagen
+  (`docker history`). Se usa `--mount=type=secret` (§20.6) y, si ya se publicó, se rota el secreto.
+- Escaneo de la imagen construida antes de publicarla (`trivy image <imagen>` o el escáner del registro). Crítico o
+  alto con fix disponible bloquea, igual que la auditoría de paquetes (§11.4). Sin escáner disponible, se dice.
+- Solo del registro propio o del oficial del fabricante. Una imagen de un usuario desconocido es código no confiable
+  (§11.4).
+
+**Cómo corre** (`docker run`, `docker-compose`, manifiesto):
+
+- Nunca `--privileged`, `--cap-add`, `--network host`, `--pid host` ni montar `/var/run/docker.sock`: el socket de
+  Docker es root en el host.
+- Sin volúmenes del host salvo el dato que la app persiste, y ese sin permisos de más.
+- Con límites de CPU y memoria: sin ellos, un pedido que agota memoria tira al host y no solo al contenedor.
+
+**Manifiesto de Kubernetes** (Deployment, Helm chart):
+
+```yaml
+spec:
+  automountServiceAccountToken: false      # la app no habla con la API de Kubernetes
+  containers:
+    - name: api
+      image: registro.propio/corp-api@sha256:...
+      securityContext:
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: { drop: ["ALL"] }
+        seccompProfile: { type: RuntimeDefault }
+      resources:
+        requests: { cpu: 100m, memory: 256Mi }
+        limits: { memory: 512Mi }
+      volumeMounts:
+        - { name: tmp, mountPath: /tmp }     # lo único escribible
+  volumes:
+    - { name: tmp, emptyDir: {} }
+```
+
+- `readOnlyRootFilesystem: true` con `/tmp` en un `emptyDir`. Si la app no arranca, se monta la carpeta que necesita
+  escribir; no se quita la opción.
+- Sin `privileged: true`, `hostNetwork`, `hostPID`, `hostIPC` ni `hostPath`.
+- Service account propia por app, sin permisos. Si la app necesita la API de Kubernetes, un `Role` del namespace con
+  los verbos y recursos exactos: nunca `cluster-admin` ni comodines (`*`). Solo en ese caso el token se monta
+  (`automountServiceAccountToken: true` en ese pod, no en la service account ni en todo el namespace).
+- Secretos: desde un almacén (Key Vault con el driver CSI, o el operador que ya use el clúster), montados como
+  archivo. No en el manifiesto, en un `ConfigMap`, en el `values.yaml` versionado ni en la imagen. Un `Secret` en
+  base64 dentro del repo es un secreto en texto plano.
+- `NetworkPolicy` que niega por defecto y abre solo la entrada desde el ingress y la salida hacia lo que la app usa
+  (base, servicios): es lo que frena el movimiento lateral entre pods.
+- Sondas separadas de vida y de disponibilidad (§10.1).
+- Namespace por app o por ambiente; nunca `default`.
+- Versión de Kubernetes y de sus componentes: es de quien administra el clúster. Si el repo la declara, entra en la
+  consulta de CVE en vivo (§11.4, §11.9); si no, "no verificable desde el repo".
+- El agente no ejecuta `kubectl apply`, `helm upgrade` ni nada contra un clúster sin pedido explícito, y nunca contra
+  Producción (§13.3).
+
+### 20.10 El pipeline como superficie de ataque
+
+El pipeline ejecuta código solo, con permisos y secretos: un PR o un push es un punto de entrada. Un cambio al YAML del
+pipeline se revisa como código de Producción (§20.5, riesgo alto).
+
+- **Ramas protegidas**: `main` y las de release sin push directo ni force-push, con PR obligatorio y al menos un
+  revisor distinto del autor (§11.4). El build del PR es un check requerido.
+- **PR que no es de confianza** (fork, colaborador externo): su build corre sin secretos y sin service connections.
+  En Azure DevOps la opción de dar secretos a builds de forks queda apagada. En GitHub Actions, sin
+  `pull_request_target` que haga checkout del código del PR, y con `permissions:` mínimas por workflow.
+- **Qué puede ejecutar**: tareas y acciones fijadas a una versión (en GitHub Actions, al SHA del commit, no a un tag).
+  Sin `curl ... | bash` ni scripts bajados en el momento; un script del pipeline vive en el repo y pasa por PR.
+- **Mínimo privilegio**: una service connection por ambiente, limitada al recurso que despliega y autorizada para ese
+  pipeline, no "para todos los pipelines". El token del job solo con lo que usa. Producción, con aprobación (§20.5).
+- **Agentes**: hospedados por el proveedor (efímeros, uno por job) o propios que no guardan estado entre jobs
+  (`workspace: clean: all`), sin permisos de administrador, sin acceso a redes que el build no necesita y sin
+  compartir con proyectos de otra confianza. Un agente propio persistente que compila un PR ajeno queda comprometido
+  para el job siguiente.
+- **Secretos** (suma a §20.5): solo en el stage que los usa; nunca como argumento de línea de comandos, en un `echo`
+  ni en un artefacto. Un secreto que apareció en un log se rota, no se borra el log y listo.
+- **Escaneo en el pipeline**: dependencias (`dotnet list package --vulnerable --include-transitive`, NuGet Audit con
+  `NU1903` / `NU1904` como error, §11.4), análisis estático (el que el repo ya usa, §20.3), secretos
+  (`implementing-secret-scanning-with-gitleaks`) y la imagen (§20.9). Análisis dinámico contra un ambiente propio, a
+  pedido. Sin `continueOnError` para taparlos.
+- **Artefactos**: se construye una vez y se promueve el mismo (§20.5). Paquete NuGet firmado si el feed lo exige
+  (`dotnet nuget sign`); imagen firmada y desplegada por digest; SBOM (§11.9) publicado como artefacto del build. Lo
+  que se despliega sale del pipeline, nunca de una máquina de desarrollo.
+- Herramientas nuevas (escáner, firma) se proponen: no se agregan al pipeline sin pedido.
