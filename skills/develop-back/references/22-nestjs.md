@@ -419,6 +419,8 @@ pedidos a la vez? ¿qué dice el error?
   El día que alguien lo importa queda expuesto.
 - Dependencias: `npm audit --omit=dev` (con `--package-lock-only` si no hay `node_modules`). Lo que marca en
   dependencias de desarrollo se lista aparte. Paquetes de auth instalados y sin uso: hallazgo.
+- Node y motor de base: consulta de CVE en vivo de §11.4 (obligatoria en todo pedido de seguridad). Si `npm audit`
+  no se puede correr, OSV con `"ecosystem":"npm"`.
 
 **Versiones mínimas con parche** (avisos de GitHub leídos el 02/12/2026; gana lo que diga `npm audit` hoy):
 

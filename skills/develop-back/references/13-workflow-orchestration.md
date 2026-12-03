@@ -341,7 +341,7 @@ pedido: la solución completa, sin preguntar.
 | :--- | :--- |
 | Auditoría a secas ("auditá", "auditá la app", "revisá todo") | Esta pasada completa + auditoría de seguridad completa red + blue + network (§11.6) |
 | Solo seguridad ("auditá la seguridad", "¿es segura la app?", "pentest", "hardening") | Solo §11.6 |
-| Pregunta de seguridad sobre algo concreto ("¿es seguro X?") | Solo lectura: `security-audit` en modo guía, sin auditoría completa (§11.6 pasos 5 y 7) |
+| Pregunta de seguridad sobre algo concreto ("¿es seguro X?") | Solo lectura: `security-audit` en modo guía, sin auditoría completa (§11.6 pasos 5 y 7), más la consulta de CVE en vivo (§11.4) |
 | Solo calidad ("optimizá", "limpiá", "qué sobra", "auditá la calidad / performance") | Esta pasada + seguridad base (§11.1 y auditoría de dependencias, §11.4) |
 | Calidad y seguridad juntas ("auditá la calidad y la seguridad", con o sin alcance) | Esta pasada + §11.6, sobre el alcance pedido (igual que auditoría a secas) |
 

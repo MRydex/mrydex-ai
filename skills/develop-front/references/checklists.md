@@ -293,6 +293,7 @@ Proceso del agente · Verificación rápida (Do & Don't).
 - [ ] ¿Diff de `scripts` del `package.json` propio revisado en el PR, sin `.ci-*.sh` ni `.sh` nuevo en la raíz que el equipo no haya agregado? ¿Ninguna versión deprecada por seguridad en el lockfile? ¿Imágenes Docker por digest o versión completa, sin `latest`? (§15.10)
 - [ ] (pipeline que publica la librería interna) ¿Environment con aprobadores, tags protegidos y chequeo de rama protegida antes de publicar? (§15.10)
 - [ ] ¿"Auditá" a secas o pedido de seguridad? ¿Auditoría completa red + blue + network con cobertura por área, y pruebas en vivo solo contra hosts autorizados por el usuario? (§15.14)
+- [ ] ¿Pedido de seguridad? ¿CVE de Node consultados en vivo ese día (feed de Node y NVD por CPE con versión), con fuentes y fecha en el reporte? La lista de versiones mínimas no cuenta como consulta. (§15.10)
 - [ ] ¿Cookie de sesión con prefijo `__Host-`? ¿El logout responde `Clear-Site-Data`? ¿`postMessage` rechaza el origen `"null"` y envía con `targetOrigin` explícito? (§15.5, §15.7)
 - [ ] ¿`@angular/core` ≥ 22.3.2 si algún `[innerHTML]` recibe HTML que no escribió el equipo? (§15.3, §15.10)
 - [ ] (solo pnpm) ¿`minimumReleaseAge` en minutos y pnpm ≥ 12.26.0? (§15.10)

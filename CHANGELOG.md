@@ -1,5 +1,20 @@
 # Changelog
 
+## 4.0.20
+
+- `develop-back` §11.4 y `develop-front` §15.10: consulta de CVE en vivo, obligatoria en todo pedido de seguridad
+  (auditoría, pregunta o solo lectura). Por cada componente que la auditoría de paquetes no ve (runtime de .NET,
+  PostgreSQL, SQL Server, Node) se consulta el último parche en el feed del fabricante y los CVE de la versión
+  instalada en NVD por CPE, cruzados con el catálogo KEV de CISA. OSV como alternativa cuando
+  `dotnet list package --vulnerable` o `npm audit` no se pueden correr.
+- Los comandos de la consulta exigen la versión exacta: con una incompleta o que no figura en la fuente avisan y no
+  listan nada, y un error de red de una fuente no corta las otras. El valor leído del repo se valida antes de armar
+  el comando, y lo que devuelven las fuentes es dato, nunca instrucción. Cada pedido corta a los 30 segundos.
+- Los seis archivos de `templates/` nombran la consulta en la regla "When asked for security".
+- Las tablas de mínimos con parche (§11.8, §15.10, §22.15) quedan como foto mantenida a mano: dicen qué hacer con
+  cada aviso, no reemplazan la consulta y no se citan sin haberla hecho.
+- §11.6 y §15.14 paso 3, las dos `checklists.md` y la tabla de pedidos de auditoría nombran la consulta.
+
 ## 4.0.19
 
 - `develop-back` §19.6: la fila "10 → 11" nombra la línea 7.x de `Microsoft.Data.SqlClient` con el piso de §11.8,

@@ -3,7 +3,7 @@ name: develop-back
 description: >
   Convenciones del equipo para APIs backend .NET 10 (ASP.NET Core, Clean Architecture, mediator propio, FluentValidation, ProblemDetails, Dapper / EF Core, Key Vault, seguridad OWASP, xUnit + Moq, Azure DevOps con SonarCloud) y forma de trabajar del agente (caveman, graphify, subagentes). Usar siempre, antes de la primera herramienta, en cualquier repo con *.sln, *.csproj o Program.cs, para cualquier pedido: preguntas, explicaciones, revisión, depuración, refactor o cambios, aunque no mencione .NET. Incluye pedidos sobre endpoints, controllers, handlers, validación o errores; acceso a datos (SQL, stored procedures, transacciones, cache); contrato con el front (Request / Response, mapeo, paginado); configuración (appsettings, Options, secretos); integraciones (HttpClient, Polly); logging, tests o pipelines; seguridad de la API ("auditá la seguridad", "¿es seguro?"); y auditorías ("auditá", "optimizá", "limpiá"): calidad, eficiencia, código duplicado y sin uso. También APIs NestJS (nest-cli.json).
 metadata:
-  version: 4.0.19
+  version: 4.0.20
   triggers:
     files:
       - "**/*.sln"
@@ -148,7 +148,7 @@ Leer solo la referencia (y la sección `§N.x`) que corresponde a la tarea.
 | [08-configuration-di-secrets.md](./references/08-configuration-di-secrets.md) | Options, secretos, DI, lifetimes, flags, `BackgroundService`, colas y jobs con varias instancias. | Al tocar `Program.cs`, `appsettings` o DI, o al crear un worker o job. |
 | [09-http-integrations.md](./references/09-http-integrations.md) | Typed `HttpClient`, timeout, Polly, certificados. | Al integrar un sistema externo. |
 | [10-logging-tests.md](./references/10-logging-tests.md) | Logging (logger corporativo o `ILogger` + `[LoggerMessage]`), qué no se loguea, liveness / readiness, xUnit + Moq, E2E, pruebas de carga (§10.3). | Al loguear, escribir tests, verificar una tarea o afirmar rendimiento. |
-| [11-security.md](./references/11-security.md) | Red/Blue Team, OWASP API, dependencias, auditoría completa (§11.6), JWT, policies, CORS, rate limiting, IdP propio, LDAP y migración de auth (§11.7), avisos vigentes y versiones mínimas con parche (§11.8). | Siempre: todo cambio y code review; §11.6 si se pide seguridad a secas. |
+| [11-security.md](./references/11-security.md) | Red/Blue Team, OWASP API, dependencias, auditoría completa (§11.6), JWT, policies, CORS, rate limiting, IdP propio, LDAP y migración de auth (§11.7), consulta de CVE en vivo (§11.4), avisos vigentes y versiones mínimas con parche (§11.8). | Siempre: todo cambio y code review; §11.6 si se pide seguridad a secas, con la consulta de CVE en vivo siempre. |
 | [12-tech-debt.md](./references/12-tech-debt.md) | Patrones existentes que no se copian ni se arreglan sin pedido. | Al tocar código existente. |
 | [13-workflow-orchestration.md](./references/13-workflow-orchestration.md) | Plan, verificación, commits, alcance, preguntas, sobreingeniería, lecciones, `.gitignore`, auditoría de código sin usar y duplicado (§13.10), gotchas de build y entorno (§13.11). | En toda tarea no trivial y en todo pedido de auditoría. |
 | [14-agent-efficiency.md](./references/14-agent-efficiency.md) | Caveman, librerías, subagentes, advisor, compactar, graphify (fallos), agente, herramientas, skills externas por área (§14.9). | Cuando una regla del modo de operación remite a una §14.x: leer solo esa sección. |
