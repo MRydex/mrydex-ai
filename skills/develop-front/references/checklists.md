@@ -302,6 +302,9 @@ Proceso del agente · Verificación rápida (Do & Don't).
 - [ ] (solo pnpm) ¿`minimumReleaseAge` en minutos y pnpm ≥ 12.26.0? (§15.10)
 - [ ] Repo clonado, PR de fork o checkout viejo: ¿archivos de build y de arranque revisados antes de compilar o servir (línea de cientos de espacios al final)? ¿`main` sin force-push? (§15.10)
 - [ ] ¿`X-Frame-Options`, `Cross-Origin-Opener-Policy` y `Cross-Origin-Resource-Policy` en el `web.config`? ¿Script de CDN con `integrity`, versión fija y `crossorigin`? (§15.9, §15.10)
+- [ ] ¿Transitivas de tooling en su piso cuando aplica la condición (`npm ls cross-spawn minimatch glob ws tar terser http-proxy-middleware`), subidas dentro del rango del padre y con `overrides` solo si el padre fija la versión exacta, sin `npm audit fix --force`? (§15.10)
+- [ ] (app híbrida) ¿HTML saneado fuera de todo template que AngularJS compila, y DOMPurify ≥ 3.5.0 si se usa `SAFE_FOR_TEMPLATES`? (§15.3)
+- [ ] ¿Parámetros de WebCrypto (algoritmo, curva, largo de clave) en un solo lugar? En una auditoría, ¿inventario criptográfico entregado? (§15.5.2, §15.14)
 
 ---
 
@@ -328,6 +331,7 @@ Antes de publicar un sitio o una app nueva, además de los bloques anteriores:
 - [ ] ¿Tarea clasificada chica/grande? ¿La grande tiene `tasks/todo.md` con L1, Specs, Tasks y Log? (§11.2)
 - [ ] ¿Revisión según el riesgo del cambio (trivial / medio / alto)? (§11.3)
 - [ ] ¿Build y lint (más prueba manual salvo riesgo trivial) antes de reportar "terminado"? (§11.3)
+- [ ] Salvo riesgo trivial, ¿regresión hecha: pantallas vecinas que usan lo tocado (componente, servicio, pipe, estilo compartido) vueltas a probar en la app, y el reporte dice cuáles sí y cuáles no? (§11.3)
 - [ ] ¿El cambio se limita a lo pedido (sin refactors "de paso")? (§11.5)
 - [ ] ¿El arreglo cubre todas las entradas al estado (alta y edición, carga y recarga)? ¿Cada cache o `Map` nuevo tiene quién lo invalida y quién lo borra? (§11.3)
 - [ ] ¿PR o issue? Reporte y comentarios verificados contra el código; hallazgos confirmados o plausibles; nada publicado, aprobado ni mergeado sin pedido. ([21](./21-pull-requests-issues.md))

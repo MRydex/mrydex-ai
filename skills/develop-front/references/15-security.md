@@ -113,6 +113,22 @@ Esa protección se pierde cuando se esquiva el framework.
   <a [href]="urlDelUsuario" i18n-href>Ver</a>
   ```
 - **Nunca** `[attr.href]` ni `[attr.xlink:href]` sobre un `<script>` SVG (CVE-2026-22610).
+- **App híbrida Angular / AngularJS: el HTML saneado no pasa por un template que AngularJS compila.** El HTML de
+  usuario se muestra desde un componente Angular con `[innerHTML]`, fuera de todo template de AngularJS. No alcanza
+  con que la salida "no tenga `{{`": la expresión se rearma cuando el navegador vuelve a parsear el string. Si el
+  repo ya usa DOMPurify con `SAFE_FOR_TEMPLATES`, piso 3.5.0 (CVE-2026-144292; 3.4.18 corrige CVE-2026-140391).
+  Una SPA Angular pura no compila el DOM y no está expuesta.
+
+  ```ts
+  // DON'T: el string saneado termina dentro de un template que AngularJS compila
+  element.innerHTML = DOMPurify.sanitize(html, { SAFE_FOR_TEMPLATES: true }); // < 3.5.0: {{…}} se rearma
+  $compile(element)(scope);
+  ```
+
+  ```html
+  <!-- DO: componente Angular, sin pasar por $compile -->
+  <div class="comentario__cuerpo" [innerHTML]="html()"></div>
+  ```
 - Pipes que devuelven HTML (ej. resaltar búsqueda) **escapan primero** el texto y la búsqueda:
 
 ```ts
@@ -495,6 +511,17 @@ de escritorio). Si no, no agregues firma en el front.
 
 - **Criptografía con WebCrypto** (`crypto.subtle`), no con librerías JS. **`crypto-js` está
   discontinuado: no lo agregues**; si el proyecto ya lo usa, reportarlo y proponer WebCrypto.
+- **Agilidad criptográfica: los parámetros de WebCrypto viven en un solo lugar**, no escritos en cada llamada
+  (`namedCurve`, `hash`, largo de clave). El front no elige algoritmos de autenticación: los recibe del IdP. La
+  regla no declara roto ningún algoritmo (aviso de la NSA del 02/12/2026: inventariar y poder cambiar).
+
+  ```ts
+  // DON'T: parámetros de WebCrypto escritos en cada llamada
+  await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+
+  // DO: un solo lugar
+  export const PARAMETROS_FIRMA = { name: 'ECDSA', namedCurve: 'P-384' } as const satisfies EcKeyGenParams;
+  ```
 - **El PIN o la contraseña del certificado nunca se guarda, loguea ni persiste** (ni `localStorage`, ni
   `console`, ni signal de larga vida, ni query string). Se lee en un campo `type="password"`, se usa y
   se **limpia del signal** apenas termina la operación (`this._pin.set('')`), también en el error.
@@ -962,7 +989,7 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
 
 #### Versiones mínimas con parche: `@angular/*` y Node
 
-Repasado el 03/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
+Repasado el 04/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
 consulta de CVE en vivo ("Auditoría de dependencias"), que se hacen antes de citarla; de acá se toma qué hacer con cada
 aviso, no si hay avisos nuevos. Antes de citarlo en un reporte, mirar además si hay avisos más nuevos en
 `github.com/angular/angular/security/advisories` y en `github.com/angular/angular-cli/security/advisories`
@@ -1041,6 +1068,37 @@ Sin poder actualizar, un middleware antes del handler de SSR rechaza los paths c
 // server.ts, antes del handler de Angular
 app.use((req, res, next) =>
   /^[/\\]{2}/.test(req.originalUrl) ? res.status(400).end() : next());
+```
+
+**Pisos de transitivas de tooling** (avisos de npm del 01 al 04/12/2026). Casi todo es build y desarrollo, no
+runtime del navegador: cada fila aplica solo con su condición. `npm ls <paquete>` dice si está y quién lo trae.
+
+| Paquete | Mínimo | Aplica si |
+| :--- | :--- | :--- |
+| `cross-spawn` | 7.1.0 (6.0.7 en 6.x) · CVE-2026-137199, CVE-2026-137198 | Windows, y un script pasa texto no confiable como argumento a un `.cmd` / `.bat` |
+| `minimatch` | 11.0.8 · CVE-2026-140006 / 140007 / 140008 | Solo la línea 11.x (7.4.0 a 11.0.7 para `escape()`), con patrones que arma un tercero |
+| `glob` | 14.0.6 · CVE-2026-137196 | Solo 13.0.5 a 14.0.5 |
+| `ws` | 8.23.0, 7.5.14, 6.2.7 o 5.2.8 · CVE-2026-140009 | Proceso Node que acepta o abre WebSockets (SSR, dev server) |
+| `tar` | 8.0.2 (en 7.x, 7.5.24 corrige solo uno de los avisos) · CVE-2026-140230 a 140252 | El repo extrae archivos `.tar` que no controla. El `tar` que npm trae adentro (`^7.5.22`) no se sube con `overrides`: se espera el npm que traiga `tar` 8 |
+| `terser` | 5.51.3 · CVE-2026-140012 | Builder legacy de webpack con source map de entrada |
+| `http-proxy-middleware` | 4.2.2, 3.0.11 o 2.0.12 · CVE-2026-140102 | Dev server de webpack con `ws: true` |
+| `dompurify` | 3.5.0 · CVE-2026-144292 | App híbrida que usa `SAFE_FOR_TEMPLATES` (§15.3) |
+
+- La transitiva se sube dentro del rango que ya pide el padre (`npm update <paquete>`); `overrides` solo si el padre
+  la fija exacta. Si el mínimo queda fuera del rango del padre (`tar` 8 con un padre en `^7`), se reporta y se
+  espera el release del padre: un override que salta de major se pregunta antes. El builder `application` no trae `terser` ni `http-proxy-middleware`; el legacy
+  `@angular-devkit/build-angular` 22.3.0 los fija en 5.51.2 y 4.2.1.
+- Nunca `npm audit fix --force` para una transitiva de desarrollo: para "arreglar" `uuid` baja `exceljs` a 3.4.0.
+
+```bash
+# DO: el padre pide ^7.0.6, alcanza con refrescar el lockfile
+npm update cross-spawn minimatch
+npm ls cross-spawn minimatch tar ws
+```
+
+```jsonc
+// DO: el padre la fija exacta (build-angular 22.3.0 fija terser 5.51.2)
+"overrides": { "@angular-devkit/build-angular": { "terser": "5.51.3", "http-proxy-middleware": "4.2.2" } }
 ```
 
 #### Auditoría de dependencias: siempre, no solo en CI
@@ -1248,6 +1306,7 @@ saltea en silencio, y la profundidad de cada una la decide el agente según lo q
 | Clickjacking | §15.9 | `performing-clickjacking-attack-test` |
 | Host header y cache | §15.9 | `testing-for-host-header-injection`, `performing-web-cache-poisoning-attack` |
 | TLS y certificados (network) | §15.9 (HSTS, solo TLS 1.2/1.3, sin cifrados débiles, certificado válido y con renovación) | `performing-ssl-tls-security-assessment`, `configuring-tls-1-3-for-secure-communications`, `offensive-tls-attacks` |
+| Inventario criptográfico | §15.5.2 (agilidad criptográfica): cada uso de WebCrypto con su algoritmo, curva y largo de clave (`grep -rn "crypto.subtle\|namedCurve" src/`), y si los parámetros salen de un solo lugar | `implementing-jwt-signing-and-verification`, `security-audit` |
 | Superficie expuesta (network) | Qué responde el host además de la app: `*.map` en producción, `web.config` o directorios listables, puertos y sitios extra en IIS, ambientes de prueba públicos | `scanning-network-with-nmap-advanced`, `offensive-network-attacks` |
 | Tiempo real (network) | §16: `wss://`, origen validado, token en la conexión | `testing-websocket-api-security`, `exploiting-websocket-vulnerabilities` |
 | Salidas a terceros (network) | §15.4: CSP `connect-src` limitada a orígenes propios, terceros listados, SRI | `security-audit` |

@@ -1,5 +1,34 @@
 # Changelog
 
+## 4.0.23
+
+- `develop-back` §13.3 y `develop-front` §11.3: regresión. Probar el caso nuevo no alcanza: se vuelve a probar lo
+  que usa lo tocado (`dotnet test` de la solución entera y flujos vecinos en el back; pantallas vecinas a mano en el
+  front) y el reporte dice qué se volvió a probar y qué no. Desde riesgo medio en el back; salvo riesgo trivial en
+  el front, sin archivos de test. Ítem en los dos `checklists.md`.
+- `develop-back` §6.1 y §11.8: piso de `HtmlSanitizer` 9.0.967 (CVE-2026-102529, DoS al quitar CSS). La lista sin
+  `style` de §6.1 ya aplica el workaround; se suma tope de largo antes de sanear. Ítem en `checklists.md`.
+- `develop-back` §17.9, §17.11 y §11.8: un OpenAPI de un tercero es entrada no confiable para el generador de
+  clientes. Refitter 2.1.2 (CVE-2026-63344, CVE-2026-63345, CVE-2026-63346 y CVE-2026-63184); el cliente generado se
+  commitea y se revisa su diff, sin regenerar en cada build desde una URL ajena.
+- `develop-back` §12: piso de AutoMapper 15.1.4 / 16.3.0 en repos que ya lo usan (CVE-2026-128081 y CVE-2026-128082).
+- `develop-front` §15.10: pisos de transitivas de tooling (`cross-spawn` 7.1.0, `minimatch` 11.0.8, `glob` 14.0.6,
+  `ws` 8.23.0 / 7.5.14, `tar` 8.0.2, `terser` 5.51.3, `http-proxy-middleware` 4.2.2). Se sube dentro del rango del
+  padre; `overrides` solo si el padre fija la versión exacta (builder legacy de webpack 22.3.0). Un mínimo fuera del
+  rango del padre se reporta y se espera su release: el `tar` que npm trae adentro (`^7.5.22`) no se sube con
+  `overrides`. Ítem en `checklists.md`.
+- `develop-front` §15.3 y §15.10: en una app híbrida, el HTML saneado no pasa por un template que AngularJS compila;
+  DOMPurify 3.5.0 si se usa `SAFE_FOR_TEMPLATES` (CVE-2026-144292).
+- `develop-back` §11.6 y §11.7, `develop-front` §15.5.2 y §15.14: agilidad criptográfica. El algoritmo, el tamaño de
+  clave y la curva salen de una opción validada al arrancar contra una lista permitida que vive en código (la
+  configuración elige dentro de ella, nunca la amplía); la auditoría de seguridad entrega el inventario
+  criptográfico (aviso de la NSA del 02/12/2026). No declara roto ningún algoritmo. Ítem en los dos `checklists.md`.
+- `FUENTES.md`: filas nuevas (GitHub Advisory Database como repo, avisos de criptografía de organismos, soporte PQC de
+  .NET, KEV por el espejo de GitHub, nginx y OpenSSL, dependencias que fija cada versión del CLI, Chrome Releases,
+  OWASP Top 10 para LLM 2026) y fechas de repaso al 2026-12-04. Pendiente: pisos de .NET (08/12) y de Node
+  (09/12); fijar por commit los repos de `lib/external-skills.js`.
+- `.gitignore`: `informes/`. Los informes de novedades y seguridad no van al repo: se vuelcan sus reglas.
+
 ## 4.0.22
 
 - `develop-back` §20.8: el ítem de Kubernetes del checklist nombra la excepción que §20.9 ya permitía (token de

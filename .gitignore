@@ -11,3 +11,6 @@ Thumbs.db
 .claude/
 graphify-out/
 .gitattributes
+
+# Informes de novedades y seguridad: nunca van al repo
+informes/

@@ -63,6 +63,17 @@ El validador del front se salta con una llamada directa a la API: la regla que c
   `HtmlSanitizer` (lista de etiquetas permitidas), nunca con una regex propia. Lista propia y corta, con las cuatro
   propiedades declaradas: los valores por defecto permiten `<form>`, `<input>` y `style`, y sin `UriAttributes` un
   `href="javascript:..."` pasa aunque `AllowedSchemes` no lo incluya.
+- **Piso de `HtmlSanitizer`: 9.0.967** (9.1.968-beta en la línea beta; CVE-2026-102529, DoS por CPU al quitar CSS,
+  §11.8). `style` queda fuera de `AllowedAttributes`: es el workaround del aviso y la lista de abajo ya lo cumple.
+  No se sanea dentro del request un texto sin tope: `MaximumLength` en el validator antes de `Sanitize`.
+
+```csharp
+// DON'T: valores por defecto (permiten style), sin tope de largo
+var limpio = new HtmlSanitizer().Sanitize(request.Cuerpo);
+
+// DO: tope en el validator; después, el Sanitizador de lista propia
+RuleFor(x => x.Cuerpo).MaximumLength(20_000);
+```
 
 ```csharp
 // Editor enriquecido: se guarda el resultado de Sanitize, no lo que llegó

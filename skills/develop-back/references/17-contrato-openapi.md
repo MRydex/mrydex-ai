@@ -137,6 +137,23 @@ Antes de tocar un endpoint existente:
 - El documento no expone endpoints internos ni de operación que no deban conocerse: excluirlos (§17.1).
 - Sin credenciales, tokens ni connection strings en ejemplos ni en `servers`.
 - Leer un documento OpenAPI en YAML de un tercero: solo con el lector parcheado (`Microsoft.OpenApi.YamlReader` 2.12.0 o 3.10.0; `Microsoft.OpenApi.Readers` 1.6.30; CVE-2026-72923, DoS por expansión de alias YAML, §11.8). Un documento subido por un usuario no se parsea en el proceso de la API. No aplica a una API que solo genera su propio documento con `AddOpenApi`.
+- **Un OpenAPI ajeno es entrada no confiable para el generador de clientes.** El path, un header o el `content-type`
+  del documento pueden terminar como código C# en el cliente generado, y un `$ref` puede leer una URL interna o un
+  archivo de la máquina de build. Refitter 2.1.2 o superior (CVE-2026-63344, CVE-2026-63345, CVE-2026-63346 y
+  CVE-2026-63184, §11.8). El documento del tercero se versiona en el repo, el cliente se genera a mano, se commitea
+  y se revisa su diff antes de compilar. Nunca se regenera en cada build desde una URL que el equipo no controla.
+  Actualizar el generador no repara el código ya generado: regenerar y revisar.
+
+```xml
+<!-- DON'T: regenera en cada build desde un documento remoto -->
+<Exec Command="refitter https://proveedor.example/openapi.json --output Cliente.cs" />
+```
+
+```bash
+# DO: copia versionada del documento, generación a mano, diff revisado
+refitter ./contratos/proveedor.openapi.json --output Infrastructure/Clientes/ProveedorApi.cs
+git diff -- Infrastructure/Clientes/ProveedorApi.cs   # buscar ModuleInitializer, clases que el contrato no nombra
+```
 
 ### 17.10 Deprecar y retirar
 
@@ -152,6 +169,7 @@ Antes de tocar un endpoint existente:
 - El generador depende de `operationId`, `required`, nulabilidad y enums: por eso §17.4, §17.5 y §17.8 son estrictos.
 - El cliente se regenera en el repo del front con el documento de la versión publicada; el API no commitea código generado del front.
 - Nombres de schema = nombres de `Request` / `Response` (§1.2). Dos clases con el mismo nombre en distinto namespace hacen que el generador produzca `ItemResponse2`: evitalo.
+- Cliente generado desde el documento de un tercero (no el de la API propia): documento versionado y diff del código generado revisado antes de compilar (§17.9).
 
 ### 17.12 Despliegue con pestañas abiertas (front viejo contra API nueva)
 

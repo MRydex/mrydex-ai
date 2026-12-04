@@ -442,6 +442,7 @@ saltea en silencio, y la profundidad de cada una la decide el agente según lo q
 | GraphQL | §11.1 | `offensive-graphql` |
 | Proxy, IIS y cabeceras HTTP | §11.2 | `offensive-request-smuggling`, `performing-security-headers-audit`, `performing-clickjacking-attack-test`, `testing-for-host-header-injection`, `performing-web-cache-poisoning-attack`, `security-audit` |
 | TLS y certificados (network) | §11.2 (HSTS, `HttpsRedirection`, solo TLS 1.2/1.3 en Kestrel/IIS, validación de certificados en `HttpClient` sin `ServerCertificateCustomValidationCallback` que devuelva `true`) | `performing-ssl-tls-security-assessment`, `configuring-tls-1-3-for-secure-communications`, `offensive-tls-attacks` |
+| Inventario criptográfico | §11.7 (agilidad criptográfica). La auditoría entrega la lista: firma y validación de JWT (`grep -rn "SecurityAlgorithms\.\|ValidAlgorithms" --include=*.cs`), claves de Data Protection, hashing de contraseñas, TLS de Kestrel y del proxy, `Encrypt` / `TrustServerCertificate` del connection string (solo el nombre de la clave, nunca el valor), certificados de firma digital. Por cada uno: algoritmo, tamaño de clave y dónde se configura | `performing-ssl-tls-security-assessment`, `implementing-jwt-signing-and-verification` |
 | Superficie expuesta (network) | Swagger en producción, health check con datos internos, endpoints internos publicados, puertos y bindings extra, ambientes de prueba públicos | `scanning-network-with-nmap-advanced`, `offensive-network-attacks` |
 | Servicio a servicio (network) | §9 (tokens de servicio, certificados): llamadas internas autenticadas, sin confiar en la red interna | `implementing-mtls-for-zero-trust-services` |
 | Azure (network) | Key Vault, SQL y Storage sin acceso público innecesario (firewall, private endpoints), restricciones de acceso del App Service, identidad administrada con permisos mínimos | `offensive-cloud` |
@@ -512,6 +513,36 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 - **`ClockSkew` chico** (30 s a 1 min): el default de 5 minutos extiende la vida real de cada token.
 - **`MapInboundClaims`**: por defecto el handler renombra claims (`sub` → `ClaimTypes.NameIdentifier`, `role` → `ClaimTypes.Role`). Con `MapInboundClaims = false` los nombres son los del token y `NameClaimType` / `RoleClaimType` deben apuntar a ellos. **No lo cambies en una API que ya anda** sin revisar cada `User.FindFirst(...)`, `[Authorize(Roles)]` y policy: cambia los nombres de todos los claims.
 - El algoritmo de firma no se fija desde el token (`alg: none` rechazado por defecto); no relajar `ValidAlgorithms`.
+- **Agilidad criptográfica: el algoritmo es configuración, no código.** Algoritmo de firma, tamaño de clave y curva
+  salen de una sola opción validada al arrancar (§8), y `ValidAlgorithms` lleva lista explícita. La configuración
+  elige dentro de una lista permitida que vive en código, en un solo lugar: nunca la amplía (`none` o un algoritmo
+  fuera de la política del equipo no arranca). Sin
+  `SecurityAlgorithms.*` ni `ECCurve.NamedCurves.*` repartidos por el código. `SslProtocols` y suites de cifrado no
+  se fijan en código: se dejan al sistema operativo y al proxy. La regla no declara roto ningún algoritmo: sale del
+  aviso de la NSA del 02/12/2026, que pide inventariar las dependencias criptográficas y poder cambiarlas. Sin
+  rotar claves en masa por ese aviso, y sin firmar tokens ni documentos de producción con `MLDsa` / `SlhDsa` de
+  .NET 10: la API es `[Experimental]`.
+
+```csharp
+// DON'T: algoritmo fijo en cada lugar que firma o valida
+var credenciales = new SigningCredentials(clave, SecurityAlgorithms.RsaSha256);
+
+// DO: una opción, validada al arrancar contra la lista permitida (el único lugar que nombra algoritmos)
+public sealed class JwtOptions
+{
+    public static readonly string[] Permitidos =
+        [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.RsaSsaPssSha256, SecurityAlgorithms.EcdsaSha384];
+
+    [Required, MinLength(1)] public string[] Algoritmos { get; init; } = [];
+}
+
+builder.Services.AddOptions<JwtOptions>().BindConfiguration("Jwt")
+    .ValidateDataAnnotations()
+    .Validate(o => o.Algoritmos.All(a => JwtOptions.Permitidos.Contains(a)), "Jwt: algoritmo fuera de la lista permitida")
+    .ValidateOnStart();
+
+options.TokenValidationParameters.ValidAlgorithms = jwt.Algoritmos;
+```
 
 **Autorización con `AddAuthorization`** (la policy global de §11.2 y, solo si el repo ya autoriza por policies, policies por scope o rol):
 
@@ -618,7 +649,7 @@ builder.Services.AddAuthorizationBuilder()
 
 ### 11.8 Avisos de seguridad vigentes (mínimos con parche)
 
-Repasado el 2026-12-03 (`FUENTES.md`). Es una foto mantenida a mano: un piso, no la lista completa. Manda la auditoría
+Repasado el 2026-12-04 (`FUENTES.md`). Es una foto mantenida a mano: un piso, no la lista completa. Manda la auditoría
 de §11.4 y, en un pedido de seguridad, la consulta de CVE en vivo de §11.4, que se hace antes de citar esta tabla; de
 acá se toma qué hacer con cada aviso, no si hay avisos nuevos. Una versión por
 debajo de un mínimo que aplica al repo es hallazgo `High` (bloquea la entrega). Actualizar el servidor no alcanza para
@@ -647,6 +678,8 @@ ASP.NET Core 8.0.0 a 8.0.33.
 | CVE-2026-45591 (DoS) | `Microsoft.AspNetCore.SignalR.Protocols.MessagePack` | Runtime al mínimo y, si se usa ese protocolo, también el paquete. |
 | CVE-2026-92707 (moderado, CVSS 5.3, 15/10/2026, DoS: unos 31,5 KiB reservan unos 114,7 MiB al deserializar a `object`) | Paquete `MessagePack` menor a 2.5.303 y 3.0.0 a 3.1.8 (transitivo de `Microsoft.AspNetCore.SignalR.Protocols.MessagePack`): hub con `AddMessagePackProtocol()` y parámetro `object` | 2.5.303 o 3.1.9; revisar con `dotnet list package --include-transitive`. Sin parámetros `object` en el hub (§16.5). |
 | CVE-2026-72923 (alto, CVSS 7.5, 14/10/2026, DoS por expansión de alias YAML) | `Microsoft.OpenApi.Readers` menor a 1.6.30; `Microsoft.OpenApi.YamlReader` 2.x menor a 2.12.0 y 3.x menor a 3.10.0: app que parsea OpenAPI en YAML que no es propio | 1.6.30, 2.12.0 o 3.10.0 (§17.9). No aplica a una API que solo genera su propio documento con `AddOpenApi`. |
+| CVE-2026-102529 (alto, CVSS 7.5, 19/11/2026, DoS sin autenticación por CPU al quitar CSS) | Paquete `HtmlSanitizer` menor a 9.0.967: endpoint que sanea texto del usuario con `style` permitido (los valores por defecto lo permiten) | 9.0.967 (9.1.968-beta en la línea beta). Lista propia sin `style` y `MaximumLength` antes de sanear (§6.1). |
+| CVE-2026-63344, CVE-2026-63345 y CVE-2026-63346 (críticos, 20/11/2026, inyección de código C# en el cliente generado, que corre al cargar el assembly) y CVE-2026-63184 (alto, SSRF y lectura de archivos por `$ref` en la máquina de build) | Herramienta `Refitter` menor a 2.1.2: cliente generado desde un OpenAPI que el equipo no controla | 2.1.2 **y regenerar y revisar el cliente ya generado**: actualizar no lo repara (§17.9). |
 | CVE-2026-102870 (alto, CVSS 8.8, ejecución de código en la máquina del desarrollador al evaluar una expresión en el depurador de Blazor WebAssembly) | Paquete `Microsoft.AspNetCore.Components.WebAssembly.Server` 10.0.0 a 10.0.12: solo repos con Blazor WebAssembly | 10.0.14 (10.0.13 lo corrige, 10.0.14 corrige el empaquetado). El runtime no actualiza el paquete. |
 | CVE-2024-32655 (inyección SQL por tamaño de mensaje del protocolo) | `Npgsql` | 8.0.3 o superior (7.0.7, 6.0.11, 5.0.18, 4.1.13, 4.0.14 en sus líneas). Parametrizar no lo evita. |
 

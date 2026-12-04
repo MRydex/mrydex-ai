@@ -131,6 +131,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] `dotnet build` limpio; desde riesgo medio, `dotnet test` de UnitTest verde (o se dijo por qué no se corrió) (§13.3).
 - [ ] Refactor de regla de negocio: tests de caracterización antes; la regla no cambió de paso. (§10.2)
 - [ ] El test del arreglo falla al revertir solo el arreglo, por el motivo del bug. (§13.3)
+- [ ] Desde riesgo medio, regresión hecha: `dotnet test` de la solución entera y los flujos vecinos que usan lo tocado (otros endpoints, jobs, llamadores del SP) vueltos a probar; el reporte dice cuáles sí y cuáles no. (§13.3)
 - [ ] Reporte dice qué no se probó (base, API levantada, token real). (§13.3)
 
 ### Seguridad ([11](./11-security.md), [12](./12-tech-debt.md))
@@ -144,6 +145,9 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] `Microsoft.Data.SqlClient` en 6.1.8, 7.0.4 o 7.1.2, con paquetes hermanos en la misma versión; conexión con TLS probada tras subir el driver (`HostNameInCertificate` presente en el certificado, sin `TrustServerCertificate=True`). `System.Security.Cryptography.Pkcs` en versión parcheada si se usa `SignedCms`. (§11.4, §11.8)
 - [ ] XML firmado de terceros: `CheckSignature(certificadoEsperado, verifySignatureOnly: false)`, nunca `CheckSignature()` sin argumentos; XML parseado con DTD prohibido y topes; firmante no conocido: integridad y cadena por separado. `System.Security.Cryptography.Xml` en 8.0.5, 9.0.21 o 10.0.13. (§11.2, §11.8)
 - [ ] Paquetes que el runtime no actualiza, también transitivos (`dotnet list package --include-transitive`): `MessagePack` en 2.5.303 o 3.1.9; si la app parsea OpenAPI en YAML que no es propio, `Microsoft.OpenApi.YamlReader` 2.12.0 o 3.10.0 (`Microsoft.OpenApi.Readers` 1.6.30). (§11.8, §17.9)
+- [ ] `HtmlSanitizer` en 9.0.967 o superior, sin `style` en `AllowedAttributes` y con `MaximumLength` antes de sanear. AutoMapper, donde ya existe, en 15.1.4 o 16.3.0. (§6.1, §11.8, §12)
+- [ ] Cliente generado desde un OpenAPI de un tercero: Refitter 2.1.2 o superior, documento versionado en el repo, diff del código generado revisado, sin regenerar en cada build desde una URL ajena. (§17.9)
+- [ ] Algoritmo de firma, tamaño de clave y curva desde una opción validada al arrancar, `ValidAlgorithms` explícito, sin `SslProtocols` ni suites fijados en código; en una auditoría, inventario criptográfico entregado. (§11.6, §11.7)
 - [ ] PostgreSQL en 18.7 / 17.12 / 16.16 / 15.20 o superior, sin 14.x, con los pasos posteriores al parche; rol de runtime sin DDL y migraciones con rol aparte. (§11.8, §5.1)
 - [ ] Build del motor SQL Server en o sobre el mínimo de su línea y rama (GDR / CU); se reporta build y KB. Health check sin DMVs. (§11.8)
 - [ ] Con cookies, antiforgery o tokens de Identity y más de una instancia: claves de Data Protection persistidas, cifradas y con `SetApplicationName`. (§8)

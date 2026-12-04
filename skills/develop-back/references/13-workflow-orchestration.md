@@ -103,6 +103,13 @@ L1: <pedido del usuario, literal, sin resumir>
   local. No alcanza con "debería andar".
 - Ante un arreglo que se siente parche: preguntarse si resuelve la causa raíz (§13.7) o solo tapa el
   síntoma.
+- **Regresión: lo que ya andaba sigue andando.** Probar el caso nuevo no alcanza. Antes de editar se anota
+  quién usa lo que se toca (los callers de §13.1: otros endpoints, jobs, hubs, SPs, quien consume el contrato)
+  y al terminar se vuelve a probar eso. Desde riesgo medio: `dotnet test` de la solución entera, no solo el
+  proyecto ni el filtro del cambio. Sin tests que cubran lo tocado: test de caracterización antes de editar
+  (§13.7) o request real del flujo vecino contra la API local, antes y después. Cambio en un SP, una query
+  compartida o una migración: se prueban los otros llamadores del SP o de la tabla. El reporte nombra qué
+  flujos vecinos se volvieron a probar y cuáles no.
 - **El test muerde.** Con el arreglo puesto el test pasa; se revierte solo el arreglo y tiene que
   fallar, por el motivo del bug (un proyecto que no compila también "falla"). Después se restaura. En
   lógica de riesgo alto, además, mutar el arreglo de a una línea (negar una condición, sacar un guard,

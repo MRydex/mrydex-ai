@@ -84,6 +84,12 @@ L1: <pedido del usuario, literal, sin resumir>
   trivial (§11.3), prueba manual del flujo en la app (ver [08-sin-tests.md](./08-sin-tests.md) §8.3). Sin archivos de test, pero siempre probado.
 - Si el bug o la feature tiene un caso reproducible (error en consola, log de producción, pasos en la
   UI), demostrar que ahora desaparece — no alcanza con "debería andar".
+- **Regresión: lo que ya andaba sigue andando.** Probar el caso nuevo no alcanza. Antes de editar se anota
+  quién usa lo que se toca (los callers de §11.1: otras pantallas que usan el componente, el servicio, el
+  pipe, el modelo o el estilo compartido; `grep -rl` del selector o del símbolo) y, salvo en riesgo trivial, al
+  terminar se vuelve a recorrer eso en la app, no solo el flujo del pedido. Cambio en `shared/`, en un interceptor, un guard, una
+  ruta o un estilo global: se prueba al menos una pantalla de cada feature que lo usa. Sin archivos de test:
+  la regresión es manual (§8.3). El reporte nombra qué pantallas vecinas se volvieron a probar y cuáles no.
 - **Reportar lo que no se verificó.** "Build OK" es falso si se salteó lint o la prueba manual: cada
   chequeo que no se corrió o no se pudo correr se dice en el reporte, con el motivo.
 - Build que no corre por el entorno (no por el código): `npx ngc -p tsconfig.app.json --noEmit`
