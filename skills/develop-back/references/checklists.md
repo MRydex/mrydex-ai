@@ -131,7 +131,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] `dotnet build` limpio; desde riesgo medio, `dotnet test` de UnitTest verde (o se dijo por qué no se corrió) (§13.3).
 - [ ] Refactor de regla de negocio: tests de caracterización antes; la regla no cambió de paso. (§10.2)
 - [ ] El test del arreglo falla al revertir solo el arreglo, por el motivo del bug. (§13.3)
-- [ ] Desde riesgo medio, regresión hecha: `dotnet test` de la solución entera y los flujos vecinos que usan lo tocado (otros endpoints, jobs, llamadores del SP) vueltos a probar; el reporte dice cuáles sí y cuáles no. (§13.3)
+- [ ] Regresión hecha: flujos vecinos que usan lo tocado (otros endpoints, jobs, llamadores del SP) vueltos a probar y, desde riesgo medio, `dotnet test` de la solución entera; el reporte dice cuáles sí y cuáles no. (§13.3)
 - [ ] Reporte dice qué no se probó (base, API levantada, token real). (§13.3)
 
 ### Seguridad ([11](./11-security.md), [12](./12-tech-debt.md))

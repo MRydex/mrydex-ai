@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.0.24
+
+- `develop-back` `checklists.md`: el ítem de regresión dice lo mismo que §13.3. Los flujos vecinos que usan lo
+  tocado se vuelven a probar siempre; `dotnet test` de la solución entera, desde riesgo medio. En 4.0.23 el ítem
+  ponía ese umbral a toda la regresión.
+
 ## 4.0.23
 
 - `develop-back` §13.3 y `develop-front` §11.3: regresión. Probar el caso nuevo no alcanza: se vuelve a probar lo
