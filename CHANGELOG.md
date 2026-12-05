@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.0.25
+
+- `develop-back` §22.0: el adaptador HTTP de Nest no se cambia de paso. Pasar de Express a `NodeAdapter`
+  (`@nestjs/platform-node`, desde 12.3.0) es una migración, solo con pedido: compila igual y cambia el
+  comportamiento (rutas por especificidad, paths sensibles a mayúsculas, sin `ETag` automático, `string` como
+  `text/plain`, sin `res.render()` ni `res.download()`, `trust proxy` pasa a la opción `trustProxy`). Después
+  del cambio, regresión de cada ruta. §22.2 y §22.15 nombran el adaptador; ítem de `checklists.md` ampliado.
+- `FUENTES.md`: fila de NestJS al 2026-12-04.
+
 ## 4.0.24
 
 - `develop-back` `checklists.md`: el ítem de regresión dice lo mismo que §13.3. Los flujos vecinos que usan lo

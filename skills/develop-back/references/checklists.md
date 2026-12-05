@@ -212,7 +212,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] CORS con orígenes explícitos, `helmet`, rate limit más estricto en login y alta. (§22.2, §22.9)
 - [ ] TypeORM: parámetros, nunca SQL concatenado; `synchronize: false` con migraciones; unicidad por índice; transacción solo con `manager`; listados con `take` máximo y `order` estable. (§22.6)
 - [ ] Módulo nuevo importado en `AppModule`; sin módulos ni services vacíos; specs de la plantilla borrados; tests del service y e2e de los casos de error. (§22.1, §22.11)
-- [ ] Mayor de Nest, de TypeORM y formato de módulos (CommonJS / ESM) sin cambiar de paso. (§22.0)
+- [ ] Mayor de Nest, de TypeORM, formato de módulos (CommonJS / ESM) y adaptador HTTP (Express / `NodeAdapter`) sin cambiar de paso. (§22.0)
 - [ ] Repo que no cumple: el feature nuevo valida y protege sus rutas sin romper las viejas (pipe en el controller si los DTOs viejos no tienen decoradores); pendientes reportados; lint sin fallas nuevas y con el fin de línea del repo. (§22.13)
 - [ ] Ningún `where` con `null` / `undefined`; paquetes en la versión mínima con parche (`@nestjs/core`, `typeorm`, `mysql2`, `multer`) o `npm audit` sin altos nuevos. (§22.6, §22.15)
 

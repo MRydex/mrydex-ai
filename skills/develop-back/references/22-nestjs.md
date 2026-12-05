@@ -16,6 +16,22 @@ que no cumple estas reglas, leer primero §22.13.
 - `latest` de `@nestjs/core` es 12.x (12.6.3 al 02/12/2026); 11.x quedó en la etiqueta `legacy`. Subir de mayor es
   un cambio de proyecto: solo con pedido, con `nest upgrade` (pide Node 20.19+ o 22.12+, sube TypeScript a 6 y
   Jest a 30, y lista lo que no migra solo). Una app CommonJS corre en 12 sin pasar a ESM.
+- **El adaptador HTTP tampoco se cambia de paso.** Pasar de `@nestjs/platform-express` a `NodeAdapter`
+  (`@nestjs/platform-node`, desde 12.3.0) es una migración: solo con pedido. Compila igual y cambia el
+  comportamiento (doc de Nest, "Express compatibility"):
+  - Rutas por especificidad, no por orden de declaración, y paths sensibles a mayúsculas (rutas, middleware y
+    `exclude()`).
+  - Sin `ETag` automático: un pedido condicional recibe la respuesta entera, no `304` (salvo `res.sendFile()` y
+    `useStaticAssets()`).
+  - Un `string` devuelto por un handler sale como `text/plain`, no `text/html`.
+  - No existen `res.render()` (va `@Render()`), `res.download()`, `res.attachment()`, `res.location()`, `req.host`,
+    `req.accepts()` ni los settings de Express: `app.set('trust proxy', ...)` pasa a la opción `trustProxy` del
+    adaptador (§22.2).
+  - Un parámetro de ruta de más de 100 caracteres no matchea; un JSON con `__proto__` se rechaza.
+
+  Middleware de Express (`helmet`, `cookie-parser`, `express-session`, `passport`) sigue andando (cabeceras:
+  §22.2). Después del cambio, regresión de cada ruta (§13.3): las que dependían del orden, de mayúsculas o de
+  `ETag` cambian de comportamiento sin dar error.
 - `typeorm` 1.x es otra mayor respecto de 0.3.x: no se sube junto con un feature. Qué rompe: §22.6.
 - **Qué leer según el pedido**, además de esta sección:
 
@@ -101,8 +117,8 @@ void bootstrap();
 - `enableShutdownHooks()` para que un deploy cierre conexiones (`onModuleDestroy`, `onApplicationShutdown`).
 - Prefijo y versión: `setGlobalPrefix` con la versión fija sirve mientras haya una sola. Con dos versiones
   conviviendo, `app.enableVersioning({ type: VersioningType.URI })` y `@Version('2')`.
-- Detrás de un proxy: `app.set('trust proxy', <proxies conocidos>)`, nunca `true`; sin eso el rate limiting ve
-  una sola IP. Nunca leer `X-Forwarded-For` a mano.
+- Detrás de un proxy: `app.set('trust proxy', <proxies conocidos>)` (con `NodeAdapter`, su opción
+  `trustProxy`), nunca `true`; sin eso el rate limiting ve una sola IP. Nunca leer `X-Forwarded-For` a mano.
 - Swagger (`@nestjs/swagger`) solo fuera de producción o con auth, y solo si el repo ya lo usa o se pide.
 
 ### 22.3 Controllers
@@ -430,7 +446,7 @@ pedidos a la vez? ¿qué dice el error?
 | `@nestjs/common` | 11.0.16 (10.4.16 en la línea 10) | CVE-2024-29409, ejecución de código por `Content-Type` |
 | `typeorm` | 0.3.31 (1.1.0 en la línea 1) | SQL injection en `save` / `update` (CVE-2025-60542, hasta 0.3.25) y en `orderBy` de update / soft delete con MySQL (hasta 0.3.28); inyección de código en `migration:generate` (CVE-2026-73651) |
 | `mysql2` | 3.23.1 | Baja del plugin de auth que filtra la contraseña en claro (hasta 3.21.x); bomba de descompresión |
-| `multer` (viene con `@nestjs/platform-express`) | 2.5.0 | Serie de denegaciones de servicio en subida de archivos |
+| `multer` (viene con `@nestjs/platform-express` y con `@nestjs/platform-node`) | 2.5.0 | Serie de denegaciones de servicio en subida de archivos |
 | `jsonwebtoken` / `jws` (vienen con `@nestjs/jwt`) | 9.0.0 / 3.2.3 o 4.0.1 | Verificación de firma (CVE-2022-23540, CVE-2025-65945) |
 | `class-validator` | 0.14.0 | CVE-2019-18413 |
 
