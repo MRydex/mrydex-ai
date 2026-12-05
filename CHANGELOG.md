@@ -1,5 +1,22 @@
 # Changelog
 
+## 4.0.27
+
+- Skill externa `improve-codebase-architecture` de `mattpocock/skills` en los dos stacks, con las que llama:
+  `codebase-design`, `domain-modeling` y `grilling`. Revisa cómo está organizado el código y deja un informe HTML en
+  la carpeta temporal con candidatos y un diagrama antes / después; no cambia código hasta que el usuario elige. Se
+  usa solo si el usuario pide revisar la organización (o tipea `/improve-codebase-architecture`): el instalador le
+  quita la marca `disable-model-invocation`, como a toda skill externa, y el freno es la fila de §14.9. El informe
+  carga y ejecuta Tailwind y Mermaid desde un CDN; en un pedido de solo lectura no se escribe y los candidatos van
+  por chat.
+- §14.9 de las dos skills: fila nueva. Mandan la estructura del equipo (§1), `GLOSSARY.md` y ADR solo si el repo ya
+  los tiene o el usuario los pide y, en Angular, sin archivos de test (§8). Vale igual cuando `codebase-design` o
+  `domain-modeling` se cargan solas. Las preguntas sobre el candidato elegido van todas juntas (§13.6 / §11.6). Un
+  pedido de auditoría sigue siendo §13.10 / §11.9.
+- No se instala el plugin `mattpocock-skills@claude-plugins-official`: trae las 27 skills del repo, y varias repiten
+  o contradicen las del equipo (`tdd`, `code-review`, `implement`).
+- Quien ya tiene la skill instalada: `mrydex-ai update`.
+
 ## 4.0.26
 
 - `develop-front` §15.10: pisos de `websocket-driver` 0.8.3 (CVE-2026-140000 a 140005 y CVE-2026-144303) y de
