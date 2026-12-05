@@ -989,7 +989,7 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
 
 #### Versiones mínimas con parche: `@angular/*` y Node
 
-Repasado el 04/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
+Repasado el 05/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
 consulta de CVE en vivo ("Auditoría de dependencias"), que se hacen antes de citarla; de acá se toma qué hacer con cada
 aviso, no si hay avisos nuevos. Antes de citarlo en un reporte, mirar además si hay avisos más nuevos en
 `github.com/angular/angular/security/advisories` y en `github.com/angular/angular-cli/security/advisories`
@@ -1083,6 +1083,8 @@ runtime del navegador: cada fila aplica solo con su condición. `npm ls <paquete
 | `terser` | 5.51.3 · CVE-2026-140012 | Builder legacy de webpack con source map de entrada |
 | `http-proxy-middleware` | 4.2.2, 3.0.11 o 2.0.12 · CVE-2026-140102 | Dev server de webpack con `ws: true` |
 | `dompurify` | 3.5.0 · CVE-2026-144292 | App híbrida que usa `SAFE_FOR_TEMPLATES` (§15.3) |
+| `websocket-driver` | 0.8.3 · CVE-2026-140000 a 140005, CVE-2026-144303 | v21 o menor con builder de webpack y `webSocketServer: 'sockjs'` en el dev server (por defecto usa `ws` y no lo ejecuta). `sockjs` lo fija en `^0.7.4`: `overrides`. En v22 no llega |
+| `node-forge` | 1.4.4 · CVE-2026-85393, CVE-2026-140099 | El repo lo usa directo para verificar firmas RSA, certificados o PKCS#7 (con WebCrypto no hace falta, §15.5.2) |
 
 - La transitiva se sube dentro del rango que ya pide el padre (`npm update <paquete>`); `overrides` solo si el padre
   la fija exacta. Si el mínimo queda fuera del rango del padre (`tar` 8 con un padre en `^7`), se reporta y se

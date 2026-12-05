@@ -649,7 +649,7 @@ builder.Services.AddAuthorizationBuilder()
 
 ### 11.8 Avisos de seguridad vigentes (mínimos con parche)
 
-Repasado el 2026-12-04 (`FUENTES.md`). Es una foto mantenida a mano: un piso, no la lista completa. Manda la auditoría
+Repasado el 2026-12-05 (`FUENTES.md`). Es una foto mantenida a mano: un piso, no la lista completa. Manda la auditoría
 de §11.4 y, en un pedido de seguridad, la consulta de CVE en vivo de §11.4, que se hace antes de citar esta tabla; de
 acá se toma qué hacer con cada aviso, no si hay avisos nuevos. Una versión por
 debajo de un mínimo que aplica al repo es hallazgo `High` (bloquea la entrega). Actualizar el servidor no alcanza para
@@ -710,10 +710,12 @@ parchea servidores: reporta la versión (`SHOW server_version`) como hallazgo `H
   DDL (§5.1). Es endurecimiento, no reemplaza el parche.
 
 **Motor SQL Server: build de la actualización de seguridad del 10/11/2026 como mínimo** (37 CVE en SQL Server 2025, 14
-de ejecución remota de código). El driver al día no cubre el motor: `Microsoft.Data.SqlClient` 7.1.2 no corrige nada
-del servidor. El agente no parchea servidores: lee el build en una revisión o auditoría con acceso a la base y, si está
-por debajo, lo reporta como hallazgo `High` con build y KB de la línea. Una versión sin soporte se reporta como tal y
-se propone el upgrade, sin hacerlo sin pedido.
+de ejecución remota de código; CVE-2026-94511, CVSS 8.8, desbordamiento de heap, pide una cuenta con privilegios
+bajos en el motor: el login de la API sin DDL ni roles de servidor, §5.1, acota quién llega). El driver al día no
+cubre el motor: `Microsoft.Data.SqlClient` 7.1.2 no corrige nada del servidor. El agente no parchea servidores:
+lee el build en una revisión o auditoría con acceso a la base y, si está por debajo, lo reporta como hallazgo `High`
+con build y KB de la línea. Una versión sin soporte se reporta como tal y se propone el upgrade, sin hacerlo sin
+pedido.
 
 | Línea | Rama | Build mínimo | KB |
 | :--- | :--- | :--- | :--- |

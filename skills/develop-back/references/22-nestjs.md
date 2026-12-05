@@ -449,5 +449,6 @@ pedidos a la vez? ¿qué dice el error?
 | `multer` (viene con `@nestjs/platform-express` y con `@nestjs/platform-node`) | 2.5.0 | Serie de denegaciones de servicio en subida de archivos |
 | `jsonwebtoken` / `jws` (vienen con `@nestjs/jwt`) | 9.0.0 / 3.2.3 o 4.0.1 | Verificación de firma (CVE-2022-23540, CVE-2025-65945) |
 | `class-validator` | 0.14.0 | CVE-2019-18413 |
+| `engine.io` (viene con `socket.io`, de `@nestjs/platform-socket.io`) | 6.6.13 | Solo con gateways de Socket.IO: DoS sin autenticación por memoria en el POST de polling y por un upgrade cortado (CVE-2026-144306, CVE-2026-137200). Entra en el rango `~6.6.0`: `npm update engine.io`, sin `overrides`. Si el cliente no usa long-polling, `@WebSocketGateway({ transports: ['websocket'] })` |
 
 Un paquete transitivo se sube actualizando el que lo trae o con `overrides` en `package.json`, y se dice cuál.

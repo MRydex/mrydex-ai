@@ -1,5 +1,20 @@
 # Changelog
 
+## 4.0.26
+
+- `develop-front` §15.10: pisos de `websocket-driver` 0.8.3 (CVE-2026-140000 a 140005 y CVE-2026-144303) y de
+  `node-forge` 1.4.4 (CVE-2026-85393, CVE-2026-140099) en la tabla de transitivas. `websocket-driver` llega solo en
+  v21 o menor con el builder de webpack (`webpack-dev-server` 5.2.6 → `sockjs` → `^0.7.4`) y corre solo con
+  `webSocketServer: 'sockjs'`: se sube con `overrides`. En v22 no llega. Ítem de `checklists.md` ampliado.
+- `develop-back` §22.15: piso de `engine.io` 6.6.13 en APIs Nest con gateways de Socket.IO (CVE-2026-137200,
+  CVE-2026-144306). Entra en el rango de `socket.io` 4.8.4: `npm update engine.io`, sin `overrides`. Ítem de
+  `checklists.md` ampliado.
+- `develop-back` §11.8: CVE-2026-94511 de SQL Server con su CVSS (8.8, pide una cuenta con privilegios bajos).
+- `FUENTES.md`: filas nuevas (avisos de Socket.IO, MSRC por API, avisos de servicios gestionados de Azure, avisos de
+  `websocket-driver` y de `node-forge`, resúmenes de seguridad de agentes) y fechas de repaso al 2026-12-05.
+  Pendiente: pisos de .NET (08/12) y de Node (09/12); piso de pnpm 12.27.0 cuando sea `latest`; fijar por commit los
+  repos de `lib/external-skills.js`; fuente primaria de los avisos de agentes de IA.
+
 ## 4.0.25
 
 - `develop-back` §22.0: el adaptador HTTP de Nest no se cambia de paso. Pasar de Express a `NodeAdapter`
