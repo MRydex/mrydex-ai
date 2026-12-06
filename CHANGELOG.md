@@ -1,5 +1,20 @@
 # Changelog
 
+## 4.0.29
+
+- `develop-front` §18.5.1, código que ya existe con una clase auto-provided en un `useClass`: el `grep` previo es
+  por nombre de clase en todo el repo (`inject()`, `injectAsync()`, `Injector.get()`, constructor, `@Inject()`,
+  `deps`, `useExisting` de otro token, `providers`). Con usos directos se pasa a `useExisting`; sin usos directos se
+  quita el auto-provided. Antes pedía `useExisting` siempre que hubiera estado, aunque hubiera una sola instancia.
+  Un `useClass` en `providers` de un componente o de una ruta no se migra: se reporta y se pregunta. A una clase que
+  exporta una librería publicada o expone un microfrontend no se le quita el auto-provided.
+- §18.6: `provideX(impl)` con `useExisting` pide una clase auto-provided o en los `providers` de `app.config.ts`; el
+  tipo no lo verifica. Con adaptador se registra a mano con `useClass`.
+- §2.4 remite a §18.5.1 también para el código que ya existe. `checklists.md`: el ítem de librerías ya no dice
+  `provide`/`useClass` a secas.
+- §8.3: la prueba a 320 px y zoom al 200 % aplica si cambia el layout, la tipografía o un texto de largo variable o
+  en un contenedor de ancho acotado, no cualquier texto.
+
 ## 4.0.28
 
 - `develop-front` §18.5.1 (nueva): un contrato abstracto de librería queda con una sola instancia. `useClass: X`

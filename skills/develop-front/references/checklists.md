@@ -140,7 +140,7 @@ Proceso del agente · Verificación rápida (Do & Don't).
 ### Sin archivos de test ([08](./08-sin-tests.md))
 - [ ] ¿Ningún `*.spec.ts` / `*.test.ts` nuevo? ¿`angular.json` con `skipTests: true` en los schematics? (§8.1)
 - [ ] ¿Verificado con `ng build`, lint y prueba manual en la app? (§8.3)
-- [ ] Salvo riesgo trivial, si toca layout o texto, ¿probado en lo que el cambio puede romper: 320 px de ancho, zoom al 200 %, el texto más largo posible? (§8.3)
+- [ ] Salvo riesgo trivial, si toca layout, tipografía o un texto (de largo variable o en un contenedor de ancho acotado), ¿probado en lo que el cambio puede romper: 320 px de ancho, zoom al 200 %, el texto más largo posible? (§8.3)
 
 ### Performance / Zoneless ([09](./09-performance-zoneless.md))
 - [ ] ¿Sin Zone.js, sin `provideZoneChangeDetection`, sin `Eager`?
@@ -200,7 +200,7 @@ Proceso del agente · Verificación rápida (Do & Don't).
 ### Librerías Angular ([18](./18-librerias-angular.md)) (si aplica)
 - [ ] (si aplica) ¿Entry points importados por nombre de paquete (sin rutas relativas entre ellos ni ciclos, revisado a mano con el builder `@angular/build:library`)? ¿Entry point nuevo declarado donde pide el builder (`ng-package.json` o `exports`) y con el comodín en `paths`? ¿Angular en `peerDependencies`? (§18.1 a §18.3)
 - [ ] (si aplica) ¿SCSS, imágenes y archivos declarados como `assets`, SCSS con condición `sass` en `exports`, y el README dice qué copia la app? ¿URLs de assets sin `/` inicial (relativas en template / TS, `url('@scope/lib/assets/...')` en SCSS), revisadas con `baseHref`? (§18.4, §10.13)
-- [ ] (si aplica) ¿Librería sin lógica de negocio: contratos abstractos con `provide`/`useClass` en la app y config por `provideUiLib()`? (§18.5, §18.6)
+- [ ] (si aplica) ¿Librería sin lógica de negocio: contratos abstractos que provee la app y config por `provideUiLib()`? (§18.5, §18.6)
 - [ ] (si aplica) ¿Cada contrato con una sola instancia: `useExisting` si el servicio con estado ya existe, adaptador sin estado si tiene otra forma, y ninguna clase auto-provided (`@Service()`, `providedIn: 'root'`) puesta además en un `useClass`? Código que ya existe: procedimiento de §18.5.1 (fuera de una auditoría, solo reportar). (§18.5.1)
 - [ ] (si aplica) ¿`.npmrc` con HTTPS y `${NPM_TOKEN}` (sin token commiteado), versión SemVer, CHANGELOG y `npm pack` probado? (§18.7 a §18.9)
 

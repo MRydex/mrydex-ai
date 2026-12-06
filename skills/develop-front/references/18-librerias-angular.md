@@ -455,11 +455,23 @@ Antes de v22 no existe `@Service`: `@Injectable({ providedIn: 'root' })` en luga
 - Comprobar al registrar: `inject(UserSession) === inject(SessionStore)` (con `useExisting`) da `true`; con
   adaptador, `inject(UserSession).user()` cambia cuando cambia el del servicio. Línea temporal: no se entrega.
 - **Código que ya existe** con una clase auto-provided en un `useClass`: fuera de una auditoría (§11.9) se
-  reporta en una línea y no se cambia sin pedido (§11.5). Con pedido o en una auditoría, el arreglo es
-  siempre este: con estado, pasar a `useExisting`; sin estado, quitar el auto-provided solo después de un
-  `grep` que confirme que nadie hace `inject()` directo de esa clase (pasaría a fallar con `NG0201`, y
-  `ng build` no lo ve). En los dos casos se prueban los flujos que la usan (§11.3), y con estado el
-  reporte avisa que cambia el comportamiento: librería y app pasan a ver el mismo estado.
+  reporta en una línea y no se cambia sin pedido (§11.5). Con pedido o en una auditoría, primero un `grep`
+  del **nombre de la clase** en todo el repo (y de su alias, si algún `import` la renombra). Sin contar las
+  líneas de `import`, todo lo que no sea su declaración ni ese `useClass` es un uso directo: `inject()`,
+  `injectAsync()`, `Injector.get()`, constructor, `@Inject()`, `deps` de un `useFactory`, `useExisting`
+  de otro token, `providers`, `extends`. Se decide en este orden:
+  1. El `useClass` está en `providers` de un componente o de una ruta: la instancia por subárbol puede ser
+     a propósito. No se migra: reportar y preguntar.
+  2. Con usos directos (hoy hay dos instancias): pasar el registro a `useExisting`. Si la clase tiene
+     estado, el reporte avisa que cambia el comportamiento: librería y app pasan a ver el mismo estado.
+  3. Sin usos directos (hoy hay una sola): quitar el auto-provided. El decorador se queda:
+     `@Service({ autoProvided: false })`, o `@Injectable()` sin `providedIn` antes de v22. Con un uso
+     directo que el `grep` no vio, falla en runtime con `NG0201` (o llega `null` con
+     `{ optional: true }`) y `ng build` no lo ve. Por eso, si la usan repos que el `grep` no ve (la
+     exporta el entry point de una librería publicada, o un microfrontend la expone o la comparte,
+     §17.4), no se le quita: se deja como está y se reporta.
+
+  En 2 y 3 se prueban los flujos que la usan (§11.3).
 
 ### 18.6 Configuración con `InjectionToken` y `provideUiLib()`
 
@@ -491,7 +503,9 @@ providers: [provideUiLib({ apiBase: '/api', locale: 'es-AR' })]
 - Con config obligatoria, un token sin valor por defecto hace que un `provideUiLib()` olvidado falle
   al inyectar (se nota al arrancar). Para config opcional, `new InjectionToken(..., { factory: () => DEFAULTS })`.
 - Contrato obligatorio (§18.5): pedirlo como parámetro, así olvidarlo es un error de compilación y no un
-  `NG0201` en runtime. Con `useExisting` no se crea una segunda instancia (§18.5.1):
+  `NG0201` en runtime. Con `useExisting` no se crea una segunda instancia (§18.5.1), pero la clase que se
+  pasa tiene que ser auto-provided o estar en los `providers` de `app.config.ts`: el tipo no lo verifica, y
+  sin eso falla con `NG0201`:
 
   ```ts
   export function provideUserLib(session: Type<UserSession>): EnvironmentProviders {
