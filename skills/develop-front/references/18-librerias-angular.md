@@ -7,6 +7,7 @@
 - 18.3 `peerDependencies`, `dependencies` y `allowedNonPeerDependencies`
 - 18.4 Recursos de la librería: SCSS, imágenes, archivos
 - 18.5 Contratos abstractos: la librería define, la app implementa
+- 18.5.1 Una sola instancia: `useExisting`, adaptador o `useClass`
 - 18.6 Configuración con `InjectionToken` y `provideUiLib()`
 - 18.7 Registry privado y `.npmrc`
 - 18.8 Versionado y CHANGELOG
@@ -355,26 +356,110 @@ export abstract class NotificationService {
 
 ```ts
 // mi-app — implementación con la librería de UI de la app
-@Service()
+@Service({ autoProvided: false }) // antes de v22: @Injectable() sin providedIn
 export class AppNotificationService extends NotificationService {
   private readonly _modal = inject(NzModalService);
   show(message: string, kind: 'info' | 'error'): void { /* ... */ }
 }
 
 // app.config.ts
-providers: [
-  { provide: NotificationService, useClass: AppNotificationService },
-  // o, si la clase ya está provista en otro lado, la misma instancia:
-  // { provide: NotificationService, useExisting: AppNotificationService },
-]
+providers: [{ provide: NotificationService, useClass: AppNotificationService }]
 ```
 
 - Los componentes de la librería inyectan `NotificationService` (la abstracta) con `inject()`; nunca la
   implementación.
-- Si la app olvida el provider, falla con `NG0201` al arrancar: documentar en el README del entry
-  point qué contratos hay que proveer.
+- El contrato no lleva estado, lógica ni `providedIn`: la app decide qué clase responde al token.
+- La implementación **extiende** el contrato (`extends`, no `implements`): si la librería suma un miembro
+  abstracto, la app no compila hasta implementarlo. Un miembro opcional (`logout?(): void`) no se
+  verifica: solo para lo que de verdad no todas las apps tienen.
+- Si la app olvida el provider, falla con `NG0201` en el primer `inject()` del contrato:
+  documentar en el README del entry point qué contratos hay que proveer, o pedirlos en `provideX()` (§18.6).
 - Un contrato abstracto solo si **hay o habrá dos implementaciones** o la app es dueña del dato; si no,
   es una abstracción "por si acaso" (§11.7.1).
+
+#### 18.5.1 Una sola instancia: `useExisting`, adaptador o `useClass`
+
+`useClass: X` crea **una instancia nueva de `X` para ese token**. Si `X` además es auto-provided
+(`@Service()` o `providedIn: 'root'`) y alguien hace `inject(X)`, hay dos instancias: los componentes de
+la librería leen un estado y los de la app otro. No da error: se nota cuando divergen. `useExisting: X`
+no crea nada, apunta el token a la instancia que ya existe.
+
+El estado vive en **un solo servicio de la app**. El contrato lo expone por referencia:
+
+```ts
+// @acme/ui-lib/user — contrato: la librería lee el usuario, no lo crea
+export abstract class UserSession {
+  abstract readonly user: Signal<User | null>;
+  abstract logout(): void;
+}
+```
+
+```ts
+// mi-app — dueño del estado
+@Service()
+export class UserStore {
+  private readonly _user = signal<User | null>(null);
+  readonly user = this._user.asReadonly();
+}
+
+// mi-app — adaptador: no guarda nada, expone la misma signal y compone lo que el contrato pide
+@Service({ autoProvided: false })
+export class UserSessionAdapter extends UserSession {
+  private readonly _store = inject(UserStore);
+  private readonly _auth = inject(AuthService);
+
+  readonly user = this._store.user; // misma signal, no una copia
+  logout(): void { this._auth.cerrarSesion(); }
+}
+
+// app.config.ts
+providers: [{ provide: UserSession, useClass: UserSessionAdapter }]
+```
+
+Sin adaptador, cuando el servicio con estado ya tiene la forma del contrato:
+
+```ts
+@Service()
+export class SessionStore extends UserSession {
+  private readonly _user = signal<User | null>(null);
+  readonly user = this._user.asReadonly();
+  logout(): void { this._user.set(null); }
+}
+
+// app.config.ts
+providers: [{ provide: UserSession, useExisting: SessionStore }]
+```
+
+Antes de v22 no existe `@Service`: `@Injectable({ providedIn: 'root' })` en lugar de `@Service()`, y
+`@Injectable()` sin `providedIn` en lugar de `@Service({ autoProvided: false })`.
+
+| El servicio de la app | Registro | Qué queda |
+| :--- | :--- | :--- |
+| Tiene estado y ya cumple el contrato (lo extiende) | `{ provide: UserSession, useExisting: SessionStore }` | Una instancia; el servicio queda atado al contrato |
+| Tiene estado y otra forma (nombres, tipos, varias fuentes) | Adaptador sin estado con `useClass`, que delega en el servicio | Una instancia del servicio; el adaptador solo delega |
+| No tiene estado y nadie más lo inyecta | `useClass` directo | Una instancia |
+
+- ❌ `{ provide: UserSession, useClass: UserStore }` con `UserStore` auto-provided: dos `UserStore`.
+- La clase que va en `useClass` lleva `@Service({ autoProvided: false })`: un `inject()` directo de esa
+  clase falla con `NG0201` en vez de crear otra instancia en silencio. La que va en `useExisting` sí es
+  auto-provided (o está en `providers`).
+- El adaptador no declara `signal()`, subjects ni cachés propios. Si necesita otro shape, `computed()`
+  sobre la signal del servicio.
+- Un token en `providers` de una ruta o de un componente crea otra instancia para ese subárbol: solo si
+  se busca. Un servicio con estado por componente lo lista **solo el componente dueño**. Si un hijo lo
+  vuelve a listar en sus `providers`, recibe una instancia propia y deja de ver el estado del padre.
+- La regla de `useClass` vale igual en `providers` de un componente: la clase no es auto-provided.
+- Dos copias de la librería en el bundle son dos clases distintas para el mismo contrato: `NG0201` si la
+  app proveyó la otra copia, o dos instancias de un servicio auto-provided. Causas: §18.3
+  (`peerDependencies`), §18.10 (`npm link`) y §17.4 (microfrontends).
+- Comprobar al registrar: `inject(UserSession) === inject(SessionStore)` (con `useExisting`) da `true`; con
+  adaptador, `inject(UserSession).user()` cambia cuando cambia el del servicio. Línea temporal: no se entrega.
+- **Código que ya existe** con una clase auto-provided en un `useClass`: fuera de una auditoría (§11.9) se
+  reporta en una línea y no se cambia sin pedido (§11.5). Con pedido o en una auditoría, el arreglo es
+  siempre este: con estado, pasar a `useExisting`; sin estado, quitar el auto-provided solo después de un
+  `grep` que confirme que nadie hace `inject()` directo de esa clase (pasaría a fallar con `NG0201`, y
+  `ng build` no lo ve). En los dos casos se prueban los flujos que la usan (§11.3), y con estado el
+  reporte avisa que cambia el comportamiento: librería y app pasan a ver el mismo estado.
 
 ### 18.6 Configuración con `InjectionToken` y `provideUiLib()`
 
@@ -405,6 +490,16 @@ providers: [provideUiLib({ apiBase: '/api', locale: 'es-AR' })]
   §10.4) y pasarlos a `provideUiLib(...)`; la librería nunca importa un `environment.ts`.
 - Con config obligatoria, un token sin valor por defecto hace que un `provideUiLib()` olvidado falle
   al inyectar (se nota al arrancar). Para config opcional, `new InjectionToken(..., { factory: () => DEFAULTS })`.
+- Contrato obligatorio (§18.5): pedirlo como parámetro, así olvidarlo es un error de compilación y no un
+  `NG0201` en runtime. Con `useExisting` no se crea una segunda instancia (§18.5.1):
+
+  ```ts
+  export function provideUserLib(session: Type<UserSession>): EnvironmentProviders {
+    return makeEnvironmentProviders([{ provide: UserSession, useExisting: session }]);
+  }
+  // app.config.ts: provideUserLib(SessionStore), auto-provided y extendiendo UserSession (§18.5.1).
+  // Con adaptador no se usa: el adaptador no es auto-provided y se registra con useClass.
+  ```
 
 ### 18.7 Registry privado y `.npmrc`
 

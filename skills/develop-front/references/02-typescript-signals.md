@@ -229,6 +229,9 @@ private _agregarElemento(): void { /* ... */ }
     en un componente o en una ruta).
   - `@Injectable()` sigue siendo válido y necesario cuando hace falta otra configuración de
     provider. No hace falta migrar servicios existentes de golpe.
+- `useClass: X` crea una instancia nueva de `X` para ese token; `useExisting: X` apunta el token a la
+  instancia que ya existe. Un servicio auto-provided no va además en un `useClass`: si alguien lo inyecta
+  directo quedan dos instancias con estado distinto, sin error. Contratos de librería: [18](./18-librerias-angular.md) §18.5.1.
 - Carga perezosa de servicios pesados: **`injectAsync()`** (+ `prefetch: onIdle` cuando conviene
   precargar el bundle en un hueco de inactividad del navegador). El servicio inyectado así debe ser
   auto-provided (`@Service()` o `providedIn: 'root'`). Cuándo sí y cuándo no, loaders y prefetch:

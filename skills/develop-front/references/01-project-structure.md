@@ -166,15 +166,16 @@ igual a `services/`, `models/`, `pipes/`, `validators/` y `guards/`:
   - `[modulo].ts` → lógica de negocio, orquestación, signals derivados, validaciones.
   - `concrete-[tema].ts` → implementación de un servicio abstracto de la librería,
     siempre y cuando tenga llamadas HTTP; si no, el servicio de lógica de negocio oficia de
-    implementación del contrato abstracto. Si la usa toda la app (usuario, sidebar, routing) va en
+    implementación del contrato abstracto (registrado con `useExisting`, §18.5.1). Si la usa toda la app (usuario, sidebar, routing) va en
     `shared/services/libreria/[tema]/`; si la usa un solo módulo, en `services/` de ese módulo. Ejemplo mínimo:
     ```ts
     // en la librería: clase abstracta que define el contrato
     export abstract class ExportadorPdf { abstract exportar(datos: unknown): Promise<void>; }
 
     // concrete-exportador-pdf.ts: implementación concreta con la llamada HTTP real
-    @Service()
-    export class ConcreteExportadorPdf implements ExportadorPdf { /* ... */ }
+    // con @Service() a secas, useClass crea una segunda instancia (§18.5.1); antes de v22, @Injectable() sin providedIn
+    @Service({ autoProvided: false })
+    export class ConcreteExportadorPdf extends ExportadorPdf { /* ... */ }
 
     // se registra en providers: { provide: ExportadorPdf, useClass: ConcreteExportadorPdf }
     ```

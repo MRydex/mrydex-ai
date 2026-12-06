@@ -1,5 +1,22 @@
 # Changelog
 
+## 4.0.28
+
+- `develop-front` §18.5.1 (nueva): un contrato abstracto de librería queda con una sola instancia. `useClass: X`
+  crea una instancia nueva para ese token; si `X` además es auto-provided (`@Service()`, `providedIn: 'root'`) y
+  alguien la inyecta directo, quedan dos con estado distinto, sin error. Tabla de decisión: `useExisting` si el
+  servicio con estado ya cumple el contrato, adaptador sin estado si tiene otra forma, `useClass` directo solo sin
+  estado. La clase de un `useClass` lleva `@Service({ autoProvided: false })` (antes de v22, `@Injectable()` sin
+  `providedIn`). En código que ya existe se reporta y no se cambia sin pedido; una auditoría lo corrige
+  con `grep` de los `inject()` directos y prueba de los flujos.
+- Los ejemplos de §18.5 y de §1.2 tenían ese defecto (`@Service()` más `useClass`): corregidos, y la implementación
+  ahora extiende el contrato (`extends`), así un miembro abstracto nuevo no compila hasta implementarlo.
+- §18.6: `provideX(impl)` que recibe la clase del contrato, para que olvidarlo sea un error de compilación.
+- §2.4: `useClass` contra `useExisting` en una línea. Ítem nuevo en `checklists.md`.
+- §8.3: si el cambio toca layout o texto, la prueba manual suma ancho de 320 px, zoom al 200 % y el texto más largo
+  posible; otro idioma o RTL solo con i18n. Ítem nuevo en `checklists.md`.
+- Quien ya tiene la skill instalada: `mrydex-ai update`.
+
 ## 4.0.27
 
 - Skill externa `improve-codebase-architecture` de `mattpocock/skills` en los dos stacks, con las que llama:

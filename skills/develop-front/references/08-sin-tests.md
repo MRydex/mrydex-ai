@@ -56,6 +56,10 @@ tests en el repo.
 2. Lint sin errores (`ng lint` o el linter del proyecto). Proyecto sin linter configurado: no se instala uno
    sin pedido; el reporte dice que lint no corrió.
 3. Prueba manual en el navegador del flujo tocado: caso feliz, errores, estados vacío y de carga.
+   Si el cambio toca layout o texto, también en las condiciones difíciles que ese cambio puede romper:
+   ancho de 320 px sin scroll horizontal (WCAG 1.4.10; no aplica a lo que necesita dos dimensiones: tablas
+   de datos, mapas, editores), zoom del navegador al 200 % (WCAG 1.4.4) y el texto más largo que puede
+   llegar (§13.5). Otro idioma o RTL, solo si la app tiene i18n.
 4. Para seguridad: probar a mano los payloads de [15-security.md](./15-security.md) §15.12.
 
 Quién hace la prueba manual:
