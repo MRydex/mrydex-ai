@@ -190,6 +190,10 @@ stages:
 - **Secretos**: en *variable groups* (marcados como secretos) o enlazados a Azure Key Vault; la service connection con permisos mínimos. **Nunca** en el YAML, en `appsettings*.json` ni en `nuget.config` (§8, §11.2). Un secreto no se imprime en logs del pipeline (`echo`, `--verbosity diagnostic`).
 - Los valores por ambiente (URLs, nombres de secretos) van en variables o en `appsettings.{Env}.json`; el valor sensible, en Key Vault (§8).
 - Cambios de pipeline son de riesgo alto (§13.3): revisión manual antes de mergear.
+- Deploy a Prod de un cambio de riesgo alto: la vuelta atrás está escrita antes de aprobar. Qué artefacto se
+  vuelve a desplegar (el de la corrida anterior, con una retención que lo conserve) y, si hubo script de base,
+  que la versión anterior funciona con el esquema nuevo ([15](./15-data-access-ef-core.md) §15.7: expandir /
+  contraer) o cuál es el script de vuelta. Sin esa respuesta no se aprueba.
 
 ### 20.6 Dockerfile de una API
 

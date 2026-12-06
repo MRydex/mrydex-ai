@@ -91,6 +91,7 @@ Las reglas de la skill no cambian con EF: controllers delgados, handlers `intern
       public string? TenantId { get; set; }   // lo asigna un middleware; el pool no lo limpia
   }
   ```
+
 - `DbContext` nunca se inyecta en controllers ni en handlers: solo en repositorios y en `UnitOfWork`.
 
 ### 15.2 Entidades y configuración
@@ -211,6 +212,7 @@ internal class ItemQueryRepository(AppDbContext dbContext) : IItemQueryRepositor
   ```csharp
   .Where(x => EF.Parameter(ids).Contains(x.Id))
   ```
+
 - Varias colecciones incluidas en la misma consulta ⇒ `AsSplitQuery()` para evitar el producto
   cartesiano.
 - Cuidado con la evaluación en cliente: métodos propios dentro de `Where` / `Select` no se traducen.
@@ -390,6 +392,7 @@ internal class CreateItemHandler(IValidator<CreateItemRequest> validator, IUnitO
   item.Rename(request.Name);
   await unitOfWork.SaveChangesAsync(cancellationToken);
   ```
+
 - Auditoría (`CreatedAt`, `UpdatedBy`): en `SaveChangesAsync` del contexto o un interceptor, con
   `TimeProvider`. No en cada handler.
 - Identidad del usuario hacia SQL (`sp_set_session_context` para SPs o triggers que auditan): un
@@ -439,6 +442,10 @@ internal class CreateItemHandler(IValidator<CreateItemRequest> validator, IUnitO
   ni `UseNamedDefaultConstraints` sin pedido. EF 10 ya no envuelve todas las migraciones en una sola transacción
   (EF 9 sí): una falla a mitad deja aplicadas las anteriores.
 - Rollback: `Down()` implementado y probado, o script de vuelta en el PR.
+- Una migración ya aplicada en una base compartida (test, producción) no se borra ni se edita: la corrección va
+  en una migración nueva (doc de EF Core: las migraciones históricas siguen compilando y comportándose igual).
+  Borrarla impide revertirla en esas bases y puede romper las migraciones siguientes; editarla no cambia esas
+  bases, porque EF registra las aplicadas en `__EFMigrationsHistory` y aplica solo las nuevas.
 - **El script corre con la versión anterior de la API todavía atendiendo.** Tiene que ser compatible con el código
   viejo y con el nuevo (expandir, migrar, contraer). `RenameColumn` o `DropColumn` en el mismo deploy que el código que
   cambia de columna es un corte, aunque el script sea idempotente: las instancias viejas fallan hasta que termina el
@@ -462,6 +469,7 @@ internal class CreateItemHandler(IValidator<CreateItemRequest> validator, IUnitO
     ```sql
     SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;   -- después del deploy: vacío
     ```
+
   - PostgreSQL: constraint en dos pasos y `lock_timeout` corto, para que el DDL falle rápido en vez de encolar a todos
     los requests detrás de su lock. `NOT NULL` en tabla grande: `CHECK (col IS NOT NULL) NOT VALID`, `VALIDATE
     CONSTRAINT`, `SET NOT NULL` (saltea el scan) y drop del check. `ADD COLUMN` con default volátil
@@ -473,6 +481,7 @@ internal class CreateItemHandler(IValidator<CreateItemRequest> validator, IUnitO
         FOREIGN KEY (customer_id) REFERENCES customers (id) NOT VALID;
     ALTER TABLE orders VALIDATE CONSTRAINT fk_orders_customer;   -- SHARE UPDATE EXCLUSIVE: no frena escrituras
     ```
+
   - SQL Server: `ONLINE = ON` no existe en todas las ediciones: se lee (`SELECT SERVERPROPERTY('EngineEdition'),
     SERVERPROPERTY('Edition');`), no se asume. `RESUMABLE = ON` exige `ONLINE`, vale para `CREATE INDEX` desde SQL
     Server 2019 y no soporta índices filtrados ni `SORT_IN_TEMPDB`. Nunca dentro de `BEGIN TRAN ... COMMIT`: los locks
@@ -482,6 +491,7 @@ internal class CreateItemHandler(IValidator<CreateItemRequest> validator, IUnitO
     CREATE NONCLUSTERED INDEX IX_Orders_CustomerId ON dbo.Orders (CustomerId)
         WITH (ONLINE = ON, RESUMABLE = ON);
     ```
+
 - Base sin migraciones de EF (tablas creadas por scripts): modelo con `ToTable` y sin migraciones,
   scripts `.sql` como en Dapper. No introducir migraciones sobre una base existente sin pedido.
 

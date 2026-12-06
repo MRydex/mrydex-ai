@@ -81,6 +81,7 @@
 ### 3.2 Metodología BEM
 
 Toda clase CSS sigue **BEM**: `bloque__elemento--modificador`.
+
 - Dentro del elemento, `-` separa particiones del mismo elemento.
 - El componente raíz es siempre un `<section>` (o el landmark adecuado) con el nombre del bloque.
 
@@ -101,6 +102,7 @@ Toda clase CSS sigue **BEM**: `bloque__elemento--modificador`.
 ```
 
 **Estructura BEM:**
+
 - `lista` → bloque
 - `lista__header` → elemento
 - `lista__header-title` → partición del elemento
@@ -153,6 +155,9 @@ sigue con `update()`: `(click)="pagina.update((n) => n + 1)"`.
   recurso, porque Angular pasa a comparar por referencia (`===`) y no puede mapear qué dato
   corresponde a qué nodo del DOM si la referencia cambia — es la opción con peor performance.
 - Aprovechar `@empty` para estados vacíos.
+- Variables de `@for`: `$index`, `$count`, `$first`, `$last`, `$even`, `$odd`. En un `@for` anidado,
+  `$index` es el del bucle interno: el externo se guarda con alias (`@for (fila of filas; track fila.id;
+  let i = $index)`).
 - Excepciones admitidas, solo para virtualizar listas largas: `*cdkVirtualFor` (CDK) y
   `<ng-template nz-virtual-scroll>` (`nz-table`). Ninguna de las dos tiene equivalente con `@for`
   (ver [09](./09-performance-zoneless.md) §9.9).
@@ -366,6 +371,7 @@ Usar `model()` en los componentes hijos en lugar del par `input` + `output`.
 // hijo
 readonly value = model<string>('');
 ```
+
 ```html
 <!-- padre -->
 <app-search [(value)]="searchTerm" />
@@ -499,7 +505,7 @@ o `getComputedStyle()` dentro de un binding: **nunca en el template**; siempre e
 
 Para verificar que no se coló ninguno (debe devolver 0 resultados):
 
-```
+```bash
 grep -rn "scrollHeight\|clientHeight\|scrollWidth\|clientWidth\|offsetWidth\|offsetHeight" src/app --include=*.html
 ```
 
@@ -567,7 +573,7 @@ Con muchas opciones (personas, organismos), el select no filtra en el front: bus
 > **Regla de oro de templates:** Ningún archivo `.html` debe superar las 200 líneas (límite fijo, ver
 > [01-project-structure.md](./01-project-structure.md) §1.4). Si lo supera, **partirlo en subcomponentes**.
 
-#### Señales de alerta en un template que exigen partirlo:
+#### Señales de alerta en un template que exigen partirlo
 
 1. **Página con formulario + tabla + modal en el mismo HTML**:
    - ❌ Un único `.html` de 500 líneas con filtros, tabla NG-ZORRO y dos `<nz-modal>` incrustados al final.
@@ -579,6 +585,7 @@ Con muchas opciones (personas, organismos), el select no filtra en el front: bus
    - Si el template supera el límite, las ramas extensas del `@if` son las primeras candidatas a subcomponente (`<app-user-empty-state>`, `<app-user-detail-view>`).
 4. **Uso de `@defer` para subcomponentes que no se ven de inmediato**:
    - Diálogos, drawers de detalle, paneles de auditoría o modales con estado o lógica propia (un form, datos que cargan) van en subcomponentes y se difieren con `@defer (on interaction)` o `@defer (when isOpen())`. Un modal chico de solo markup (confirmar Sí / No) se queda en el padre ([01](./01-project-structure.md) §1.4):
+
    ```html
    <!-- ✅ Carga diferida del subcomponente pesado -->
    @if (showDetails()) {
@@ -589,6 +596,7 @@ Con muchas opciones (personas, organismos), el select no filtra en el front: bus
      }
    }
    ```
+
 5. **Legibilidad BEM**: Si las clases BEM empiezan a anidar 4 niveles de particiones (`bloque__elemento-sub-sub-item`), ese bloque interno pide a gritos ser su propio componente con su propio bloque BEM raíz.
 
 ---

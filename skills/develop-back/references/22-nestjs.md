@@ -60,7 +60,7 @@ que no cumple estas reglas, leer primero §22.13.
 
 ### 22.1 Estructura y módulos
 
-```
+```text
 src/
   main.ts
   app.module.ts
@@ -330,7 +330,9 @@ return !!user && roles.includes(user.role);
 - `private readonly logger = new Logger(UsersService.name)`; nunca `console.log`. En producción, JSON
   (`new ConsoleLogger({ json: true })`, Nest 11+).
 - Nunca se loguea contraseña, token, cabecera `Authorization`, cuerpo completo de login ni PII.
-- Un `catch` loguea con contexto y relanza, o no existe.
+- Un `catch` existe solo para manejar el error: traducirlo a una `HttpException`, compensar o reintentar. No
+  loguea y relanza la misma excepción: Nest ya la loguea al responder `500` (§22.5), y cada capa que la loguea
+  la duplica en el log.
 
 ### 22.11 Tests
 

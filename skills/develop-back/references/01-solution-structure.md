@@ -2,7 +2,7 @@
 
 Dónde va cada archivo, naming y límites de tamaño. Leer al crear archivos o carpetas, o cuando algo supera el límite de líneas.
 
-```
+```text
 <Solucion>/
 ├── <Api>/                       # Host ASP.NET Core
 │   ├── Attributes/              # RoleAuthorizationAttribute

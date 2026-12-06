@@ -25,6 +25,11 @@ cómo verificar antes de decir "terminado" y cómo aprender de las correcciones.
 - Antes de tocar un archivo: leerlo completo (no solo el fragmento del pedido) y revisar quién lo usa
   (callers, interfaces que implementa, registros en DI, tests que lo cubren). Editar a ciegas sobre un
   fragmento genera regresiones que el diff no deja ver.
+- Quién lo usa se busca con `grep` por el símbolo **y** por el texto con que otros lo nombran: ruta, nombre del
+  SP, evento del hub, clave de `appsettings` o de cache, `operationId`. El grep por símbolo no ve reflexión, DI
+  por interfaz ni strings. Si lo tocado es un contrato, un paquete o un SP que usa otro proyecto, y ese proyecto
+  está en el workspace o en una carpeta hermana, se busca ahí también, solo leyendo y solo por lo tocado.
+  Si no está a mano, el reporte lo dice ("consumidores fuera de alcance: no verificados").
 - Buscar la convención ya usada en el feature (naming, estructura, forma de resolver un caso parecido:
   otro handler, otro repositorio, otro validador) antes de imponer un patrón propio nuevo.
 - Si el pedido es ambiguo sobre **qué** archivos toca, localizar primero (`grep` / `Glob` por
@@ -93,6 +98,12 @@ L1: <pedido del usuario, literal, sin resumir>
   primero: el comando que se corrió y su salida, después el resumen.
 - "Tests en verde" es falso si hubo tests salteados (`Skip`, filtro, proyecto sin compilar): el
   reporte da la cantidad de pasados, fallados y salteados que imprime `dotnet test`.
+- **No bajar la vara para llegar a verde.** Un build, un test o un analyzer que falla se arregla en el código,
+  no en el chequeo: nada de `Skip`, test comentado o borrado, assert aflojado para que coincida con lo que sale,
+  `#pragma warning disable` o `<NoWarn>` nuevos para tapar el aviso (la excepción con motivo de
+  [02](./02-csharp-design.md) no es para esto), `TreatWarningsAsErrors` apagado ni proyecto sacado del
+  pipeline. Si el chequeo está mal (el test exige lo que el pedido cambia), se cambia a la vista y el reporte lo
+  dice.
 - Warnings y tests rojos preexistentes: se juzgan los **nuevos** del cambio. Los viejos se reportan
   en una línea, no se arreglan fuera de alcance (§13.5) y no sirven de excusa para dejar uno nuevo.
 - Tope de reintentos: si el mismo error de build o de test sigue después de **3 intentos** de corrección, parar,
@@ -108,8 +119,13 @@ L1: <pedido del usuario, literal, sin resumir>
   y al terminar se vuelve a probar eso. Desde riesgo medio: `dotnet test` de la solución entera, no solo el
   proyecto ni el filtro del cambio. Sin tests que cubran lo tocado: test de caracterización antes de editar
   (§13.7) o request real del flujo vecino contra la API local, antes y después. Cambio en un SP, una query
-  compartida o una migración: se prueban los otros llamadores del SP o de la tabla. El reporte nombra qué
-  flujos vecinos se volvieron a probar y cuáles no.
+  compartida o una migración: se prueban los otros llamadores del SP o de la tabla. Cambio en un Request, un
+  Response, un enum o un mensaje de hub: se revisa quién lo consume, el front del workspace incluido; un cambio
+  no aditivo sigue §17.8 y §17.12, no queda "para que el front lo ajuste". También conectan el registro o el
+  lifetime en DI, el orden del pipeline, una clave de `appsettings` u Options (renombrada o con otro default),
+  una clave de cache o un formato guardado, un mensaje de cola, un job y un feature flag: quién lo lee y qué pasa
+  con lo ya guardado o en vuelo. El reporte nombra qué flujos y consumidores se volvieron a probar, cuáles no y
+  por qué (sin acceso, sin entorno, fuera de alcance).
 - **El test muerde.** Con el arreglo puesto el test pasa; se revierte solo el arreglo y tiene que
   fallar, por el motivo del bug (un proyecto que no compila también "falla"). Después se restaura. En
   lógica de riesgo alto, además, mutar el arreglo de a una línea (negar una condición, sacar un guard,
@@ -262,6 +278,7 @@ lee, se revisa y se cambia más rápido que una abstracción.
 pide. Nunca antes.
 
 **Chequeo antes de entregar:**
+
 - ¿Un dev nuevo entiende el cambio en 5 minutos?
 - ¿Cada archivo, clase, método y parámetro nuevo tiene un uso hoy?
 - ¿Se puede borrar algo y sigue funcionando? Entonces sobra: borrarlo.
@@ -289,6 +306,7 @@ el límite en una línea. El usuario decide si vale la complejidad extra.
   - Regla: <qué hacer la próxima vez>
   - Chequeo: <cómo detectarlo antes la próxima vez>
   ```
+
 - Leer `tasks/lessons.md` al arrancar una sesión nueva sobre el mismo proyecto, antes de planificar. En
   Claude Code lo carga automáticamente el hook `SessionStart` del instalador (también después de compactar); en
   otros agentes, leerlo a mano.

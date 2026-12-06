@@ -1,0 +1,14 @@
+// Estilo de los .md del repo (markdownlint, el mismo que usa la extensión del editor).
+// Lo que se apaga es convención del repo, no descuido:
+{
+  // Se corta a ~120 columnas a mano y las tablas de FUENTES.md son de una línea por fila.
+  "MD013": false,
+  // Las referencias arrancan en "## N. Título": el H1 de cada skill vive en su SKILL.md.
+  "MD041": false,
+  // Tablas compactas: |---|.
+  "MD060": false,
+  // Una etiqueta en negrita presenta un bloque sin crear un título navegable.
+  "MD036": false,
+  // Callouts consecutivos (> **Regla maestra**, > **Alcance**) son bloques separados a propósito.
+  "MD028": false
+}

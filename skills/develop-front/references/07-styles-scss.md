@@ -318,6 +318,7 @@ h1 { color: light-dark(var.$color-text-light, var.$color-text-dark); } // primer
   }
 }
 ```
+
 - **Preferir `:focus-visible` sobre `:focus`** para foco accesible sin ruido al click.
 - **Profundidad máxima: 3 niveles** (bloque → elemento → modificador/estado). Encadenar más
   niveles (`&__a &__b &__c`) es señal de que ese fragmento es en realidad un subcomponente propio
@@ -524,9 +525,11 @@ visual).
 ### 7.8 Responsividad
 
 - Mobile-first. Los media queries usan los breakpoints del archivo de variables:
+
   ```scss
   @media (min-width: var.$bp-tablet) { ... }
   ```
+
 - Antes de un media query, evaluar si el layout se resuelve solo con **contenedor de tamaño fijo +
   padding lateral fijo + contenido en `%`/`vw`/`vh`** (unidades: §7.2)
   ([13-css3-layouts-animations.md](./13-css3-layouts-animations.md) §13.11), con tokens `clamp()`
@@ -654,6 +657,7 @@ assets/styles/
   `@mixin` en la capa que corresponda (§7.10), no se copia.
 - Grilla de formulario típica, sin media queries
   ([13-css3-layouts-animations.md](./13-css3-layouts-animations.md) §13.13):
+
   ```scss
   .form-contacto {
     display: grid;
@@ -696,12 +700,14 @@ Instalación y providers: `ng add @angular/material` ([10](./10-environment-tool
   colores fijos. Si el proyecto tiene tokens propios (§7.2), se definen a partir de estos.
 - **Personalizar un componente**: solo con la API de overrides, nunca con selectores sobre su DOM
   (ni `::ng-deep` ni hoja global, §7.5):
+
   ```scss
   html {
     @include mat.theme-overrides((primary-container: #84ffff)); // token del sistema
     @include mat.card-overrides((elevated-container-color: var(--mat-sys-surface-container)));
   }
   ```
+
   Una instancia puntual: el mismo `mat.<componente>-overrides()` dentro de una clase global
   (`.ui-card--destacada { @include mat.card-overrides(...); }`).
 - **Densidad**: enteros de `0` a `-5`. Por debajo de `0` baja el área táctil (WCAG 2.5.8); no

@@ -1,6 +1,7 @@
 ## 9. Performance y Zoneless
 
 **Contenido:**
+
 - [9.1 Zoneless: qué dispara change detection y qué no](#91-zoneless-qué-dispara-change-detection-y-qué-no)
 - [9.2 Errores típicos al migrar a zoneless](#92-errores-típicos-al-migrar-a-zoneless)
 - [9.3 `@defer` para código y componentes pesados](#93-defer-para-código-y-componentes-pesados)
@@ -398,6 +399,7 @@ resources: (ctx) => ({
   }),
 }),
 ```
+
 - Código nuevo: router resources en vez de `ResolveFn`. Resolvers existentes no se migran salvo que
   se toque esa ruta. Es developer preview: confirmar la API en `angular.dev` antes de usar algo que
   no esté acá.
@@ -444,6 +446,7 @@ hay sesión hasta preguntarle al backend: el guard es `async` y espera `restaura
     throw new RedirectCommand(inject(Router).createUrlTree(['/login'], { queryParams: { returnUrl: url } }));
   };
   ```
+
   - ❌ `router.navigate()` dentro del guard y `return false`.
   - ❌ `alert()` / `confirm()` o tocar el DOM (`document.body.innerHTML = ...`) dentro del guard: se
     devuelve un `UrlTree` a una ruta que explica (`/limite-pestanas`, `/sin-permiso`).
@@ -501,6 +504,7 @@ provideRouter(
 ```html
 <a routerLink="." [queryParams]="{ tab: 'resenas' }" scroll="manual">Reseñas</a>
 ```
+
 - **`focusReset: 'manual'`** (`@experimental 22.3`): solo tiene efecto con
   `withExperimentalPlatformNavigation()`. Con ese modo el navegador mueve el foco al `<body>` (o al
   primer `autofocus`) al terminar cada navegación: un buscador que escribe el query param mientras se
@@ -526,6 +530,7 @@ provideRouter(routes, withComponentInputBinding(), withErrorBoundaries({ default
 // app.routes.ts
 { path: 'inventario/:sku', component: InventarioDetalle, errorComponent: InventarioError }
 ```
+
 - `withPreloading(PreloadAllModules)`: descarga los chunks lazy en segundo plano después del
   arranque. Con muchas features pesadas, una `PreloadingStrategy` propia que precargue solo las
   rutas marcadas (`data: { precargar: true }`):
@@ -540,6 +545,7 @@ export class PrecargaSelectiva implements PreloadingStrategy {
 // app.config.ts: withPreloading(PrecargaSelectiva)
 // { path: 'reportes', loadComponent: () => import('./reportes/reportes'), data: { precargar: true } }
 ```
+
 - **v22 (breaking)**: `paramsInheritanceStrategy` pasa a `'always'` por defecto. Una ruta hija ve
   los params de todos sus padres. Si un hijo usa un param con el mismo nombre que el padre,
   renombrarlo. Volver al comportamiento anterior (`withRouterConfig({ paramsInheritanceStrategy:
@@ -554,6 +560,7 @@ export class PrecargaSelectiva implements PreloadingStrategy {
   del segmento como `/@usuario`, o distinguir `/:id` numérico de `/:slug`). Recibe los `UrlSegment[]` y devuelve
   `{ consumed, posParams }` o `null` si no coincide; los `posParams` llegan como params normales (también con
   `withComponentInputBinding()`). No se combina con `path`, y las rutas fijas van antes en el arreglo:
+
   ```ts
   // /@ana → Perfil con usuario = 'ana'
   export const usuarioMatcher: UrlMatcher = (segmentos) => {
@@ -564,6 +571,7 @@ export class PrecargaSelectiva implements PreloadingStrategy {
   };
   // { matcher: usuarioMatcher, component: Perfil }
   ```
+
 - `loadComponent` / `loadChildren` corren en el contexto de inyección de la ruta (v20.1+): pueden
   usar `inject()`.
 - `providers` en la `Route` para un servicio que vive con una feature lazy (se crea una vez y no se
@@ -694,6 +702,7 @@ export const appConfig: ApplicationConfig = {
   `on timer(ms)`, `on immediate`, `hydrate when condición`, y `hydrate never` (el bloque queda
   deshidratado indefinidamente — para contenido puramente decorativo o que no necesita interactividad
   del lado del cliente).
+
 - **Requisito no negociable de hydration**: el DOM generado en servidor y cliente debe ser
   **idéntico**. Manipulación directa del DOM (`innerHTML`, `appendChild` a mano, librerías de
   terceros que tocan el DOM) rompe el matching y fuerza a Angular a descartar y re-renderizar ese
@@ -789,7 +798,7 @@ con datos por usuario: la respuesta queda serializada en el HTML.
   pasarse; ajustarlo hacia abajo, nunca subirlo para "que pase" sin antes intentar reducir el bundle
   (lazy loading, §9.6; `@defer`, §9.3).
 - Analizar qué ocupa espacio: `ng build --stats-json` genera un `stats.json` (metafile de esbuild) en
-  `dist/<app>/`. Subirlo a https://esbuild.github.io/analyze/ (o una herramienta equivalente) muestra
+  `dist/<app>/`. Subirlo a <https://esbuild.github.io/analyze/> (o una herramienta equivalente) muestra
   el árbol de dependencias y qué módulo pesa más — típicamente una librería importada sin tree-shaking
   (import del paquete completo en vez de la función puntual) o un ícono/SVG grande sin lazy load.
 

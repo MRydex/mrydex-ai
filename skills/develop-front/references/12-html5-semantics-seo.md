@@ -89,12 +89,15 @@
 
 - **`<label>` + `<input>`** — el `label` nombra el campo y se conecta con `for` (label) = `id`
   (input); al hacer clic en el texto, el foco salta al campo.
+
   ```html
   <label for="correo-usuario">Correo electrónico:</label>
   <input type="email" id="correo-usuario" name="email" placeholder="nombre@example.com">
   ```
+
 - **`<picture>` + `<source>` + `<img>`** — imágenes adaptables. `<source>` da opciones según la
   pantalla; **siempre** cerrar con un `<img>` de respaldo.
+
   ```html
   <picture>
     <source media="(min-width: 50em)" srcset="banner-grande.jpg">
@@ -102,6 +105,7 @@
     <img src="banner-defecto.jpg" alt="Banner de bienvenida">
   </picture>
   ```
+
 - **`<dl>` + `<dt>` + `<dd>`** — listas de descripción (glosarios, pares clave-valor). `<dt>` término,
   `<dd>` descripción.
 - **`<ul>`/`<ol>` + `<li>`** — las listas **solo** admiten `<li>` como hijos directos (nada de texto
@@ -256,6 +260,7 @@ mejorarla — le miente sobre qué es el elemento y qué hace.
   <input #vencimiento id="vencimiento" type="date" />
   <button type="button" (click)="vencimiento.showPicker()">Abrir calendario</button>
   ```
+
 - `<datalist>` (`<input list="id">`) → input de texto con opciones autocompletables precargadas.
 - `<details>` + `<summary>` → acordeón nativo (típico en FAQ); atributo booleano `open` para
   arrancar expandido. Es accesible por teclado y por lector de pantalla sin una sola línea de JS.
@@ -288,6 +293,7 @@ mejorarla — le miente sobre qué es el elemento y qué hace.
       if (!adentro) dialogo.close();
     }
     ```
+
   - **Cambios sin guardar**: la guarda va en el evento `cancel` (`event.preventDefault()` y pedir confirmación);
     así cubre Escape además del botón.
   - **Scroll del fondo**: `showModal()` no lo bloquea. No tocar `overflow` de `body` (mueve el layout y rompe
@@ -315,6 +321,7 @@ cambia de componente sin recargar el documento, así que **hay que actualizarlos
 ruta.
 
 - **`Title`** (`@angular/platform-browser`) — cambia el `<title>` de la pestaña:
+
   ```ts
   import { inject } from '@angular/core';
   import { Title } from '@angular/platform-browser';
@@ -322,8 +329,10 @@ ruta.
   const title = inject(Title);
   title.setTitle('Item #1234 — Gestión');
   ```
+
 - **Preferir `title` en la ruta antes que `Title.setTitle()` a mano en cada componente** — es
   declarativo y no depende de que el componente se acuerde de llamarlo en el momento correcto:
+
   ```ts
   // app.routes.ts
   export const routes: Routes = [
@@ -334,6 +343,7 @@ ruta.
     },
   ];
   ```
+
   Para un título **dinámico** (que dependa de la URL, ej. el número de item), `title` acepta un
   `ResolveFn<string>`:
   `` export const itemTitleResolver: ResolveFn<string> = (route) => `Item ${route.paramMap.get('id')}`; ``
@@ -346,6 +356,7 @@ ruta.
   ni servicio aparte: una sola fuente para la pestaña y las migas (el sufijo de `TitleStrategy` no llega al
   snapshot, solo al `<title>`). `computed()` que lee `lastSuccessfulNavigation()` y recorre el snapshot;
   nunca `router.events` ni `effect()`. Las rutas sin `title` (layouts, `path: ''`) no generan miga.
+
   ```ts
   // layout/migas-de-pan/migas-de-pan.ts
   @Component({
@@ -385,11 +396,13 @@ ruta.
     });
   }
   ```
+
   `lastSuccessfulNavigation()` y no `currentNavigation()`: el segundo cambia al empezar y al terminar la
   navegación (dos recálculos, el primero con el snapshot viejo). La última miga va con `aria-current="page"`
   y sin enlace; el separador es CSS (`.migas__item + .migas__item::before`), no texto en el template (§12.4).
 - **`Meta`** (`@angular/platform-browser`) — lee/escribe `<meta>` tags, incluyendo Open Graph para
   compartir en redes:
+
   ```ts
   import { inject } from '@angular/core';
   import { Meta } from '@angular/platform-browser';
@@ -398,6 +411,7 @@ ruta.
   meta.updateTag({ name: 'description', content: 'Detalle del item #1234.' });
   meta.updateTag({ property: 'og:title', content: 'Item #1234' });
   ```
+
   `updateTag` actualiza el tag si ya existe (por su `name`/`property`) o lo crea si no — es el método
   a usar casi siempre en vez de `addTag` (que duplica el tag si ya estaba).
 - **Por qué esto no alcanza sin SSR**: los bots de redes sociales (Facebook/LinkedIn/Slack/X) y la
@@ -431,6 +445,7 @@ ruta.
 - **Skip link**: un enlace oculto visualmente pero enfocable, primero en el `<body>`, que salta la
   navegación repetitiva e va directo al contenido principal — indispensable para quien navega por
   teclado en una página con un header/nav largo:
+
   ```html
   <body>
     <a href="#main-content" class="skip-link">Saltar al contenido principal</a>
@@ -439,6 +454,7 @@ ruta.
     <main id="main-content">...</main>
   </body>
   ```
+
   El CSS típico lo posiciona fuera de pantalla y lo trae a la vista solo en `:focus`.
 - **Foco en navegación de SPA**: al cambiar de "página" (ruta) en una SPA, el navegador **no** mueve
   el foco como en una carga de documento completa — sigue donde estaba (a veces sobre un elemento que

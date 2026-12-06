@@ -18,7 +18,7 @@ Estructura **por zona de acceso** (la del proyecto base del equipo):
 Los módulos no dependen entre sí; usan `shared/`. **Las dependencias van de `private/` → `shared/`,
 nunca al revés.**
 
-```
+```text
 src/
 ├── main.ts                    # bootstrap (siempre en src/, nombre fijo)
 ├── index.html                 # incluye el splash de carga previo al bootstrap
@@ -168,6 +168,7 @@ igual a `services/`, `models/`, `pipes/`, `validators/` y `guards/`:
     siempre y cuando tenga llamadas HTTP; si no, el servicio de lógica de negocio oficia de
     implementación del contrato abstracto (registrado con `useExisting`, §18.5.1). Si la usa toda la app (usuario, sidebar, routing) va en
     `shared/services/libreria/[tema]/`; si la usa un solo módulo, en `services/` de ese módulo. Ejemplo mínimo:
+
     ```ts
     // en la librería: clase abstracta que define el contrato
     export abstract class ExportadorPdf { abstract exportar(datos: unknown): Promise<void>; }
@@ -179,6 +180,7 @@ igual a `services/`, `models/`, `pipes/`, `validators/` y `guards/`:
 
     // se registra en providers: { provide: ExportadorPdf, useClass: ConcreteExportadorPdf }
     ```
+
   - `[modulo]-http.ts` → solo llamadas HTTP / `httpResource`. Sin lógica de presentación.
 - **Concerns transversales** (spinner, manejo global de errores, headers de auth, retries, logging)
   van en **interceptores funcionales** dentro de `interceptors/`, **no** dispersos en cada servicio o
@@ -267,6 +269,7 @@ Crear un subcomponente **solo** si se cumple al menos una:
 - Ante la duda, dejarlo junto. Separar después, cuando crezca, es fácil.
 
 #### Límites máximos por archivo
+
 - **Componente (`.ts`)**: 200 líneas.
 - **Template (`.html`)**: 200 líneas.
 - **Servicio (`.ts`)**: 250 líneas.
@@ -289,6 +292,7 @@ Superar el límite indica **responsabilidades mezcladas**: al tocar ese archivo,
   - No crear jamás contenedores artificiales como `private/usuarios/components/`: la jerarquía de carpetas debe ser idéntica a la jerarquía de composición de los componentes.
 
 ##### ❌ Ejemplo monolítico o mal agrupado (archivos gigantes, muy por encima de los límites de §1.4)
+
 ```text
 private/usuarios/
 └── users/
@@ -304,6 +308,7 @@ private/usuarios/
 ```
 
 ##### ✅ Ejemplo componentizado (anidación directa, sin carpeta `components/`)
+
 ```text
 private/usuarios/
 └── users/
@@ -357,6 +362,7 @@ private/usuarios/
 #### 1.4.2 Cómo descomponer un Servicio Monolítico
 
 Si un servicio acumula cientos de líneas porque gestiona endpoints HTTP, mapeos de datos complejos, validaciones y estado en memoria, **dividirlo en 3 capas**:
+
 1. **HTTP / Resource puro (`[feature]-http.ts`)**: únicamente definición de endpoints, queries y mutations. Sin lógica de UI.
 2. **Mappers y funciones puras (`[feature]-mappers.ts`)**: `to<Destino>()` puras que pasan un `Response` al modelo del front, o un form a su `Request`. Solo cuando la forma cambia (§2.11).
 3. **Estado y Lógica de Negocio (`[feature].ts`)**: fachada inyectable con `signal()`, `computed()` y `linkedSignal()` que consumen los componentes.

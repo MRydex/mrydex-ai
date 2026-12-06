@@ -3,7 +3,7 @@ name: develop-front
 description: >
   Convenciones del equipo para frontend Angular 22+ (signals, zoneless, Signal Forms, Resource API, SCSS con BEM, HTML semántico y WCAG AA, seguridad Red/Blue Team, sin archivos de test) y forma de trabajar del agente (caveman, graphify, subagentes). Usar siempre, antes de la primera herramienta, en cualquier repo con angular.json o con código .ts, .html, .scss o .css, para cualquier pedido: preguntas, explicaciones, revisión, depuración, refactor o cambios, aunque no mencione Angular. Incluye pedidos sobre pantallas, componentes, formularios, tablas, modales, estilos, layout o texto que rompe la UI; llamadas al backend (Request / Response, mapeo, httpResource, interceptores); tiempo real (WebSocket, SignalR) y microfrontends (Native Federation); rendimiento, accesibilidad, SEO o despliegue en IIS; seguridad del front ("auditá la seguridad", "¿es seguro?"); y auditorías ("auditá", "optimizá", "limpiá"): calidad, eficiencia, código duplicado y sin uso.
 metadata:
-  version: 4.0.29
+  version: 4.0.30
   triggers:
     files:
       - angular.json
@@ -49,6 +49,7 @@ Convenciones **obligatorias** del equipo para Angular 22+ y frontend moderno, m�
 > **Regla maestra**: si una API legacy tiene equivalente moderno (signals, control flow nativo, `inject()`, `input()`, `httpResource`, Signal Forms, `host: {}`, interceptores funcionales), **siempre el moderno**. Todo uso legacy se justifica por interoperabilidad con código existente y se documenta en el PR.
 
 > **Regla de alcance**:
+>
 > - Las referencias son **convenciones con ejemplos**, no el código del proyecto. Nunca describir la app con los ejemplos de la skill: responder solo con lo que existe en el repo (`archivo:línea`). Si algo no está, decirlo.
 > - Las reglas aplican al código que se escribe o modifica. Nombres y APIs de librerías externas (`node_modules`, paquetes de la empresa) no se juzgan ni se renombran.
 > - La skill no es motivo para negarse. Hacer lo pedido con las convenciones; si hay un enfoque mejor, proponerlo en una línea y que el usuario decida. Única excepción: seguridad (§15).
@@ -60,7 +61,7 @@ Convenciones **obligatorias** del equipo para Angular 22+ y frontend moderno, m�
 
 ---
 
-### Las reglas que más se violan (leer siempre)
+## Las reglas que más se violan (leer siempre)
 
 1. **Nunca `effect()`** (salvo las excepciones acotadas de [02](./references/02-typescript-signals.md) §2.7). Derivar con `computed()` / `linkedSignal()`, datos con la Resource API, concerns transversales con interceptores. Por qué: crea cascadas de escrituras difíciles de razonar y testear. Ver [02](./references/02-typescript-signals.md).
 2. **Nunca `Observable` / `Subject` / `BehaviorSubject` como estado.** Estado siempre en signals. RxJS solo dentro de servicios, para flujos (`rxResource`, eventos). Ver [02](./references/02-typescript-signals.md).
@@ -76,7 +77,7 @@ Ejemplo antes / después: [checklists.md](./references/checklists.md) "Verificac
 
 ---
 
-### Modo de operación del agente
+## Modo de operación del agente
 
 Rige toda la sesión desde que la skill se carga. Para sesiones que no tocan Angular, instalar los archivos puente (`--bridge`: `CLAUDE.md`, `AGENTS.md`, `.cursorrules`). Las `§14.x` están en [14-agent-efficiency.md](./references/14-agent-efficiency.md): leer solo la sección necesaria.
 

@@ -7,6 +7,7 @@ This project strictly follows the **Angular 22+ & Modern Frontend Best Practices
 **How to load it (any agent):** at the start of every coding session, read `SKILL.md` fully. Then read only the `references/*.md` file (and section) that matches the current task, as listed in its reference index. Do not load all references at once.
 
 ## Golden Rules
+
 1. **Never use `effect()`** (except the narrow cases in §2.7): Derive with `computed()` / `linkedSignal()`, fetch with Resource API (`httpResource`/`rxResource`).
 2. **Never use `Observable`/`Subject` as state**: All state must be Angular Signals.
 3. **Never use Reactive Forms or `ngModel`**: Always use **Signal Forms** (`@angular/forms/signals`).
@@ -24,8 +25,10 @@ This project strictly follows the **Angular 22+ & Modern Frontend Best Practices
 15. **Delegate only when it saves tokens**: orchestrate yourself; delegate to subagents `investigador` (searches/reads over 3+ files, logs, docs), `ejecutor` (mechanical edits across 8+ files; below that, delegating cost more in a measured test) and `revisor-checklist` (large diffs) only if what you would read is 3x or more what you need to know. Small tasks, decisions and final review: do them yourself (§14.3.4).
 
 ## Agent Efficiency (always on)
+
 Details in `references/14-agent-efficiency.md`.
 0. **Adapt to the agent and models in use**: This file applies to any agent (Codex, Antigravity, Copilot, Cursor, Gemini CLI, Claude Code...). Model and tool names in the skill are examples: detect which agent and models you have and use the equivalent. Rules never change, only syntax (§14.7).
+
 1. **Caveman mode**: Terse replies, no filler. Technical terms, code and errors exact. Code changes in chat as a diff (changed lines plus 1-2 of context), never the whole file; do not restate what was already decided in the session. Normal prose for security warnings, irreversible actions, code, commits, PRs and docs.
 2. **Ask before researching libraries**: If another agent session is open and knows the library, ask it first. Then docs MCP, then `node_modules`, then web.
 3. **Orchestrate**: The selected model orchestrates, decides and always reviews. Delegate to cheaper models (e.g. Sonnet/Haiku, mini, Flash) only when it saves tokens (rule 15), in parallel when independent. Without subagents, the selected model does everything itself. Executors never guess: when stuck they return `NECESITA_ADVISOR: <question>`. Briefs carry only the compact skill rules that apply (§14.3.5). Before compacting, add the 5-line session summary (goal, findings, done, next, files) to the `tasks/todo.md` Log (§14.4).

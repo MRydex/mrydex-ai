@@ -30,6 +30,7 @@ This project strictly follows the **.NET 10 Backend Best Practices** defined in 
 | Before delivering / reviewing a diff | `references/checklists.md` |
 
 ## Golden Rules
+
 1. **Thin controllers** (03): One action = receive the request, `await mediator.Send(request, cancellationToken)`, map to `ActionResult`. Never business logic, SQL, `try/catch` or validation in a controller. Every action has `[RoleAuthorization(...)]`.
 2. **`CancellationToken` end to end** (03, 05): action → `mediator.Send` → handler → repository (`CommandDefinition`) → `HttpClient`. Never `CancellationToken.None` inside a request.
 3. **Never SQL concatenated with input** (05, 15, 11): Always parameters or `Dapper.SqlBuilder`. Dynamic `ORDER BY` / column names only from a whitelist.
@@ -46,8 +47,10 @@ This project strictly follows the **.NET 10 Backend Best Practices** defined in 
 14. **Delegate only when it saves tokens**: orchestrate yourself; delegate to subagents `investigador` (searches/reads over 3+ files, logs, `dotnet build` / `dotnet test` output, docs), `ejecutor-backend` (mechanical edits across 8+ files; below that, delegating cost more in a measured test) and `revisor-checklist-backend` (large diffs) only if what you would read is 3x or more what you need to know. Small tasks, decisions and final review: do them yourself (§14.3.4).
 
 ## Agent Efficiency (always on)
+
 Details in `references/14-agent-efficiency.md`.
 0. **Adapt to the agent and models in use**: This file applies to any agent (Codex, Antigravity, Copilot, Cursor, Gemini CLI, Claude Code...). Model and tool names in the skill are examples: detect which agent and models you have and use the equivalent. Rules never change, only syntax (§14.7).
+
 1. **Caveman mode**: Terse replies, no filler. Technical terms, code and errors exact. Normal prose for security warnings, irreversible actions, code, commits, PRs and docs.
 2. **Ask before researching libraries**: If another agent session is open and knows the library (`Corp.*` private feed or public NuGet), ask it first. Then code in the repo that already uses it, then docs MCP, then XML docs in `~/.nuget/packages`, then web. `Corp.*` has no public docs: no MCP or web; if that is not enough, ask the user.
 3. **Orchestrate (advisor strategy)**: The selected (main) model plans, decides and always reviews. Delegate to cheaper models (e.g. Sonnet/Haiku, mini, Flash) only when it saves tokens (rule 14), in parallel when independent. If the agent cannot spawn subagents, the main model does the whole task itself. Executors never guess: when stuck they return `NECESITA_ADVISOR: <question>`. Briefs carry only the compact skill rules that apply (§14.3.5). Before compacting, add the 5-line session summary (goal, findings, done, next, files) to the `tasks/todo.md` Log (§14.4).

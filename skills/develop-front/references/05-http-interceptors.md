@@ -300,6 +300,7 @@ export const appConfig: ApplicationConfig = {
 > literalmente, la llamada al siguiente interceptor envuelta en su propio `.pipe(...)`).
 >
 > Por eso el orden de arriba no es arbitrario:
+>
 > - `retryInterceptor` va **al final** (el más cercano al backend): reintenta la petición fallida
 >   antes de que `errorInterceptor` se entere, así el usuario no ve un modal de error por cada intento.
 > - `errorInterceptor` va **antes** que `retry`: solo actúa sobre el fallo **final**, una vez agotados

@@ -151,12 +151,14 @@ inválido o pendiente.
   y `onInvalid` lleva el foco al primer error.
 - **Condicionales de campo con `disabled` / `readonly` / `hidden` + `when`**, no con lógica suelta en
   el template ni con `valueChanges.subscribe` + `setValidators`:
+
   ```ts
   disabled(path.cupon,  { when: ({ valueOf }) => valueOf(path.total) < 50 });
   readonly(path.usuario);
   hidden(path.direccionEnvio, { when: ({ valueOf }) => !valueOf(path.requiereEnvio) });
   required(path.direccionEnvio); // solo valida mientras está visible
   ```
+
   Usar la forma `{ when: ... }`, la de la documentación (pasar la función directa, `hidden(path, fn)`, está deprecado): deja lugar a otras opciones y se lee igual en todas las reglas.
   Los campos `hidden` / `disabled` / `readonly` **no participan de la validación** ni afectan el
   estado del padre.
@@ -165,12 +167,14 @@ inválido o pendiente.
   > solo — hay que envolver el control en `@if (!registroForm.direccionEnvio().hidden()) { ... }`.
 - **`Infinity` no es un valor de campo numérico**: desde 22.3.2 `required` lo trata como vacío y el
   `<input type="number">` nativo se limpia. "Sin límite" se modela con `null`:
+
   ```ts
   // DON'T
   readonly modelo = signal({ tope: Infinity });
   // DO
   readonly modelo = signal<{ tope: number | null }>({ tope: null });
   ```
+
 - **Arrays y objetos anidados**: ver §6.4.
 - **Validación con esquemas externos** (Zod / Valibot) vía `validateStandardSchema`, incluso dinámica
   (pasando una función que lee signals para alternar de esquema, ej.
@@ -344,6 +348,7 @@ validateHttp(path.email, {
 
 - **`aria-invalid`** en el control cuando está inválido y tocado, y **`aria-describedby`** apuntando
   al `id` del mensaje de error, para que el lector de pantalla lo anuncie al enfocar el campo:
+
   ```html
   <input
     id="email"
@@ -356,6 +361,7 @@ validateHttp(path.email, {
     <p id="email-error" class="error">{{ registroForm.email().errors()[0].message }}</p>
   }
   ```
+
 - El error de campo se asocia con `aria-describedby` + `aria-invalid`, sin `role="alert"` por campo (al enviar
   dispararía varias alertas juntas). Al enviar con errores: un resumen con `role="alert"` y foco en el primer
   campo inválido. Un error que aparece al salir del campo o mientras se escribe se anuncia con **una sola**
@@ -399,6 +405,7 @@ validateHttp(path.email, {
   Es la **única** vía para controles nuevos: **prohibido escribir un `ControlValueAccessor` propio**
   (ni `NG_VALUE_ACCESSOR`, `writeValue`, `registerOnChange`, `registerOnTouched`). El hook
   `guard-rules` lo marca ([10](./10-environment-tooling.md) §10.12).
+
   ```ts
   @Component({
     selector: 'app-estrellas',
@@ -423,9 +430,11 @@ validateHttp(path.email, {
     readonly touch = output<void>();    // opcional: marca el campo como touched
   }
   ```
+
   ```html
   <app-estrellas [formField]="resenaForm.puntaje" />
   ```
+
   Solo `value` (o `checked`) es obligatorio. El resto son **inputs opcionales** que `[formField]` llena
   solo si el control los declara: declarar únicamente los que el template usa.
   - Estado: `disabled`, `disabledReasons`, `readonly`, `hidden`, `invalid`, `pending`, `touched`,
@@ -445,9 +454,11 @@ validateHttp(path.email, {
   hace falta armar un wrapper**. `nz-input-number` registra su propio `NG_VALUE_ACCESSOR`
   (`useExisting: NzInputNumberComponent`), así que `[formField]` lo bindea directo, vía el caso de
   interop CVA de arriba:
+
   ```html
   <nz-input-number [formField]="pedidoForm.items[0].cantidad" [nzMin]="0" [nzMax]="99" />
   ```
+
   Nada de `[ngModel]` / `(ngModelChange)` (prohibido por el equipo, ver la intro de este archivo) ni de `FormsModule`: el `ControlValueAccessor` que ya trae el
   componente es lo que `[formField]` usa por debajo para leer y escribir el valor.
 - **`transformedValue`**: cuando el control muestra un valor "crudo" distinto al del modelo (ej. un

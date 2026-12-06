@@ -9,9 +9,9 @@ Inventario, orden, estrategia, cambios de hosting, serialización y routing, y q
 1. Rama aparte y árbol limpio. `dotnet build` y `dotnet test` en **verde antes** de empezar: si ya está roto, se reporta, no se mezcla con la migración.
 2. Listar el TFM de cada proyecto:
 
-```bash
-grep -rn --include=*.csproj -E "TargetFramework|PackageReference" .
-```
+   ```bash
+   grep -rn --include=*.csproj -E "TargetFramework|PackageReference" .
+   ```
 
 3. Armar el grafo de dependencias entre proyectos (`ProjectReference`) y la lista de paquetes con `dotnet list package --outdated` y `dotnet list package --deprecated`.
 4. Revisar `global.json` (SDK fijado), `Dockerfile` (imagen base) y el pipeline (`UseDotNet@2`, `version:`): hay que moverlos a 10.x en el mismo cambio (§20).

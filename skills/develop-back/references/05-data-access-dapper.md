@@ -83,6 +83,7 @@ internal class ItemCommandRepository(DbSession dbSession) : IItemCommandReposito
   var total = await cn.QuerySingleAsync<int>(
       new CommandDefinition(sqlB, new { clienteId }, tx, cancellationToken: ct));
   ```
+
 - PostgreSQL: nunca `dynamic` / `object` sobre columnas `date` o `time`. Con Npgsql 10 las lecturas no genéricas devuelven `DateOnly` / `TimeOnly` (antes `DateTime` / `TimeSpan`): el tipo cambia al subir el driver. Siempre DTO tipado. La vuelta atrás (`LegacyDateAndTimeResolverFactory`) solo con pedido.
 - Multi-mapping (`QueryAsync<A, B, A>`): `splitOn` siempre explícito, con el nombre real de la primera columna de cada objeto hijo. El default es `Id`: con otra PK Dapper corta mal o tira `ArgumentException`, y con dos columnas `Id` corta en la equivocada. El `SELECT` lista las columnas en el orden de los tipos, nunca `SELECT *` con `JOIN`. Con `LEFT JOIN` el hijo llega `null` y el mapper lo contempla. Un 1:N con `JOIN` devuelve una fila por hijo: se agrupa por la clave del padre. Con dos o más colecciones, o muchas columnas en el padre, `QueryMultipleAsync` (un resultado por tabla) en vez del producto cartesiano.
 
@@ -114,6 +115,7 @@ internal class ItemCommandRepository(DbSession dbSession) : IItemCommandReposito
       splitOn: "LineaId");
   // el resultado es porId.Values: la lista que devuelve QueryAsync repite el padre
   ```
+
 - Feed de MyGet de Dapper en `nuget.config`: se retiró (Dapper publica solo en nuget.org). Si aparece, se reporta y se propone quitarlo (también es superficie de *dependency confusion*, §11.4).
 
 ### 5.3 Cache
@@ -143,6 +145,7 @@ finally { gate.Release(); }
 ```
 
   `HybridCache.RemoveAsync(key)` limpia la caché distribuida (L2) y la memoria local, no la memoria de las otras instancias: mismo TTL corto.
+
 - `HybridCache` en un servicio nuevo de `net10.0` sin precedente: expiración local (L1) menor que la distribuida (L2) y tags para invalidar por grupo. Dato por usuario o tenant: la identidad va en la clave, igual que con `IMemoryCache`. No mezclar `IMemoryCache` a mano y `HybridCache` para la misma entidad.
 
 ```csharp
@@ -174,6 +177,7 @@ await hybridCache.RemoveByTagAsync($"item:{id}", cancellationToken);   // en la 
   CREATE INDEX ix_orders_customer_id_order_date
       ON orders (customer_id, order_date) INCLUDE (total_amount, status);
   ```
+
 - PostgreSQL: el índice cubriente solo evita ir a la tabla en las páginas marcadas *all-visible* en el visibility map, que mantiene `VACUUM` (autovacuum). Se comprueba con `EXPLAIN (ANALYZE, BUFFERS)`: tiene que decir `Index Only Scan` con `Heap Fetches` en 0 o cerca. Si `Heap Fetches` es alto, la tabla recibe escrituras más rápido de lo que pasa autovacuum y el `INCLUDE` no rinde: se revisa el autovacuum de esa tabla antes de sumar columnas. Sin columnas anchas en `INCLUDE`: agrandan el índice y, si la fila del índice supera el máximo, el `INSERT` falla.
 - Índice parcial (PostgreSQL) / filtrado (SQL Server): para unicidad solo entre filas activas (soft delete) o colas de pendientes. La unicidad no se valida en C# (§5.5). El predicado del índice va **literal** en la consulta y el resto parametrizado: con el predicado como parámetro el planificador no puede probar que la consulta cae dentro del índice. Es una constante del código, no input: no es inyección. En EF Core un filtro global (`HasQueryFilter(u => !u.Eliminado)`) sale como constante; una variable capturada, como parámetro. Se valida con el plan real, igual que cualquier índice.
 
@@ -186,6 +190,10 @@ await hybridCache.RemoveByTagAsync($"item:{id}", cancellationToken);   // en la 
   -- DON'T: WHERE Email = @Email AND Eliminado = @Eliminado
   -- DO:    WHERE Email = @Email AND Eliminado = 0
   ```
+
+- SQL Server no crea índice para una `FOREIGN KEY` (sí para la `PRIMARY KEY`): la columna FK que se usa en
+  `JOIN` o en `WHERE`, o cuya tabla padre recibe `DELETE` (la base valida que no queden hijos), se indexa
+  en el mismo script que crea la FK. Es la excepción medida a la regla siguiente.
 - No indexar "por las dudas": cada índice encarece `INSERT` / `UPDATE` / `DELETE`. El PR justifica el índice con lecturas lógicas antes / después, y va como script `.sql` idempotente (§5.2).
 - PostgreSQL 18, solo en repos que ya lo usan: tras migrar, re-evaluar los índices multicolumna con `EXPLAIN (ANALYZE)` (*skip scan* puede volver innecesario un índice extra; el plan ya muestra buffers y lookups), sin borrar ninguno sin medir en carga real. PK nueva en un esquema que ya usa UUID: `uuidv7()` (ordenado por tiempo), no UUID aleatorio. Autenticación SCRAM: `md5` está deprecado.
 - PostgreSQL 19 (GA 19/11/2026): `INSERT ... ON CONFLICT DO SELECT`, `REPACK` y `pg_plan_advice` solo con `SHOW server_version` ≥ 19 confirmado en el entorno y soporte del driver verificado en la doc de Npgsql (al 28/11/2026 las release notes de Npgsql 11.0 no nombran PostgreSQL 19). En un repo que no declara la versión del servidor sigue valiendo el patrón de PG 15 a 18 (`ON CONFLICT (...) DO UPDATE ... RETURNING`, `VACUUM FULL` / `CLUSTER`).
@@ -203,6 +211,7 @@ await hybridCache.RemoveByTagAsync($"item:{id}", cancellationToken);   // en la 
   ORDER BY rs.max_duration DESC;
   -- y recién ahí, en esa consulta: OPTION (RECOMPILE) si corre poco, o un índice que sirva a todos los valores
   ```
+
 - Borrados o cargas masivas sobre tablas muy indexadas: por lotes (`DELETE TOP (n)` en loop) o por partición, nunca una sola transacción gigante.
 - Vale igual con EF Core (§15): el SQL que genera se analiza con el mismo plan.
 
@@ -256,6 +265,9 @@ EXEC @Result = sys.sp_getapplock @Resource = @Key, @LockMode = 'Exclusive', @Loc
 IF @Result < 0 THROW 50001, 'No se pudo obtener el lock.', 1;
 ```
 
+- **Deadlock, prevención**: las transacciones que tocan las mismas tablas lo hacen en el mismo orden (en todas,
+  primero la cabecera y después el detalle), y las que tocan varias filas de una tabla, en el orden de la clave.
+  Transacción corta y sin esperas adentro (§5.1).
 - **Deadlock (`1205`)**: la base elige una víctima y revierte su transacción entera. Si la operación completa se puede repetir (idempotente, o todo lo hecho quedó revertido), se reintenta **el bloque transaccional entero**, 2 o 3 veces con espera creciente y jitter; nunca un comando suelto dentro de una transacción abierta. Agotados los intentos, `ConflictException` (409). Si no se puede repetir, no se reintenta y el `1205` también termina en 409. El reintento va en el handler, alrededor de la transacción; los repos siguen mapeando como en §5.2 (el `1205` llega como `CommandException` con la `SqlException` de inner):
 
 ```csharp

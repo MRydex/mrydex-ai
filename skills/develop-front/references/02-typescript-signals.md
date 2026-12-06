@@ -77,6 +77,7 @@ let data: unknown;                    // tipo incierto
   })
   export class UserCard {}
   ```
+
 - En v22+, solo se declara `ChangeDetectionStrategy.Eager` en componentes legacy que todavía dependen
   del chequeo completo del árbol, y con un comentario que lo justifique.
 - Al actualizar un proyecto a v22, quitar los `changeDetection: ChangeDetectionStrategy.OnPush`
@@ -401,7 +402,7 @@ protected readonly empleadosEmpresa = computed(() => {
 
 **Orden obligatorio dentro de la clase:**
 
-```
+```text
 1.  inject() de servicios
 2.  input() / model() / output() / viewChild() / contentChild()
 3.  Variables y constantes (incluye readonly de URLs, enums, columnas)
@@ -494,6 +495,12 @@ sincronizar con algo externo **no reactivo y sin alternativa declarativa**:
 En esos casos el effect va **como propiedad de clase, con nombre descriptivo**, nunca anónimo
 dentro del constructor, y nunca escribe signals que él mismo lee.
 
+- Un effect o un `computed` registra solo las lecturas sincrónicas: un signal leído después de un `await` no
+  es dependencia y su cambio no lo vuelve a correr. Se lee antes del `await` y se pasa como argumento.
+- Timer, listener o suscripción que abre el effect: se cierra con `onCleanup`, que corre antes de la
+  siguiente ejecución y al destruirse (`effect((onCleanup) => { const t = setTimeout(...);
+  onCleanup(() => clearTimeout(t)); })`).
+
 ### 2.8 Constructor vs ngOnInit vs afterNextRender
 
 - `ngOnInit` está **casi obsoleto** con signals. Reglas:
@@ -511,6 +518,7 @@ dentro del constructor, y nunca escribe signals que él mismo lee.
   `read`, escribir en `write`. Cada fase recibe lo que devolvió la anterior como signal.
 - Chat que baja al último mensaje solo si el usuario ya estaba abajo (no le roba el scroll si está
   leyendo mensajes viejos):
+
   ```ts
   // Template: <ul #lista class="chat__lista" (scroll)="alScrollear()">
   private readonly _lista = viewChild.required<ElementRef<HTMLElement>>('lista');
@@ -537,6 +545,7 @@ dentro del constructor, y nunca escribe signals que él mismo lee.
     this._pegadoAlFinal = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   }
   ```
+
 - Para reaccionar a cambios de tamaño, de contenido o de visibilidad, `ResizeObserver`,
   `MutationObserver` o `IntersectionObserver` antes que un `afterRenderEffect` que mide en cada
   render.
@@ -1156,7 +1165,6 @@ const ESTADOS = {
   en el chequeo, nunca castear el valor (`valor as Rol` miente). Es la validación de campo que exige
   el parser de datos externos (§2.11).
 
-
 ```ts
 const ROLES = ['admin', 'editor', 'lector'] as const;
 type Rol = (typeof ROLES)[number];
@@ -1169,7 +1177,6 @@ function esRol(valor: string): valor is Rol {
 const rol = this._route.snapshot.queryParamMap.get('rol') ?? 'lector';
 if (esRol(rol)) this.abrirPanel(rol); // acá rol es Rol
 ```
-
 
 - **Operaciones de conjuntos** (permisos, roles, ids seleccionados): `Set` con `difference`,
   `intersection`, `union`, `isSubsetOf`, `isSupersetOf`, `isDisjointFrom`, en vez de `filter` +
@@ -1257,6 +1264,7 @@ readonly totalTexto = computed(() => this._moneda.format(this.total())); // es-A
   quitar(i: number): void { this.filas.update(filas => filas.toSpliced(i, 1)); }
   protected readonly porEstado = computed(() => Object.groupBy(this.filas(), f => f.estado));
   ```
+
 - **`Number.parseInt` / `Number.parseFloat` / `Number.isNaN`** y no los globales (`S7773`).
 - **Regex cortas** (`S5843`, complejidad ≤ 20): una alternancia larga se arma desde una lista con
   nombre (`new RegExp(PARTES.join('|'))`) o se parte en dos chequeos. Sin cuantificadores anidados ni
@@ -1305,14 +1313,14 @@ equivocado, un botón visible para quien no debía y una ruta que se rompió al 
   solo objeto `as const` por entidad, en `models/` del feature (o en
   `shared/models/` si lo leen varios), con el nombre del dominio; la comparación se lee sola:
 
-```ts
-// feature/pedidos/models/estado-pedido.ts
-export const ESTADO_PEDIDO = { pendiente: 1, enviado: 2, cancelado: 3 } as const;
-export type EstadoPedido = (typeof ESTADO_PEDIDO)[keyof typeof ESTADO_PEDIDO];
+  ```ts
+  // feature/pedidos/models/estado-pedido.ts
+  export const ESTADO_PEDIDO = { pendiente: 1, enviado: 2, cancelado: 3 } as const;
+  export type EstadoPedido = (typeof ESTADO_PEDIDO)[keyof typeof ESTADO_PEDIDO];
 
-// uso
-readonly cancelado = computed(() => this.pedido().idEstado === ESTADO_PEDIDO.cancelado);
-```
+  // uso
+  readonly cancelado = computed(() => this.pedido().idEstado === ESTADO_PEDIDO.cancelado);
+  ```
 
   - Definida **una vez**: dos copias (`CANCELADO: 2` en un archivo, `3` en otro) se desincronizan.
   - Al cambiar un valor, `grep` de todos los usos: un id que cambia en una pantalla y no en otra

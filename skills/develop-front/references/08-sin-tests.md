@@ -61,6 +61,10 @@ tests en el repo.
    1.4.10; no aplica a lo que necesita dos dimensiones: tablas de datos, mapas, editores), zoom del
    navegador al 200 % (WCAG 1.4.4) y el texto más largo que puede llegar (§13.5). Otro idioma o RTL, solo
    si la app tiene i18n.
+   Si toca algo interactivo (control, diálogo, menú, formulario), una pasada solo con teclado: Tab y
+   Shift+Tab llegan a todo en un orden lógico, el foco siempre se ve, Enter, Espacio y Escape hacen lo
+   esperado, y al cerrar un diálogo el foco vuelve a lo que lo abrió (WCAG 2.1.1, 2.4.3 y 2.4.7). Un
+   escaneo automático (axe) no la reemplaza.
 4. Para seguridad: probar a mano los payloads de [15-security.md](./15-security.md) §15.12.
 
 Quién hace la prueba manual:
@@ -69,6 +73,9 @@ Quién hace la prueba manual:
   integrado), la hace él: levanta `ng serve`, recorre el flujo y deja evidencia en el reporte
   (captura de cada estado y consola sin errores). Manejar el navegador no es escribir tests: no se
   guarda ningún script ni archivo de test en el repo.
+- El navegador del agente va contra `ng serve` o un ambiente de prueba, con un usuario de prueba. Nunca un
+  flujo que escribe en producción. Claude in Chrome usa la sesión real del usuario: no se abre producción ni
+  un sitio ajeno al cambio. En las capturas no quedan tokens ni datos personales: se tapan o no se adjuntan.
 - Si no tiene navegador, lo dice en el reporte y le deja al usuario los pasos concretos a probar
   (URL, datos, qué debería verse). Nunca reportar "probado" sin haberlo probado (§11.3).
 

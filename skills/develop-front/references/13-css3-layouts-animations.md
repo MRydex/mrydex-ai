@@ -175,6 +175,7 @@
     .panel::-webkit-scrollbar-track { background: var(--barra-fondo); }
   }
   ```
+
 - **Indicar que hay más contenido para scrollear**: máscara con gradiente en el contenedor
   (`mask-image: linear-gradient(to bottom, black 80%, transparent)`, Baseline 2023), no un overlay encima, que
   bloquea clics y selección. La máscara también recorta el `outline`: si el contenedor recibe foco, el foco se
@@ -366,10 +367,10 @@ Control simultáneo de **filas y columnas**.
 - **`minmax(min, max)`** → acota una celda entre un mínimo y un máximo elástico.
 - **Responsive sin media queries**:
 
-```css
-/* tantas columnas como quepan, mínimo 12.5rem, repartiendo el resto */
-grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
-```
+  ```css
+  /* tantas columnas como quepan, mínimo 12.5rem, repartiendo el resto */
+  grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+  ```
 
   - **`auto-fill`** → conserva celdas vacías aunque no haya contenido.
   - **`auto-fit`** → colapsa las vacías y estira las activas hasta ocupar todo el ancho.
@@ -392,6 +393,7 @@ grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
     grid-template-rows: subgrid;
   }
   ```
+
 - **Trampas de grid**: `grid-auto-flow: dense` reordena lo visual y rompe el orden de tabulación: no en
   contenido interactivo. `repeat(auto-fit, minmax())` necesita un contenedor con ancho definido (no
   `inline-grid` ni un ítem flex sin ancho). `justify-items` alinea dentro de la celda y `justify-content` alinea
@@ -629,6 +631,7 @@ lo da una *timeline* de scroll.
 ```
 
 Reglas:
+
 - Sin `animation-duration` (o `auto`): con `animation-timeline` la duración no significa nada.
 - El shorthand `animation:` **resetea** `animation-timeline` y `animation-range` a su valor inicial:
   escribirlos siempre **después** del shorthand.
@@ -1053,6 +1056,9 @@ espera a que termine la animación CSS y recién ahí saca el elemento.
   dentro del mismo template. Si la salida importa, ponerla en el elemento que controla el `@if`.
 - Desde v22.2, `animate.enter` / `animate.leave` aceptan también un binding de función o de signal. La
   clase CSS sigue siendo lo primero.
+- Con el binding de evento `(animate.leave)="salir($event)"`, la función recibe un `AnimationCallbackEvent` y
+  llama a `$event.animationComplete()` cuando termina. Si no, Angular saca el elemento recién a los 4 s
+  (`MAX_ANIMATION_TIMEOUT`, configurable).
 - Al subir desde 22.1 o menos, revisar a la vista los estilos con nesting: 22.2 corrigió la encapsulación del
   CSS anidado (las reglas anidadas ahora se scopean; lo anidado bajo un padre con `::ng-deep`, no).
 - Para controlar una animación desde código (pausar, cancelar, invertir), usar la API nativa

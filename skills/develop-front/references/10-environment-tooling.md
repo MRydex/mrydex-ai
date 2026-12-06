@@ -135,6 +135,7 @@ del backend; el del front solo si el hub pasa por este mismo sitio), dentro de `
 Solo sube el tamaño permitido: el log del sitio sigue sin registrar `cs-uri-query`.
 
 **Errores comunes:**
+
 - Agregar `<mimeMap fileExtension=".json" .../>` cuando IIS ya lo trae registrado → error de arranque
   del sitio ("Cannot add duplicate collection entry"). Verificar en `applicationHost.config` antes de
   sumar un mapeo.
@@ -147,6 +148,7 @@ Solo sube el tamaño permitido: el log del sitio sigue sin registrar `cs-uri-que
 ### 10.3 Backend (.NET) — contrato con el front
 
 - **CORS**: habilitar solo los orígenes del front, nunca `AllowAnyOrigin()` en producción.
+
   ```csharp
   builder.Services.AddCors(options =>
   {
@@ -158,15 +160,19 @@ Solo sube el tamaño permitido: el log del sitio sigue sin registrar `cs-uri-que
   // ...
   app.UseCors("Front"); // después de UseRouting(), antes de UseAuthorization() y del mapeo de endpoints
   ```
+
 - **Parámetros de un GET**:
+
   ```csharp
   public async Task<IActionResult> Get([BindRequired, FromQuery] string param1, [FromQuery] int param2)
   ```
+
   - `BindRequired` → el parámetro es **obligatorio**.
   - `?` o `= valor` → lo hace **opcional** o con valor por defecto.
 - **Errores como `ProblemDetails` (RFC 9457)**: las respuestas de error usan el formato estándar
   (`application/problem+json`: `type`, `title`, `status`, `detail`, `instance`), no un shape custom por
   endpoint.
+
   ```csharp
   builder.Services.AddProblemDetails(options =>
   {
@@ -177,6 +183,7 @@ Solo sube el tamaño permitido: el log del sitio sigue sin registrar `cs-uri-que
   app.UseExceptionHandler();   // excepciones no controladas -> application/problem+json
   app.UseStatusCodePages();    // 4xx/5xx sin excepción -> application/problem+json también
   ```
+
   En el front, el interceptor de errores (ver [05-http-interceptors.md](./05-http-interceptors.md) §5.3)
   lee `error.error` como `{ title, status, detail, type, instance }`, no como un mensaje plano.
 - **Fechas en ISO 8601**: `System.Text.Json` serializa `DateTime`/`DateTimeOffset` en ISO 8601 por

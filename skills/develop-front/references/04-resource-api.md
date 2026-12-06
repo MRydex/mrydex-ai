@@ -305,6 +305,7 @@ private refrescarAlVolver(): void {
     .subscribe(() => this.pedidos.reload());
 }
 ```
+
 - **Tabla paginada sin parpadeo**: mientras carga la página siguiente, conservar la anterior con
   `linkedSignal` en vez de mostrar vacío:
 
@@ -314,6 +315,7 @@ readonly pagina = linkedSignal<PagedResult<Item> | undefined, PagedResult<Item>>
   computation: (nueva, previa) => nueva ?? previa?.value ?? PAGINA_VACIA,
 });
 ```
+
 - **La cancelación es automática**: al cambiar `params`/la URL, el resource cancela la petición en
   vuelo (vía `AbortSignal` internamente) antes de lanzar la siguiente. No hace falta `switchMap` ni
   banderas manuales (§4.11 muestra cómo aprovechar ese `AbortSignal` en un `resource()` custom).

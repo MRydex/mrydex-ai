@@ -1,6 +1,7 @@
 # Claude Code Project Guidelines
 
 ## Frontend / Angular Stack Conventions
+
 This project follows the team's **Angular 22+** conventions documented in [`skills/develop-front/SKILL.md`](./skills/develop-front/SKILL.md) (or `~/.claude/skills/develop-front/SKILL.md`):
 
 - **Reactivity**: Strictly **Signals**. Never use `effect()` except the narrow cases in §2.7 (use `computed()` or `linkedSignal()`).
@@ -21,6 +22,7 @@ This project follows the team's **Angular 22+** conventions documented in [`skil
 - **Reference Manuals**: For details on each area, inspect `references/*.md` inside the skill directory.
 
 ## Agent Efficiency (always on)
+
 See `references/14-agent-efficiency.md`.
 
 - **Adapt to the agent and models in use**: Model and tool names in the skill (Opus, Sonnet, Haiku, `/compact`, `AskUserQuestion`) are examples. Detect which agent and models are available and use the equivalent. Rules never change, only syntax (§14.7).

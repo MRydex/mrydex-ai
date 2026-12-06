@@ -1,6 +1,7 @@
 # Claude Code Project Guidelines
 
 ## Backend / .NET Stack Conventions
+
 This project enforces the official **.NET 10 backend** standards in [`skills/develop-back/SKILL.md`](./skills/develop-back/SKILL.md) (or `~/.claude/skills/develop-back/SKILL.md`). Read `SKILL.md` first; then read only the reference that matches the task (paths relative to the skill folder):
 
 - **NestJS API** (`references/22-nestjs.md`): in a repo with `nest-cli.json` read this reference first; the .NET bullets below do not apply, security and workflow do. Global `ValidationPipe`, DTO classes (never `any`), `HttpException` with the real status code, no secrets in code, global auth guard with explicit `@Public()`, TypeORM with parameters and migrations.
@@ -21,6 +22,7 @@ This project enforces the official **.NET 10 backend** standards in [`skills/dev
 - **Checklists** (`references/checklists.md`): run through them before delivering.
 
 ## Agent Efficiency (always on)
+
 See `references/14-agent-efficiency.md`.
 
 - **Adapt to the agent and models in use**: Model and tool names in the skill (Opus, Haiku, `/compact`, `AskUserQuestion`) are examples. Detect which agent and models are available and use the equivalent. Rules never change, only syntax (§14.7).

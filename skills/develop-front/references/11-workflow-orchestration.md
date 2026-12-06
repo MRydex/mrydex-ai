@@ -22,6 +22,11 @@ cómo verificar antes de decir "terminado" y cómo aprender de las correcciones.
 - Antes de tocar un archivo: leer lo que se edita con su contexto (no solo la línea del pedido) y revisar quién lo usa
   (callers, tipos relacionados). Editar a ciegas sobre un fragmento genera regresiones que el
   diff no deja ver.
+- Quién lo usa se busca con `grep` por el símbolo **y** por el texto con que otros lo nombran: ruta, selector,
+  clave i18n, variable o token de CSS, símbolo exportado en `public-api.ts`. El grep por símbolo no ve strings
+  ni nombres armados en tiempo de ejecución. Si lo tocado es un contrato con el back o una librería que usa otra
+  app, y ese proyecto está en el workspace o en una carpeta hermana, se busca ahí también, solo leyendo y solo
+  por lo tocado. Si no está a mano, el reporte lo dice ("consumidores fuera de alcance: no verificados").
 - Buscar la convención ya usada en el módulo/feature (naming, estructura, forma de resolver un caso
   parecido) antes de imponer un patrón propio nuevo.
 - Si el pedido es ambiguo sobre **qué** archivos toca, localizar primero (búsqueda por símbolo, grep) y
@@ -88,8 +93,20 @@ L1: <pedido del usuario, literal, sin resumir>
   quién usa lo que se toca (los callers de §11.1: otras pantallas que usan el componente, el servicio, el
   pipe, el modelo o el estilo compartido; `grep -rl` del selector o del símbolo) y, salvo en riesgo trivial, al
   terminar se vuelve a recorrer eso en la app, no solo el flujo del pedido. Cambio en `shared/`, en un interceptor, un guard, una
-  ruta o un estilo global: se prueba al menos una pantalla de cada feature que lo usa. Sin archivos de test:
-  la regresión es manual (§8.3). El reporte nombra qué pantallas vecinas se volvieron a probar y cuáles no.
+  ruta o un estilo global: se prueba al menos una pantalla de cada feature que lo usa. También conectan una ruta
+  (deep links guardados y redirect de la ruta vieja), un provider (pasar de `providedIn: 'root'` a los
+  `providers` de un componente, o al revés, cambia cuántas instancias hay), la forma de un signal o un servicio
+  compartido, una clave i18n, un token de diseño y la API pública de una librería (se prueba una app que la
+  consume). Cambio en un `Request`, un `Response` o un mapper: se revisan todos los servicios y pantallas que
+  usan ese tipo y se contrasta con el back (campo, nulabilidad, enum). Sin archivos de test, la regresión es
+  manual (§8.3) y se compara contra el estado previo: antes de editar se anotan los pasos y el resultado actual
+  de una pantalla vecina (captura, si el agente maneja el navegador); al terminar se repite y se compara. El
+  reporte nombra qué pantallas y consumidores se volvieron a probar, cuáles no y por qué (sin acceso, sin
+  entorno, fuera de alcance).
+- **No bajar la vara para llegar a verde.** Un build o un lint que falla se arregla en el código, no en el
+  chequeo: nada de `eslint-disable`, `@ts-ignore` o `@ts-expect-error` nuevos para tapar el error, regla
+  apagada en `eslint.config.*`, `strict` o `strictTemplates` aflojado en `tsconfig`, ni `any` o `as` para
+  callar al compilador. Si la regla no aplica a ese caso, se dice en el reporte con el motivo.
 - **Reportar lo que no se verificó.** "Build OK" es falso si se salteó lint o la prueba manual: cada
   chequeo que no se corrió o no se pudo correr se dice en el reporte, con el motivo.
 - Build que no corre por el entorno (no por el código): `npx ngc -p tsconfig.app.json --noEmit`
@@ -243,6 +260,7 @@ lee, se revisa y se cambia más rápido que una abstracción.
 usuario lo pide. Nunca antes.
 
 **Chequeo antes de entregar:**
+
 - ¿Un dev nuevo entiende el cambio en 5 minutos?
 - ¿Cada archivo, clase, input y parámetro nuevo tiene un uso hoy?
 - ¿Se puede borrar algo y sigue funcionando? Entonces sobra: borrarlo.
@@ -272,6 +290,7 @@ el límite en una línea. El usuario decide si vale la complejidad extra.
   - Chequeo: <cómo detectarlo antes la próxima vez>
   - Skill: <§ donde iría>  ← solo si vale para cualquier proyecto, no solo para este repo
   ```
+
 - La línea `Skill:` marca candidatas para subir a la skill del equipo. Buscarlas con
   `grep -n "^- Skill:" tasks/lessons.md`; el usuario decide cuáles se suman.
 - Leer `tasks/lessons.md` al arrancar una sesión nueva sobre el mismo proyecto, antes de planificar. En

@@ -3,7 +3,7 @@ name: develop-back
 description: >
   Convenciones del equipo para APIs backend .NET 10 (ASP.NET Core, Clean Architecture, mediator propio, FluentValidation, ProblemDetails, Dapper / EF Core, Key Vault, seguridad OWASP, xUnit + Moq, Azure DevOps con SonarCloud) y forma de trabajar del agente (caveman, graphify, subagentes). Usar siempre, antes de la primera herramienta, en cualquier repo con *.sln, *.csproj o Program.cs, para cualquier pedido: preguntas, explicaciones, revisión, depuración, refactor o cambios, aunque no mencione .NET. Incluye pedidos sobre endpoints, controllers, handlers, validación o errores; acceso a datos (SQL, stored procedures, transacciones, cache); contrato con el front (Request / Response, mapeo, paginado); configuración (appsettings, Options, secretos); integraciones (HttpClient, Polly); logging, tests o pipelines; seguridad de la API ("auditá la seguridad", "¿es seguro?"); y auditorías ("auditá", "optimizá", "limpiá"): calidad, eficiencia, código duplicado y sin uso. También APIs NestJS (nest-cli.json).
 metadata:
-  version: 4.0.29
+  version: 4.0.30
   triggers:
     files:
       - "**/*.sln"
@@ -62,6 +62,7 @@ Convenciones **obligatorias** para APIs ASP.NET Core (.NET 10) y reglas de cómo
 > **Regla maestra**: si .NET 10 tiene una forma moderna y segura (primary constructors, records, `IExceptionHandler`, `ProblemDetails`, Options con `ValidateOnStart`, typed `HttpClient`, `CancellationToken`, `CommandDefinition` de Dapper), **siempre usarla**. La forma legacy solo por interoperabilidad con código existente, justificada en el PR.
 
 > **Alcance de la skill**:
+>
 > - Las referencias son **convenciones con ejemplos**, no el código del proyecto. Nunca describir la app con los ejemplos: responder solo con lo que existe en el repo (`archivo:línea`); si no está, decirlo.
 > - Las reglas aplican al código que se escribe o modifica. Nombres y APIs de paquetes externos (NuGet públicos, `Corp.*` del feed privado) no se juzgan ni se renombran.
 > - `Corp` es un **placeholder** del prefijo de la empresa (`Corp.*`, `ICorpLoggerHandler`, `ICorpAuthHttpService`), igual que `MainDb`. En el repo, usar los nombres reales.
@@ -75,7 +76,7 @@ Convenciones **obligatorias** para APIs ASP.NET Core (.NET 10) y reglas de cómo
 
 ---
 
-### Las reglas que más se violan (leer siempre)
+## Las reglas que más se violan (leer siempre)
 
 1. **Controllers delgados.** Action = recibir el request, `await mediator.Send(request, cancellationToken)`, mapear a `ActionResult`. Nunca lógica de negocio, SQL, `try/catch` ni validación en el controller: no se testea con el handler y duplica reglas. [03](./references/03-controllers.md).
 2. **`CancellationToken` de punta a punta.** Todo action lo recibe y lo pasa a `mediator.Send`, handler, repositorio (`CommandDefinition(..., cancellationToken: ...)`) y `HttpClient`. Nunca `CancellationToken.None` salvo en background sin request. [03](./references/03-controllers.md), [05](./references/05-data-access-dapper.md).
@@ -89,7 +90,7 @@ Convenciones **obligatorias** para APIs ASP.NET Core (.NET 10) y reglas de cómo
 
 ---
 
-### Modo de operación del agente
+## Modo de operación del agente
 
 Rige toda la sesión desde que la skill se carga. Para sesiones que no tocan .NET: archivos puente en el repo (`--bridge`: `CLAUDE.md`, `AGENTS.md`, `.cursorrules`).
 
