@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.0.31
+
+- `README.md` más compacto, sin perder información: una sola tabla de skills (stack, carga automática e
+  invocación a mano), "Antes de instalar" como tabla "Qué hace / Cómo evitarlo", secciones en el orden de uso
+  (instalar, actualizar, deshacer, desinstalar, memoria, revisión) y la memoria en subsecciones (consultar, llevar a
+  otra máquina, sincronizar, cambiar la carpeta, desactivar). Sigue un comando por bloque.
+
 ## 4.0.30
 
 - Las dos skills, §13.3 / §11.3: no se baja la vara para llegar a verde. Nada de test salteado o aflojado,

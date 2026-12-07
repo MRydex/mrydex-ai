@@ -9,21 +9,23 @@
 [![Dependencias](https://img.shields.io/badge/dependencias-0-blue)](package.json)
 [![Licencia](https://img.shields.io/badge/licencia-MIT-yellow)](LICENSE)
 
-[Instalar](#instalar) · [Usar](#usar-las-skills) · [Actualizar](#actualizar) · [Memoria](#memoria) ·
-[Deshacer](#deshacer) · [Desinstalar](#desinstalar) · [Agentes](#qué-recibe-cada-agente) ·
-[Comandos](#comandos-y-opciones) · [Revisión](#revisión-con-evidencia)
+[Instalar](#instalar) · [Actualizar](#actualizar) · [Deshacer](#deshacer) · [Desinstalar](#desinstalar) ·
+[Memoria](#memoria) · [Revisión](#revisión-con-evidencia) · [Agentes](#qué-recibe-cada-agente) ·
+[Comandos](#comandos-y-opciones)
 
 ---
 
-Instala en tus agentes de IA (Claude Code, Codex, Cursor, Windsurf, GitHub Copilot, Antigravity y Gemini CLI)
-dos skills del equipo:
+Instala dos skills del equipo en Claude Code, Codex, Cursor, Windsurf, GitHub Copilot, Antigravity y Gemini CLI:
 
-| Skill | Para qué repos |
-| --- | --- |
-| `develop-back` | .NET 10: ASP.NET Core, Clean Architecture, Dapper / EF Core, SQL. También APIs NestJS |
-| `develop-front` | Angular 22+: signals, zoneless, Signal Forms, SCSS |
+| Skill | Stack | Se carga sola en repos con | A mano |
+| --- | --- | --- | --- |
+| `develop-back` | .NET 10 (ASP.NET Core, Clean Architecture, Dapper / EF Core, SQL) y APIs NestJS | `*.sln`, `*.csproj`, `Program.cs` o `nest-cli.json` | `/develop-back` |
+| `develop-front` | Angular 22+ (signals, zoneless, Signal Forms, SCSS) | `angular.json` o código de frontend | `/develop-front` |
 
-**Requisitos:** Node 18 o superior y `git` en el `PATH`. Sin dependencias.
+La carga automática funciona en los agentes con instrucciones globales ([ver tabla](#qué-recibe-cada-agente)); en
+otra carpeta, invocala a mano. No existe `/mrydex-ai`: es el nombre del instalador.
+
+**Requisitos:** Node 18+ y `git` en el `PATH`. Sin dependencias.
 
 ## Antes de instalar
 
@@ -31,97 +33,56 @@ dos skills del equipo:
 > El instalador cambia la configuración de tus agentes y baja herramientas de terceros. Esto es lo que hace y,
 > donde existe, cómo evitarlo.
 
-- **Baja herramientas de terceros**, siempre en su última versión (la lista está en
-  [FUNCIONAMIENTO.md](FUNCIONAMIENTO.md)): confiás en sus autores. `--no-external` evita casi todas; graphify
-  (con uv o Python si faltan) se instala igual.
-- **Cambia `settings.json` de Claude Code**: hooks que corren `node` al abrir la sesión y al editar, reglas
-  `deny`, variables de entorno. Registra dos servidores MCP (`context7`, remoto, y la memoria `engram`, local;
-  `--no-memory` la evita).
-- **Escribe un bloque de instrucciones** en el archivo global de cada agente (`~/.claude/CLAUDE.md`,
-  `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`...). Lo tuyo en esos archivos queda.
-- **Deja el modo de permisos `auto` en Claude Code** si no elegiste otro modo: un clasificador revisa cada
-  acción y frena las riesgosas. Si tu cuenta no tiene ese modo, Claude Code sigue pidiendo aprobación.
-  `--no-auto` lo evita.
-- **Registra un hook de inicio de sesión** en los agentes que tengas (Codex, Gemini CLI, Cursor, Copilot CLI,
-  Antigravity) para avisarte de una versión nueva. `MRYDEX_AI_NO_UPDATE_CHECK=1` apaga la consulta.
-- **Instala el comando `mrydex-ai` en tu npm global** (`npm install -g`) al correr por `npx`. También el CLI de
-  Claude Code si falta y, en frontend, `agent-browser`. `--no-external` lo evita.
-- **Dentro de un repo git también escribe en ese repo** (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.gitignore`, `skills/`,
-  un hook de git de graphify). `--global` no suma el repo actual; los repos donde ya instalaste se actualizan
-  igual.
+| Qué hace | Cómo evitarlo |
+| --- | --- |
+| Baja herramientas de terceros, siempre en su última versión ([lista](FUNCIONAMIENTO.md)): confiás en sus autores. | `--no-external` evita casi todas. graphify (con uv o Python si faltan) se instala igual. |
+| Cambia `settings.json` de Claude Code: hooks que corren `node` al abrir la sesión y al editar, reglas `deny`, variables de entorno. | — |
+| Registra dos servidores MCP: `context7` (remoto) y la memoria `engram` (local). | `--no-memory` evita la memoria. |
+| Escribe un bloque de instrucciones en el archivo global de cada agente (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`...). Lo tuyo en esos archivos queda. | — |
+| Deja Claude Code en modo de permisos `auto` si no elegiste otro: un clasificador revisa cada acción y frena las riesgosas. Si tu cuenta no tiene ese modo, sigue pidiendo aprobación. | `--no-auto` |
+| Registra un hook de inicio de sesión que avisa de una versión nueva (Codex, Gemini CLI, Cursor, Copilot CLI, Antigravity). | `MRYDEX_AI_NO_UPDATE_CHECK=1` apaga la consulta. |
+| Al correr por `npx`, instala el comando `mrydex-ai` en tu npm global (`npm install -g`). También el CLI de Claude Code si falta y, en frontend, `agent-browser`. | `--no-external` |
+| Dentro de un repo git, también escribe en ese repo: `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.gitignore`, `skills/` y un hook de git de graphify. | `--global` no suma el repo actual. Los repos donde ya instalaste se actualizan igual. |
 
 > [!WARNING]
 > Los hooks de Claude Code corren `git`, `dotnet format` y el prettier del repo en el que trabajás, con su
-> configuración: abrí con Claude Code solo repos en los que confiás. Solo se ejecuta un prettier sin versionar
-> dentro de un repo git, que es el que deja `npm install`; si git no responde, no se formatea.
+> configuración: abrí con Claude Code solo repos en los que confiás. Un prettier sin versionar solo se ejecuta
+> dentro de un repo git (es el que deja `npm install`); si git no responde, no se formatea.
 >
 > `guard-secrets` es una red de seguridad, no una barrera: revisa lo que el agente edita, no lo que escribe por
 > terminal.
 
 ## Instalar
 
-Instala todo (los dos stacks, en todos los agentes que tengas):
+Los dos stacks, en todos los agentes que tengas:
 
 ```bash
 npx -y --allow-git=root github:MRydex/mrydex-ai --yes
 ```
 
-Chequea que quedó bien (todo en verde es que está bien; una cruz dice qué falta):
+Verificar la instalación (todo en verde está bien; una cruz dice qué falta):
 
 ```bash
 mrydex-ai doctor
 ```
 
-Muestra todos los comandos y qué hace cada uno:
+Ver todos los comandos y qué hace cada uno:
 
 ```bash
 mrydex-ai help
 ```
 
 > [!TIP]
-> Si la terminal no reconoce `mrydex-ai`, abrí una nueva. Si sigue sin reconocerlo (no se instala con
-> `--no-external`, en CI o si npm falló), instalalo a mano con el comando de abajo.
+> Si la terminal no reconoce `mrydex-ai`, abrí una nueva. Si sigue igual (no se instala con `--no-external`, en
+> CI o si npm falló), instalalo a mano:
 
 ```bash
 npm install -g --allow-git=root github:MRydex/mrydex-ai
 ```
 
-## Usar las skills
+### Instalar solo una parte
 
-Se cargan solas en los agentes con instrucciones globales (ver [la tabla de agentes](#qué-recibe-cada-agente)):
-
-| Skill | Se carga en repos con | Para forzarla en otra carpeta |
-| --- | --- | --- |
-| `develop-back` | `*.sln`, `*.csproj`, `Program.cs` o `nest-cli.json` | `/develop-back` |
-| `develop-front` | `angular.json` o código de frontend | `/develop-front` |
-
-No existe un `/mrydex-ai`: ese es el nombre del instalador.
-
-## Actualizar
-
-Trae la última versión y actualiza lo que ya tenías y el comando `mrydex-ai`:
-
-```bash
-mrydex-ai update
-```
-
-Lo mismo sin el comando instalado, o con una versión anterior a la 2.1.8 (`mrydex-ai install` y `sync` no traen
-la versión nueva: reaplican la que ya tenés):
-
-```bash
-npx -y --allow-git=root github:MRydex/mrydex-ai install
-```
-
-Si hay una versión nueva, te avisa una vez por día: el comando `mrydex-ai` al terminar (por ejemplo
-`mrydex-ai doctor`) y tu agente al abrir la sesión (Claude Code, Codex, Gemini CLI, Cursor, Copilot CLI y
-Antigravity). Nunca actualiza solo.
-
-> [!NOTE]
-> En Codex hay que aprobar el hook una vez: abrí Codex y escribí `/hooks`.
-
-## Instalar solo una parte
-
-Un stack y un agente, en tu home (por ejemplo, backend y Claude Code). Se suma a lo que ya tenías:
+Un stack y un agente, solo en tu home (se suma a lo que ya tenías):
 
 ```bash
 npx -y --allow-git=root github:MRydex/mrydex-ai install --stack back --agent claude --global
@@ -133,7 +94,7 @@ Varios agentes a la vez:
 npx -y --allow-git=root github:MRydex/mrydex-ai install --agent claude,codex
 ```
 
-Con menú para elegir stack y agente (sale solo la primera vez y con terminal):
+Con menú para elegir stack y agente (aparece solo la primera vez y con terminal):
 
 ```bash
 npx -y --allow-git=root github:MRydex/mrydex-ai
@@ -151,13 +112,105 @@ Sin tocar el modo de permisos de Claude Code:
 npx -y --allow-git=root github:MRydex/mrydex-ai install --no-auto
 ```
 
+## Actualizar
+
+Trae la última versión y actualiza lo instalado y el comando `mrydex-ai`:
+
+```bash
+mrydex-ai update
+```
+
+Sin el comando instalado, o con una versión anterior a la 2.1.8:
+
+```bash
+npx -y --allow-git=root github:MRydex/mrydex-ai install
+```
+
+`mrydex-ai install` y `mrydex-ai sync` no traen la versión nueva: reaplican la que ya tenés.
+
+Si hay una versión nueva, avisan una vez por día el comando `mrydex-ai` al terminar (por ejemplo, `doctor`) y tu
+agente al abrir la sesión (Claude Code, Codex, Gemini CLI, Cursor, Copilot CLI y Antigravity). Nunca actualiza
+solo.
+
+> [!NOTE]
+> En Codex hay que aprobar el hook una vez: abrí Codex y escribí `/hooks`.
+
+> [!TIP]
+> Para que todo el equipo use la misma versión, fijá el tag: `github:MRydex/mrydex-ai#v4.0.0`.
+
+## Deshacer
+
+Antes de cambiar un archivo tuyo (`settings.json`, `CLAUDE.md`, `AGENTS.md`, `.gitignore`...), guarda una copia.
+Conserva las de las últimas 10 corridas y la primera, con tus archivos como estaban antes de instalar.
+
+Ver las copias disponibles:
+
+```bash
+mrydex-ai restore --list
+```
+
+Deshacer la última corrida:
+
+```bash
+mrydex-ai restore latest
+```
+
+Volver a una copia puntual (el id sale de `--list`):
+
+```bash
+mrydex-ai restore 20261129-121205
+```
+
+Reponer las skills y subagentes del paquete:
+
+```bash
+mrydex-ai sync
+```
+
+`restore` también deja una copia: repetir `restore latest` vuelve al estado anterior, no retrocede más. Restaurar
+una copia vieja pisa lo que editaste desde entonces.
+
+> [!WARNING]
+> Las copias guardan tu `settings.json` tal cual: si tenía tokens, siguen ahí hasta que borres
+> `~/.mrydex-ai/backups`. `uninstall` no borra esa carpeta ni `~/.mrydex-ai/editadas` (copias de las skills que
+> habías editado): se borran a mano.
+
+## Desinstalar
+
+Quita lo que instaló el paquete y deja lo tuyo (pide confirmación). No toca graphify (ni su hook de git ni
+`graphify-out/`), caveman, las entradas de `.gitignore` ni lo guardado en la memoria:
+
+```bash
+mrydex-ai uninstall
+```
+
+Quitar solo un stack:
+
+```bash
+mrydex-ai uninstall --stack front
+```
+
+Quitar también las skills externas y, si no queda ningún stack, los plugins de Claude Code y el MCP context7:
+
+```bash
+mrydex-ai uninstall --all
+```
+
+Quitar el comando `mrydex-ai` (`uninstall` no lo quita):
+
+```bash
+npm uninstall -g mrydex-ai
+```
+
 ## Memoria
 
 Viene activa: el agente recuerda decisiones entre sesiones con
-[Engram](https://github.com/Gentleman-Programming/engram), un binario local con SQLite, sin cuenta ni servicio
-pago. Al instalarlo baja el binario y verifica su SHA-256. En Claude Code, Codex y Gemini CLI no hay que
-invocarla: el agente busca y guarda solo, en todas las sesiones. Cada `install` o `update` deja Engram en su
-último release.
+[Engram](https://github.com/Gentleman-Programming/engram), un binario local con SQLite, sin cuenta, nube ni
+servicio pago. El instalador baja el binario, verifica su SHA-256 y, en cada `install` o `update`, lo deja en su
+último release. En Claude Code, Codex y Gemini CLI no hay que invocarla: el agente busca y guarda solo, en todas
+las sesiones.
+
+### Consultar
 
 Ver lo que guardó:
 
@@ -171,7 +224,7 @@ Buscar un texto:
 engram search "<texto>"
 ```
 
-Si `engram` no está en el PATH, usá su ruta completa:
+Si `engram` no está en el `PATH`, usá su ruta completa:
 
 ```bash
 # Windows (PowerShell)
@@ -181,12 +234,10 @@ Si `engram` no está en el PATH, usá su ruta completa:
 ~/.local/bin/engram tui
 ```
 
-### Copia y otra máquina
+### Llevar a otra máquina
 
-Todo vive en un solo archivo: `~/.engram/engram.db`. No hay cuenta ni nube: la memoria pasa de una máquina a otra
-con un archivo que vos movés. Los comandos de abajo andan igual en PowerShell, bash y zsh.
-
-Pasarla a mano:
+Todo vive en un solo archivo, `~/.engram/engram.db`, y pasa de una máquina a otra con un archivo que movés vos.
+Los comandos andan igual en PowerShell, bash y zsh.
 
 1. En la máquina de origen:
 
@@ -195,7 +246,7 @@ Pasarla a mano:
    engram export memoria.json --all
    ```
 
-2. Abrí la carpeta donde quedó `memoria.json` y copialo (pendrive, mail, Drive) a la otra máquina:
+2. Copiá `memoria.json` (pendrive, mail, Drive) a la otra máquina, en la carpeta que abre este comando:
 
    ```bash
    # Windows (PowerShell)
@@ -205,8 +256,6 @@ Pasarla a mano:
    open ~
    ```
 
-   En la otra máquina, dejalo en la carpeta que abre el mismo comando.
-
 3. En la otra máquina:
 
    ```bash
@@ -214,35 +263,16 @@ Pasarla a mano:
    engram import memoria.json
    ```
 
-Importar suma a lo que ya hay y no duplica: se puede repetir sin borrar nada. Para que las dos queden iguales,
-hacelo en los dos sentidos.
-
-### Elegir la carpeta
-
-Engram lee y escribe en una sola carpeta. Para que use otra en vez de `~/.engram`, definí la variable de entorno
-`ENGRAM_DATA_DIR` y cerrá y volvé a abrir el agente y la terminal:
-
-```bash
-# Windows
-setx ENGRAM_DATA_DIR "D:\engram"
-
-# macOS y Linux: en ~/.bashrc o ~/.zshrc
-export ENGRAM_DATA_DIR="$HOME/datos/engram"
-```
-
-La carpeta nueva arranca vacía: exportá antes de cambiarla e importá después. `engram stats` muestra qué base
-está usando.
-
-No puede leer de varias carpetas a la vez. Para juntar memorias de varios lados, importá cada una: `engram import`
-con cada JSON, o `engram sync --import` en cada carpeta que tenga un `.engram/`. Todo queda en la misma base.
+Importar suma a lo que ya hay y no duplica: se puede repetir sin borrar nada. Para dejar las dos iguales, hacelo
+en los dos sentidos.
 
 ### Sincronizar
 
-**Con GitHub (recomendado).** Un repo privado funciona como un pendrive compartido: cada máquina deja ahí lo que
-anotó y levanta lo que anotaron las otras. No tiene código, solo memorias. Tiene que ser **privado**: lleva lo que
-el agente anotó de tus proyectos.
+**Con GitHub (recomendado).** Un repo privado hace de pendrive compartido: cada máquina sube lo que anotó y baja
+lo que anotaron las otras. No lleva código, solo memorias, pero tiene que ser **privado**: incluye lo que el
+agente anotó de tus proyectos.
 
-Una sola vez: creá en GitHub un repo privado vacío (por ejemplo `engram-memorias`) y clonalo en cada máquina:
+Una sola vez: creá en GitHub un repo privado vacío (por ejemplo, `engram-memorias`) y clonalo en cada máquina:
 
 ```bash
 cd ~
@@ -270,27 +300,52 @@ git pull
 engram sync --import
 ```
 
-`engram sync --import` suma a tu base lo que todavía no tenías. No borra nada.
+`engram sync --import` suma lo que todavía no tenías, sin borrar nada. `engram sync --status` muestra cuánto falta
+importar. Dentro del repo de un proyecto, `engram sync` (sin `--all`) exporta solo las memorias de ese proyecto:
+sirve para compartirlas con el equipo, y quien clone el repo las ve.
 
-`engram sync --status` muestra cuánto falta importar. Dentro del repo de un proyecto, `engram sync` (sin `--all`)
-exporta solo las memorias de ese proyecto: sirve para compartirlas con el equipo, y quien clone el repo las ve.
-
-**Con Google Drive, OneDrive o Dropbox.** Exportá el JSON a la carpeta sincronizada y en la otra máquina importalo
-desde ahí:
+**Con Google Drive, OneDrive o Dropbox.** En la máquina de origen, exportá a la carpeta sincronizada:
 
 ```bash
 engram export "G:\Mi unidad\engram\memoria.json" --all
+```
+
+En la otra máquina, importá desde ahí:
+
+```bash
 engram import "G:\Mi unidad\engram\memoria.json"
 ```
 
-No pongas la base adentro de la carpeta sincronizada (ni con `ENGRAM_DATA_DIR`): es un SQLite que se escribe
+No pongas la base dentro de la carpeta sincronizada (tampoco con `ENGRAM_DATA_DIR`): es un SQLite que se escribe
 mientras el agente trabaja, y el cliente de sincronización puede subirlo a medias y corromperlo.
 
 **Con servidor propio.** `engram cloud` sincroniza contra un servidor que levantás vos (`engram cloud serve`, con
 Postgres). No hay servicio alojado al que registrarse.
 
-En los tres casos lo exportado va sin cifrar y tiene lo que el agente anotó de tus proyectos: repo privado o
-carpeta que solo veas vos.
+> [!WARNING]
+> En los tres casos lo exportado va sin cifrar y tiene lo que el agente anotó de tus proyectos: usá un repo
+> privado o una carpeta que solo veas vos.
+
+### Cambiar la carpeta
+
+Engram lee y escribe en una sola carpeta. Para usar otra en vez de `~/.engram`, definí `ENGRAM_DATA_DIR` y cerrá
+y volvé a abrir el agente y la terminal:
+
+```bash
+# Windows
+setx ENGRAM_DATA_DIR "D:\engram"
+
+# macOS y Linux: en ~/.bashrc o ~/.zshrc
+export ENGRAM_DATA_DIR="$HOME/datos/engram"
+```
+
+La carpeta nueva arranca vacía: exportá antes de cambiarla e importá después. `engram stats` muestra qué base está
+usando.
+
+No lee de varias carpetas a la vez. Para juntar memorias de varios lados, importá cada una (`engram import` con
+cada JSON, o `engram sync --import` en cada carpeta que tenga un `.engram/`): todo queda en la misma base.
+
+### Desactivar
 
 No instalarla, o quitarla si estaba:
 
@@ -304,75 +359,62 @@ Volver a activarla:
 npx -y --allow-git=root github:MRydex/mrydex-ai install --memory
 ```
 
-## Deshacer
+## Revisión con evidencia
 
-Antes de cambiar un archivo tuyo (`settings.json`, `CLAUDE.md`, `AGENTS.md`, `.gitignore`...), se guarda una
-copia. Se conservan las de las últimas 10 corridas y la primera, que tiene tus archivos como estaban antes de
-instalar.
+Un control que ata una revisión a un cambio exacto y deja constancia en un recibo. No revisa el código sola.
+Corre dentro de un repo git.
 
-Ver las copias disponibles:
+> [!IMPORTANT]
+> El recibo no autoriza commit, push ni PR: eso sigue siendo tuyo.
+
+No hace falta escribir el comando: alcanza con pedírselo al agente ("hacé una revisión", "revisá esta rama contra
+main"). Las instrucciones globales que deja `install` le indican seguir estos pasos cuando lo pedís, y también
+solo cuando el cambio es de riesgo alto. En Claude Code, además, un hook se lo recuerda si termina un cambio de
+riesgo alto sin recibo.
+
+Los revisores son subagentes: el flujo completo corre en Claude Code y en Codex. Sin `mrydex-ai`, el agente puede
+revisar igual, pero a su manera: sin medir el riesgo, sin revisores fijos y sin recibo.
+
+| Paso | Comando | Qué hace |
+| :---: | --- | --- |
+| 1 | `assess` | Mide el riesgo del cambio (`passive`, `medium` o `high`) según lo que toca: datos, seguridad, contratos que otros consumen, concurrencia, entrega. |
+| 2 | `start` | Congela el cambio (guarda el hash del diff) y dice qué revisores hacen falta. |
+| 3 | `record` | Anota el resultado de cada revisor: un subagente que lee el diff y devuelve hallazgos. |
+| 4 | `run -- <comando>` | Corre el build o los tests y ata el resultado a ese mismo cambio. |
+| 5 | `approve` | Emite el recibo solo si están todos los revisores y la verificación, y el código no cambió después de congelarlo. |
+
+Si se edita algo después de `start`, el hash cambia y la revisión empieza de nuevo. Con riesgo `passive` o
+`medium` no hay revisión, salvo que la pidas.
+
+Revisar lo que tenés sin commitear, incluidos los archivos nuevos (por defecto):
 
 ```bash
-mrydex-ai restore --list
+mrydex-ai review assess
 ```
 
-Deshacer la última corrida:
+Revisar una rama contra otra: parate en la rama a revisar y pasá la otra (rama, tag o hash) con `--base-ref`.
+Revisa los commits de tu rama que no están en la otra:
 
 ```bash
-mrydex-ai restore latest
+mrydex-ai review start --base-ref main
 ```
 
-Volver a una copia puntual (el id sale de `--list`):
+Ver en qué paso está:
 
 ```bash
-mrydex-ai restore 20261129-121205
+mrydex-ai review status
 ```
 
-Reponer las skills y subagentes del paquete:
+Apagar o volver a prender la revisión automática (viene activada):
 
 ```bash
-mrydex-ai sync
-```
-
-`restore` deja una copia nueva: repetir `restore latest` vuelve al estado anterior, no retrocede más. Restaurar
-una copia vieja pisa lo que editaste desde entonces.
-
-> [!WARNING]
-> Las copias guardan tu `settings.json` tal cual: si tenía tokens, siguen ahí hasta que borres
-> `~/.mrydex-ai/backups`. `uninstall` no borra esa carpeta ni `~/.mrydex-ai/editadas`, donde quedan las copias
-> de las skills que habías editado: se borran a mano.
-
-## Desinstalar
-
-Quita lo que instaló este paquete y deja lo tuyo (pide confirmación). No toca graphify (ni su hook de git ni
-`graphify-out/`), caveman, las entradas de `.gitignore` ni lo guardado en la memoria:
-
-```bash
-mrydex-ai uninstall
-```
-
-Quitar solo un stack:
-
-```bash
-mrydex-ai uninstall --stack front
-```
-
-Quitar también las skills externas y, si no queda ningún stack, los plugins de Claude Code y el MCP context7:
-
-```bash
-mrydex-ai uninstall --all
-```
-
-Quitar el comando `mrydex-ai` (`uninstall` no lo quita):
-
-```bash
-npm uninstall -g mrydex-ai
+mrydex-ai review mode off
 ```
 
 ## Qué recibe cada agente
 
-Solo los agentes que ya están en tu máquina. La excepción son las carpetas de skills `~/.claude/skills` y
-`~/.agents/skills` (Codex), que se crean siempre que elijas esos agentes o todos.
+Solo los agentes que ya están en tu máquina. Excepción: las carpetas de skills `~/.claude/skills` y
+`~/.agents/skills` (Codex) se crean siempre que elijas esos agentes o todos.
 
 | Agente | Skills | Subagentes | Instrucciones globales | Hooks de edición | MCP de memoria | Aviso de versión |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -403,12 +445,12 @@ se aplican aunque elijas otro agente.
 | `version` | Muestra la versión que tenés y si hay una más nueva. |
 | `help` | Muestra todos los comandos y qué hace cada uno. |
 
-Todos menos `review` aceptan `--dry-run`, que muestra qué haría sin escribir nada.
+Todos menos `review` aceptan `--dry-run`: muestra qué haría sin escribir nada.
 
 | Opción de `install` | Qué hace |
 | --- | --- |
 | `-s, --stack back\|front\|all` | Stack a instalar. Acepta `back,front`. |
-| `-a, --agent <nombre>` | `all`, `claude`, `codex`, `antigravity`, `cursor` (o `windsurf`), `universal` (o `copilot`). Acepta varios con coma. Con `cursor`, `windsurf`, `universal` o `copilot` equivale a `all`. |
+| `-a, --agent <nombre>` | `all`, `claude`, `codex`, `antigravity`, `cursor` (o `windsurf`), `universal` (o `copilot`). Acepta varios con coma. `cursor`, `windsurf`, `universal` y `copilot` equivalen a `all`. |
 | `-y, --yes` | Sin preguntar: todos los stacks y agentes. En `uninstall`, sin pedir confirmación. |
 | `-g, --global` | Solo el home, aunque estés en un repo. |
 | `-w, --workspace` (o `-b, --bridge`) | También en el repo actual, con archivos puente (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`). Dentro de un repo git ya es así con `--agent all`, `codex`, `cursor`, `windsurf`, `universal` o `copilot`. |
@@ -418,67 +460,6 @@ Todos menos `review` aceptan `--dry-run`, que muestra qué haría sin escribir n
 | `--bypass` | Claude Code en `bypassPermissions`: las herramientas corren sin revisión ni aprobación. |
 | `--no-external` | No baja caveman, skills externas, plugins, context7, el CLI de Claude Code, `agent-browser` ni la memoria. Graphify se instala igual. |
 | `--advisor <modelo>` | Claude Code: advisor (`fable`, `opus`, `sonnet`, `off`). Sin el flag no se configura. |
-
-> [!TIP]
-> Para que todo el equipo use la misma versión, fijá el tag: `github:MRydex/mrydex-ai#v4.0.0`.
-
-## Revisión con evidencia
-
-No revisa el código sola: es un control que ata una revisión a un cambio exacto y deja constancia. Corre dentro
-de un repo git.
-
-> [!IMPORTANT]
-> El recibo no autoriza commit, push ni PR: eso sigue siendo tuyo.
-
-### No hace falta escribir el comando
-
-Alcanza con pedírselo al agente en tus palabras: "hacé una revisión", "revisá esta rama contra main". Las
-instrucciones globales que deja `install` le dicen que siga estos pasos cuando vos pedís una revisión, y también
-solo, sin que se lo pidas, cuando el cambio es de riesgo alto. En Claude Code, además, un hook se lo recuerda si
-termina un cambio de riesgo alto sin recibo.
-
-Los revisores son subagentes, así que el flujo completo corre en Claude Code y en Codex. Sin `mrydex-ai` instalado
-el agente puede revisar igual, pero a su manera: sin medir el riesgo, sin revisores fijos y sin recibo.
-
-### Qué pasos sigue
-
-| Paso | Comando | Qué hace |
-| :---: | --- | --- |
-| 1 | `assess` | Mide el riesgo del cambio (`passive`, `medium` o `high`) según lo que toca: datos, seguridad, contratos que otros consumen, concurrencia, entrega. |
-| 2 | `start` | Congela el cambio (guarda el hash del diff) y dice qué revisores hacen falta. |
-| 3 | `record` | Cada revisor es un subagente que lee el diff y devuelve hallazgos. El resultado se anota acá. |
-| 4 | `run -- <comando>` | Corre el build o los tests y ata el resultado a ese mismo cambio. |
-| 5 | `approve` | Emite el recibo solo si están todos los revisores y la verificación, y el código no cambió después de congelarlo. |
-
-Si se edita algo después de `start`, el hash cambia y la revisión empieza de nuevo. Con riesgo `passive` o `medium`
-no hay revisión, salvo que la pidas.
-
-### Qué cambio revisa
-
-Por defecto, lo que tenés sin commitear (incluidos los archivos nuevos):
-
-```bash
-mrydex-ai review assess
-```
-
-Una rama contra otra: parate en la rama a revisar y pasá la otra con `--base-ref`. Revisa los commits de tu rama que
-no están en la otra. Acepta una rama, un tag o un hash:
-
-```bash
-mrydex-ai review start --base-ref main
-```
-
-Ver en qué paso está:
-
-```bash
-mrydex-ai review status
-```
-
-Apagar o volver a prender la revisión automática (viene activada):
-
-```bash
-mrydex-ai review mode off
-```
 
 ## Más detalle
 
