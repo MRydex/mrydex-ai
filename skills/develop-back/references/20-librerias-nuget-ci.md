@@ -337,7 +337,43 @@ pipeline se revisa como código de Producción (§20.5, riesgo alto).
   revisor distinto del autor (§11.4). El build del PR es un check requerido.
 - **PR que no es de confianza** (fork, colaborador externo): su build corre sin secretos y sin service connections.
   En Azure DevOps la opción de dar secretos a builds de forks queda apagada. En GitHub Actions, sin
-  `pull_request_target` que haga checkout del código del PR, y con `permissions:` mínimas por workflow.
+  `pull_request_target` que haga checkout del código del PR, y con `permissions:` mínimas por workflow. El build de
+  un PR de fork no publica artefactos.
+- **La aprobación vale para el último push**: un force-push después de aprobar vuelve a pedir revisión (GitHub:
+  "Require approval of the most recent reviewable push"; Azure DevOps: en la política de revisores, "When new
+  changes are pushed" con "Reset all approval votes"). Al revisar se mira la línea de tiempo del PR (`force-pushed`),
+  no solo el diff final, y una línea agregada que se ve vacía se abre (campaña PolinRider en PR, nov 2026).
+- **Agente de IA en el pipeline** (triage de issues, revisión de PR, todo job que le pasa texto de afuera): cada
+  disparador que un externo puede activar (issue abierto o reabierto, comentario, PR de fork) pasa por el mismo
+  filtro de autor. El job que analiza es de solo lectura: sin secretos, sin herramientas de shell, sin modo sin
+  aprobación (`--yolo`, `bypassPermissions`), sin `id-token: write` y con el checkout sin credenciales guardadas
+  (`persist-credentials: false` en GitHub Actions; en Azure DevOps, sin `persistCredentials: true`). La escritura
+  (etiquetar, comentar) va en otro job, que acepta solo valores de una lista cerrada (CVE-2026-85259: un issue
+  público ejecutaba código en el workflow de triage de Gemini CLI).
+
+  ```yaml
+  # DON'T: el issue de un desconocido llega a un agente con shell y con el token en .git/config
+  on: { issues: { types: [opened, reopened] } }
+  jobs:
+    triage:
+      permissions: { issues: write, id-token: write }
+      steps:
+        - uses: actions/checkout@v5
+
+  # DO: analizar sin permisos; escribir en otro job, con la salida validada
+  jobs:
+    analizar:
+      permissions: { contents: read }
+      steps:
+        - uses: actions/checkout@<sha-del-commit>
+          with: { persist-credentials: false }
+        # agente sin shell ni secretos; su salida queda como artifact
+    etiquetar:
+      needs: analizar
+      permissions: { issues: write }
+      # lee el artifact y acepta solo etiquetas de una lista fija
+  ```
+
 - **Qué puede ejecutar**: tareas y acciones fijadas a una versión (en GitHub Actions, al SHA del commit, no a un tag).
   Sin `curl ... | bash` ni scripts bajados en el momento; un script del pipeline vive en el repo y pasa por PR.
 - **Mínimo privilegio**: una service connection por ambiente, limitada al recurso que despliega y autorizada para ese

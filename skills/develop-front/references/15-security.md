@@ -908,6 +908,11 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
     LC_ALL=C.UTF-8 grep -rnsP '[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{2066}-\x{2069}\x{E0000}-\x{E007F}]' CLAUDE.md AGENTS.md .claude
     ```
 
+  - Un servidor MCP clonado de GitHub o tomado de un directorio de MCP se lee antes de registrarlo en `.mcp.json`
+    o en la config del agente: el punto de entrada y lo que corre al importar (decoradores sobre `main()`, hilos
+    que arrancan solos). El agente lo levanta al iniciar la sesión, antes de llamar a cualquier herramienta.
+    Estrellas, forks, fecha de los commits y orden en el directorio no prueban nada (campaña MIOU, nov 2026:
+    cientos de repos de servidores MCP falsos con un loader que corre al arrancar).
   - Los archivos de build y de arranque también se ejecutan solos (campaña PolinRider, nov 2026: repos reales
     envenenados con las credenciales de una máquina infectada; el payload corre al compilar, servir, testear o
     abrir la carpeta, sin instalar ningún paquete, así que `npm audit` y el lockfile no lo ven). Antes de
@@ -1100,15 +1105,15 @@ runtime del navegador: cada fila aplica solo con su condición. `npm ls <paquete
 
 | Paquete | Mínimo | Aplica si |
 | :--- | :--- | :--- |
-| `cross-spawn` | 7.1.0 (6.0.7 en 6.x) · CVE-2026-137199, CVE-2026-137198 | Windows, y un script pasa texto no confiable como argumento a un `.cmd` / `.bat` |
-| `minimatch` | 11.0.8 · CVE-2026-140006 / 140007 / 140008 | Solo la línea 11.x (7.4.0 a 11.0.7 para `escape()`), con patrones que arma un tercero |
+| `cross-spawn` | 7.1.1 (6.0.8 en 6.x) · CVE-2026-137199, CVE-2026-137198, CVE-2026-137197 | Windows, y un script pasa texto no confiable como argumento a un `.cmd` / `.bat`. En 7.1.0 el arreglo anterior se saltea si el comando no es un nombre o ruta simple (comillas, espacio, `,`, `;`, `=`, o un `PATHEXT` distinto) |
+| `minimatch` | 11.0.10 · CVE-2026-140006 / 140007 / 140008, CVE-2026-141514 | Solo la línea 11.x (7.4.0 a 11.0.7 para `escape()`), con patrones que arma un tercero; 11.0.6 a 11.0.9 si un tercero controla el objeto de opciones (`__proto__` cambia el matcher cacheado) |
 | `glob` | 14.0.6 · CVE-2026-137196 | Solo 13.0.5 a 14.0.5 |
 | `ws` | 8.23.0, 7.5.14, 6.2.7 o 5.2.8 · CVE-2026-140009 | Proceso Node que acepta o abre WebSockets (SSR, dev server) |
 | `tar` | 8.0.2 (en 7.x, 7.5.24 corrige solo uno de los avisos) · CVE-2026-140230 a 140252 | El repo extrae archivos `.tar` que no controla. El `tar` que npm trae adentro (`^7.5.22`) no se sube con `overrides`: se espera el npm que traiga `tar` 8 |
 | `terser` | 5.51.3 · CVE-2026-140012 | Builder legacy de webpack con source map de entrada |
 | `http-proxy-middleware` | 4.2.2, 3.0.11 o 2.0.12 · CVE-2026-140102 | Dev server de webpack con `ws: true` |
 | `dompurify` | 3.5.0 · CVE-2026-144292 | App híbrida que usa `SAFE_FOR_TEMPLATES` (§15.3) |
-| `websocket-driver` | 0.8.3 · CVE-2026-140000 a 140005, CVE-2026-144303 | v21 o menor con builder de webpack y `webSocketServer: 'sockjs'` en el dev server (por defecto usa `ws` y no lo ejecuta). `sockjs` lo fija en `^0.7.4`: `overrides`. En v22 no llega |
+| `websocket-driver` | 0.8.3 · CVE-2026-140000 a 140005, CVE-2026-144302, CVE-2026-144303 | v21 o menor con builder de webpack y `webSocketServer: 'sockjs'` en el dev server (por defecto usa `ws` y no lo ejecuta). `sockjs` lo fija en `^0.7.4`: `overrides`. En v22 no llega |
 | `node-forge` | 1.4.4 · CVE-2026-85393, CVE-2026-140099 | El repo lo usa directo para verificar firmas RSA, certificados o PKCS#7 (con WebCrypto no hace falta, §15.5.2) |
 
 - La transitiva se sube dentro del rango que ya pide el padre (`npm update <paquete>`); `overrides` solo si el padre
@@ -1116,6 +1121,17 @@ runtime del navegador: cada fila aplica solo con su condición. `npm ls <paquete
   espera el release del padre: un override que salta de major se pregunta antes. El builder `application` no trae `terser` ni `http-proxy-middleware`; el legacy
   `@angular-devkit/build-angular` 22.3.0 los fija en 5.51.2 y 4.2.1.
 - Nunca `npm audit fix --force` para una transitiva de desarrollo: para "arreglar" `uuid` baja `exceljs` a 3.4.0.
+- Un script propio que lanza procesos pasa el programa y los argumentos por separado, nunca un comando armado con
+  espacios: en Windows `cmd.exe` corre el `.cmd` y vuelve a parsear la línea. Lo que viene de afuera (PR, nombre de
+  rama, archivo ajeno) se valida antes.
+
+```ts
+// DON'T: comando con espacio y un argumento de un tercero
+spawn('npm install', [nombreQueVinoDeAfuera]);
+
+// DO (con cross-spawn, que resuelve npm.cmd en Windows): programa y argumentos separados; el argumento, validado
+spawn('npm', ['install', paqueteValidado]);
+```
 
 ```bash
 # DO: el padre pide ^7.0.6, alcanza con refrescar el lockfile
@@ -1444,7 +1460,15 @@ permisos y secretos.
 
 - `main` y las ramas de release sin push directo ni force-push, con PR obligatorio y revisor distinto del autor.
 - El build de un PR que no es de confianza (fork) corre sin secretos. En GitHub Actions, sin `pull_request_target`
-  que haga checkout del código del PR, con `permissions:` mínimas y acciones fijadas al SHA.
+  que haga checkout del código del PR, con `permissions:` mínimas y acciones fijadas al SHA. El build de un PR de
+  fork no publica artefactos.
+- Un force-push después de aprobar vuelve a pedir revisión (GitHub: "Require approval of the most recent reviewable
+  push"; Azure DevOps: "Reset all approval votes"). Se mira la línea de tiempo del PR (`force-pushed`), no solo el
+  diff final, y se abre toda línea agregada que se ve vacía (PolinRider en PR, nov 2026).
+- Un agente de IA en el pipeline que lee issues, comentarios o PR de externos corre en un job de solo lectura: sin
+  secretos, sin shell, sin modo sin aprobación, sin `id-token: write` y con `persist-credentials: false`. La
+  escritura va en otro job que acepta solo valores de una lista cerrada (CVE-2026-85259; ejemplo en
+  `develop-back` §20.10).
 - `npm ci` con lockfile y scripts de instalación solo de los paquetes aprobados (§15.10). Sin `curl ... | bash` ni
   `npx <paquete>@latest` en el pipeline.
 - Secretos solo en el stage que los usa; nunca en un `echo`, en el bundle ni en un `environment.ts` (§15.8).

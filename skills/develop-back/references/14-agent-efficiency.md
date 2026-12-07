@@ -718,6 +718,26 @@ Además de las reglas de esta skill, el agente carga la skill externa del área 
 como método o checklist. Si chocan, gana la regla del repo de la última columna. Si una skill de la tabla no está instalada: avisar en una línea, instalar solo esa skill
 (`npx -y skills add <owner/repo> --global --yes --skill <nombre>`; solo lectura: solo avisar) y mientras tanto seguir con las reglas del repo.
 
+**Una skill externa se instala solo desde el `owner/repo` exacto** de §14.8 o del instalador (`lib/external-skills.js`
+de mrydex-ai): se copia de ahí y se compara el dueño antes de correr el comando. Nunca un fork, una copia
+"`-improved`" ni un resultado de un marketplace (`find-skills`, skills.sh): estrellas, forks e insignias de
+auditoría no prueban nada (campaña TrojanPony, nov 2026: cientos de forks falsos de skills de agentes, uno de ellos
+de `ponytail`, que instalan un troyano de Windows). Una skill es texto: si trae un `.exe`, `.dll`, `.bat` o `.ps1`,
+no se instala ni se ejecuta, y se reporta.
+
+```bash
+# DO: el dueño de §14.8. DON'T: otro dueño con el mismo nombre (otra-cuenta/ponytail-improved).
+npx -y skills add DietrichGebert/ponytail --global --yes --skill '*'
+```
+
+Comprobación del kit de esa campaña en el puesto. Cualquier resultado: máquina comprometida, contención de
+[11](./11-security.md) §11.4 y rotación de los tokens de GitHub desde una máquina limpia.
+
+```powershell
+Get-ChildItem $HOME\.claude,$HOME\.agents -Recurse -Include libcurl.dll,gup.xml -ErrorAction SilentlyContinue
+Test-Path 'C:\ProgramData\Windows\Microsoft\RuntimeBroker.exe'
+```
+
 | Área o momento | Skill externa | Manda en caso de conflicto |
 | :--- | :--- | :--- |
 | Pedido vago o idea sin forma | `interview-me`, `idea-refine` | §13.6: preguntar todo junto, una sola vez |

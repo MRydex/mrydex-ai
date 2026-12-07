@@ -223,6 +223,8 @@ git ls-files -- .mcp.json '.claude/settings*.json' .claude/agents .claude/skills
 LC_ALL=C.UTF-8 grep -rnsP '[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{2066}-\x{2069}\x{E0000}-\x{E007F}]' CLAUDE.md AGENTS.md .claude
 ```
 
+**Un servidor MCP clonado de GitHub o tomado de un directorio de MCP se lee antes de registrarlo** en `.mcp.json` o en la config del agente: el punto de entrada y lo que corre al importar (decoradores sobre `main()`, hilos que arrancan solos). El agente lo levanta al iniciar la sesión, antes de llamar a cualquier herramienta. Estrellas, forks, fecha de los commits y orden en el directorio no prueban nada (campaña MIOU, nov 2026: cientos de repos de servidores MCP falsos con un loader que corre al arrancar).
+
 **Cuándo:**
 
 - Al empezar a trabajar en un proyecto.

@@ -1,5 +1,29 @@
 # Changelog
 
+## 4.0.32
+
+- `develop-front` §15.10: suben dos pisos de la tabla de transitivas. `cross-spawn` 7.1.1 (6.0.8 en 6.x):
+  CVE-2026-137197, el arreglo de 7.1.0 se salteaba si el comando no era un nombre o ruta simple. `minimatch`
+  11.0.10: CVE-2026-141514; el piso anterior (11.0.8) estaba dentro del rango afectado. La fila de
+  `websocket-driver` nombra CVE-2026-144302 (mismo piso). Un script propio que lanza procesos pasa programa y
+  argumentos por separado. Ítem de `checklists.md` ampliado.
+- §14.9 de las dos skills: una skill externa se instala solo desde el `owner/repo` exacto de §14.8 o del instalador,
+  nunca desde un fork, una copia "improved" ni un resultado de marketplace; una skill que trae un ejecutable no se
+  instala y se reporta (campaña TrojanPony, nov 2026, que suplantó a `ponytail`). Comando para buscar el kit en
+  `~/.claude` y `~/.agents`.
+- `develop-back` §20.10 y `develop-front` §15.15: un agente de IA en el pipeline que lee issues, comentarios o PR
+  de externos corre sin shell, sin secretos y con el checkout sin credenciales guardadas; la escritura va en otro
+  job que valida su salida (CVE-2026-85259). El PR se vuelve a aprobar tras un force-push y un build de fork no
+  publica artefactos (PolinRider en pull requests).
+- `develop-back` §11.4 y `develop-front` §15.10: un servidor MCP clonado de GitHub se lee antes de registrarlo; lo
+  que corre al arrancar se ejecuta antes de cualquier llamada (campaña MIOU).
+- Los dos `checklists.md` suman un ítem por cada regla nueva.
+- `FUENTES.md`: filas nuevas (avisos de `cross-spawn` y `minimatch`, campañas contra skills y MCP, agentes de IA en
+  CI, avisos de pnpm, Exchange Team Blog, boletines de AWS, avisos de Mozilla, drivers de PostgreSQL que no son
+  Npgsql) y fechas de repaso al 2026-12-07. Pendiente: pisos de .NET (08/12) y de Node (09/12); piso de pnpm
+  12.27.0 cuando sea `latest`; fijar por commit los repos de `lib/external-skills.js` (prioridad alta tras
+  TrojanPony); fuente primaria de los avisos de agentes de IA; `engines.node` del instalador.
+
 ## 4.0.31
 
 - `README.md` más compacto, sin perder información: una sola tabla de skills (stack, carga automática e
