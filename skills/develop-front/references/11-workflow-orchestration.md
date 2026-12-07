@@ -196,6 +196,12 @@ Minúsculas, palabras separadas por guiones, sin espacios ni tildes, corto y des
   sin que el usuario lo pida.
 - Excepción: un cambio mínimo indispensable para que la tarea pedida compile o funcione (ej. ajustar un
   tipo que rompe con el cambio) sí entra en el mismo commit, documentado en el mensaje.
+- Antes de reportar, el diff se recorre bloque por bloque y cada cambio tiene su razón: lo pide el pedido,
+  lo exige un error que se reprodujo (build, lint, consola, el bug del pedido o una regresión vista en la app
+  durante la prueba de §11.3), o lo exige otra regla de esta skill para que lo pedido funcione (provider,
+  ruta, contrato con la API; el reporte nombra la sección). Un test que ya existía también cuenta; no se crea uno para justificar un cambio
+  ([08](./08-sin-tests.md)). Un cambio sin razón no entra: se revierte o se propone aparte. Vale igual para
+  una implementación y para un fix.
 
 ### 11.6 Preguntar todo lo necesario, una sola vez, antes de empezar
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.0.33
+
+- §13.5 / §11.5: antes de reportar, el diff se recorre bloque por bloque y cada cambio tiene su razón (lo pide el
+  pedido, lo exige un error que se reprodujo, incluida una regresión encontrada en §13.3 / §11.3, o lo exige otra
+  regla de la skill para que lo pedido funcione, y entonces el reporte nombra la sección); lo que no la tiene se revierte o se propone aparte, en
+  implementaciones y en fixes. Un test cuenta solo si cubre lo pedido; en `develop-front`, solo si ya existía (§8).
+  Ítem de alcance de los dos `checklists.md` ampliado.
+- `FUENTES.md`: fila de Gentleman Programming (Gentle AI) en las dos tablas.
+
 ## 4.0.32
 
 - `develop-front` §15.10: suben dos pisos de la tabla de transitivas. `cross-spawn` 7.1.1 (6.0.8 en 6.x):

@@ -212,6 +212,13 @@ externa `git-workflow-and-versioning` propone otro formato, gana este (§14.9).
   sin que el usuario lo pida.
 - Excepción: un cambio mínimo indispensable para que la tarea pedida compile o funcione (ej. ajustar una
   firma de interfaz que rompe con el cambio) sí entra en el mismo commit, documentado en el mensaje.
+- Antes de reportar, el diff se recorre bloque por bloque y cada cambio tiene su razón: lo pide el pedido,
+  lo exige un error que se reprodujo (build, test, log, o un consumidor roto que encontró la regresión de
+  §13.3), o lo exige otra regla de esta skill para que lo pedido funcione (registro en DI, mapeo, contrato;
+  el reporte nombra la sección).
+  Un test cuenta solo si cubre lo pedido ([10](./10-logging-tests.md) §10.2): escribir uno no justifica otro
+  cambio. Un cambio sin razón no entra: se revierte o se propone aparte. Vale igual para una implementación
+  y para un fix.
 
 ### 13.6 Preguntar todo lo necesario, una sola vez, antes de empezar
 

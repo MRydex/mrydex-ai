@@ -229,7 +229,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Tarea clasificada chica/grande; la grande tiene `tasks/todo.md` con L1, Specs, Tasks y Log (§13.2).
 - [ ] Revisión según el riesgo del cambio (trivial / medio / alto) (§13.3).
 - [ ] Dudas que cambian el resultado preguntadas juntas, antes de empezar, con opción recomendada (§13.6).
-- [ ] Sin ampliar alcance: deuda de §12 reportada, no arreglada sin pedido (§13.5).
+- [ ] Sin ampliar alcance: deuda de §12 reportada, no arreglada sin pedido; cada bloque del diff con su razón (pedido, error reproducido, regresión o regla de la skill que lo exige), y lo que no la tiene, afuera (§13.5).
 - [ ] El arreglo cubre todas las entradas al estado (alta y modificación, endpoint y job); cada cache nuevo tiene quién lo invalida y quién lo borra (§13.3).
 - [ ] PR o issue: reporte y comentarios verificados contra el código; hallazgos confirmados o plausibles; nada publicado, aprobado ni mergeado sin pedido ([21](./21-pull-requests-issues.md)).
 - [ ] Sin sobreingeniería: cada clase, método y parámetro nuevo tiene un uso hoy (§13.7.1).

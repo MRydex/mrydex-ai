@@ -362,7 +362,7 @@ Antes de publicar un sitio o una app nueva, además de los bloques anteriores:
 - [ ] ¿Build y lint (más prueba manual salvo riesgo trivial) antes de reportar "terminado"? (§11.3)
 - [ ] ¿Sin `eslint-disable`, `@ts-ignore`, regla apagada ni `tsconfig` aflojado para llegar a verde? (§11.3)
 - [ ] Salvo riesgo trivial, ¿regresión hecha: pantallas vecinas que usan lo tocado (componente, servicio, pipe, modelo, provider, interceptor, guard, ruta, estilo global o librería; también apps del workspace que la consumen) buscadas por símbolo y por nombre, comparadas contra el estado previo y vueltas a probar en la app, y el reporte dice cuáles sí, cuáles no y por qué? (§11.1, §11.3)
-- [ ] ¿El cambio se limita a lo pedido (sin refactors "de paso")? (§11.5)
+- [ ] ¿El cambio se limita a lo pedido (sin refactors "de paso")? ¿Cada bloque del diff tiene su razón (pedido, error reproducido, regresión vista en la app, regla de la skill que lo exige o test que ya existía) y lo que no la tiene quedó afuera? (§11.5)
 - [ ] ¿El arreglo cubre todas las entradas al estado (alta y edición, carga y recarga)? ¿Cada cache o `Map` nuevo tiene quién lo invalida y quién lo borra? (§11.3)
 - [ ] ¿PR o issue? Reporte y comentarios verificados contra el código; hallazgos confirmados o plausibles; nada publicado, aprobado ni mergeado sin pedido. ([21](./21-pull-requests-issues.md))
 - [ ] ¿Sin subcomponentes innecesarios? Solo se dividió por límite, reutilización o lógica propia. (§1.4)
