@@ -5,7 +5,7 @@
 **Un solo comando deja a tus agentes de IA trabajando con las reglas del equipo.**
 
 [![Versión](https://img.shields.io/github/v/tag/MRydex/mrydex-ai?label=versi%C3%B3n&color=2ea44f)](https://github.com/MRydex/mrydex-ai/tags)
-[![Node](https://img.shields.io/badge/node-%E2%89%A5%2018-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
+[![Node](https://img.shields.io/badge/node-%E2%89%A5%2022.20-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![Dependencias](https://img.shields.io/badge/dependencias-0-blue)](package.json)
 [![Licencia](https://img.shields.io/badge/licencia-MIT-yellow)](LICENSE)
 
@@ -25,7 +25,7 @@ Instala dos skills del equipo en Claude Code, Codex, Cursor, Windsurf, GitHub Co
 La carga automática funciona en los agentes con instrucciones globales ([ver tabla](#qué-recibe-cada-agente)); en
 otra carpeta, invocala a mano. No existe `/mrydex-ai`: es el nombre del instalador.
 
-**Requisitos:** Node 18+ y `git` en el `PATH`. Sin dependencias.
+**Requisitos:** Node 22.20+ (18 y 20 ya no tienen soporte; el CLI `skills` pide 22.20) y `git` en el `PATH`. Sin dependencias.
 
 ## Antes de instalar
 
@@ -35,7 +35,7 @@ otra carpeta, invocala a mano. No existe `/mrydex-ai`: es el nombre del instalad
 
 | Qué hace | Cómo evitarlo |
 | --- | --- |
-| Baja herramientas de terceros, siempre en su última versión ([lista](FUNCIONAMIENTO.md)): confiás en sus autores. | `--no-external` evita casi todas. graphify (con uv o Python si faltan) se instala igual. |
+| Baja herramientas de terceros ([lista](FUNCIONAMIENTO.md)): las skills externas, cada una en un commit revisado; el resto, en su última versión. Confiás en sus autores. | `--no-external` evita casi todas. graphify (con uv o Python si faltan) se instala igual. |
 | Cambia `settings.json` de Claude Code: hooks que corren `node` al abrir la sesión y al editar, reglas `deny`, variables de entorno. | — |
 | Registra dos servidores MCP: `context7` (remoto) y la memoria `engram` (local). | `--no-memory` evita la memoria. |
 | Escribe un bloque de instrucciones en el archivo global de cada agente (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`...). Lo tuyo en esos archivos queda. | — |

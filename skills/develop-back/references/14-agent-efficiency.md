@@ -664,16 +664,16 @@ concretos ("que lo revise Opus", "usá Haiku para buscar", "corré `/compact`"):
 
 ### 14.8 Herramientas del agente: instalar y usar siempre
 
-Cinco herramientas complementan a caveman y graphify: las cuatro de la tabla y el plugin `claude-security` (abajo). El instalador de la skill las instala en su
-última versión. El
+Cinco herramientas complementan a caveman y graphify: las cuatro de la tabla y el plugin `claude-security` (abajo). El instalador de la skill las instala: las
+skills, en el commit revisado de cada repo (`PINNED` de `lib/external-skills.js`); los plugins, en su última versión. El
 agente las **usa siempre**: si falta una, la instala y avisa en una línea (con el error exacto si
 falla). El bloque global (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`) repite
 estas reglas para que rijan en todas las sesiones.
 
 | Herramienta | Qué hace | Instalación (si falta) | Uso obligatorio |
 | :--- | :--- | :--- | :--- |
-| [ponytail](https://github.com/DietrichGebert/ponytail) | Reglas de código mínimo: menos líneas, plataforma antes que dependencias | `npx skills add DietrichGebert/ponytail --skill '*' -g` | Escribir solo el código necesario; `ponytail-review` sobre el diff en todo cambio que no sea trivial (§13.3); `ponytail-help` y `ponytail-gain` solo las pide el usuario |
-| [agent-skills](https://github.com/addyosmani/agent-skills) | Skills de ingeniería por fase (spec, plan, build, review, ship) | `npx skills add addyosmani/agent-skills -g --skill <todas menos browser-testing-with-devtools y frontend-ui-engineering>` (lista en `bin/cli.js`) | Usar la skill de la fase en curso. Esas dos no aplican a backend; los tests siguen §10.2 |
+| [ponytail](https://github.com/DietrichGebert/ponytail) | Reglas de código mínimo: menos líneas, plataforma antes que dependencias | `npx -y skills@1.10.1 add DietrichGebert/ponytail#ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10 --skill '*' -g` | Escribir solo el código necesario; `ponytail-review` sobre el diff en todo cambio que no sea trivial (§13.3); `ponytail-help` y `ponytail-gain` solo las pide el usuario |
+| [agent-skills](https://github.com/addyosmani/agent-skills) | Skills de ingeniería por fase (spec, plan, build, review, ship) | `npx -y skills@1.10.1 add addyosmani/agent-skills#57d90c8b288b6d87787e6451f24af6e095ef4488 -g --skill <todas menos browser-testing-with-devtools y frontend-ui-engineering>` (lista en `lib/external-skills.js`) | Usar la skill de la fase en curso. Esas dos no aplican a backend; los tests siguen §10.2 |
 | [claude-code-setup](https://github.com/anthropics/claude-plugins-official) | Recomienda hooks, subagentes, skills y MCP para el repo (Claude Code) | `/plugin install claude-code-setup@claude-plugins-official` | En un repo sin setup de Claude Code: correr `claude-automation-recommender` una vez y proponer el resultado |
 
 - **Claude Code**: el instalador instala claude-code-setup y claude-security (escaneo de vulnerabilidades
@@ -717,18 +717,28 @@ estas reglas para que rijan en todas las sesiones.
 Además de las reglas de esta skill, el agente carga la skill externa del área que toca la tarea
 (instaladas por §14.8, §11.5, §11.6 y el instalador). Primero la regla del repo, después la skill externa
 como método o checklist. Si chocan, gana la regla del repo de la última columna. Si una skill de la tabla no está instalada: avisar en una línea, instalar solo esa skill
-(`npx -y skills add <owner/repo> --global --yes --skill <nombre>`; solo lectura: solo avisar) y mientras tanto seguir con las reglas del repo.
+(`npx -y skills@1.10.1 add <owner/repo>#<commit> --global --yes --skill <nombre>`; solo lectura: solo avisar) y mientras tanto seguir con las reglas del repo. `<commit>` es el de ese repo en la lista de commits fijados de abajo; `mrydex-ai install` también reinstala todas con su commit.
+
+**Commits fijados** (los de `PINNED` en `lib/external-skills.js`; `check.js` los compara):
+
+- `cloudflare/security-audit-skill#c1c8a8c1471069fb0e188eeaff69b8e8db6564a8`
+- `mukul975/Anthropic-Cybersecurity-Skills#54a798831d2266a3ca61ce68a7acb80b81160d57`
+- `SnailSploit/claude-red#6196ba7464662de34e8744d359f175d1a7bca530`
+- `mattpocock/skills#9169c92c5e536f285f006f878095963b4afc675e`
+- `DietrichGebert/ponytail#ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10`
+- `addyosmani/agent-skills#57d90c8b288b6d87787e6451f24af6e095ef4488`
 
 **Una skill externa se instala solo desde el `owner/repo` exacto** de §14.8 o del instalador (`lib/external-skills.js`
 de mrydex-ai): se copia de ahí y se compara el dueño antes de correr el comando. Nunca un fork, una copia
 "`-improved`" ni un resultado de un marketplace (`find-skills`, skills.sh): estrellas, forks e insignias de
-auditoría no prueban nada (campaña TrojanPony, nov 2026: cientos de forks falsos de skills de agentes, uno de ellos
+auditoría no prueban nada (campaña TrojanPony, AIR Security, 26/11/2026: cientos de forks falsos de skills de agentes, uno de ellos
 de `ponytail`, que instalan un troyano de Windows). Una skill es texto: si trae un `.exe`, `.dll`, `.bat` o `.ps1`,
-no se instala ni se ejecuta, y se reporta.
+no se instala ni se ejecuta, y se reporta. El instalador fija cada repo a un commit revisado: un repo tomado o un
+force-push no llega solo en la próxima instalación.
 
 ```bash
 # DO: el dueño de §14.8. DON'T: otro dueño con el mismo nombre (otra-cuenta/ponytail-improved).
-npx -y skills add DietrichGebert/ponytail --global --yes --skill '*'
+npx -y skills@1.10.1 add DietrichGebert/ponytail#ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10 --global --yes --skill '*'
 ```
 
 Comprobación del kit de esa campaña en el puesto. Cualquier resultado: máquina comprometida, contención de

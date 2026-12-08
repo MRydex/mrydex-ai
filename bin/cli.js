@@ -23,7 +23,7 @@ const subagents = require('../lib/subagents');
 const claude = require('../lib/claude');
 const external = require('../lib/external');
 const graphify = require('../lib/graphify');
-const { mergeSkillLists } = require('../lib/external-skills');
+const { mergeSkillLists, SKILLS_CLI } = require('../lib/external-skills');
 const memory = require('../lib/memory');
 const { SKILL_DIRS, skillDirs, lateSkillDirs } = require('../lib/agents');
 const { installGlobalCommand, updateToLatest } = require('../lib/global-command');
@@ -43,6 +43,18 @@ const argv = process.argv.slice(2);
 const command = pickCommand(argv);
 const args = COMMANDS.has(argv[0]) ? argv.slice(1) : argv;
 const has = (...flags) => flags.some((flag) => args.includes(flag));
+
+// Mínimo de `engines` (lo pide `skills@1.10.1`): con npx, npm solo avisa EBADENGINE y seguiría con fallas confusas.
+// Corta solo lo que instala; uninstall, restore y doctor tocan archivos y tienen que andar para quien se va
+const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
+if (nodeMajor < 22 || (nodeMajor === 22 && nodeMinor < 20)) {
+  const message = `mrydex-ai necesita Node 22.20 o superior (tenés ${process.versions.node})`;
+  if (['install', 'sync', 'update'].includes(command) && !has('-h', '--help', '-v', '--version')) {
+    console.error(`${message}. Actualizá Node (nodejs.org) y volvé a correrlo.`);
+    process.exit(1);
+  }
+  if (['uninstall', 'restore', 'doctor'].includes(command)) console.warn(`${message}: sigo con ${command}.`);
+}
 
 // `review` tiene sus propias opciones (y `run -- <comando>` lleva las del comando): no pasa por las de abajo
 if (command === 'review' && args.length) {
@@ -611,7 +623,7 @@ function uninstallExternal(removed, remaining) {
     .flatMap((name) => (name === '*' ? ponytail : [name]));
   title('Skills externas', `${names.length} a quitar`);
   if (names.length) {
-    const removeArgs = ['-y', 'skills', 'remove', ...names, '--global', '--yes'];
+    const removeArgs = ['-y', SKILLS_CLI, 'remove', ...names, '--global', '--yes'];
     if (opts.dryRun) logDim(`[dry-run] npx ${removeArgs.join(' ')}`);
     else if (runNpx(removeArgs, homeDir).ok) logOk(`quitadas: ${names.join(', ')}`);
     else logWarn(`no se pudieron quitar. Correr a mano: npx ${removeArgs.join(' ')}`);

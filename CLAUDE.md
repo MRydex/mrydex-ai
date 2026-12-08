@@ -14,4 +14,4 @@ Instalador único de las skills `develop-back` y `develop-front`. Reemplaza a lo
 - Antes de terminar un cambio: `npm test`. La prueba corre en un home temporal; nunca probar `install` real
   contra el home de la máquina sin que el usuario lo pida.
 - `hooks/review.js` se copia suelto a `~/.mrydex-ai/` y a los hooks de Claude Code: no puede importar nada de `lib/`.
-- Sin dependencias: Node 18+ y la biblioteca estándar.
+- Sin dependencias: Node 22.20+ y la biblioteca estándar.

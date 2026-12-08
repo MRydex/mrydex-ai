@@ -50,9 +50,17 @@ tests en el repo.
 
 ### 8.3 Cómo se verifica sin archivos de test
 
-"Terminado" = compila, pasa lint y, salvo riesgo trivial (§11.3), se probó en la app:
+"Terminado" = compila, pasa lint y, salvo riesgo trivial (§11.3), se probó en la app. Es lo que piden las fuentes
+originales sin guardar tests: un chequeo que el agente corre y que da bien o mal (Claude Code, *Give Claude a check
+to run*), con evidencia observada antes de marcar nada (ODD de gentle-ai), en un navegador real (Chrome DevTools
+MCP de Google) y con `ng build` antes de dar algo por hecho (skill `angular-developer` del equipo de Angular).
 
-1. `ng build` sin errores ni warnings nuevos.
+**El ciclo**: el chequeo se define antes de programar (la spec de §11.2). Antes de cambiar, se reproduce: el bug
+se ve o la falta se ve. Después se cambia, se corre el chequeo, se lee la salida, se corrige y se repite hasta que
+da bien. Una falla que se reporta se reproduce antes de decidir que ya anda.
+
+1. `ng build` sin errores ni warnings nuevos. Con el MCP de Angular CLI (§10.8), `devserver_start` y
+   `devserver_wait_for_build` muestran el error de compilación mientras se edita.
 2. Lint sin errores (`ng lint` o el linter del proyecto). Proyecto sin linter configurado: no se instala uno
    sin pedido; el reporte dice que lint no corrió.
 3. Prueba manual en el navegador del flujo tocado: caso feliz, errores, estados vacío y de carga.
@@ -65,14 +73,29 @@ tests en el repo.
    Shift+Tab llegan a todo en un orden lógico, el foco siempre se ve, Enter, Espacio y Escape hacen lo
    esperado, y al cerrar un diálogo el foco vuelve a lo que lo abrió (WCAG 2.1.1, 2.4.3 y 2.4.7). Un
    escaneo automático (axe) no la reemplaza.
-4. Para seguridad: probar a mano los payloads de [15-security.md](./15-security.md) §15.12.
+4. En el navegador, además de lo que se ve:
+   - **Consola** sin errores nuevos. Se buscan patrones (`ERROR`, `NG0`, el nombre del componente), no se vuelca
+     todo: el log puede ser largo.
+   - **Red**: salen los pedidos esperados, con el método, el cuerpo y el estado esperados; sin pedidos duplicados
+     ni 4xx / 5xx que no sean el caso que se prueba.
+   - **Accesibilidad**: axe (o la auditoría de accesibilidad de Lighthouse) sin violaciones nuevas en la pantalla
+     tocada; el prompt de IA de angular.dev pide pasar todos los chequeos de AXE y WCAG AA.
+   - **Rendimiento**, solo si el cambio toca la carga o el render de una página (lista larga, imágenes,
+     `@defer`): traza antes y después, sin empeorar LCP, INP ni CLS (§9).
+   - Para el comportamiento se usa el árbol de accesibilidad (`take_snapshot`, `browser_snapshot`); para el
+     aspecto, la captura. Si hay diseño (Figma, captura de referencia), la captura va al lado y se listan las
+     diferencias.
+5. Para seguridad: probar a mano los payloads de [15-security.md](./15-security.md) §15.12.
+
+**Evidencia** en el reporte: el comando y su salida, lo que dijeron consola y red, y las capturas. "Compila" o
+"anda" solos no son evidencia.
 
 Quién hace la prueba manual:
 
-- Si el agente tiene un navegador que puede manejar (Claude in Chrome, Playwright MCP, el navegador
-  integrado), la hace él: levanta `ng serve`, recorre el flujo y deja evidencia en el reporte
-  (captura de cada estado y consola sin errores). Manejar el navegador no es escribir tests: no se
-  guarda ningún script ni archivo de test en el repo.
+- Si el agente tiene un navegador que puede manejar, la hace él: levanta `ng serve`, recorre el flujo y deja la
+  evidencia de arriba. En orden: Chrome DevTools MCP con la skill `browser-testing-with-devtools` (consola, red,
+  accesibilidad y trazas, §10.8), Playwright MCP, la CLI `agent-browser` (la instala el instalador) o Claude in
+  Chrome. Manejar el navegador no es escribir tests: no se guarda ningún script ni archivo de test en el repo.
 - El navegador del agente va contra `ng serve` o un ambiente de prueba, con un usuario de prueba. Nunca un
   flujo que escribe en producción. Claude in Chrome usa la sesión real del usuario: no se abre producción ni
   un sitio ajeno al cambio. En las capturas no quedan tokens ni datos personales: se tapan o no se adjuntan.

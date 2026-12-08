@@ -1,6 +1,6 @@
 {
   "name": "mrydex-ai",
-  "version": "4.0.35",
+  "version": "4.0.36",
   "description": "Instalador único de las skills del equipo (.NET 10 backend y Angular 22+ frontend) para agentes de IA: Claude Code, Codex, Cursor, Windsurf, Copilot, Antigravity y Gemini CLI",
   "main": "bin/cli.js",
   "bin": {
@@ -38,7 +38,7 @@
   },
   "homepage": "https://github.com/MRydex/mrydex-ai#readme",
   "engines": {
-    "node": ">=18"
+    "node": ">=22.20.0"
   },
   "files": [
     "bin",

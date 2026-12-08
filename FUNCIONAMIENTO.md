@@ -34,8 +34,10 @@ el CLI de Claude Code, la CLI `agent-browser` (frontend) y Engram.
 En cada `install`, salvo con `--no-external`, quita las skills `task-observer` y las de Caveman Cloud (`caveman-setup`, `caveman-discover`,
 `caveman-evidence-review`, `caveman-manage`, `caveman-optimize`, `caveman-learn`), que no se usan. Los restos de Headroom se quitan en todo `install`.
 
-Todo se baja en su última versión, sin fijar: quien controle uno de esos repos o paquetes puede correr código en tu
-máquina. Engram y uv se verifican contra el SHA-256 que publica su mismo release. Las skills de terceros que su autor
+Las skills externas se bajan del commit revisado de cada repo (`PINNED` en `lib/external-skills.js`): un cambio
+posterior en esos repos no llega hasta que una versión de mrydex-ai sube el commit. El resto (caveman, graphify, los
+plugins, `context7`, el CLI de Claude Code, `agent-browser` y Engram) se baja en su última versión, sin fijar: quien
+controle uno de esos repos o paquetes puede correr código en tu máquina. Engram y uv se verifican contra el SHA-256 que publica su mismo release. Las skills de terceros que su autor
 marcó solo para `/nombre` quedan también disponibles para que el agente las cargue solo.
 
 ## Qué cambia en Claude Code

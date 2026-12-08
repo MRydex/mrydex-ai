@@ -424,7 +424,7 @@ Revisión de seguridad con la skill [`security-audit`](https://github.com/cloudf
 **Instalación a mano** (si falta o falló):
 
 ```bash
-npx skills add https://github.com/cloudflare/security-audit-skill --skill security-audit --global
+npx -y skills@1.10.1 add cloudflare/security-audit-skill#c1c8a8c1471069fb0e188eeaff69b8e8db6564a8 --skill security-audit --global
 ```
 
 **Cuándo usarla:**
@@ -534,7 +534,7 @@ prueba en vivo" en la cobertura.
 dosifica es la profundidad. No releer lo mismo para cada skill: pasarles los `archivo:línea` que ya
 ubicó el `grep`. Si el alcance es grande, delegar el barrido por área a subagentes en paralelo (§14.3);
 la priorización, la corrección y la decisión final quedan en el modelo principal. Si falta una skill
-de la tabla, instalar solo esa skill (`npx -y skills add <owner/repo> --global --yes --skill <nombre>`: las `offensive-*` vienen de `SnailSploit/claude-red`, las de AppSec de `mukul975/Anthropic-Cybersecurity-Skills`, `security-audit` de `cloudflare/security-audit-skill`) y avisar en una línea (solo lectura: solo avisar); si no se puede, hacer
+de la tabla, instalar solo esa skill (`npx -y skills@1.10.1 add <owner/repo>#<commit> --global --yes --skill <nombre>`: las `offensive-*` vienen de `SnailSploit/claude-red`, las de AppSec de `mukul975/Anthropic-Cybersecurity-Skills`, `security-audit` de `cloudflare/security-audit-skill`) y avisar en una línea (solo lectura: solo avisar); si no se puede, hacer
 esa área con la revisión base y decirlo en el reporte de cobertura.
 
 ### 11.7 Autenticación y autorización: detalle

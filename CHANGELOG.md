@@ -1,5 +1,36 @@
 # Changelog
 
+## 4.0.36
+
+- `develop-front` §8.3: se prueba como piden las fuentes originales, sin archivos de test. Claude Code (*Give Claude
+  a check to run*): un chequeo que da bien o mal y evidencia. ODD de gentle-ai: se reproduce antes y se marca con lo
+  observado. Chrome DevTools MCP (Google): navegador real. Skill `angular-developer` (equipo de Angular): `ng build`
+  antes de dar algo por hecho. Ciclo: chequeo definido antes, falla reproducida, cambio, chequeo repetido hasta dar
+  bien. En el navegador, además de lo que se ve: consola sin errores nuevos, red con los pedidos y estados esperados,
+  axe sin violaciones nuevas y, si toca la carga, traza de LCP, INP y CLS. Evidencia: comando y salida, consola, red
+  y capturas. Checklist, `SKILL.md` y templates de front van en línea.
+- `develop-front` §10.8 y §14.9: Chrome DevTools MCP en el `.mcp.json` del proyecto (versión exacta, `--isolated`,
+  `--no-performance-crux`, `--no-usage-statistics`) y la skill `browser-testing-with-devtools` de `addyosmani/agent-skills`, que ahora se
+  instala: prueba en el navegador sin dejar archivos (antes se excluía por §8). `test-driven-development` sigue
+  afuera.
+- Instalador: cada repo de skills externas queda fijado a un commit revisado (`PINNED` en `lib/external-skills.js`;
+  `skills add owner/repo#<sha>` y el clon de respaldo en el mismo commit), con el CLI `skills` en versión exacta
+  (`SKILLS_CLI`, hoy `skills@1.10.1`). Un repo tomado o un force-push ya no
+  llega solo en la próxima instalación. `check.js` falla si a un repo le falta el sha; `--online` verifica las
+  skills en ese commit y avisa con el enlace de compare cuando HEAD avanzó.
+- `engines.node` pasa a `>=22.20.0`: Node 18 y 20 ya no tienen soporte, y `skills@1.10.1` pide 22.20 (con una versión
+  menor, `install`, `sync` y `update` cortan con un mensaje claro en vez de fallar
+  después; `uninstall`, `restore` y `doctor` avisan y siguen). Los comandos de las skills que el agente corre a mano usan el mismo CLI y el
+  commit fijado real (`skills@1.10.1 add <owner/repo>#<commit>`, con la lista de commits en §14.9); `check.js` falla
+  si un commit o la versión del CLI no coinciden con `lib/external-skills.js`. El reintento de
+  caveman también va con el CLI fijado.
+- §14.9 (los dos stacks) cita la fuente primaria de TrojanPony (AIR Security, 26/11/2026). `FUENTES.md`: fila nueva
+  de verificación de UI por agentes; repasadas las de skills externas, campañas contra skills y MCP (MIOU por el repo
+  `apiiro/miou-detection`), Gentleman Programming y docs de agentes.
+- Pendientes de 4.0.35: cerrados la fijación por commit, `engines.node` y la fuente primaria de los avisos de
+  agentes. Sin publicar todavía, verificado hoy: servicing de .NET de diciembre (`releases.json` sigue en 10.0.15),
+  release de seguridad de Node del 09/12 y pnpm 12.27 / 12.28 como `latest` (sigue 12.26.0).
+
 ## 4.0.35
 
 - `develop-back` §11.2: una ruta armada con un nombre que viene de afuera (entrada de un ZIP o TAR, nombre de

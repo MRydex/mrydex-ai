@@ -148,7 +148,7 @@ Proceso del agente · Verificación rápida (Do & Don't).
 ### Sin archivos de test ([08](./08-sin-tests.md))
 
 - [ ] ¿Ningún `*.spec.ts` / `*.test.ts` nuevo? ¿`angular.json` con `skipTests: true` en los schematics? (§8.1)
-- [ ] ¿Verificado con `ng build`, lint y prueba manual en la app? (§8.3)
+- [ ] ¿Verificado con `ng build`, lint y prueba en la app, con el ciclo de §8.3 (reproducido antes, chequeo repetido hasta dar bien)? ¿Consola sin errores nuevos, red con los pedidos y estados esperados, axe sin violaciones nuevas, y la evidencia (comando y salida, capturas) en el reporte? (§8.3)
 - [ ] Salvo riesgo trivial, si toca layout, tipografía o un texto (de largo variable o en un contenedor de ancho acotado), ¿probado en lo que el cambio puede romper: 320 px de ancho, zoom al 200 %, el texto más largo posible? (§8.3)
 - [ ] Salvo riesgo trivial, si toca algo interactivo, ¿pasada solo con teclado: todo alcanzable con Tab en orden lógico, foco visible, foco devuelto al cerrar un diálogo? (§8.3)
 - [ ] ¿El navegador del agente fue contra `ng serve` o un ambiente de prueba, sin escribir en producción y sin tokens ni datos personales en las capturas? (§8.3)

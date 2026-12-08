@@ -54,7 +54,9 @@ try {
 
   // install --dry-run no escribe nada
   const before = read('.claude', 'settings.json');
-  run('install', '--dry-run', '--yes');
+  const dryRun = run('install', '--dry-run', '--yes');
+  const { PINNED, SKILLS_CLI } = require('../lib/external-skills');
+  assert.ok(SKILLS_CLI.startsWith('skills@') && dryRun.includes(`${SKILLS_CLI} add DietrichGebert/ponytail#${PINNED['DietrichGebert/ponytail']} `), 'cada skill externa se instala desde su commit fijado');
   assert.strictEqual(read('.claude', 'settings.json'), before);
   assert.ok(!fs.existsSync(at('.claude', 'skills')));
 
@@ -267,9 +269,16 @@ try {
   const help = run('help');
   assert.ok(help.includes('COMANDOS') && ['install', 'update', 'sync', 'uninstall', 'doctor', 'restore', 'review', 'version', 'help'].every((name) => help.includes(name)), 'help lista los comandos');
   assert.strictEqual(help, run('--help'), 'help y --help muestran lo mismo');
+  // Node viejo (simulado): install corta con mensaje claro; --version y restore siguen
+  const oldNode = path.join(home, 'old-node.js');
+  fs.writeFileSync(oldNode, "Object.defineProperty(process.versions, 'node', { value: '20.10.0' });\n");
+  const onOldNode = (...cliArgs) => spawnSync(process.execPath, ['-r', oldNode, cli, ...cliArgs], { env, cwd: home, encoding: 'utf8' });
+  const oldInstall = onOldNode('install', '--dry-run', '--yes');
+  assert.ok(oldInstall.status === 1 && oldInstall.stderr.includes('Node 22.20'), 'Node < 22.20: install corta con mensaje claro');
+  assert.ok(onOldNode('--version').status === 0 && onOldNode('restore', '--list').stderr.includes('sigo con restore'), 'Node < 22.20: --version y restore siguen');
   // Avance: una línea por fase, en orden, el último paso en 100% y sin caracteres de control fuera de los colores
-  const stepLines = run('install', '--dry-run', '--yes').split('\n').filter((line) => /\d+\/\d+\]/.test(line));
-  const stepNums = stepLines.map((line) => line.match(/(\d+)%.*\[(\d+)\/(\d+)\]/).slice(1).map(Number));
+  const stepLines = run('install', '--dry-run', '--yes').split('\n').filter((line) => /\[\d+\/\d+\]/.test(line));
+  const stepNums = stepLines.map((line) => [/(\d+)%/.exec(line)[1], ...(/\[(\d+)\/(\d+)\]/.exec(line).slice(1))].map(Number));
   assert.ok(stepNums.length >= 2 && stepNums.every(([, n, total], i) => n === i + 1 && total === stepNums.length), 'avance: pasos 1..N de N');
   assert.ok(stepNums.every(([percent], i) => i === 0 || percent > stepNums[i - 1][0]) && stepNums.at(-1)[0] === 100, 'avance: sube y el último paso es 100%');
   const progressOut = run('sync', '--dry-run');
@@ -579,7 +588,8 @@ try {
   assert.ok(review(work, 'run', '--', 'node', '-e', 'console.log(process.argv[1])', 'a|b&c').stdout.includes('a|b&c'), 'run no deja que el shell interprete un argumento');
   if (process.platform === 'win32') {
     // Un script de la carpeta (gradlew, build.cmd) se sigue encontrando: solo git queda limitado al PATH
-    const { NoDefaultCurrentDirectoryInExePath: _guard, ...plainEnv } = env;
+    const plainEnv = { ...env };
+    delete plainEnv.NoDefaultCurrentDirectoryInExePath;
     // Ignorado por git: no cuenta como cambio del repo de prueba
     fs.mkdirSync(path.join(work, '.git', 'info'), { recursive: true });
     fs.appendFileSync(path.join(work, '.git', 'info', 'exclude'), 'saluda.cmd\n');
@@ -656,8 +666,8 @@ Regla mía.
   git(oddRepo, 'add', 'odd/tasks/login.md');
   fs.writeFileSync(path.join(stateDir, 'state.json'), JSON.stringify({ ...JSON.parse(read('.mrydex-ai', 'state.json')), repos: [repo, oddRepo] }));
   run('sync');
-  const oddIgnore = fs.readFileSync(path.join(oddRepo, '.gitignore'), 'utf8').split('\n');
-  assert.ok(!oddIgnore.includes('odd/tasks/') && oddIgnore.includes('tasks/todo.md'), 'odd/tasks/ versionada por el repo no se ignora');
+  const oddIgnore = new Set(fs.readFileSync(path.join(oddRepo, '.gitignore'), 'utf8').split('\n'));
+  assert.ok(!oddIgnore.has('odd/tasks/') && oddIgnore.has('tasks/todo.md'), 'odd/tasks/ versionada por el repo no se ignora');
 
   // uninstall --stack front: queda backend. El repo Angular se queda sin skill: no usa backend
   fs.writeFileSync(at('.claude', 'skills', 'develop-front', 'mis-notas.md'), 'apuntes front');

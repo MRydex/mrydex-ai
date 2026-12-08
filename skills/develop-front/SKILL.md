@@ -3,7 +3,7 @@ name: develop-front
 description: >
   Convenciones del equipo para frontend Angular 22+ (signals, zoneless, Signal Forms, Resource API, SCSS con BEM, HTML semántico y WCAG AA, seguridad Red/Blue Team, sin archivos de test) y forma de trabajar del agente (caveman, graphify, subagentes). Usar siempre, antes de la primera herramienta, en cualquier repo con angular.json o con código .ts, .html, .scss o .css, para cualquier pedido: preguntas, explicaciones, revisión, depuración, refactor o cambios, aunque no mencione Angular. Incluye pedidos sobre pantallas, componentes, formularios, tablas, modales, estilos, layout o texto que rompe la UI; llamadas al backend (Request / Response, mapeo, httpResource, interceptores); tiempo real (WebSocket, SignalR) y microfrontends (Native Federation); rendimiento, accesibilidad, SEO o despliegue en IIS; seguridad del front ("auditá la seguridad", "¿es seguro?"); y auditorías ("auditá", "optimizá", "limpiá"): calidad, eficiencia, código duplicado y sin uso.
 metadata:
-  version: 4.0.35
+  version: 4.0.36
   triggers:
     files:
       - angular.json
@@ -103,7 +103,7 @@ Rige toda la sesión desde que la skill se carga. Para sesiones que no tocan Ang
 - **`OnPush` default desde v22**; `Default` se renombró a **`Eager`** (deprecada). Regla 4.
 - **TypeScript 6** estricto, sin `any` ni `$any()` en el template (el valor de un `<input>` se lee con una variable de template, `#buscador` → `buscador.value`) (`strict`, `noImplicitAny`, `strictTemplates`; v22.2+: `strictUnclaimedEventNames` en `angularCompilerOptions`, detecta outputs mal escritos; v22.3+: `strictUnknownElements` y `strictNgTemplateTypes`, §2.1); TS 5.9 no soportado; TS 7 todavía tampoco (queda en 6.0.x, §2.1). Node 26 sí, Node 20 no.
 - **`HttpClient` usa `FetchBackend`** por defecto: `withFetch()` innecesario y deprecado. Progreso de subida: `withXhr()` (§5.9).
-- **Sin archivos de test, pero todo probado**: nunca `*.spec.ts` ni ningún archivo de test por cuenta propia (si el usuario los pide explícitamente, se hacen); `skipTests: true` en schematics; verificar con build, lint y prueba manual. Ver [08](./references/08-sin-tests.md).
+- **Sin archivos de test, pero todo probado**: nunca `*.spec.ts` ni ningún archivo de test por cuenta propia (si el usuario los pide explícitamente, se hacen); `skipTests: true` en schematics; verificar con build, lint y prueba en la app: se reproduce antes, se repite el chequeo hasta que da bien, con consola, red y accesibilidad revisadas y evidencia en el reporte. Ver [08](./references/08-sin-tests.md).
 - Incremental Hydration activa por defecto con `provideClientHydration()`. Imágenes estáticas con `NgOptimizedImage`.
 - Accesibilidad: AXE limpio + WCAG **AA** mínimo; primitivas headless con **`@angular/aria`** (v22+).
 - **Librería de componentes** (mirar `package.json`): **NG-ZORRO** si está; si no, **Angular Material**; si no, **controles propios**. Nunca mezclar dos ni instalar una para un solo control. §6.10. NG-ZORRO ≥ 22.1.2 (zoneless: ≥ 22.2.1) con adaptador de fechas e i18n en `app.config.ts` (§10.10).
