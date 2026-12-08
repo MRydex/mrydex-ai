@@ -328,9 +328,9 @@ Proceso del agente · Verificación rápida (Do & Don't).
 - [ ] (solo pnpm) ¿`minimumReleaseAge` en minutos y pnpm ≥ 12.26.0? (§15.10)
 - [ ] Repo clonado, PR de fork o checkout viejo: ¿archivos de build y de arranque revisados antes de compilar o servir (línea de cientos de espacios al final)? ¿`main` sin force-push? (§15.10)
 - [ ] ¿`X-Frame-Options`, `Cross-Origin-Opener-Policy` y `Cross-Origin-Resource-Policy` en el `web.config`? ¿Script de CDN con `integrity`, versión fija y `crossorigin`? (§15.9, §15.10)
-- [ ] ¿Transitivas de tooling en su piso cuando aplica la condición (`npm ls cross-spawn minimatch glob ws tar terser http-proxy-middleware websocket-driver node-forge`), subidas dentro del rango del padre y con `overrides` solo si el padre fija la versión exacta, sin `npm audit fix --force`? ¿`cross-spawn` ≥ 7.1.1 y `minimatch` ≥ 11.0.10? ¿Scripts propios con `spawn` de programa y argumentos separados? (§15.10)
+- [ ] ¿Transitivas de tooling en su piso cuando aplica la condición (`npm ls cross-spawn minimatch glob ws tar terser http-proxy-middleware websocket-driver node-forge undici unzipper`), subidas dentro del rango del padre y con `overrides` solo si el padre fija la versión exacta, sin `npm audit fix --force`? ¿`cross-spawn` ≥ 7.1.1 y `minimatch` ≥ 11.0.10? ¿`undici` ≥ 6.29.2 / 7.30.4 / 8.14.1 con SSR o scripts que hacen HTTP? ¿`unzipper` por `exceljs` reportado con su alcance, sin forzarlo? ¿Scripts propios con `spawn` de programa y argumentos separados? (§15.10)
 - [ ] (app híbrida) ¿HTML saneado fuera de todo template que AngularJS compila, y DOMPurify ≥ 3.5.0 si se usa `SAFE_FOR_TEMPLATES`? (§15.3)
-- [ ] ¿Parámetros de WebCrypto (algoritmo, curva, largo de clave) en un solo lugar? En una auditoría, ¿inventario criptográfico entregado? (§15.5.2, §15.14)
+- [ ] ¿Parámetros de WebCrypto (algoritmo, curva, largo de clave) en un solo lugar, y una clave nueva en P-384 o RSA ≥ 3072, sin P-256 ni Ed25519? En una auditoría, ¿inventario criptográfico entregado? (§15.5.2, §15.14)
 
 ---
 

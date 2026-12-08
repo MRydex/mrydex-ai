@@ -1,5 +1,31 @@
 # Changelog
 
+## 4.0.35
+
+- `develop-back` §11.2: una ruta armada con un nombre que viene de afuera (entrada de un ZIP o TAR, nombre de
+  archivo, clave de storage) se compara contra la carpeta raíz terminada en separador; `StartsWith(raiz)` a secas deja
+  pasar la carpeta hermana (`out` acepta `out-evil`, CVE-2026-59972). ZIP propio: `ZipFile.ExtractToDirectory`; ZIP
+  de un usuario: entrada por entrada, con tope de entradas y de bytes contados al copiar. §22.15: lo mismo en Nest con
+  `path.relative`, y un barrido más. Ítem en `checklists.md`.
+- `develop-front` §15.10 y §19.4: fila de `unzipper` 0.12.4. Llega por `exceljs` 4.4.0 (`^0.10.11`), que usa solo
+  `unzipper.Parse`: se reporta con ese alcance, sin `npm audit fix --force`; el `overrides` a 0.12 se pregunta antes.
+- `develop-back` §22.15 y `develop-front` §15.10: piso de `undici` 6.29.2, 7.30.4 u 8.14.1 (14 CVE del 04/12/2026;
+  CVE-2026-141997 alcanza a `fetch()`). El `fetch` global usa el `undici` de Node: sube con el parche de Node, no
+  con npm. Ítem en los dos `checklists.md`.
+- `develop-back` §11.6 y §11.7, `develop-front` §15.5.2 y §15.14: una clave nueva usa P-384 o RSA de 3072 bits o más;
+  sin P-256, Curve25519 ni RSA-2048 en código nuevo (Mozilla y Let's Encrypt, 03/12/2026). `JwtOptions` fija
+  el tamaño de RSA de una clave nueva y la curva en un solo lugar; una clave cargada más chica deja un aviso, sin
+  cortar el arranque. El inventario criptográfico anota tamaño o curva y fecha
+  de renovación. No declara roto ningún algoritmo y no pide rotar en masa.
+- `FUENTES.md`: filas nuevas (avisos de `undici`, contención de rutas, navegadores y CA sobre algoritmos, incidentes
+  de HashiCorp, `unzipper` y `exceljs`, endpoint de auditoría de npm) y 21 filas repasadas al 2026-12-08. Fuera de
+  la skill: Chrome anunció que deja de confiar en claves de CA con P-256 el 15/03/2027 (revisar la cadena TLS de cada
+  sitio); Exchange SE CVE-2026-145693 en KEV. Pendiente: pisos de .NET (08/12) y de Node (09/12); piso de pnpm cuando
+  12.27.0 o 12.28.0 sea `latest`; fijar por commit los repos de `lib/external-skills.js`; `engines.node` del
+  instalador; fuente primaria de los avisos de agentes de IA.
+- `develop-front` §11.2: corrige 4.0.34. Front no escribe archivos de test (§8), pero prueba primero igual: antes de
+  cambiar, el chequeo de la spec muestra el bug o la falta en la app; después, el mismo chequeo muestra lo esperado.
+
 ## 4.0.34
 
 - §13.2 / §11.2: el flujo de trabajo pasa al ODD (Organic Driven Development) de gentle-ai, que retiró SDD en su

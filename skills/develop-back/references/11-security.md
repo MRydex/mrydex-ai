@@ -143,6 +143,44 @@ Preguntarse como atacante, para cada endpoint o cambio:
   }
   ```
 
+- **Ruta armada con un nombre que viene de afuera** (entrada de un ZIP o TAR, nombre de archivo de un request, clave de
+  storage, valor de la base): se resuelve con `Path.GetFullPath` y tiene que quedar **dentro** de la carpeta raíz,
+  comparada contra la raíz terminada en separador. `StartsWith(raiz)` a secas deja pasar la carpeta hermana:
+  `C:\datos\out` acepta `C:\datos\out-evil\x` (el defecto de CVE-2026-59972 en `unzipper`). Un ZIP propio se extrae con
+  `ZipFile.ExtractToDirectory`, que ya rechaza la entrada que sale de la carpeta. Uno que sube un usuario, entrada por
+  entrada a una carpeta temporal: esta comprobación, tope de cantidad de entradas y tope de bytes descomprimidos,
+  contados al copiar (no el `Length` que declara el propio ZIP); si corta, se borra la carpeta temporal.
+
+  ```csharp
+  // DON'T: prefijo de texto. "C:\datos\out-evil\x.txt" empieza con "C:\datos\out"
+  if (!destino.StartsWith(raiz, StringComparison.Ordinal)) throw new SystemValidationException(ErrorMessage.RutaInvalida);
+
+  // DO: la raíz termina en separador, así el prefijo es una carpeta y no un texto
+  // zip: el ZipArchive abierto; MaxEntradas y MaxBytes, constantes del caso de uso
+  var raizFull = Path.GetFullPath(raiz);
+  if (!Path.EndsInDirectorySeparator(raizFull)) raizFull += Path.DirectorySeparatorChar;
+  if (zip.Entries.Count > MaxEntradas) throw new SystemValidationException(ErrorMessage.ArchivoInvalido);
+  long total = 0;
+  var buffer = new byte[81_920];
+  foreach (var entrada in zip.Entries)
+  {
+      var destino = Path.GetFullPath(Path.Combine(raizFull, entrada.FullName));
+      if (!destino.StartsWith(raizFull, StringComparison.Ordinal))
+          throw new SystemValidationException(ErrorMessage.RutaInvalida);
+      if (entrada.Name.Length == 0) { Directory.CreateDirectory(destino); continue; }   // carpeta: sin nombre de archivo, con cualquier separador
+
+      Directory.CreateDirectory(Path.GetDirectoryName(destino)!);
+      await using var origen = entrada.Open();
+      await using var salida = File.Create(destino);
+      int leidos;
+      while ((leidos = await origen.ReadAsync(buffer, cancellationToken)) > 0)
+      {
+          if ((total += leidos) > MaxBytes) throw new SystemValidationException(ErrorMessage.ArchivoInvalido);
+          await salida.WriteAsync(buffer.AsMemory(0, leidos), cancellationToken);
+      }
+  }
+  ```
+
 - 401 y 403 con `ProblemDetails`, mensajes genéricos (no revelar si el usuario existe). Un cliente de API no recibe una redirección al login: con auth por cookie, .NET 10 ya responde 401/403 en los endpoints que reconoce como API (`[ApiController]`, Minimal API que lee o escribe JSON, `TypedResults`, SignalR); en el resto y en `net8.0`, configurarlo en los eventos de la cookie.
 - **XML firmado de terceros (`SignedXml`: XML-DSig, XAdES, SAML)**: se valida contra el certificado que el sistema espera y con cadena. Nunca `CheckSignature()` sin argumentos: valida con la clave que trae el propio documento, o sea que solo prueba que el XML no cambió desde que alguien, cualquiera, lo firmó. El XML no confiable se parsea con DTD prohibido y sin resolver, y con topes antes de verificar: tamaño (`MaxCharactersInDocument`), profundidad y cantidad de firmas (cada firma se verifica aparte; sin tope, un XML con miles deja la CPU al 100%). Paquete `System.Security.Cryptography.Xml` en versión parcheada (§11.8).
   - Verificador de documentos, donde el firmante no se conoce de antemano: el certificado embebido solo prueba integridad (`CheckSignature(certificadoEmbebido, verifySignatureOnly: true)`). La identidad sale de la cadena hasta una raíz de confianza (`X509Chain`, con revocación) y se informa aparte: el resultado nunca es un solo `bool` que mezcle "no cambió" con "lo firmó quien dice".
@@ -460,7 +498,7 @@ saltea en silencio, y la profundidad de cada una la decide el agente según lo q
 | GraphQL | §11.1 | `offensive-graphql` |
 | Proxy, IIS y cabeceras HTTP | §11.2 | `offensive-request-smuggling`, `performing-security-headers-audit`, `performing-clickjacking-attack-test`, `testing-for-host-header-injection`, `performing-web-cache-poisoning-attack`, `security-audit` |
 | TLS y certificados (network) | §11.2 (HSTS, `HttpsRedirection`, solo TLS 1.2/1.3 en Kestrel/IIS, validación de certificados en `HttpClient` sin `ServerCertificateCustomValidationCallback` que devuelva `true`) | `performing-ssl-tls-security-assessment`, `configuring-tls-1-3-for-secure-communications`, `offensive-tls-attacks` |
-| Inventario criptográfico | §11.7 (agilidad criptográfica). La auditoría entrega la lista: firma y validación de JWT (`grep -rn "SecurityAlgorithms\.\|ValidAlgorithms" --include=*.cs`), claves de Data Protection, hashing de contraseñas, TLS de Kestrel y del proxy, `Encrypt` / `TrustServerCertificate` del connection string (solo el nombre de la clave, nunca el valor), certificados de firma digital. Por cada uno: algoritmo, tamaño de clave y dónde se configura | `performing-ssl-tls-security-assessment`, `implementing-jwt-signing-and-verification` |
+| Inventario criptográfico | §11.7 (agilidad criptográfica). La auditoría entrega la lista: firma y validación de JWT (`grep -rn "SecurityAlgorithms\.\|ValidAlgorithms" --include=*.cs`), claves de Data Protection, hashing de contraseñas, TLS de Kestrel y del proxy, `Encrypt` / `TrustServerCertificate` del connection string (solo el nombre de la clave, nunca el valor), certificados de firma digital. Por cada uno: algoritmo, tamaño de clave o curva, dónde se configura y fecha de renovación. P-256, Curve25519 y RSA-2048 se anotan "a cambiar en la renovación" (§11.7), no como hallazgo alto | `performing-ssl-tls-security-assessment`, `implementing-jwt-signing-and-verification` |
 | Superficie expuesta (network) | Swagger en producción, health check con datos internos, endpoints internos publicados, puertos y bindings extra, ambientes de prueba públicos | `scanning-network-with-nmap-advanced`, `offensive-network-attacks` |
 | Servicio a servicio (network) | §9 (tokens de servicio, certificados): llamadas internas autenticadas, sin confiar en la red interna | `implementing-mtls-for-zero-trust-services` |
 | Azure (network) | Key Vault, SQL y Storage sin acceso público innecesario (firewall, private endpoints), restricciones de acceso del App Service, identidad administrada con permisos mínimos | `offensive-cloud` |
@@ -540,6 +578,15 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
   aviso de la NSA del 02/12/2026, que pide inventariar las dependencias criptográficas y poder cambiarlas. Sin
   rotar claves en masa por ese aviso, y sin firmar tokens ni documentos de producción con `MLDsa` / `SlhDsa` de
   .NET 10: la API es `[Experimental]`.
+- **Clave nueva: ECDSA P-384, o RSA de 3072 bits o más.** Sin P-256, Curve25519 ni RSA-2048 en código nuevo. Aplica a
+  las claves que crea el equipo (firma de JWT propia, certificados que pide, claves de firma); no a lo que elige el IdP.
+  Mozilla (03/12/2026) nombra esas tres como "más débiles" tras un avance en criptoanálisis clásico; Let's Encrypt
+  recomienda pedir ECDSA de 384 bits y RSA de 3072 por defecto. Ningún algoritmo está confirmado como roto: las claves
+  existentes se anotan en el inventario (§11.6) y cambian en su renovación normal, sin rotar en masa. La lista
+  permitida no alcanza: `RsaSha256` acepta una clave de 2048. `RsaBits` (abajo) fija el tamaño con que se crea una
+  clave nueva; no mide la que se carga (Key Vault, certificado): esa va al inventario con su `KeySize` y, si queda
+  debajo del mínimo, un log de advertencia al arrancar, sin cortar el arranque. Certificados TLS públicos: Chrome anunció que desde el 15/03/2027 deja de confiar en claves de CA con
+  P-256 en cualquier punto de la cadena; eso es de infra, se revisa la cadena de cada sitio.
 
 ```csharp
 // DON'T: algoritmo fijo en cada lugar que firma o valida
@@ -552,6 +599,9 @@ public sealed class JwtOptions
         [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.RsaSsaPssSha256, SecurityAlgorithms.EcdsaSha384];
 
     [Required, MinLength(1)] public string[] Algoritmos { get; init; } = [];
+    [Range(3072, 16384)] public int RsaBits { get; init; } = 3072;       // clave nueva: RSA.Create(jwt.RsaBits)
+    // Constante, no configuración: la única curva de Permitidos (EcdsaSha384). ECDsa.Create(JwtOptions.Curva)
+    public static readonly ECCurve Curva = ECCurve.NamedCurves.nistP384;
 }
 
 builder.Services.AddOptions<JwtOptions>().BindConfiguration("Jwt")

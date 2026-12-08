@@ -429,6 +429,7 @@ pedidos a la vez? ¿qué dice el error?
 | Respuestas | `return .*\.save\(`, `return req`, `error\.message` |
 | Esquema | `synchronize`, `select: false`, `unique` |
 | Módulos muertos | cada `*.module.ts` contra los `imports` de `AppModule` |
+| Rutas con un nombre externo | `path\.join\(` y `path\.resolve\(` con un dato del request, `\.startsWith\(` sobre una ruta, `unzipper`, `tar\.x\(`, `\.extract\(` |
 
 - Áreas de la tabla de §11.6 que aplican: autorización, asignación masiva, JWT, SQL, CORS, secretos, errores,
   rate limiting, dependencias, logging, subida de archivos. Las que el repo no tiene (SignalR, LDAP, XML,
@@ -439,6 +440,17 @@ pedidos a la vez? ¿qué dice el error?
   dependencias de desarrollo se lista aparte. Paquetes de auth instalados y sin uso: hallazgo.
 - Node y motor de base: consulta de CVE en vivo de §11.4 (obligatoria en todo pedido de seguridad). Si `npm audit`
   no se puede correr, OSV con `"ecosystem":"npm"`.
+- Ruta armada con un nombre externo (entrada de un ZIP o TAR, nombre de archivo, clave de storage): la regla de §11.2.
+  En Node, `destino.startsWith(raiz)` deja pasar la carpeta hermana (`/srv/out` acepta `/srv/out-evil/x`, el defecto
+  de CVE-2026-59972 en `unzipper`); se compara con `path.relative`:
+
+  ```ts
+  const destino = path.resolve(raiz, nombre);
+  const rel = path.relative(raiz, destino);
+  if (rel === '' || rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) {
+    throw new BadRequestException('Ruta inválida');
+  }
+  ```
 
 **Versiones mínimas con parche** (avisos de GitHub leídos el 02/12/2026; gana lo que diga `npm audit` hoy):
 
@@ -452,5 +464,6 @@ pedidos a la vez? ¿qué dice el error?
 | `jsonwebtoken` / `jws` (vienen con `@nestjs/jwt`) | 9.0.0 / 3.2.3 o 4.0.1 | Verificación de firma (CVE-2022-23540, CVE-2025-65945) |
 | `class-validator` | 0.14.0 | CVE-2019-18413 |
 | `engine.io` (viene con `socket.io`, de `@nestjs/platform-socket.io`) | 6.6.13 | Solo con gateways de Socket.IO: DoS sin autenticación por memoria en el POST de polling y por un upgrade cortado (CVE-2026-144306, CVE-2026-137200). Entra en el rango `~6.6.0`: `npm update engine.io`, sin `overrides`. Si el cliente no usa long-polling, `@WebSocketGateway({ transports: ['websocket'] })` |
+| `undici` (directo, o lo trae otro paquete; `npm ls undici`) | 6.29.2, 7.30.4 u 8.14.1 | 14 CVE del 04/12/2026. Casi todos piden un interceptor (`cache`, `retry`, `redirect`, `dump`) o `ProxyAgent`; CVE-2026-141997 alcanza a `request()` y a `fetch()`: una respuesta HTTP/1.1 armada tira el proceso. Entra casi siempre en el rango del padre: `npm update undici`. El `fetch` global usa el `undici` que trae Node adentro (`node -p process.versions.undici`): ese sube con el parche de Node, no con npm |
 
 Un paquete transitivo se sube actualizando el que lo trae o con `overrides` en `package.json`, y se dice cuál.

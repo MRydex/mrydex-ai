@@ -106,6 +106,8 @@ try {
     const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
     assert.ok(['**Copia en Engram**', '`topic_key: odd/<feature>/tasks`', '`odd/tasks/<feature>.md`', 'Estado: CERRADA', '`[CERRADA]`', '`[omitido]`', '**Registrar antes de escribir**', '**Delegar una task**', '- <fecha> Bloqueo:'].every((rule) => text.includes(rule)), `${file}: documento por feature y su copia en Engram con la misma clave que el bloque global`);
   }
+  const frontFlow = fs.readFileSync(path.join(__dirname, '..', 'skills/develop-front/references/11-workflow-orchestration.md'), 'utf8');
+  assert.ok(frontFlow.includes('**Probar primero, sin archivos de test**') && !frontFlow.includes('solo si el usuario pidió tests'), 'front: sin archivos de test, pero probando primero (§8)');
   assert.ok(read('.codex', 'AGENTS.md').includes('## Memory (Engram') && !read('.config', 'opencode', 'AGENTS.md').includes('## Memory (Engram'), 'el protocolo de memoria va solo a los agentes con MCP');
   // Agente detectado por su carpeta (OpenCode): recibe skills y bloque. Uno que no está (Gemini), nada
   assert.ok(fs.existsSync(at('.config', 'opencode', 'skills', 'develop-back', 'SKILL.md')) && read('.config', 'opencode', 'AGENTS.md').includes('<!-- mrydex-ai:start -->'));

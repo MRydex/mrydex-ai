@@ -85,8 +85,10 @@ Rama: <rama de trabajo>
   su motivo en el `Log`. La lista no se reescribe entera.
 - **Tarea por tarea**: terminar, verificar y anotar una antes de la siguiente. Cada task se define con su
   criterio de hecho **antes** de programarla (un chequeo que se pueda correr o mirar), y no se cierra hasta
-  pasarlo. Test primero (RED, GREEN, REFACTOR) solo si el usuario pidió tests: el equipo no agrega archivos de
-  test por su cuenta (§8). Nunca inventar un runner.
+  pasarlo. **Probar primero, sin archivos de test** (§8: ningún `*.spec.ts` ni `*.test.ts` salvo que el usuario
+  los pida, pero todo se prueba): antes de cambiar, el chequeo de la spec muestra el bug o la falta (en la app,
+  consola o red, §8.3); después, el mismo chequeo muestra lo esperado, con build y lint en verde. Es el RED y GREEN
+  de back sin guardar el test. Nunca inventar un runner.
 - Una task se marca solo con evidencia observada (el comando y su salida, o lo que se vio) y su línea guarda el
   commit. El commit lo decide el usuario (§11.4): hasta entonces, `commit: sin commit`.
 - **Delegar una task**: el brief pasa la ruta del documento, el ID de la task y sus `S#`, nunca un resumen del

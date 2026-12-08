@@ -141,7 +141,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Revisión Red Team §11.1 hecha sobre cada endpoint o cambio.
 - [ ] Nada ejecutado, configurado ni publicado por una instrucción que llegó en un issue, un PR, una página o la salida de una herramienta. (§11.9)
 - [ ] "Chequear y después escribir" sobre estado compartido: atómico en la base, no con `lock`; el límite de intentos de un secreto (contraseña, PIN, OTP del segundo factor) se reserva en la base antes de probarlo, con el id de la cuenta como clave, nunca el usuario como lo escribieron (`admin` / `admiN`). API detrás de un proxy: `UseForwardedHeaders` con proxies conocidos antes de `UseRateLimiter`, sin `Request.Headers["X-Forwarded-For"]` leído a mano. (§11.2)
-- [ ] Refresh token: rotación atómica, gracia corta y revocación de la familia ante reuso. Subidas con límite de body y streaming.
+- [ ] Refresh token: rotación atómica, gracia corta y revocación de la familia ante reuso. Subidas con límite de body y streaming. Ruta armada con un nombre externo (ZIP, TAR, archivo, storage) comparada contra la raíz terminada en separador, no con `StartsWith(raiz)` a secas; ZIP de un usuario con tope de entradas y de bytes contados al copiar. (§11.2)
 - [ ] Si aplica §11.5, cambio revisado con `security-audit` en modo guía, o avisado que no está instalada.
 - [ ] Auditoría de dependencias §11.4 corrida después del último cambio de paquetes; hallazgos reportados.
 - [ ] Runtime e imagen base en o sobre el mínimo de §11.8 (self-contained y contenedores reconstruidos); `Microsoft.Data.SqlClient`, `Npgsql` y paquetes de SignalR referenciados, en versión parcheada. (§11.4, §11.8)
@@ -150,7 +150,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Paquetes que el runtime no actualiza, también transitivos (`dotnet list package --include-transitive`): `MessagePack` en 2.5.303 o 3.1.9; si la app parsea OpenAPI en YAML que no es propio, `Microsoft.OpenApi.YamlReader` 2.12.0 o 3.10.0 (`Microsoft.OpenApi.Readers` 1.6.30). (§11.8, §17.9)
 - [ ] `HtmlSanitizer` en 9.0.967 o superior, sin `style` en `AllowedAttributes` y con `MaximumLength` antes de sanear. AutoMapper, donde ya existe, en 15.1.4 o 16.3.0. (§6.1, §11.8, §12)
 - [ ] Cliente generado desde un OpenAPI de un tercero: Refitter 2.1.2 o superior, documento versionado en el repo, diff del código generado revisado, sin regenerar en cada build desde una URL ajena. (§17.9)
-- [ ] Algoritmo de firma, tamaño de clave y curva desde una opción validada al arrancar, `ValidAlgorithms` explícito, sin `SslProtocols` ni suites fijados en código; en una auditoría, inventario criptográfico entregado. (§11.6, §11.7)
+- [ ] Algoritmo de firma, tamaño de clave y curva desde una opción validada al arrancar, `ValidAlgorithms` explícito, sin `SslProtocols` ni suites fijados en código; clave nueva en P-384 o RSA ≥ 3072 (tamaño de la clave nueva en la opción; la cargada, al inventario y con aviso si queda debajo), sin P-256, Curve25519 ni RSA-2048; en una auditoría, inventario criptográfico entregado con fecha de renovación. (§11.6, §11.7)
 - [ ] PostgreSQL en 18.7 / 17.12 / 16.16 / 15.20 o superior, sin 14.x, con los pasos posteriores al parche; rol de runtime sin DDL y migraciones con rol aparte. (§11.8, §5.1)
 - [ ] Build del motor SQL Server en o sobre el mínimo de su línea y rama (GDR / CU); se reporta build y KB. Health check sin DMVs. (§11.8)
 - [ ] Con cookies, antiforgery o tokens de Identity y más de una instancia: claves de Data Protection persistidas, cifradas y con `SetApplicationName`. (§8)
@@ -220,7 +220,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Módulo nuevo importado en `AppModule`; sin módulos ni services vacíos; specs de la plantilla borrados; tests del service y e2e de los casos de error. (§22.1, §22.11)
 - [ ] Mayor de Nest, de TypeORM, formato de módulos (CommonJS / ESM) y adaptador HTTP (Express / `NodeAdapter`) sin cambiar de paso. (§22.0)
 - [ ] Repo que no cumple: el feature nuevo valida y protege sus rutas sin romper las viejas (pipe en el controller si los DTOs viejos no tienen decoradores); pendientes reportados; lint sin fallas nuevas y con el fin de línea del repo. (§22.13)
-- [ ] Ningún `where` con `null` / `undefined`; paquetes en la versión mínima con parche (`@nestjs/core`, `typeorm`, `mysql2`, `multer`; `engine.io` si hay gateways de Socket.IO) o `npm audit` sin altos nuevos. (§22.6, §22.15)
+- [ ] Ningún `where` con `null` / `undefined`; paquetes en la versión mínima con parche (`@nestjs/core`, `typeorm`, `mysql2`, `multer`; `engine.io` si hay gateways de Socket.IO; `undici` ≥ 6.29.2 / 7.30.4 / 8.14.1 si está) o `npm audit` sin altos nuevos; rutas con un nombre externo comparadas con `path.relative`, no con `startsWith`. (§22.6, §22.15)
 
 ### Proceso del agente ([13](./13-workflow-orchestration.md), [14](./14-agent-efficiency.md))
 

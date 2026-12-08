@@ -251,6 +251,8 @@ protected async onExport(): Promise<void> {
   dataset es grande, backend. Un export de 100 000 filas en el hilo principal congela la pestaña.
 - Leer un Excel subido por el usuario es parsear un archivo no confiable: preferí que lo procese el
   backend; en el cliente, solo para previsualizar y con límite de tamaño (§19.3).
+- `npm audit` marca `high` a `unzipper` (CVE-2026-59972) en todo repo con `exceljs` 4.4.0: es la fila de §15.10. Se
+  reporta con su alcance (`exceljs` no usa la función vulnerable), sin `npm audit fix --force`.
 
 ### 19.5 CSV / formula injection
 

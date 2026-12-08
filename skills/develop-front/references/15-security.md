@@ -517,12 +517,17 @@ de escritorio). Si no, no agregues firma en el front.
 - **Agilidad criptográfica: los parámetros de WebCrypto viven en un solo lugar**, no escritos en cada llamada
   (`namedCurve`, `hash`, largo de clave). El front no elige algoritmos de autenticación: los recibe del IdP. La
   regla no declara roto ningún algoritmo (aviso de la NSA del 02/12/2026: inventariar y poder cambiar).
+- **Clave nueva: P-384, o RSA de 3072 bits o más.** Sin P-256, Ed25519 / X25519 (Curve25519) ni RSA-2048 en código
+  nuevo: Mozilla (03/12/2026) los nombra como "más débiles" tras un avance en criptoanálisis clásico, sin declarar
+  roto ninguno. Las claves que ya existen se anotan en el inventario (§15.14) y cambian en su renovación, sin rotar
+  en masa.
 
   ```ts
-  // DON'T: parámetros de WebCrypto escritos en cada llamada
+  // DON'T: parámetros de WebCrypto escritos en cada llamada, y en una curva más débil
   await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  await crypto.subtle.generateKey({ name: 'Ed25519' }, false, ['sign']);
 
-  // DO: un solo lugar
+  // DO: un solo lugar, ya en P-384
   export const PARAMETROS_FIRMA = { name: 'ECDSA', namedCurve: 'P-384' } as const satisfies EcKeyGenParams;
   ```
 
@@ -1100,7 +1105,7 @@ app.use((req, res, next) =>
   /^[/\\]{2}/.test(req.originalUrl) ? res.status(400).end() : next());
 ```
 
-**Pisos de transitivas de tooling** (avisos de npm del 01 al 04/12/2026). Casi todo es build y desarrollo, no
+**Pisos de transitivas de tooling** (avisos de npm del 01 al 07/12/2026). Casi todo es build y desarrollo, no
 runtime del navegador: cada fila aplica solo con su condición. `npm ls <paquete>` dice si está y quién lo trae.
 
 | Paquete | Mínimo | Aplica si |
@@ -1115,6 +1120,8 @@ runtime del navegador: cada fila aplica solo con su condición. `npm ls <paquete
 | `dompurify` | 3.5.0 · CVE-2026-144292 | App híbrida que usa `SAFE_FOR_TEMPLATES` (§15.3) |
 | `websocket-driver` | 0.8.3 · CVE-2026-140000 a 140005, CVE-2026-144302, CVE-2026-144303 | v21 o menor con builder de webpack y `webSocketServer: 'sockjs'` en el dev server (por defecto usa `ws` y no lo ejecuta). `sockjs` lo fija en `^0.7.4`: `overrides`. En v22 no llega |
 | `node-forge` | 1.4.4 · CVE-2026-85393, CVE-2026-140099 | El repo lo usa directo para verificar firmas RSA, certificados o PKCS#7 (con WebCrypto no hace falta, §15.5.2) |
+| `undici` | 6.29.2, 7.30.4 u 8.14.1 · 14 CVE del 04/12/2026, entre ellos CVE-2026-141997 | SSR o un script de Node que hace HTTP contra un servidor que no controla. CVE-2026-141997 alcanza a `fetch()`: una respuesta HTTP/1.1 armada tira el proceso; el resto pide un interceptor o `ProxyAgent`. El `fetch` global usa el `undici` de Node (`node -p process.versions.undici`): sube con el parche de Node, no con npm |
+| `unzipper` | 0.12.4 · CVE-2026-59972 | Código propio de Node llama `unzipper.Extract()` u `Open.*.extract()` con un ZIP que no controla: escribe en la carpeta hermana (`out` acepta `out-evil`). Llega por `exceljs` 4.4.0, que pide `^0.10.11` y solo usa `unzipper.Parse`, que no escribe a disco: `npm audit` lo marca `high` igual. Se reporta con ese alcance; el `overrides` a 0.12 salta de minor en 0.x (cambio que puede romper): se pregunta antes y se prueba la lectura de `.xlsx` si el repo la usa (§19.4) |
 
 - La transitiva se sube dentro del rango que ya pide el padre (`npm update <paquete>`); `overrides` solo si el padre
   la fija exacta. Si el mínimo queda fuera del rango del padre (`tar` 8 con un padre en `^7`), se reporta y se
@@ -1354,7 +1361,7 @@ saltea en silencio, y la profundidad de cada una la decide el agente según lo q
 | Clickjacking | §15.9 | `performing-clickjacking-attack-test` |
 | Host header y cache | §15.9 | `testing-for-host-header-injection`, `performing-web-cache-poisoning-attack` |
 | TLS y certificados (network) | §15.9 (HSTS, solo TLS 1.2/1.3, sin cifrados débiles, certificado válido y con renovación) | `performing-ssl-tls-security-assessment`, `configuring-tls-1-3-for-secure-communications`, `offensive-tls-attacks` |
-| Inventario criptográfico | §15.5.2 (agilidad criptográfica): cada uso de WebCrypto con su algoritmo, curva y largo de clave (`grep -rn "crypto.subtle\|namedCurve" src/`), y si los parámetros salen de un solo lugar | `implementing-jwt-signing-and-verification`, `security-audit` |
+| Inventario criptográfico | §15.5.2 (agilidad criptográfica): cada uso de WebCrypto con su algoritmo, curva y largo de clave (`grep -rn "crypto.subtle\|namedCurve" src/`), y si los parámetros salen de un solo lugar. P-256, Curve25519 y RSA-2048 se anotan "a cambiar en la renovación" (§15.5.2), no como hallazgo alto | `implementing-jwt-signing-and-verification`, `security-audit` |
 | Superficie expuesta (network) | Qué responde el host además de la app: `*.map` en producción, `web.config` o directorios listables, puertos y sitios extra en IIS, ambientes de prueba públicos | `scanning-network-with-nmap-advanced`, `offensive-network-attacks` |
 | Tiempo real (network) | §16: `wss://`, origen validado, token en la conexión | `testing-websocket-api-security`, `exploiting-websocket-vulnerabilities` |
 | Salidas a terceros (network) | §15.4: CSP `connect-src` limitada a orígenes propios, terceros listados, SRI | `security-audit` |
