@@ -85,6 +85,27 @@ try {
   assert.ok(!claudeMd.includes('skills-backend-mrydex') && !claudeMd.includes('skills-frontend-mrydex'), 'bloques anteriores migrados');
   assert.strictEqual(claudeMd.match(/## Graphify/g).length, 1, 'secciones comunes una sola vez');
   assert.ok(claudeMd.includes('## Memory (Engram'), 'protocolo de memoria en el bloque');
+  assert.ok(claudeMd.includes('`topic_key: odd/<feature>/tasks`') && claudeMd.includes('mem_search "odd/"') && claudeMd.includes('`[CERRADA]`') && claudeMd.includes('`[omitido]`'), 'la copia de la tarea en Engram y cómo retomarla');
+  for (const file of ['back', 'front'].flatMap((stack) => ['AGENTS.md', 'CLAUDE.md', '.cursorrules'].map((name) => `templates/${stack}/${name}`))) {
+    const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    assert.ok(text.includes('odd/tasks/<feature>.md') && !text.includes('tasks/todo.md') && !/\bEstado\b/.test(text), `${file}: documento ODD, sin el formato anterior ni la sección Estado`);
+  }
+  const roles = require('../lib/roles');
+  for (const executor of [...roles.BACK_ROLES, ...roles.FRONT_ROLES].filter((role) => role.name.startsWith('ejecutor'))) {
+    assert.ok(executor.instructions.includes('`odd/tasks/<feature>.md`') && executor.instructions.includes('`## Log`') && executor.instructions.includes('(`S#`)'), `${executor.name}: lee el documento de la task y reporta sus specs`);
+  }
+  for (const stack of ['back', 'front']) {
+    assert.ok(fs.readFileSync(path.join(__dirname, '..', 'skills', `develop-${stack}`, 'references', '14-agent-efficiency.md'), 'utf8').includes('su copia en Engram'), `develop-${stack} §14.4: la copia en Engram antes de compactar`);
+  }
+  // Las listas de .gitignore de las skills (§13.9, §10.9) dicen lo mismo que el instalador
+  for (const file of ['skills/develop-back/references/13-workflow-orchestration.md', 'skills/develop-front/references/10-environment-tooling.md']) {
+    const lines = new Set(fs.readFileSync(path.join(__dirname, '..', file), 'utf8').split(/\r?\n/));
+    assert.ok(['odd/tasks/', 'tasks/todo.md', 'tasks/lessons.md', 'tasks/brief-*.md'].every((entry) => lines.has(entry)), `${file}: lista de .gitignore igual a la del instalador`);
+  }
+  for (const file of ['skills/develop-back/references/13-workflow-orchestration.md', 'skills/develop-front/references/11-workflow-orchestration.md']) {
+    const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    assert.ok(['**Copia en Engram**', '`topic_key: odd/<feature>/tasks`', '`odd/tasks/<feature>.md`', 'Estado: CERRADA', '`[CERRADA]`', '`[omitido]`', '**Registrar antes de escribir**', '**Delegar una task**', '- <fecha> Bloqueo:'].every((rule) => text.includes(rule)), `${file}: documento por feature y su copia en Engram con la misma clave que el bloque global`);
+  }
   assert.ok(read('.codex', 'AGENTS.md').includes('## Memory (Engram') && !read('.config', 'opencode', 'AGENTS.md').includes('## Memory (Engram'), 'el protocolo de memoria va solo a los agentes con MCP');
   // Agente detectado por su carpeta (OpenCode): recibe skills y bloque. Uno que no está (Gemini), nada
   assert.ok(fs.existsSync(at('.config', 'opencode', 'skills', 'develop-back', 'SKILL.md')) && read('.config', 'opencode', 'AGENTS.md').includes('<!-- mrydex-ai:start -->'));
@@ -614,11 +635,27 @@ Regla mía.
   assert.ok(bridge.includes('develop-front') && !bridge.includes('develop-back'));
   const gitignore = fs.readFileSync(path.join(repo, '.gitignore'), 'utf8');
   assert.ok(gitignore.startsWith('dist/\n') && gitignore.includes('# IA / agentes (mrydex-ai)') && gitignore.includes('.claude/'));
+  assert.ok(gitignore.includes('odd/tasks/\n') && !gitignore.includes('tasks/*.md'), 'documentos de tarea ignorados sin esconder otros .md de tasks/');
   const repoState = [gitignore, bridge, read('.mrydex-ai', 'state.json')].join('\0');
   const count = snapshots().length;
   run('sync');
   assert.strictEqual([fs.readFileSync(path.join(repo, '.gitignore'), 'utf8'), fs.readFileSync(path.join(repo, 'CLAUDE.md'), 'utf8'), read('.mrydex-ai', 'state.json')].join('\0'), repoState);
   assert.strictEqual(snapshots().length, count, 'sync con repo es idempotente');
+  // Un repo que versiona odd/tasks/ lo niega (con o sin barras): sync no vuelve a agregar la entrada debajo
+  fs.writeFileSync(path.join(repo, '.gitignore'), `${gitignore.replace('odd/tasks/\n', '')}!/odd/tasks\n`);
+  run('sync');
+  assert.ok(!fs.readFileSync(path.join(repo, '.gitignore'), 'utf8').split('\n').includes('odd/tasks/'), 'una entrada negada por el repo no se vuelve a agregar');
+  // Un repo que ya versiona odd/tasks/ (equipo con gentle-ai) no recibe la entrada que escondería los documentos nuevos
+  const oddRepo = at('repo-odd');
+  fs.mkdirSync(path.join(oddRepo, 'odd', 'tasks'), { recursive: true });
+  fs.writeFileSync(path.join(oddRepo, 'angular.json'), '{}');
+  fs.writeFileSync(path.join(oddRepo, 'odd', 'tasks', 'login.md'), '# login\n');
+  git(oddRepo, 'init', '-q');
+  git(oddRepo, 'add', 'odd/tasks/login.md');
+  fs.writeFileSync(path.join(stateDir, 'state.json'), JSON.stringify({ ...JSON.parse(read('.mrydex-ai', 'state.json')), repos: [repo, oddRepo] }));
+  run('sync');
+  const oddIgnore = fs.readFileSync(path.join(oddRepo, '.gitignore'), 'utf8').split('\n');
+  assert.ok(!oddIgnore.includes('odd/tasks/') && oddIgnore.includes('tasks/todo.md'), 'odd/tasks/ versionada por el repo no se ignora');
 
   // uninstall --stack front: queda backend. El repo Angular se queda sin skill: no usa backend
   fs.writeFileSync(at('.claude', 'skills', 'develop-front', 'mis-notas.md'), 'apuntes front');

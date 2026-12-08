@@ -396,6 +396,7 @@ GEMINI.md
 .github/copilot-instructions.md
 .mcp.json
 graphify-out/
+odd/tasks/
 tasks/todo.md
 tasks/lessons.md
 tasks/brief-*.md

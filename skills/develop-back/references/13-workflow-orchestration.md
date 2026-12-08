@@ -39,47 +39,83 @@ cómo verificar antes de decir "terminado" y cómo aprender de las correcciones.
 
 ### 13.2 Plan para tareas no triviales
 
-**Clasificar antes de empezar**: la pregunta es si la tarea
-se puede **retomar en otra sesión solo con el pedido y `git diff`**. La cantidad de archivos no decide.
+**Protocolo** (ODD, el mismo de gentle-ai), en cada pedido:
+
+1. **Autorizar**: ¿el pedido autoriza un cambio? Explicar, investigar o proponer queda en solo lectura.
+2. **Explorar** el código y los requisitos antes de escribir, en proporción al pedido (§13.1).
+3. **Resolver dudas**: las que cambian el resultado se preguntan juntas, una vez (§13.6). Sin decisión humana
+   pendiente, se sigue.
+4. **Clasificar** chica o grande (tabla de abajo).
+5. **Registrar antes de escribir**: en una tarea grande, el documento (y, con memoria instalada, su copia en Engram) existe antes del
+   primer cambio de código (salvo la corrida desatendida de la tabla). Avisar en una línea la ruta y cuántas tasks
+   tiene.
+6. **Implementar tarea por tarea** (abajo).
+7. **Cerrar**: reportar el resultado verificado, cada chequeo fallado o pendiente y el siguiente paso.
+
+**Clasificar**: la pregunta es si la tarea se puede **retomar en otra sesión solo con el pedido y `git diff`**.
+La cantidad de archivos, comandos, tests o arreglos no decide, ni que el usuario pida una lista de pasos.
 
 | Clase | Criterio | Cómo se trabaja |
 | :--- | :--- | :--- |
-| **Chica** | Se retoma con el pedido + `git diff` (un arreglo, un ajuste de un handler, un rename) | Directo, sin documento de tarea. Subagentes solo si cumplen §14.3.4 |
-| **Grande** | No se retoma sin más contexto: decisiones de diseño, varias etapas, pasos que dependen de otros, más de una sesión | Documento de tarea en `tasks/todo.md` antes de programar (corrida desatendida de una sola sesión: el plan va en el reporte, sin archivo) |
+| **Chica** | Se entiende, el riesgo está acotado y se retoma con el pedido + `git diff` (un arreglo, un ajuste de un handler, un rename) | Directo, sin documento de tarea. Subagentes solo si cumplen §14.3.4 |
+| **Grande** | No se retoma sin más contexto: decisiones de diseño, varias etapas, pasos que dependen de otros, más de una sesión | Documento de tarea en `odd/tasks/<feature>.md` antes de programar (corrida desatendida de una sola sesión: el plan va en el reporte, sin archivo) |
 
-**Documento de tarea** (`tasks/todo.md`, una tarea grande a la vez):
+**Documento de tarea** (`odd/tasks/<feature>.md`, un archivo por feature con nombre en kebab-case: varias features
+en curso conviven sin pisarse). Es la especificación que leen los subagentes:
 
 ```markdown
 # <feature>
 L1: <pedido del usuario, literal, sin resumir>
+Runner: <`dotnet test Tests/<X>.UnitTest`, o "sin runner: <chequeo funcional>">
+Rama: <rama de trabajo>
 
 ## Specs
-- S1: <comportamiento esperado, verificable>
-- S2: ...
+- S1: <comportamiento esperado; textos, mensajes de error y ejemplos citados literal>
+  - Acepta: <criterio verificable> — Chequeo: <test, build o request que lo prueba>
 
 ## Tasks
-- [ ] T1 (S1): <unidad chica, con criterio de hecho> — riesgo: trivial | medio | alto
-- [ ] T2 (S2): ...
-
-## Estado
-- Revisión: <hash del último commit o "sin commit">
-- Siguiente acción: <una línea concreta>
-- Bloqueos: <qué falta y quién lo decide, o "ninguno">
+- [ ] T1 (S1) — ruta: inline | <subagente> — riesgo: trivial | medio | alto — commit: <hash o "sin commit">
 
 ## Log
-- <fecha> T1 hecho: <decisión tomada y su porqué, archivos tocados>
+- <fecha> T1 hecho: <evidencia observada, decisión y su porqué, archivos tocados>
+- <fecha> Bloqueo: <qué falta y quién lo decide>
 ```
 
-- `L1` guarda el pedido literal: es la referencia para no ampliar el alcance (§13.5).
-- Cada tarea apunta a una spec y lleva su riesgo (§13.3). Se marca al completarla y se anota en `Log`;
-  la lista no se reescribe entera.
-- Se implementa **tarea por tarea**: terminar, verificar y anotar una antes de la siguiente. Cada
-  task se define con su criterio de hecho **antes** de programarla (un test, un build o un request
-  que se pueda correr), y no se cierra hasta pasarlo.
-- `Estado` se actualiza al cerrar cada task. Al retomar en otra sesión, el documento no alcanza:
-  comparar `Revisión` con `git log` / `git status` y correr `dotnet build` antes de seguir. Si no
-  coinciden, manda el repo y se corrige el documento.
-- Al cerrar la feature: todas las specs verificadas y el documento se vacía o se borra.
+- `L1` guarda el pedido literal: es la referencia para no ampliar el alcance (§13.5). Correcciones del usuario,
+  evidencia y motivos se agregan al `Log`; `Log` va siempre último.
+- Cada task apunta a sus specs y lleva su riesgo (§13.3). Unas 400 líneas escritas por task es una guía para
+  planificar, no un criterio de aceptación: la task se corta por comprensión, riesgo y facilidad de retomar.
+- Un cambio de requisito reescribe solo la spec afectada y reabre solo su task. Agregar o reabrir una task lleva
+  su motivo en el `Log`. La lista no se reescribe entera.
+- **Tarea por tarea**: terminar, verificar y anotar una antes de la siguiente. **Test primero** cuando hay un test
+  determinista que se pueda correr y un resultado esperado claro: verlo fallar (RED) antes de implementar, después
+  GREEN y REFACTOR. Un test por regla pedida, con los casos que la regla nombra, y uno que pruebe que cada
+  comportamiento existente que se toca sigue igual. Sin ese test: decir por qué y correr el chequeo funcional.
+  Nunca inventar un runner.
+- Una task se marca solo con evidencia observada (el comando y su salida) y su línea guarda el commit. El commit
+  lo decide el usuario (§13.4): hasta entonces, `commit: sin commit`.
+- **Delegar una task**: el brief pasa la ruta del documento, el ID de la task y sus `S#`, nunca un resumen del
+  pedido. El subagente lee el documento hasta `## Log` antes de editar y reporta qué specs cubrió.
+- **Copia en Engram** (si el agente tiene la memoria instalada): `mem_save` con `topic_key: odd/<feature>/tasks`,
+  `type: decision` y como contenido la ruta del archivo y el documento completo. Se guarda al crear el documento,
+  cada vez que cambian specs o tasks (una task marcada, una spec reescrita) y antes de `/compact` o `/clear`. Releer
+  las dos escrituras: no son atómicas. El mismo `topic_key` actualiza la misma memoria y no cuenta como el `mem_save` del pedido. Al crear o
+  reabrir el documento, el título va sin `[CERRADA]`: una feature nueva con el nombre de una cerrada no se saltea. Viaja con `engram sync` como cualquier memoria y queda atada al proyecto. Sigue la regla de
+  no guardar secretos: en toda la copia, secretos, tokens, datos personales, hosts y nombres internos de clientes o
+  sistemas van como `[omitido]`, aunque el archivo los tenga literal en `L1` o en una spec; el resto queda igual. Sin Engram disponible: seguir con el archivo y avisar que
+  la copia quedó pendiente.
+- **Al retomar**: listar `odd/tasks/`. Un `tasks/todo.md` del formato anterior se mueve a
+  `odd/tasks/<feature>.md` y se avisa. Con más de una feature en curso, preguntar cuál sigue. Leer el archivo y la
+  copia completa de Engram (`mem_search "odd/"` y `mem_get_observation`). Una copia con `[CERRADA]` en el título
+  se saltea, salvo que su archivo siga en esta máquina: la feature se cerró en otra, se avisa y se pregunta antes de
+  borrarlo. Si falta el archivo (otra máquina, clon nuevo, worktree), recrearlo desde la copia: cada `[omitido]`
+  queda marcado como hueco y se completa con el usuario. Reconciliar con el código: el commit de cada task contra
+  `git log` / `git status`, y `dotnet build` antes de seguir. Al comparar archivo y copia, un `[omitido]` no cuenta como
+  diferencia; si difieren en otra cosa, no pisar ninguna: lo que muestra el repo decide, y si no alcanza, se
+  muestran las dos versiones y se pregunta.
+- **Cerrar la feature**: cada spec con su veredicto y su evidencia; la copia de Engram se guarda por última vez con
+  `[CERRADA]` en el título, la línea `Estado: CERRADA` al principio del contenido y la decisión principal en una
+  línea (una búsqueda no la muestra como pendiente), y recién después se borra el archivo.
 - Un plan no trivial se relee de forma crítica (o se valida con el usuario cuando la tarea lo amerita)
   antes de arrancar la implementación: cambiar de rumbo después de escribir código sale más caro que
   ajustar el plan a tiempo.
@@ -107,7 +143,7 @@ L1: <pedido del usuario, literal, sin resumir>
 - Warnings y tests rojos preexistentes: se juzgan los **nuevos** del cambio. Los viejos se reportan
   en una línea, no se arreglan fuera de alcance (§13.5) y no sirven de excusa para dejar uno nuevo.
 - Tope de reintentos: si el mismo error de build o de test sigue después de **3 intentos** de corrección, parar,
-  anotarlo en `Bloqueos` (§13.2) con el error exacto y lo probado, y reportarlo. No seguir probando
+  anotarlo como `Bloqueo` en el `Log` (§13.2; sin documento, en el reporte) con el error exacto y lo probado, y reportarlo. No seguir probando
   variantes a ciegas.
 - Si el bug o la feature tiene un caso reproducible (excepción en el log, request que falla, `traceId`
   de producción), demostrar que ahora desaparece: test que lo reproduce o request real contra la API
@@ -346,6 +382,7 @@ GEMINI.md
 .github/copilot-instructions.md
 .mcp.json
 graphify-out/
+odd/tasks/
 tasks/todo.md
 tasks/lessons.md
 tasks/brief-*.md

@@ -226,7 +226,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 
 - [ ] Búsqueda por nombre con `grep` / `Glob`; `graphify query` solo sin nombre conocido, con `graphify update .` justo antes (§14.5).
 - [ ] Código existente y sus usos leídos antes de editar (§13.1).
-- [ ] Tarea clasificada chica/grande; la grande tiene `tasks/todo.md` con L1, Specs, Tasks y Log (§13.2).
+- [ ] Tarea clasificada chica/grande; la grande tiene `odd/tasks/<feature>.md` con L1, Specs, Tasks y Log, y con memoria instalada su copia en Engram (`odd/<feature>/tasks`) al crearla, al cerrar cada fase y al cerrarla (§13.2).
 - [ ] Revisión según el riesgo del cambio (trivial / medio / alto) (§13.3).
 - [ ] Dudas que cambian el resultado preguntadas juntas, antes de empezar, con opción recomendada (§13.6).
 - [ ] Sin ampliar alcance: deuda de §12 reportada, no arreglada sin pedido; cada bloque del diff con su razón (pedido, error reproducido, regresión o regla de la skill que lo exige), y lo que no la tiene, afuera (§13.5).
@@ -236,7 +236,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Auditoría pedida: cubrió todas las áreas de §13.10 con tabla de cobertura, candidatos verificados y correcciones en tandas con `dotnet test` en verde; vulnerabilidades corregidas y auditoría repetida en limpio (§13.10).
 - [ ] Delegación solo si ahorra tokens (3+ archivos a leer, 8+ a editar) (§14.3.4).
 - [ ] Todo resultado de un ejecutor revisado por el orquestador antes de entregarlo (§14.3.5).
-- [ ] Estado en `tasks/todo.md` y compactación propuesta al cerrar cada fase (§14.4).
+- [ ] Estado en `odd/tasks/<feature>.md` y compactación propuesta al cerrar cada fase (§14.4).
 - [ ] Corrección del usuario registrada en `tasks/lessons.md` (§13.8).
 - [ ] Respuestas en caveman (salvo excepciones de seguridad y artefactos persistidos); reporte final corto: qué cambió, qué falló y qué decide el usuario, con links `archivo:línea` (§14.1).
 - [ ] `ponytail-review` corrido sobre el diff si el cambio no es trivial (§13.3); herramienta del agente que faltaba instalada y avisada en una línea (§14.8).

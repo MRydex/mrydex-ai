@@ -19,7 +19,7 @@
 builder webpack (`@angular-devkit/build-angular`), `tslint`, Reactive Forms, estado con RxJS.
 
 - **Nunca migrar por iniciativa propia** durante otra tarea ("ya que estoy"). Una migración es un
-  pedido aparte, con su rama y su `tasks/todo.md` ([11](./11-workflow-orchestration.md)).
+  pedido aparte, con su rama y su `odd/tasks/<feature>.md` ([11](./11-workflow-orchestration.md)).
 - **No refactorizar código que no se toca.** Cada paso aplica el schematic oficial y arregla lo que
   rompe; no se reescribe lo que anda por gusto (SKILL.md, regla de alcance).
 - **Un commit por paso, con el build en verde en cada uno.** Si un paso no compila, no se sigue con el

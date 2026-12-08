@@ -229,7 +229,7 @@ intermedio, solo lectura; en Claude Code la exploración va primero a `Explore`)
 #### 14.3.3 Fallback: el agente no puede lanzar subagentes
 
 El orquestador hace todo en la misma sesión, sin cambiar de modelo, en pasos chicos y verificables:
-plan en `tasks/todo.md`, ejecución marcando el avance, y revisión del diff, el build y el checklist
+plan en `odd/tasks/<feature>.md`, ejecución marcando el avance, y revisión del diff, el build y el checklist
 como fase separada.
 
 #### 14.3.4 Qué delegar y cómo
@@ -476,13 +476,14 @@ automáticamente al llenarse la ventana (ahí compacta tarde y sin foco).
 - En medio de un cambio a medio aplicar (archivos editados sin verificar).
 - Con una pregunta al usuario pendiente de respuesta.
 
-**Antes de compactar, persistir el estado** en `tasks/todo.md` (ver
+**Antes de compactar, persistir el estado** en `odd/tasks/<feature>.md` (ver
 [13-workflow-orchestration.md](./13-workflow-orchestration.md) §13.2): qué está hecho, qué falta,
-decisiones tomadas y su porqué, archivos tocados. Lo que está en disco sobrevive a la compactación;
+decisiones tomadas y su porqué, archivos tocados; con memoria instalada, también su copia en Engram (§13.2).
+Lo que está en disco sobrevive a la compactación;
 lo que solo está en la conversación puede perderse.
 
 **Cierre de sesión**. Antes de compactar o de
-terminar una tarea grande, agregar al `Log` de `tasks/todo.md` un resumen con 5 líneas fijas:
+terminar una tarea grande, agregar al `Log` de `odd/tasks/<feature>.md` un resumen con 5 líneas fijas:
 
 ```markdown
 - <fecha> Resumen
@@ -496,25 +497,25 @@ terminar una tarea grande, agregar al `Log` de `tasks/todo.md` un resumen con 5 
 La sesión siguiente arranca leyendo ese resumen y `tasks/lessons.md`, en vez de explorar de nuevo.
 Si el agente tiene un MCP de memoria (herramientas `mem_*` o similares), usarlo además del archivo:
 `mem_context` al empezar, `mem_search` antes de repetir una exploración, `mem_save` para decisiones
-con un `topic_key` fijo por tema, `mem_session_summary` al cerrar. El archivo sigue siendo la fuente
-(local: no se versiona, §13.9).
+con un `topic_key` fijo por tema, la copia del documento de tarea (`odd/<feature>/tasks`, §13.2) antes de
+compactar, `mem_session_summary` al cerrar. El archivo sigue siendo la fuente (local por defecto: el instalador lo ignora en git, §13.9).
 
 **Compactar con foco.** En Claude Code `/compact` y `/clear` los corre el usuario: el agente propone el comando listo para pegar. El resumen debe conservar lo que sigue siendo útil y descartar el resto:
 
 ```text
 Claude Code:
-/compact Conservar: decisiones de arquitectura, archivos modificados, pendientes de tasks/todo.md,
+/compact Conservar: decisiones de arquitectura, archivos modificados, pendientes de odd/tasks/<feature>.md,
 errores sin resolver. Descartar: salidas de tools ya procesadas, exploración descartada.
 ```
 
 - **Otras herramientas** (Cursor, Codex CLI, Copilot): usar el comando equivalente de resumen o
-  arrancar un chat nuevo pegando el resumen de `tasks/todo.md` como primer mensaje.
-- **Después de compactar:** releer `tasks/todo.md` y `tasks/lessons.md` antes de seguir. No volver a
+  arrancar un chat nuevo pegando el resumen de `odd/tasks/<feature>.md` como primer mensaje.
+- **Después de compactar:** releer `odd/tasks/<feature>.md` y `tasks/lessons.md` antes de seguir. No volver a
   leer archivos completos que ya se procesaron: buscar solo lo que haga falta.
 - Delegar a subagentes (§14.3) también ahorra contexto: la exploración pesada vive en el contexto del
   subagente y a la conversación principal solo llega el resultado.
 - **Cambio de modelo solo en un corte natural, con `/compact` antes** (o sesión nueva con el resumen de
-  `tasks/todo.md`). La caché de prompt pertenece al modelo que la escribió: el primer turno del modelo
+  `odd/tasks/<feature>.md`). La caché de prompt pertenece al modelo que la escribió: el primer turno del modelo
   nuevo paga la escritura de caché de toda la conversación. Y un modelo nunca lee los bloques de
   razonamiento de uno de nivel superior: bajar de Fable a cualquier otro pierde su razonamiento; subir
   (Sonnet → Opus → Fable) lo conserva. Nunca cambiar de modelo con un cambio a medio aplicar.
@@ -640,7 +641,7 @@ comando se aplica **traducida al agente y a los modelos que usa la persona**.
 | Consultar a otra sesión abierta | `ListAgents` + `SendMessage` | Medio nativo del agente; si no hay, saltar al paso siguiente de §14.2 |
 | Preguntar con opciones | `AskUserQuestion` | Tool de preguntas del agente; si no hay, una lista numerada en un solo mensaje, con la opción recomendada marcada |
 | Cambiar de modelo en la sesión | `/model <alias>` | Selector o comando del agente; si no hay, seguir con el modelo actual |
-| Compactar / limpiar contexto | `/compact <foco>`, `/clear` | Comando de resumen del agente, o chat nuevo con el resumen de `tasks/todo.md` |
+| Compactar / limpiar contexto | `/compact <foco>`, `/clear` | Comando de resumen del agente, o chat nuevo con el resumen de `odd/tasks/<feature>.md` |
 
 **3. Adaptar sin romper las reglas.** Lo que cambia es la sintaxis, nunca la regla:
 
@@ -741,7 +742,7 @@ Test-Path 'C:\ProgramData\Windows\Microsoft\RuntimeBroker.exe'
 | Área o momento | Skill externa | Manda en caso de conflicto |
 | :--- | :--- | :--- |
 | Pedido vago o idea sin forma | `interview-me`, `idea-refine` | §13.6: preguntar todo junto, una sola vez |
-| Feature no trivial: spec y plan | `spec-driven-development`, `planning-and-task-breakdown` | §13.2 (`tasks/todo.md`) |
+| Feature no trivial: spec y plan | `spec-driven-development`, `planning-and-task-breakdown` | §13.2 (`odd/tasks/<feature>.md`) |
 | Implementar en pasos chicos | `incremental-implementation` | §13.4 y §13.5: commits chicos, sin ampliar el alcance |
 | Fijar la vara de calidad o evitar que se baje | `constraint-driven-development` | §13.3: nunca saltear ni debilitar tests para llegar a verde |
 | Endpoint nuevo o contrato no trivial con el front | `api-and-interface-design` | §03, §17 y los códigos de error que el repo ya usa (subagente `auditor-contrato-api`) |

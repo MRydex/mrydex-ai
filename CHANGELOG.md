@@ -1,5 +1,34 @@
 # Changelog
 
+## 4.0.34
+
+- §13.2 / §11.2: el flujo de trabajo pasa al ODD (Organic Driven Development) de gentle-ai, que retiró SDD en su
+  v4.0.0. Protocolo de 7 pasos: autorizar, explorar, resolver dudas, clasificar, registrar antes de escribir,
+  tarea por tarea y cerrar.
+- Un documento de tarea por feature, `odd/tasks/<feature>.md` (la misma ruta que gentle-ai), en vez de un único
+  `tasks/todo.md`: varias features en curso no se pisan. Encabezado con `L1`, `Runner` y `Rama`; specs con textos y
+  ejemplos citados literal, criterio y chequeo; cada task con sus `S#`, ruta, riesgo y commit; `Log` al final, con
+  los bloqueos. Sale la sección `Estado`: el avance lo dan las tasks y su commit. Un cambio de requisito reescribe
+  solo su spec y reabre solo su task; unas 400 líneas por task es guía, no criterio de aceptación.
+- `develop-back`: test primero (RED, GREEN, REFACTOR) cuando hay un test determinista y un resultado claro.
+  `develop-front` no lo adopta: el equipo no agrega tests salvo pedido (§8).
+- Delegar una task pasa la ruta del documento, el ID y sus `S#`, nunca un resumen; el `ejecutor` lo lee hasta
+  `## Log` y reporta qué specs cubrió.
+- Con memoria instalada, copia completa del documento en Engram (`topic_key: odd/<feature>/tasks`, la misma clave
+  que gentle-ai), guardada al crearlo, cada vez que cambian specs o tasks y antes de `/compact` o `/clear`. Viaja
+  con `engram sync` y queda atada al proyecto. Al retomar se leen el archivo y la copia; si falta el archivo, se
+  recrea; si no coinciden, no se pisa ninguna. Al cerrar, la copia lleva `[CERRADA]` en el título y se guarda
+  antes de borrar el archivo.
+- Dos diferencias con gentle-ai, a propósito: el commit lo decide el usuario (§13.4 / §11.4), y en la copia de
+  Engram secretos, datos personales y nombres internos van como `[omitido]`.
+- Bloque global de memoria: la copia no cuenta como el `mem_save` del pedido y sigue la regla de no guardar
+  secretos; una línea dice cómo retomar. §14.4, los `checklists.md`, los templates y el `ejecutor` pasan a
+  `odd/tasks/<feature>.md`.
+- `.gitignore` de los proyectos: suma `odd/tasks/` y conserva `tasks/todo.md` para el formato anterior. Un equipo
+  que versiona `odd/tasks/` (por ejemplo con gentle-ai) pone `!odd/tasks/` en su `.gitignore`: el instalador ya no
+  agrega una entrada que el repo niega, ni `odd/tasks/` en un repo que ya versiona esa carpeta. Al retomar, el agente mueve un `tasks/todo.md` en curso a
+  `odd/tasks/<feature>.md` y avisa.
+
 ## 4.0.33
 
 - §13.5 / §11.5: antes de reportar, el diff se recorre bloque por bloque y cada cambio tiene su razón (lo pide el
