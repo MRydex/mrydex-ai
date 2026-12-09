@@ -27,7 +27,7 @@ const { mergeSkillLists, SKILLS_CLI } = require('../lib/external-skills');
 const memory = require('../lib/memory');
 const { SKILL_DIRS, skillDirs, lateSkillDirs } = require('../lib/agents');
 const { installGlobalCommand, updateToLatest } = require('../lib/global-command');
-const { newerVersion, publishedVersion, isNewer } = require('../hooks/update-notice');
+const { publishedVersion, isNewer } = require('../lib/published-version');
 const noticeHooks = require('../lib/notice-hooks');
 
 const COMMANDS = new Set(['install', 'sync', 'uninstall', 'doctor', 'restore', 'review', 'update', 'version', 'help']);
@@ -304,16 +304,13 @@ async function resolveMemory(desired, prev, withExternal) {
   return withMemory;
 }
 
-// Aviso de versión nueva al abrir sesión en los agentes que no son Claude Code (que ya lo tiene en su hook)
-function configureNoticeHooks(stacks, agents) {
-  if (!stacks.length) {
-    noticeHooks.uninstallNoticeHooks(homeDir);
-    return;
-  }
-  const changed = noticeHooks.installNoticeHooks(homeDir, agents);
-  if (!changed.length) return;
-  logOk(`Aviso de versión nueva al abrir sesión: ${changed.join(', ')}`);
-  if (changed.includes('Codex')) logDim('  Codex no corre un hook nuevo hasta que lo aprobás: abrí Codex y escribí /hooks');
+// Ya no hay aviso de versión nueva al abrir sesión: se quita el hook que dejó una versión hasta la 4.0.37
+function removeNoticeHooks(stacks) {
+  const { changed, stuck } = noticeHooks.uninstallNoticeHooks(homeDir);
+  state.removeUpdateStamps();
+  // En uninstall no queda nada propio: tampoco el script
+  if (stuck.length && stacks.length) noticeHooks.keepSilentScript();
+  if (changed.length) logOk(`Hook de aviso de versión nueva quitado: ${changed.join(', ')} (la última versión se consulta con ${PKG_NAME} version)`);
 }
 
 // Quita un archivo propio del estado anterior que esta corrida ya no escribió
@@ -387,7 +384,7 @@ async function applyChanges(desired, prev, { external: withExternal }) {
   stepDone('Claude Code');
   const withMemory = await resolveMemory(desired, prev, withExternal);
   stepDone('Memoria');
-  configureNoticeHooks(stacks, agents);
+  removeNoticeHooks(stacks);
   stepDone('Avisos de versión');
 
   if (!opts.dryRun) subagents.restoreBlocks(savedBlocks);
@@ -685,8 +682,6 @@ function memoryChecks(prev) {
   return [...checks, ...memory.jsonMcpStatus(homeDir).map(([label, ok]) => [`memoria: MCP engram en ${label}`, ok])];
 }
 
-const noticeChecks = (prev) => (prev ? noticeHooks.noticeStatus(homeDir, prev.agents).map(([label, ok]) => [`aviso de versión nueva en ${label}`, ok]) : []);
-
 // Chequeo de solo lectura: qué quedó instalado y qué falta, según los agentes elegidos y los que están
 // en la máquina. No escribe nada.
 function doctor() {
@@ -709,7 +704,7 @@ function doctor() {
     ['graphify', runCommand('graphify', ['--help']).ok],
     ['revisión con evidencia (review.js)', fs.existsSync(subagents.reviewScript())],
     ...claudeChecks(stacks, agents, settings, hooksJson),
-    ...memoryChecks(prev), ...noticeChecks(prev),
+    ...memoryChecks(prev),
   );
   if (repoRoot) checks.push(['grafo del repo', fs.existsSync(path.join(repoRoot, 'graphify-out', 'graph.json'))]);
   for (const [label, ok] of checks) {
@@ -753,14 +748,6 @@ function restore() {
   logDim(`restore devuelve tus archivos (settings.json, CLAUDE.md, AGENTS.md, .gitignore...). Las skills y subagentes propios se reponen con: ${PKG_NAME} sync (o ${PKG_NAME} install, si habías desinstalado)`);
 }
 
-// Aviso de versión nueva al terminar un comando: una consulta por día, solo con una instalación registrada y una
-// terminal delante (sin red en CI ni en las pruebas). `update` ya trae la última.
-async function printUpdateNotice() {
-  if (!process.stdout.isTTY || opts.dryRun || ['update', 'uninstall', 'review', 'version'].includes(command) || !state.readState()) return;
-  const latest = await newerVersion(PKG_NAME, pkgVersion, state.updateStamp()).catch(() => '');
-  if (latest) logWarn(`Hay una versión nueva de ${PKG_NAME}: v${pkgVersion} → v${latest}. Actualizar: ${PKG_NAME} update (sin ese comando: npx -y --allow-git=root github:MRydex/${PKG_NAME} install)`);
-}
-
 const review = () => fail('review: assess | start | run -- <comando> | record | approve | status | mode on|off|status');
 
 // Después de un `fetch`, `process.exit` inmediato aborta Node en Windows (aserción de libuv en async.c, visto en
@@ -777,7 +764,7 @@ function finish() {
   setTimeout(() => process.exit(process.exitCode ?? 0), 2000).unref();
 }
 
-Promise.resolve({ install, sync, uninstall, doctor, restore, review, update, version }[command]()).then(printUpdateNotice).then(finish).catch((err) => { // NOSONAR: CommonJS no admite await de nivel superior
+Promise.resolve({ install, sync, uninstall, doctor, restore, review, update, version }[command]()).then(finish).catch((err) => { // NOSONAR: CommonJS no admite await de nivel superior
   console.error(`${colors.red}Error durante la ejecución:${colors.reset}`, err);
   process.exitCode = 1;
   finish();

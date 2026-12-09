@@ -40,7 +40,6 @@ otra carpeta, invocala a mano. No existe `/mrydex-ai`: es el nombre del instalad
 | Registra dos servidores MCP: `context7` (remoto) y la memoria `engram` (local). | `--no-memory` evita la memoria. |
 | Escribe un bloque de instrucciones en el archivo global de cada agente (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`...). Lo tuyo en esos archivos queda. | — |
 | Deja Claude Code en modo de permisos `auto` si no elegiste otro: un clasificador revisa cada acción y frena las riesgosas. Si tu cuenta no tiene ese modo, sigue pidiendo aprobación. | `--no-auto` |
-| Registra un hook de inicio de sesión que avisa de una versión nueva (Codex, Gemini CLI, Cursor, Copilot CLI, Antigravity). | `MRYDEX_AI_NO_UPDATE_CHECK=1` apaga la consulta. |
 | Al correr por `npx`, instala el comando `mrydex-ai` en tu npm global (`npm install -g`). También el CLI de Claude Code si falta y, en frontend, `agent-browser`. | `--no-external` |
 | Dentro de un repo git, también escribe en ese repo: `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.gitignore`, `skills/` y un hook de git de graphify. | `--global` no suma el repo actual. Los repos donde ya instalaste se actualizan igual. |
 
@@ -128,9 +127,8 @@ npx -y --allow-git=root github:MRydex/mrydex-ai install
 
 `mrydex-ai install` y `mrydex-ai sync` no traen la versión nueva: reaplican la que ya tenés.
 
-Si hay una versión nueva, avisan una vez por día el comando `mrydex-ai` al terminar (por ejemplo, `doctor`) y tu
-agente al abrir la sesión (Claude Code, Codex, Gemini CLI, Cursor, Copilot CLI y Antigravity). Nunca actualiza
-solo.
+Nada avisa de una versión nueva ni actualiza solo: `mrydex-ai version` consulta la última publicada cuando lo
+corrés.
 
 > [!NOTE]
 > En Codex hay que aprobar el hook una vez: abrí Codex y escribí `/hooks`.

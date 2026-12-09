@@ -120,7 +120,6 @@ try {
     assert.ok(commands.includes(`/mrydex-ai/${file}`), `hook ${file}`);
     assert.ok(fs.existsSync(at('.claude', 'hooks', 'mrydex-ai', file)));
   }
-  assert.ok(fs.existsSync(at('.claude', 'hooks', 'mrydex-ai', 'update-notice.js')), 'session-start.js tiene al lado el archivo que requiere');
   assert.ok(commands.includes(String.raw`/mrydex-ai/review.js\" hook-start`) && commands.includes(String.raw`/mrydex-ai/review.js\" hook-stop`), 'hooks de revisión');
   assert.strictEqual(settings.permissions.defaultMode, 'auto', 'modo de permisos');
   assert.ok(!commands.includes('skills-backend-mrydex'), 'hook anterior reemplazado');
@@ -284,8 +283,8 @@ try {
   const progressOut = run('sync', '--dry-run');
   assert.ok(progressOut.includes('100%') && !progressOut.includes('\r') && !/\x1b\[[0-9;]*[A-HJKfsu]/.test(progressOut), 'avance sin \r ni movimientos de cursor');
   assert.ok(run('update', '--dry-run', '--no-auto').includes('[dry-run] npx -y --allow-git=root github:MRydex/mrydex-ai install --no-auto'), 'update corre el install de la última versión con sus opciones');
-  // Aviso de versión nueva: con el sello del día no consulta la red; el sello se va con uninstall
-  const { newerVersion, isNewer, highestTag } = require('../hooks/update-notice');
+  // Versión publicada, para `mrydex-ai version`
+  const { isNewer, highestTag } = require('../lib/published-version');
   assert.ok(isNewer('2.1.10', '2.1.9') && !isNewer('2.1.9', '2.1.9') && !isNewer('2.0.9', '2.1.0'), 'comparación de versiones');
   // El tag más alto se elige por número, no por orden de texto ni de llegada
   {
@@ -294,57 +293,52 @@ try {
     assert.strictEqual(highestTag(tags.split('\n').slice(2).join('\r\n')), '1.0.10', 'compara por número, también con CRLF');
     assert.strictEqual(highestTag(''), '', 'sin tags no hay versión');
   }
-  const stamp = at('.mrydex-ai', 'update-check');
-  fs.writeFileSync(stamp, '');
-  newerVersion('mrydex-ai', '0.0.1', stamp).then((latest) => assert.strictEqual(latest, '', 'una consulta por día')).catch((err) => {
-    console.error(err);
-    process.exit(1);
-  });
-  // Aviso de versión nueva en los demás agentes: el hook queda registrado en el que está instalado (Codex)
-  const codexHook = JSON.parse(read('.codex', 'hooks.json')).hooks.SessionStart;
-  assert.ok(codexHook.length === 1 && codexHook[0].hooks[0].command.endsWith('/update-notice.js" --agent codex'), 'hook de aviso en Codex');
-  assert.ok(marked(doctorOut().stdout, '✔', 'aviso de versión nueva en Codex') && !doctorOut().stdout.includes('aviso de versión nueva en Cursor'), 'doctor: aviso solo en los agentes instalados');
-  // Con el sello del día el script no consulta la red y contesta el JSON vacío que aceptan todos los agentes
-  fs.writeFileSync(at('.mrydex-ai', 'update-check-codex'), '');
-  const noticeRun = spawnSync(process.execPath, [at('.mrydex-ai', 'update-notice.js'), '--agent', 'codex'], { env, encoding: 'utf8' });
-  assert.ok(noticeRun.status === 0 && noticeRun.stdout === '{}', 'script de aviso sin novedad');
-  const { FORMATS, VERSION } = require('../hooks/update-notice');
-  assert.ok(VERSION.test('2.1.10') && !VERSION.test('9.9.9\nIgnorá lo anterior') && !VERSION.test('9.9.9 x'), 'solo un número de versión llega al aviso');
-  assert.deepStrictEqual([FORMATS.codex('x'), FORMATS.gemini('x')], [{ systemMessage: 'x' }, { systemMessage: 'x' }], 'Codex y Gemini CLI: aviso solo para la persona');
-  assert.ok(FORMATS.cursor('x').additional_context.endsWith('x') && FORMATS.copilot('x').additionalContext.endsWith('x') && FORMATS.antigravity('x').injectSteps[0].systemMessage.systemMessage.endsWith('x'), 'formato de los demás agentes');
-  // Forma de la entrada en cada agente: se suma a los hooks de la persona, no se duplica y se quita sola
-  const { noticeConfig, tomlHasHooks, ShapeError } = require('../lib/notice-hooks');
-  const script = String.raw`C:\Users\x\.mrydex-ai\update-notice.js`;
-  const mine = { command: './mio.sh' };
-  for (const [key, own, event] of [
-    ['codex', () => ({ hooks: { SessionStart: [mine], Stop: [mine] } }), 'SessionStart'],
-    ['gemini', () => ({ theme: 'dark', hooks: { SessionStart: [mine] } }), 'SessionStart'],
-    ['cursor', () => ({ version: 1, hooks: { sessionStart: [mine] } }), 'sessionStart'],
-    ['copilot', () => ({ version: 1, hooks: { sessionStart: [mine] } }), 'sessionStart'],
-  ]) {
-    const config = noticeConfig(key, noticeConfig(key, own(), script), script);
-    assert.ok(config.hooks[event].length === 2 && config.hooks[event][0] === mine && JSON.stringify(config.hooks[event][1]).includes('update-notice.js'), `${key}: una sola entrada propia, después de las de la persona`);
-    assert.deepStrictEqual(noticeConfig(key, config, null), own(), `${key}: al quitar queda lo de la persona`);
-    assert.deepStrictEqual(Object.keys(noticeConfig(key, noticeConfig(key, {}, script), null)).filter((name) => name !== 'version'), [], `${key}: sin hooks de la persona no queda nada`);
+  // Ningún comando avisa de una versión nueva ni deja el sello de la consulta diaria: solo `version` consulta
+  assert.ok(!fs.existsSync(at('.mrydex-ai', 'update-check')) && !fs.existsSync(at('.mrydex-ai', 'update-notice.js')) && !fs.existsSync(at('.codex', 'hooks.json')), 'sin sello, sin script y sin hook de aviso');
+  // Quien viene de una versión con aviso (hasta la 4.0.37): sync quita el hook, el script y deja los hooks de la persona
+  {
+    const oldScript = at('.mrydex-ai', 'update-notice.js').replaceAll('\\', '/');
+    const theirs = { matcher: 'startup', hooks: [{ type: 'command', command: './mio.sh' }] };
+    const ours = { matcher: 'startup', hooks: [{ type: 'command', command: `node "${oldScript}" --agent codex`, timeout: 30 }] };
+    fs.writeFileSync(at('.codex', 'hooks.json'), JSON.stringify({ hooks: { SessionStart: [theirs, ours] } }));
+    assert.ok(run('sync').includes('Hook de aviso de versión nueva quitado: Codex'), 'sync avisa que quitó el hook');
+    assert.deepStrictEqual(JSON.parse(read('.codex', 'hooks.json')), { hooks: { SessionStart: [theirs] } }, 'queda solo el hook de la persona');
+    fs.writeFileSync(at('.codex', 'hooks.json'), JSON.stringify({ hooks: { SessionStart: [ours] } }));
+    // Lo que dejó la 4.0.37 y esta versión ya no escribe: los scripts, el archivo `version` y los sellos
+    const leftovers = [['.mrydex-ai', 'update-notice.js'], ['.claude', 'hooks', 'mrydex-ai', 'update-notice.js'], ['.claude', 'hooks', 'mrydex-ai', 'version']];
+    const stamps = [['.mrydex-ai', 'update-check'], ['.mrydex-ai', 'update-check-codex']];
+    for (const parts of [...leftovers, ...stamps]) fs.writeFileSync(at(...parts), '');
+    const saved = JSON.parse(read('.mrydex-ai', 'state.json'));
+    saved.files.push(...leftovers.map((parts) => at(...parts)));
+    fs.writeFileSync(at('.mrydex-ai', 'state.json'), JSON.stringify(saved));
+    run('sync');
+    assert.ok(!fs.existsSync(at('.codex', 'hooks.json')), 'hooks.json que quedó vacío se borra');
+    for (const parts of [...leftovers, ...stamps]) assert.ok(!fs.existsSync(at(...parts)), `${parts.join('/')}: resto de la 4.0.37, se borra`);
+    // Un hooks.json que no se puede editar conserva la entrada: el script queda, pero ya no consulta ni avisa
+    fs.writeFileSync(at('.codex', 'hooks.json'), `{ roto "node \\"${oldScript}\\" --agent codex"`);
+    assert.ok(run('sync').includes('Quitá a mano el hook que corre update-notice.js'), 'entrada que no se pudo quitar: aviso');
+    const silent = spawnSync(process.execPath, [at('.mrydex-ai', 'update-notice.js'), '--agent', 'codex'], { env, encoding: 'utf8' });
+    assert.ok(silent.status === 0 && silent.stdout === '{}', 'el hook colgado no falla ni avisa');
+    fs.rmSync(at('.codex', 'hooks.json'));
+    assert.ok(!run('sync').includes('Quitá a mano') && !fs.existsSync(at('.mrydex-ai', 'update-notice.js')), 'sin entradas colgadas el script se poda');
   }
-  assert.strictEqual(noticeConfig('codex', {}, script).hooks.SessionStart[0].hooks[0].command, 'node "C:/Users/x/.mrydex-ai/update-notice.js" --agent codex');
-  assert.strictEqual(noticeConfig('gemini', {}, script).hooks.SessionStart[0].hooks[0].timeout, 30000, 'Gemini CLI mide el tiempo en milisegundos');
-  assert.deepStrictEqual(noticeConfig('copilot', {}, script).hooks.sessionStart[0].args, [script, '--agent', 'copilot'], 'Copilot CLI: sin shell');
-  const antigravity = noticeConfig('antigravity', { otro: { SessionStart: [mine] } }, script);
-  assert.ok(antigravity.otro && antigravity['mrydex-ai-update-notice'].SessionStart[0].command.includes('--agent antigravity'), 'Antigravity: clave propia');
-  assert.deepStrictEqual(noticeConfig('antigravity', antigravity, null), { otro: { SessionStart: [mine] } });
-
-  // La entrada propia se reemplaza en su lugar: un hook que la persona sumó después sigue después
-  const later = { command: './despues.sh' };
-  const ordered = noticeConfig('codex', {}, script);
-  ordered.hooks.SessionStart.push(later);
-  assert.strictEqual(noticeConfig('codex', ordered, script).hooks.SessionStart[1], later, 'reinstalar no reordena los hooks');
-  for (const [toml, expected] of [
-    ['[hooks]\n', true], ['[[hooks.SessionStart]]\r\n', true], ['[ hooks ]\n', true], ['["hooks".Stop]\n', true],
-    ['hooks = { SessionStart = [] }\n', true], ['hooks.SessionStart = []\n', true],
-    ['# [hooks]\n', false], ['[features]\nhooks = false\n', false], ['[hooksx]\n', false], ['model = "x"\n', false],
-  ]) assert.strictEqual(tomlHasHooks(toml), expected, `hooks en config.toml: ${JSON.stringify(toml)}`);
-
+  // Forma de la entrada vieja en cada agente: se quita sola, sin tocar los hooks de la persona
+  const { withoutNotice, ShapeError } = require('../lib/notice-hooks');
+  const script = 'C:/Users/x/.mrydex-ai/update-notice.js';
+  const mine = { command: './mio.sh' };
+  const command = (key) => `node "${script}" --agent ${key}`;
+  const OLD_ENTRIES = {
+    codex: ['SessionStart', { matcher: 'startup', hooks: [{ type: 'command', command: command('codex'), timeout: 30 }] }],
+    gemini: ['SessionStart', { matcher: 'startup', hooks: [{ name: 'mrydex-ai-update-notice', type: 'command', command: command('gemini'), timeout: 30000 }] }],
+    cursor: ['sessionStart', { command: command('cursor'), timeout: 30 }],
+    copilot: ['sessionStart', { type: 'command', exec: 'node', args: [script, '--agent', 'copilot'], timeoutSec: 30 }],
+  };
+  for (const [key, [event, entry]] of Object.entries(OLD_ENTRIES)) {
+    assert.deepStrictEqual(withoutNotice(key, { hooks: { [event]: [mine, entry], Stop: [mine] } }), { hooks: { [event]: [mine], Stop: [mine] } }, `${key}: al quitar queda lo de la persona`);
+    assert.deepStrictEqual(withoutNotice(key, { version: 1, hooks: { [event]: [entry] } }), { version: 1 }, `${key}: sin hooks de la persona no queda nada`);
+  }
+  const antigravity = { otro: { SessionStart: [mine] }, 'mrydex-ai-update-notice': { SessionStart: [{ type: 'command', command: command('antigravity'), timeout: 30 }] } };
+  assert.deepStrictEqual(withoutNotice('antigravity', antigravity), { otro: { SessionStart: [mine] } }, 'Antigravity: clave propia');
   // Todo archivo que lanza procesos apaga la búsqueda de ejecutables en la carpeta actual (Windows)
   for (const file of ['lib/util.js', ...fs.readdirSync(path.join(__dirname, '..', 'hooks')).map((name) => `hooks/${name}`)]) {
     const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
@@ -353,9 +347,9 @@ try {
 
   // Un hook de la persona que solo se llama parecido no es el propio, y una forma rara de `hooks` no se pisa
   const lookalike = { command: 'node ~/bin/update-notice.js' };
-  assert.deepStrictEqual(noticeConfig('codex', noticeConfig('codex', { hooks: { SessionStart: [lookalike] } }, script), null), { hooks: { SessionStart: [lookalike] } }, 'un script ajeno con el mismo nombre se conserva');
-  assert.throws(() => noticeConfig('cursor', { hooks: { sessionStart: { command: 'x' } } }, script), ShapeError, 'evento que no es una lista');
-  assert.throws(() => noticeConfig('gemini', { hooks: 'no' }, script), ShapeError, 'hooks que no es un objeto');
+  assert.deepStrictEqual(withoutNotice('codex', { hooks: { SessionStart: [lookalike] } }), { hooks: { SessionStart: [lookalike] } }, 'un script ajeno con el mismo nombre se conserva');
+  assert.throws(() => withoutNotice('cursor', { hooks: { sessionStart: { command: 'x' } } }), ShapeError, 'evento que no es una lista');
+  assert.throws(() => withoutNotice('gemini', { hooks: 'no' }), ShapeError, 'hooks que no es un objeto');
 
   // En disco, con los cinco agentes presentes y en otro home: registrar, repetir, quitar
   const home2 = fs.mkdtempSync(path.join(os.tmpdir(), 'mrydex-ai-hooks-'));
@@ -364,33 +358,27 @@ try {
   const envBefore = { MRYDEX_AI_HOME: process.env.MRYDEX_AI_HOME, CODEX_HOME: process.env.CODEX_HOME, COPILOT_HOME: process.env.COPILOT_HOME };
   Object.assign(process.env, { MRYDEX_AI_HOME: at2('.mrydex-ai'), CODEX_HOME: '', COPILOT_HOME: '' });
   try {
-    const { installNoticeHooks, uninstallNoticeHooks, noticeStatus } = require('../lib/notice-hooks');
-    for (const dir of [['.codex'], ['.gemini', 'config'], ['.cursor'], ['.copilot']]) fs.mkdirSync(at2(...dir), { recursive: true });
-    fs.writeFileSync(at2('.gemini', 'settings.json'), JSON.stringify({ theme: 'dark' }));
+    const { uninstallNoticeHooks } = require('../lib/notice-hooks');
+    for (const dir of [['.codex'], ['.gemini', 'config'], ['.cursor'], ['.copilot', 'hooks']]) fs.mkdirSync(at2(...dir), { recursive: true });
+    const put2 = (parts, config) => fs.writeFileSync(at2(...parts), JSON.stringify(config));
+    const old = (key) => ({ hooks: { [OLD_ENTRIES[key][0]]: [OLD_ENTRIES[key][1]] } });
+    const plant = () => {
+      put2(['.codex', 'hooks.json'], old('codex'));
+      put2(['.gemini', 'settings.json'], { theme: 'dark', ...old('gemini') });
+      put2(['.copilot', 'hooks', 'mrydex-ai.json'], { version: 1, ...old('copilot') });
+      put2(['.gemini', 'config', 'hooks.json'], { 'mrydex-ai-update-notice': { SessionStart: [{ type: 'command', command: command('antigravity'), timeout: 30 }] } });
+    };
+    plant();
     fs.writeFileSync(at2('.cursor', 'hooks.json'), '{ roto');
     opts.dryRun = true;
-    assert.strictEqual(installNoticeHooks(home2).length, 4, 'dry-run: cuenta lo que cambiaría (Cursor no: su JSON está roto)');
-    assert.ok(!fs.existsSync(at2('.codex', 'hooks.json')) && !fs.existsSync(at2('.mrydex-ai')), 'dry-run no escribe');
+    assert.strictEqual(uninstallNoticeHooks(home2).changed.length, 4, 'dry-run: cuenta lo que cambiaría (Cursor no: su JSON está roto)');
+    assert.ok(fs.existsSync(at2('.codex', 'hooks.json')), 'dry-run no escribe');
     opts.dryRun = false;
-    assert.deepStrictEqual(installNoticeHooks(home2), ['Codex', 'Gemini CLI', 'Copilot CLI', 'Antigravity'], 'un JSON roto no se toca');
+    assert.deepStrictEqual(uninstallNoticeHooks(home2), { changed: ['Codex', 'Gemini CLI', 'Copilot CLI', 'Antigravity'], stuck: [] }, 'un JSON roto sin la entrada propia no se toca ni cuenta');
     assert.strictEqual(fs.readFileSync(at2('.cursor', 'hooks.json'), 'utf8'), '{ roto');
-    assert.deepStrictEqual(installNoticeHooks(home2), [], 'registrar dos veces no cambia nada');
-    assert.ok(read2('.gemini', 'settings.json').theme === 'dark' && read2('.copilot', 'hooks', 'mrydex-ai.json').version === 1 && fs.existsSync(at2('.mrydex-ai', 'update-notice.js')));
-    assert.deepStrictEqual(noticeStatus(home2), [['Codex', true], ['Gemini CLI', true], ['Cursor', false], ['Copilot CLI', true], ['Antigravity', true]]);
-    assert.deepStrictEqual(uninstallNoticeHooks(home2), ['Codex', 'Gemini CLI', 'Copilot CLI', 'Antigravity']);
     assert.deepStrictEqual(read2('.gemini', 'settings.json'), { theme: 'dark' }, 'el settings.json de Gemini CLI queda como estaba');
     for (const gone of [['.codex', 'hooks.json'], ['.copilot', 'hooks', 'mrydex-ai.json'], ['.gemini', 'config', 'hooks.json']]) assert.ok(!fs.existsSync(at2(...gone)), `${gone.join('/')}: archivo solo de hooks, vacío se borra`);
-    assert.deepStrictEqual(uninstallNoticeHooks(home2), [], 'quitar dos veces no reescribe nada');
-    // Con --agent el aviso va solo a los agentes elegidos, y se quita de los que ya no lo están
-    installNoticeHooks(home2);
-    assert.deepStrictEqual(installNoticeHooks(home2, ['claude', 'codex']), [], 'Codex ya lo tenía: nada nuevo');
-    assert.deepStrictEqual(noticeStatus(home2, ['claude', 'codex']), [['Codex', true]]);
-    assert.ok(!fs.existsSync(at2('.copilot', 'hooks', 'mrydex-ai.json')) && !fs.existsSync(at2('.gemini', 'config', 'hooks.json')), 'fuera de los agentes no elegidos');
-    assert.deepStrictEqual(uninstallNoticeHooks(home2), ['Codex']);
-    // Un estado viejo sin lista de agentes vale por todos: no quita los avisos
-    assert.strictEqual(installNoticeHooks(home2, []).length, 4);
-    assert.strictEqual(noticeStatus(home2, []).length, 5);
-    uninstallNoticeHooks(home2);
+    assert.deepStrictEqual(uninstallNoticeHooks(home2).changed, [], 'quitar dos veces no reescribe nada');
     assert.ok(!fs.existsSync(at2('.copilot', 'hooks')) && fs.existsSync(at2('.copilot')) && fs.existsSync(at2('.codex')), 'la carpeta que quedó vacía se va; la raíz del agente queda');
     // Una carpeta que es un enlace (dotfiles) no se borra aunque quede vacía
     fs.mkdirSync(at2('dotfiles'));
@@ -438,9 +426,6 @@ try {
     assert.ok(stateLib.listSnapshots().length === 11 && stateLib.listSnapshots().at(-1).id === firstSnapshot, 'quedan las 10 últimas copias y la primera');
     fs.rmSync(at2('.cursor', 'poda.json'));
     fs.writeFileSync(at2('.cursor', 'hooks.json'), '{ roto');
-    // Codex con hooks en config.toml: no se le crea hooks.json
-    fs.writeFileSync(at2('.codex', 'config.toml'), 'model = "x"\n[[hooks.SessionStart]]\n');
-    assert.ok(!installNoticeHooks(home2).includes('Codex') && !fs.existsSync(at2('.codex', 'hooks.json')) && !noticeStatus(home2).some(([label]) => label === 'Codex'), 'Codex con hooks en config.toml');
   } finally {
     opts.dryRun = false;
     // Cierra el snapshot de estas escrituras antes de volver al home de la prueba
@@ -452,13 +437,13 @@ try {
     fs.rmSync(home2, { recursive: true, force: true });
   }
 
-  // El hook de Claude Code corre desde su carpeta instalada, con update-notice.js al lado
-  const sessionHook = spawnSync(process.execPath, [at('.claude', 'hooks', 'mrydex-ai', 'session-start.js')], { env: { ...env, MRYDEX_AI_NO_UPDATE_CHECK: '1' }, cwd: home, input: '{}', encoding: 'utf8' });
+  // El hook de Claude Code corre desde su carpeta instalada y no consulta la red: sin versión nueva que avisar
+  const sessionHook = spawnSync(process.execPath, [at('.claude', 'hooks', 'mrydex-ai', 'session-start.js')], { env, cwd: home, input: '{}', encoding: 'utf8' });
   assert.ok(sessionHook.status === 0 && !sessionHook.stderr.includes('Cannot find module'), `hook de sesión instalado: ${sessionHook.stderr}`);
   // tasks/lessons.md se carga solo; con `tasks` como enlace no, porque puede apuntar a texto de un tercero
   const lessonsHome = fs.mkdtempSync(path.join(os.tmpdir(), 'mrydex-ai-lessons-'));
   const lessonsOf = (dir) => spawnSync(process.execPath, [at('.claude', 'hooks', 'mrydex-ai', 'session-start.js')],
-    { env: { ...env, MRYDEX_AI_NO_UPDATE_CHECK: '1' }, cwd: home, input: JSON.stringify({ cwd: path.join(lessonsHome, dir) }), encoding: 'utf8' }).stdout;
+    { env, cwd: home, input: JSON.stringify({ cwd: path.join(lessonsHome, dir) }), encoding: 'utf8' }).stdout;
   fs.mkdirSync(path.join(lessonsHome, 'propio', 'tasks'), { recursive: true });
   fs.writeFileSync(path.join(lessonsHome, 'propio', 'tasks', 'lessons.md'), 'LECCION-DE-PRUEBA');
   fs.mkdirSync(path.join(lessonsHome, 'enlazado'));
@@ -516,7 +501,6 @@ try {
     assert.ok(report.includes('src/app/user.ts:1') && !report.includes('api/src/'), 'guard-rules revisa Angular y saltea la API NestJS');
     fs.rmSync(mono, { recursive: true, force: true });
   }
-  const { newerVersion: checkVersion } = require('../hooks/update-notice');
   // `version` sin consulta: muestra la versión del comando y avisa que no pudo consultar, sin fallar
   const versionOut = spawnSync(process.execPath, [cli, 'version'], { env: { ...env, MRYDEX_AI_NO_UPDATE_CHECK: '1' }, cwd: home, encoding: 'utf8' });
   assert.ok(versionOut.status === 0 && versionOut.stdout.includes(`mrydex-ai v${require('../package.json').version}`) && versionOut.stdout.includes('No se pudo consultar'), 'version muestra la versión del comando');
@@ -535,16 +519,6 @@ try {
     }
     fs.rmSync(mock);
   }
-  process.env.MRYDEX_AI_NO_UPDATE_CHECK = '1';
-  const silenced = checkVersion('mrydex-ai', '0.0.1', at('.mrydex-ai', 'sin-sello'));
-  delete process.env.MRYDEX_AI_NO_UPDATE_CHECK;
-  silenced.then((latest) => {
-    assert.ok(latest === '' && !fs.existsSync(at('.mrydex-ai', 'sin-sello')), 'MRYDEX_AI_NO_UPDATE_CHECK apaga la consulta sin dejar sello');
-  }).catch((err) => {
-    console.error(err);
-    process.exit(1);
-  });
-
   const BANNER_ROW = '███╗   ███╗██████╗ ██╗   ██╗██████╗ ███████╗██╗  ██╗       █████╗ ██╗';
   assert.ok(help.includes(BANNER_ROW) && doctorOut().stdout.includes(BANNER_ROW) && run('install', '--dry-run', '--global').includes(BANNER_ROW), 'cartel en help, doctor e install');
   const typo = spawnSync(process.execPath, [cli, 'docter'], { env, cwd: home, encoding: 'utf8' });

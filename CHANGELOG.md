@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.0.38
+
+- Nada avisa de una versión nueva: se van el aviso del comando al terminar (`doctor`, `install`...), el del hook de
+  inicio de sesión de Claude Code y el hook que se registraba en Codex, Gemini CLI, Cursor, Copilot CLI y
+  Antigravity. `mrydex-ai version` sigue consultando la última publicada cuando se corre. `install` y `sync` quitan
+  el hook de quien lo tenía (sin tocar los hooks de la persona), `update-notice.js` y el archivo `version` de la
+  carpeta de hooks y los sellos `update-check*`. Si el archivo de hooks de un agente no se puede editar, avisa y deja
+  un `update-notice.js` que no consulta ni avisa. `doctor` ya no lista "aviso de versión nueva en <agente>".
+- La consulta de versión pasa de `hooks/update-notice.js` (borrado) a `lib/published-version.js`.
+
 ## 4.0.37
 
 - `develop-back` §11.8 y `SKILL.md` §0: el piso del runtime sube a 10.0.16 (11.0.1 en .NET 11), servicing del

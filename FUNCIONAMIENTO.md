@@ -23,7 +23,7 @@ El detalle de lo que hace el instalador. Para instalarlo y usarlo alcanza con el
   `~/.mrydex-ai/editadas/` (esa carpeta no se poda sola). Si la copia falla, la skill no se toca. Recibos de revisión: `~/.mrydex-ai/reviews/`.
 
 Se respetan `CODEX_HOME`, `COPILOT_HOME` y `XDG_CONFIG_HOME` (OpenCode). `MRYDEX_AI_HOME` cambia la carpeta de estado.
-`MRYDEX_AI_NO_UPDATE_CHECK` con cualquier valor apaga la consulta diaria de versión nueva, en el comando y en el hook de Claude Code, y también la de `mrydex-ai version`.
+`MRYDEX_AI_NO_UPDATE_CHECK` con cualquier valor apaga la consulta de `mrydex-ai version`.
 
 ## Qué herramientas de terceros baja
 
@@ -54,32 +54,23 @@ pensado para contenedores o máquinas aisladas); `--auto` vuelve al modo por def
 corridas siguientes. Un `bypassPermissions` que puso una versión hasta la 2.1.6 pasa a `auto` al actualizar.
 `uninstall` quita el modo que puso el instalador.
 
-## Aviso de versión nueva en los demás agentes
+## Versión nueva
 
-El instalador copia `update-notice.js` a `~/.mrydex-ai/` y lo registra como hook de inicio de sesión en cada agente
-que tengas instalado. Corre al abrir la sesión, consulta una vez por día y, si no hay versión nueva, no dice nada.
+Ningún comando ni hook avisa de una versión nueva: `mrydex-ai version` consulta la última publicada cuando lo
+corrés. Del número de versión que se lee de GitHub solo se acepta la forma `X.Y.Z`.
 
-| Agente | Archivo | Adónde va el aviso |
-| --- | --- | --- |
-| Codex | `~/.codex/hooks.json` | A vos (no gasta tokens). Hay que aprobarlo una vez con `/hooks`. |
-| Gemini CLI | `~/.gemini/settings.json` | A vos (no gasta tokens). |
-| Cursor | `~/.cursor/hooks.json` | Al contexto del modelo, que te lo dice. |
-| Copilot CLI | `~/.copilot/hooks/mrydex-ai.json` | Al contexto del modelo, que te lo dice. |
-| Antigravity | `~/.gemini/config/hooks.json` | Al contexto del modelo, que te lo dice. |
-
-El hook corre `node` del `PATH`: un agente abierto sin `node` en su `PATH` no muestra el aviso. Si en Codex ya
-tenés hooks en `config.toml`, no se crea `hooks.json` (Codex avisa cuando hay hooks en los dos) y ahí no hay aviso.
-Gemini CLI y Antigravity comparten `~/.gemini`: con uno solo instalado se registran los dos archivos, y el que
-sobra no se usa. Del número de versión que se lee de GitHub solo se acepta la forma `X.Y.Z`.
-
-Solo se suma una entrada propia; tus otros hooks no se tocan. `uninstall` la quita, y borra el archivo si quedó
-vacío. Windsurf no documenta un hook de inicio y OpenCode solo los acepta como plugin: ahí no hay aviso.
+Hasta la 4.0.37 se registraba un hook de inicio de sesión para ese aviso en Codex (`~/.codex/hooks.json`), Gemini
+CLI (`~/.gemini/settings.json`), Cursor (`~/.cursor/hooks.json`), Copilot CLI (`~/.copilot/hooks/mrydex-ai.json`)
+y Antigravity (`~/.gemini/config/hooks.json`). `install`, `sync` y `uninstall` quitan esa entrada y borran el
+archivo si quedó vacío; tus otros hooks no se tocan. Si el archivo no se puede editar (JSON roto u otra forma), avisa
+para que la quites a mano y deja `~/.mrydex-ai/update-notice.js` como un script que no consulta ni avisa, así el
+hook no falla.
 
 ## Hooks de Claude Code: cuándo corren
 
 | Momento | Qué hace |
 | --- | --- |
-| Al abrir la sesión | Carga `tasks/lessons.md` del repo (si no está versionado en git ni es un enlace), avisa si hay versión nueva y borra snapshots viejos de graphify. |
+| Al abrir la sesión | Carga `tasks/lessons.md` del repo (si no está versionado en git ni es un enlace) y borra snapshots viejos de graphify. |
 | Antes de editar | `guard-secrets` frena secretos en lo que el agente edita (no en lo que escribe por terminal). En Angular, `guard-spec` pide confirmación para crear `*.spec.ts` o `*.test.ts`. |
 | Después de editar | Formatea: `dotnet format` si hay `.editorconfig`, prettier si el repo ya lo usa (corre el prettier que dejó `npm install` en un repo git, con la configuración del repo; uno versionado, fuera de un repo git, o si git no responde, no se ejecuta). |
 | Al terminar el turno | En Angular, `guard-rules` revisa las líneas agregadas. Si hubo un cambio de alto riesgo sin recibo, recuerda la revisión con evidencia. |
@@ -123,7 +114,7 @@ npm test
 ```
 
 Publicar una versión: subir `version` en `package.json`, copiarla a las skills, hacer el commit y crear el tag
-anotado `vX.Y.Z`. El comando `mrydex-ai` se instala desde ese tag; el aviso de versión nueva lee el `package.json` de `main` y, si no puede, esos tags. Con `npm version` los pasos van juntos.
+anotado `vX.Y.Z`. El comando `mrydex-ai` se instala desde ese tag; `mrydex-ai version` lee el `package.json` de `main` y, si no puede, esos tags. Con `npm version` los pasos van juntos.
 
 ```bash
 npm version minor
