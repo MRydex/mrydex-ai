@@ -56,6 +56,7 @@ Paquetes NuGet propios, pipelines de Azure DevOps, Dockerfile de una API y cambi
 - `nuget.config` **sin credenciales**: ni usuario, ni token, ni `ClearTextPassword`. Solo URLs de feeds.
 - Local: el credential provider de Azure Artifacts (`dotnet restore --interactive`) pide el login. En CI: `NuGetAuthenticate@1` antes del restore (§20.3).
 - `<clear />` y fuentes explícitas; con **`packageSourceMapping`** si hay varios feeds, para que los paquetes `Corp.*` solo salgan del feed privado (mitiga dependency confusion, §11.4).
+- **SDK del build: 10.0.405 o superior (10.0.116 en la banda 1xx)**, en `global.json`, en el agente de CI y en la imagen `sdk` (CVE-2026-136567, 08/12/2026, CVSS 7.5). Con un SDK anterior (10.0.100 a 10.0.115, 10.0.2xx, 10.0.3xx, 10.0.400 a 10.0.404) la comparación de patrones de `packageSourceMapping` dependía de la cultura y un paquete podía restaurarse desde un feed que el mapeo no permite. Las bandas 2xx y 3xx no tienen parche propio: pasan a 10.0.405. Después de subir: `dotnet nuget locals all --clear`, limpiar la cache de paquetes del CI, restore y rebuild. Si el SDK vino con Visual Studio, se actualiza Visual Studio. Es un arreglo de la máquina de build: el runtime de producción es aparte (§11.8).
 - Lock file (`packages.lock.json` versionado) y `RestoreLockedMode` en CI, más NuGet Audit con los avisos de severidad alta y crítica como error: bloque de `Directory.Build.props` en §11.4.
 - El agente no lee `nuget.config` de usuario ni tokens (§11.2): pedí el valor si hace falta.
 
@@ -249,7 +250,7 @@ Es riesgo alto (§13.3): un error deja a todos los equipos sin actualizaciones. 
 ### 20.8 Checklist
 
 - [ ] Paquete: `PackageId`, versión desde CI (SemVer), README, XML docs, SourceLink; breaking change ⇒ mayor.
-- [ ] `nuget.config` sin credenciales; `NuGetAuthenticate@1` en CI; `packageSourceMapping` si hay varios feeds.
+- [ ] `nuget.config` sin credenciales; `NuGetAuthenticate@1` en CI; `packageSourceMapping` si hay varios feeds; SDK en 10.0.405 (10.0.116 en la banda 1xx) o superior.
 - [ ] Lock file versionado y modo bloqueado en CI; NuGet Audit sin apagar ni suprimir sin justificar (§11.4).
 - [ ] Paquete en nuget.org: clave *staging-only* en el pipeline y promoción manual (§20.4).
 - [ ] Pipeline: `UseDotNet@2` con la versión del TFM, restore → build → test → publish con `--no-restore` / `--no-build`.

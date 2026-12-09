@@ -825,10 +825,16 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
   código distinto de 0. Para un parche urgente: `npm install <paquete>@<versión> --min-release-age=0`,
   después del `npm view` de arriba. Ese flujo se deja escrito en `tasks/lessons.md` o en el `CLAUDE.md` del
   repo.
-- **Cooldown en pnpm** (solo repos que ya usan pnpm; pnpm ≥ 12.26.0): `minimumReleaseAge` va en **minutos** y
+- **Piso de pnpm: 12.28.0** (07/12/2026; solo repos que ya usan pnpm). Corrige un stack overflow que un JSON
+  armado, por ejemplo la respuesta de un registry malicioso, disparaba salteando el tope de anidamiento
+  (RUSTSEC-2026-0650), y quita los caracteres de control de la ruta del proyecto que imprime el reporter. Se fija
+  en `"packageManager": "pnpm@12.28.0"` de `package.json`. Al subir: un rango `>*` ya no resuelve ninguna versión
+  (`^*`, `=*` y `~*` aceptan cualquiera), y pnpm avisa de las claves de `pnpm-workspace.yaml` que pnpm 13 no va a
+  leer (en 12 siguen funcionando): se anotan en el reporte, no se migran sin pedido.
+- **Cooldown en pnpm** (solo repos que ya usan pnpm, en el piso de arriba): `minimumReleaseAge` va en **minutos** y
   vale 1440 (1 día) por defecto. No copiar el `3` de npm, que son días. Fijado a mano,
   `minimumReleaseAgeStrict` pasa a `true`: si ninguna versión cumple la edad, la instalación falla en vez de
-  bajar una más nueva. Para un parche urgente, una excepción con versión exacta (12.26.0 o superior), no bajar
+  bajar una más nueva. Para un parche urgente, una excepción con versión exacta (12.28.0 o superior), no bajar
   el cooldown global. El scope propio del equipo es el otro caso que se excluye, entero.
 
   ```yaml
@@ -1024,7 +1030,7 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
 
 #### Versiones mínimas con parche: `@angular/*` y Node
 
-Repasado el 05/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
+Repasado el 09/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
 consulta de CVE en vivo ("Auditoría de dependencias"), que se hacen antes de citarla; de acá se toma qué hacer con cada
 aviso, no si hay avisos nuevos. Antes de citarlo en un reporte, mirar además si hay avisos más nuevos en
 `github.com/angular/angular/security/advisories` y en `github.com/angular/angular-cli/security/advisories`
@@ -1042,8 +1048,8 @@ aviso, no si hay avisos nuevos. Antes de citarlo en un reporte, mirar además si
   21.x ≥ 21.2.31.** Son las primeras que traen Vite con el parche del dev server (8.3.8 y 7.3.8). 20.x no
   tiene release con parche (20.3.43, la última, trae `vite` 7.3.7): hasta migrar,
   `"overrides": { "vite": "7.3.8" }` en `package.json`, probando `ng serve` y `ng build` con el override.
-- **Node de build, CI y SSR: 22.23.5, 24.22.3 o 26.13.1 como mínimo** (release de seguridad del 11/11/2026:
-  16 CVE, 7 altos, HTTP/2 y TLS). El tag de Docker lleva el parche y se revisa en cada release de seguridad
+- **Node de build, CI y SSR: 22.24.0, 24.24.0 o 26.15.0 como mínimo** (release de seguridad del 09/12/2026:
+  17 CVE, 4 altos, HTTP/2 y TLS; sube también `undici`, `llhttp`, OpenSSL y `zstd` embebidos). El tag de Docker lleva el parche y se revisa en cada release de seguridad
   de Node ([10](./10-environment-tooling.md) §10.13). Angular 22 no soporta Node 20.
 - No hay major de Angular hasta v23 (~jun 2027); v22 tiene soporte activo hasta 2027-06 y LTS hasta 2028-06.
   Hasta entonces, mantenerse en la última 22.x. **v20 perdió el LTS el 2026-11-28** y v21 lo pierde en

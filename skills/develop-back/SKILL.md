@@ -3,7 +3,7 @@ name: develop-back
 description: >
   Convenciones del equipo para APIs backend .NET 10 (ASP.NET Core, Clean Architecture, mediator propio, FluentValidation, ProblemDetails, Dapper / EF Core, Key Vault, seguridad OWASP, xUnit + Moq, Azure DevOps con SonarCloud) y forma de trabajar del agente (caveman, graphify, subagentes). Usar siempre, antes de la primera herramienta, en cualquier repo con *.sln, *.csproj o Program.cs, para cualquier pedido: preguntas, explicaciones, revisión, depuración, refactor o cambios, aunque no mencione .NET. Incluye pedidos sobre endpoints, controllers, handlers, validación o errores; acceso a datos (SQL, stored procedures, transacciones, cache); contrato con el front (Request / Response, mapeo, paginado); configuración (appsettings, Options, secretos); integraciones (HttpClient, Polly); logging, tests o pipelines; seguridad de la API ("auditá la seguridad", "¿es seguro?"); y auditorías ("auditá", "optimizá", "limpiá"): calidad, eficiencia, código duplicado y sin uso. También APIs NestJS (nest-cli.json).
 metadata:
-  version: 4.0.36
+  version: 4.0.37
   triggers:
     files:
       - "**/*.sln"
@@ -116,7 +116,7 @@ Rige toda la sesión desde que la skill se carga. Para sesiones que no tocan .NE
 - **.NET 10 LTS** (`net10.0`), C# 14, `Nullable` e `ImplicitUsings` habilitados en todos los proyectos. Paquetes `Microsoft.*` (`Extensions`, `AspNetCore`, `EntityFrameworkCore`) en 10.x, alineados con el TFM.
   - Repo en `net8.0`: seguir su TFM y paquetes 8.x. Migrar de TFM solo con pedido explícito (cambio de proyecto, no de feature). Sin features de C# 13/14 sobre `net8.0`.
   - `net8.0` y `net9.0` están fuera de soporte desde el 10/11/2026 (sin parches de seguridad): se reporta como hallazgo de seguridad y se propone migrar a `net10.0` ([19](./references/19-migracion-dotnet.md)), sin migrar sin pedido (§11.4).
-  - Runtime mínimo en producción: el de §11.8 (hoy 10.0.15). .NET 11 es STS y vence el mismo día que .NET 10 LTS (14/11/2028): se sube solo si hace falta una feature de 11 y con pedido.
+  - Runtime mínimo en producción: el de §11.8 (hoy 10.0.16). .NET 11 es STS y vence el mismo día que .NET 10 LTS (14/11/2028): se sube solo si hace falta una feature de 11 y con pedido.
 - **ASP.NET Core Web API** con controllers (`ControllerBase` + `[ApiController]`). No introducir Minimal APIs en un repo con controllers; si el repo ya usa Minimal APIs, seguir su forma ("El repo manda sobre la forma").
 - **Versionado por URL**: `Asp.Versioning.Mvc` (+ `.ApiExplorer` con `SubstituteApiVersionInUrl = true` para que el OpenAPI muestre `v1`; con la versión en la URL, `AssumeDefaultVersionWhenUnspecified` no aplica; con `Microsoft.AspNetCore.OpenApi`, `Asp.Versioning.OpenApi` + `MapOpenApi().WithDocumentPerVersion()`) → `api/v{version:apiVersion}/[controller]/[action]`, default `1.0`.
 - **Mediator propio** (`Application/Mediator`: `IMediator`, `IRequest<T>`, `IRequestHandler<TRequest,T>`). **No** MediatR.

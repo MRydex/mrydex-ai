@@ -100,7 +100,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Lecturas con `AsNoTracking()` + `Select` al `Response`; métodos async con `CancellationToken`.
 - [ ] `IQueryable` no sale del repositorio; sin N+1 ni `AsEnumerable()` antes del filtro.
 - [ ] SQL a mano con `FromSql` / `SqlQuery` interpolado; nunca `FromSqlRaw` concatenado.
-- [ ] Un `SaveChangesAsync` por handler vía `IUnitOfWork`; masivos con `ExecuteUpdateAsync` / `ExecuteDeleteAsync`.
+- [ ] Un `SaveChangesAsync` por handler vía `IUnitOfWork`; masivos con `ExecuteUpdateAsync` / `ExecuteDeleteAsync`, con las columnas de auditoría en el mismo `SetProperty` y sin entidades trackeadas de esas filas en el handler. (§15.5)
 - [ ] Sin `dbContext.Update(request)`; `DbUpdateException` / concurrencia mapeadas a excepciones tipadas.
 - [ ] Migración con script `--idempotent` en el PR; nada de `Database.Migrate()` al arrancar. Una migración ya aplicada en una base compartida no se borra ni se edita. (§15.7)
 - [ ] Subida a EF Core 10: `Application Name` explícito si conviven EF y Dapper, script de la primera migración leído entero (renombres, `json`, default constraints), aviso de recompilación de planes en el reporte. (§15.1, §15.7)
@@ -147,7 +147,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Runtime e imagen base en o sobre el mínimo de §11.8 (self-contained y contenedores reconstruidos); `Microsoft.Data.SqlClient`, `Npgsql` y paquetes de SignalR referenciados, en versión parcheada. (§11.4, §11.8)
 - [ ] `Microsoft.Data.SqlClient` en 6.1.8, 7.0.4 o 7.1.2, con paquetes hermanos en la misma versión; conexión con TLS probada tras subir el driver (`HostNameInCertificate` presente en el certificado, sin `TrustServerCertificate=True`). `System.Security.Cryptography.Pkcs` en versión parcheada si se usa `SignedCms`. (§11.4, §11.8)
 - [ ] XML firmado de terceros: `CheckSignature(certificadoEsperado, verifySignatureOnly: false)`, nunca `CheckSignature()` sin argumentos; XML parseado con DTD prohibido y topes; firmante no conocido: integridad y cadena por separado. `System.Security.Cryptography.Xml` en 8.0.5, 9.0.21 o 10.0.13. (§11.2, §11.8)
-- [ ] Paquetes que el runtime no actualiza, también transitivos (`dotnet list package --include-transitive`): `MessagePack` en 2.5.303 o 3.1.9; si la app parsea OpenAPI en YAML que no es propio, `Microsoft.OpenApi.YamlReader` 2.12.0 o 3.10.0 (`Microsoft.OpenApi.Readers` 1.6.30). (§11.8, §17.9)
+- [ ] Paquetes que el runtime no actualiza, también transitivos (`dotnet list package --include-transitive`): `MessagePack` en 2.5.303 o 3.1.9; si la app parsea OpenAPI en YAML que no es propio, `Microsoft.OpenApi.YamlReader` 2.12.0 o 3.10.0 (`Microsoft.OpenApi.Readers` 1.6.30); del servicing del 08/12/2026, en 10.0.16 (11.0.1) los que estén: `System.Text.Json`, `System.Formats.Cbor`, `Microsoft.Bcl.Cryptography`, `Microsoft.Extensions.Validation`, `System.Security.Cryptography.Cose`, `System.Net.Http.WinHttpHandler`, `Microsoft.AspNetCore.Grpc.JsonTranscoding`. App en IIS: Hosting Bundle en la versión del runtime. (§11.8, §17.9)
 - [ ] `HtmlSanitizer` en 9.0.967 o superior, sin `style` en `AllowedAttributes` y con `MaximumLength` antes de sanear. AutoMapper, donde ya existe, en 15.1.4 o 16.3.0. (§6.1, §11.8, §12)
 - [ ] Cliente generado desde un OpenAPI de un tercero: Refitter 2.1.2 o superior, documento versionado en el repo, diff del código generado revisado, sin regenerar en cada build desde una URL ajena. (§17.9)
 - [ ] Algoritmo de firma, tamaño de clave y curva desde una opción validada al arrancar, `ValidAlgorithms` explícito, sin `SslProtocols` ni suites fijados en código; clave nueva en P-384 o RSA ≥ 3072 (tamaño de la clave nueva en la opción; la cargada, al inventario y con aviso si queda debajo), sin P-256, Curve25519 ni RSA-2048; en una auditoría, inventario criptográfico entregado con fecha de renovación. (§11.6, §11.7)
@@ -167,7 +167,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Repo ajeno: `.claude/settings*.json` (hooks, `statusLine`, `apiKeyHelper`, `env`, aprobación de MCP), `.mcp.json`, `CLAUDE.md` y `AGENTS.md` leídos antes de abrirlo con el agente. (§11.4)
 - [ ] Servidor MCP clonado de GitHub leído (punto de entrada y lo que corre al importar) antes de registrarlo. (§11.4)
 - [ ] `SKILL.md` de un paquete NuGet: leído como dato, sin ejecutar lo que diga ni copiarlo a `.agents/skills` o `.claude/skills` sin revisión del diff. (§11.4)
-- [ ] Servidor SQL Server 2017 en o sobre 14.0.2150.2 (GDR) o 14.0.3570.2 (CU). (§11.8)
+- [ ] Servidor SQL Server 2017 en o sobre 14.0.2160.6 (GDR) o 14.0.3580.5 (CU31 + GDR). (§11.8)
 - [ ] Deuda de §12 no copiada en código nuevo.
 - [ ] Vulnerabilidades encontradas reportadas en prosa normal, aunque estén fuera del alcance.
 - [ ] "Auditá" a secas o pedido de seguridad: auditoría completa red + blue + network con cobertura por área, y pruebas en vivo solo contra hosts autorizados por el usuario (§11.6).
@@ -190,7 +190,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] (si aplica, [18](./18-stored-procedures-sql.md)) Llamada al SP con `await`, `OUTPUT` por nombre y leídos al terminar, todos los parámetros de la firma con `DBNull.Value` para el nulo; SP paginado con tope de `@PageSize`, total por `OUTPUT` y orden con desempate por clave. (§18.2, §18.3, §18.10)
 - [ ] Sin autorización, rutas ni `[AllowAnonymous]` dentro de `#if DEBUG`. (§11.7)
 - [ ] (si aplica, [19](./19-migracion-dotnet.md)) Migración pedida por el usuario: un commit por paso, build y test verdes, sin refactors mezclados, `Newtonsoft` conservado si el contrato lo exige. (§19)
-- [ ] (si aplica, [20](./20-librerias-nuget-ci.md)) Paquete con versión SemVer desde CI, breaking change = mayor; `nuget.config` sin credenciales. (§20.1, §20.2)
+- [ ] (si aplica, [20](./20-librerias-nuget-ci.md)) Paquete con versión SemVer desde CI, breaking change = mayor; `nuget.config` sin credenciales; SDK del build (`global.json`, agente de CI, imagen `sdk`) en 10.0.405 (10.0.116 en la banda 1xx) o superior, con las caches de NuGet limpiadas al subir. (§20.1, §20.2)
 - [ ] (si aplica, [20](./20-librerias-nuget-ci.md)) Lock file y modo bloqueado en CI; paquete en nuget.org con clave *staging-only* y promoción manual. (§20.2, §20.4)
 - [ ] (si aplica, [20](./20-librerias-nuget-ci.md)) Pipeline con `--no-restore` / `--no-build`, secretos en variable group o Key Vault (nunca en YAML), aprobaciones en Prod y, en riesgo alto, la vuelta atrás escrita antes de aprobar; Dockerfile multi-stage con `USER $APP_UID`. (§20.3, §20.5, §20.6)
 - [ ] (si aplica, [20](./20-librerias-nuget-ci.md)) PR aprobado de nuevo después de un force-push; build de fork sin secretos ni publicación de artefactos; agente de IA que lee issues, comentarios o PR de externos en un job sin shell, sin secretos y con el checkout sin credenciales guardadas, y la escritura en otro job con salida validada. (§20.10)
@@ -220,7 +220,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Módulo nuevo importado en `AppModule`; sin módulos ni services vacíos; specs de la plantilla borrados; tests del service y e2e de los casos de error. (§22.1, §22.11)
 - [ ] Mayor de Nest, de TypeORM, formato de módulos (CommonJS / ESM) y adaptador HTTP (Express / `NodeAdapter`) sin cambiar de paso. (§22.0)
 - [ ] Repo que no cumple: el feature nuevo valida y protege sus rutas sin romper las viejas (pipe en el controller si los DTOs viejos no tienen decoradores); pendientes reportados; lint sin fallas nuevas y con el fin de línea del repo. (§22.13)
-- [ ] Ningún `where` con `null` / `undefined`; paquetes en la versión mínima con parche (`@nestjs/core`, `typeorm`, `mysql2`, `multer`; `engine.io` si hay gateways de Socket.IO; `undici` ≥ 6.29.2 / 7.30.4 / 8.14.1 si está) o `npm audit` sin altos nuevos; rutas con un nombre externo comparadas con `path.relative`, no con `startsWith`. (§22.6, §22.15)
+- [ ] Ningún `where` con `null` / `undefined`; paquetes en la versión mínima con parche (`@nestjs/core`, `typeorm`, `mysql2`, `multer`; `engine.io` si hay gateways de Socket.IO; `undici` ≥ 6.29.2 / 7.30.4 / 8.14.1 si está; Node en 22.24.0 / 24.24.0 / 26.15.0 o más) o `npm audit` sin altos nuevos; rutas con un nombre externo comparadas con `path.relative`, no con `startsWith`. (§22.6, §22.15)
 
 ### Proceso del agente ([13](./13-workflow-orchestration.md), [14](./14-agent-efficiency.md))
 

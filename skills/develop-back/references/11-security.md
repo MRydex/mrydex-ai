@@ -717,22 +717,31 @@ builder.Services.AddAuthorizationBuilder()
 
 ### 11.8 Avisos de seguridad vigentes (mínimos con parche)
 
-Repasado el 2026-12-05 (`FUENTES.md`). Es una foto mantenida a mano: un piso, no la lista completa. Manda la auditoría
+Repasado el 2026-12-09 (`FUENTES.md`). Es una foto mantenida a mano: un piso, no la lista completa. Manda la auditoría
 de §11.4 y, en un pedido de seguridad, la consulta de CVE en vivo de §11.4, que se hace antes de citar esta tabla; de
 acá se toma qué hacer con cada aviso, no si hay avisos nuevos. Una versión por
 debajo de un mínimo que aplica al repo es hallazgo `High` (bloquea la entrega). Actualizar el servidor no alcanza para
 apps self-contained ni contenedores: rebuild y redeploy.
 
-**Runtime de ASP.NET Core: 10.0.15 o superior** (servicing del 10/11/2026; 11.0.0 en .NET 11). 8.0.34 y 9.0.23 son los
-últimos parches de 8.x y 9.x: desde esa fecha no reciben más. En un repo `net8.0`, 8.0.34 corrige además
+**Runtime de ASP.NET Core: 10.0.16 o superior** (servicing del 08/12/2026, 23 CVE; 11.0.1 en .NET 11). 8.0.34 y 9.0.23 son los
+últimos parches de 8.x y 9.x: desde el 10/11/2026 no reciben más. En un repo `net8.0`, 8.0.34 corrige además
 CVE-2026-109478 (CVSS 7.5, DoS sin autenticación por cabeceras HTTP con valores separados por coma), que afecta solo a
 ASP.NET Core 8.0.0 a 8.0.33.
 
 | Aviso | Afecta a | Qué hacer |
 | :--- | :--- | :--- |
+| CVE-2026-135352 (crítico, CVSS 9.8) y CVE-2026-139922 (alto, 8.1), 08/12/2026: ejecución remota sin autenticación por use-after-free en MsQuic al actualizar la ruta de una conexión | Runtime 10.0.0 a 10.0.15 y 11.0.0 en **Windows**: el soporte de QUIC de .NET (HTTP/3, `System.Net.Quic`) | Runtime al mínimo. El aviso no trae workaround. HTTP/3 no se habilita sin necesidad (§11.9), pero eso no reemplaza el parche. |
+| CVE-2026-133293 (alto, CVSS 8.1, 08/12/2026, ejecución remota: reusar un `SocketAsyncEventArgs` después de `SendPacketsAsync` deja punteros a buffers ya liberados) | Runtime 10.0.0 a 10.0.15 y 11.0.0 en **Windows** | Runtime al mínimo. |
+| CVE-2026-133290 (alto, CVSS 7.5, 08/12/2026, elevación de privilegios con una cuenta: Negotiate no ata los SID de LDAP al principal de Kerberos autenticado) | Runtime en **Linux**: apps con autenticación Negotiate | Runtime al mínimo. |
+| CVE-2026-133284 (alto, CVSS 7.4, 08/12/2026: una respuesta OCSP mal validada deja saltear la autenticación por certificado TLS) y CVE-2026-133301 (medio, 5.9: channel binding de TLS mal calculado) | Runtime en **Linux** | Runtime al mínimo. |
+| CVE-2026-136570 (alto, CVSS 7.5, DoS: `System.Text.Json` cachea nombres de propiedad sin tope) y CVE-2026-128145 (alto, 7.5, DoS sin autenticación por CPU al validar JSON o CBOR armado), 08/12/2026 | Runtime **y** paquetes `System.Text.Json`, `System.Formats.Cbor` y `Microsoft.Bcl.Cryptography` 10.0.0 a 10.0.15 (11.0.0), directos o transitivos | Runtime al mínimo; cada paquete referenciado, en 10.0.16 (11.0.1). |
+| CVE-2026-136568 (alto, CVSS 7.5, 08/12/2026, DoS sin autenticación: los errores de validación se acumulan en tiempo cuadrático) | Runtime 10.0.0 a 10.0.15 **y** paquete `Microsoft.Extensions.Validation` 10.0.0 a 10.0.15 | Runtime al mínimo; paquete 10.0.16. |
+| CVE-2026-133285 (alto, CVSS 7.5, 08/12/2026, DoS: el tamaño declarado de una entrada ZIP sin comprimir saltea los chequeos de longitud) | Runtime: código que abre un ZIP de un tercero | Runtime al mínimo; sigue valiendo el tope de entradas y de bytes de §11.2. |
+| CVE-2026-133286 (alto, CVSS 7.5, DoS por hash flooding en cabeceras COSE_Sign1), CVE-2026-133287 (medio, 5.9: `WinHttpHandler` manda las credenciales por defecto a otro servidor después de un redirect; Windows) y CVE-2026-133295 (medio, 5.3, DoS: valores `Any` en gRPC JSON transcoding), 08/12/2026 | Paquetes `System.Security.Cryptography.Cose`, `System.Net.Http.WinHttpHandler` y `Microsoft.AspNetCore.Grpc.JsonTranscoding` 10.0.0 a 10.0.15 (11.0.0) | **El runtime no alcanza**: paquete 10.0.16 (11.0.1), rebuild y redeploy. `WinHttpHandler`: además, [09](./09-http-integrations.md). |
+| CVE-2026-136581 (medio, CVSS 6.5, 08/12/2026, DoS con una cuenta: passkeys de Identity sin tope) | ASP.NET Core Identity con passkeys: runtime y paquetes `Microsoft.AspNetCore.Identity.EntityFrameworkCore` y `Microsoft.Extensions.Identity.Core` 10.0.0 a 10.0.15 (11.0.0) | Runtime y paquetes al mínimo **y corregir el código ya generado**: en una Blazor Web App con cuentas individuales creada antes del parche, `MaxPasskeyCount` pasa de 100 a 10 en `Components/Account/Pages/Manage/Passkeys.razor`. |
 | CVE-2026-114146 (crítico, elevación de privilegios por autorización incorrecta) | ASP.NET Core 8 a 11 y `Microsoft.AspNetCore.Http.Connections` | Runtime al mínimo; `Http.Connections` 1.2.14 o superior si se referencia directo. Sin workaround. |
 | CVE-2026-114147 (DoS) | Hubs con backplane Redis: `Microsoft.AspNetCore.SignalR.StackExchangeRedis` | Actualizar runtime **y** paquete (§16.6). |
-| CVE-2026-118747 (DoS) | Paquete `System.Formats.Cbor` | El runtime no alcanza: actualizar el paquete (8.0.2, 9.0.24, 10.0.15 u 11.0.0 según la línea). |
+| CVE-2026-118747 (DoS) | Paquete `System.Formats.Cbor` | El runtime no alcanza: actualizar el paquete (8.0.2 o 9.0.24 según la línea; en 10.x y 11.x manda el piso de CVE-2026-128145, arriba: 10.0.16 u 11.0.1). |
 | CVE-2026-118741 (alto, CVSS 8.1, elevación de privilegios: los templates de scaffolding de Identity usan el mail del request en vez del guardado en la cuenta) | Código scaffoldeado de ASP.NET Core Identity (8, 9, 10): `Microsoft.VisualStudio.Web.CodeGenerators.Mvc` / `CodeGeneration.Design` hasta 8.0.23, 9.0.12 y 10.0.2 | Actualizar SDK, templates y herramientas de scaffolding (`dotnet-scaffold` 20.3.0; `CodeGenerators.Mvc` / `CodeGeneration.Design` 8.0.24, 9.0.13 o 10.0.3) **y corregir el código ya generado**: actualizar no lo repara. En `ForgotPassword` y `ResendEmailConfirmation` (y sus equivalentes Blazor) el mail se envía a `UserManager.GetEmailAsync(user)`, no a `Input.Email`. |
 | CVE-2026-70175 (alto, CVSS 8.1, elevación de privilegios, 13/10/2026: el mail de reseteo de contraseña y de confirmación sale a la dirección del request) | `Microsoft.AspNetCore.Identity` e `Identity.UI`: runtime 10.0.0 a 10.0.12 y 9.0.0 a 9.0.20 | Runtime al mínimo (corregido en 10.0.13 y 9.0.21) **y** la misma corrección a mano del código ya generado que en CVE-2026-118741 (seguimiento del aviso del 10/11/2026). |
 | CVE-2026-114157 (bypass) | Kestrel con transporte Named Pipes | Solo si se usa ese transporte; runtime al mínimo. |
@@ -750,6 +759,20 @@ ASP.NET Core 8.0.0 a 8.0.33.
 | CVE-2026-63344, CVE-2026-63345 y CVE-2026-63346 (críticos, 20/11/2026, inyección de código C# en el cliente generado, que corre al cargar el assembly) y CVE-2026-63184 (alto, SSRF y lectura de archivos por `$ref` en la máquina de build) | Herramienta `Refitter` menor a 2.1.2: cliente generado desde un OpenAPI que el equipo no controla | 2.1.2 **y regenerar y revisar el cliente ya generado**: actualizar no lo repara (§17.9). |
 | CVE-2026-102870 (alto, CVSS 8.8, ejecución de código en la máquina del desarrollador al evaluar una expresión en el depurador de Blazor WebAssembly) | Paquete `Microsoft.AspNetCore.Components.WebAssembly.Server` 10.0.0 a 10.0.12: solo repos con Blazor WebAssembly | 10.0.14 (10.0.13 lo corrige, 10.0.14 corrige el empaquetado). El runtime no actualiza el paquete. |
 | CVE-2024-32655 (inyección SQL por tamaño de mensaje del protocolo) | `Npgsql` | 8.0.3 o superior (7.0.7, 6.0.11, 5.0.18, 4.1.13, 4.0.14 en sus líneas). Parametrizar no lo evita. |
+
+Para ver qué paquetes del servicing de diciembre piden versión propia:
+
+```bash
+dotnet list package --include-transitive | grep -E "System\.Text\.Json|System\.Formats\.Cbor|Bcl\.Cryptography|Extensions\.Validation|Cryptography\.Cose|WinHttpHandler|Grpc\.JsonTranscoding|Identity\."
+dotnet --list-runtimes   # Microsoft.AspNetCore.App 10.0.16 o superior
+```
+
+El resto de los avisos del 08/12/2026 quedan cubiertos con el runtime al mínimo: CVE-2026-133297 (carrera en el
+buffer de render de Blazor Server que muestra datos del circuito de otro usuario), CVE-2026-133299 (DoS en SignalR
+sobre WebSocket), CVE-2026-133296 (tasa mínima del body en HTTP/2 y HTTP/3) y cuatro DoS de ASP.NET Core cuyo aviso
+no lista paquete (CVE-2026-133289, CVE-2026-133292 y CVE-2026-133298, CVSS 7.5; CVE-2026-133291, 5.3). Uno no sale
+con el runtime de la app: CVE-2026-133288 (DoS por una carrera con WebSocket en el módulo de IIS fuera de proceso) se
+corrige instalando el **Hosting Bundle** 10.0.16 (11.0.1) en el servidor IIS.
 
 El resto de los avisos de noviembre de 2026 del runtime y de ASP.NET Core quedan cubiertos con el runtime al mínimo:
 CVE-2026-105544 y CVE-2026-114155 (elevación de privilegios), CVE-2026-109475 y CVE-2026-114149 (DoS)
@@ -778,9 +801,9 @@ parchea servidores: reporta la versión (`SHOW server_version`) como hallazgo `H
 - CVE-2026-6460 y CVE-2026-6467 necesitan un rol que pueda crear objetos: el rol con el que conecta la app no tiene
   DDL (§5.1). Es endurecimiento, no reemplaza el parche.
 
-**Motor SQL Server: build de la actualización de seguridad del 10/11/2026 como mínimo** (37 CVE en SQL Server 2025, 14
-de ejecución remota de código; CVE-2026-94511, CVSS 8.8, desbordamiento de heap, pide una cuenta con privilegios
-bajos en el motor: el login de la API sin DDL ni roles de servidor, §5.1, acota quién llega). El driver al día no
+**Motor SQL Server: build de la actualización de seguridad del 08/12/2026 como mínimo** (93 CVE en SQL Server 2025
+según KB5136058, entre ellos de ejecución remota de código; el KB no declara explotación activa. El login de la API
+sin DDL ni roles de servidor, §5.1, acota quién llega a los que piden una cuenta en el motor). El driver al día no
 cubre el motor: `Microsoft.Data.SqlClient` 7.1.2 no corrige nada del servidor. El agente no parchea servidores:
 lee el build en una revisión o auditoría con acceso a la base y, si está por debajo, lo reporta como hallazgo `High`
 con build y KB de la línea. Una versión sin soporte se reporta como tal y se propone el upgrade, sin hacerlo sin
@@ -788,14 +811,14 @@ pedido.
 
 | Línea | Rama | Build mínimo | KB |
 | :--- | :--- | :--- | :--- |
-| SQL Server 2025 | GDR | 17.0.1155.3 | KB5132748 |
-| SQL Server 2025 | CU10 | 17.0.5045.3 | KB5129299 |
-| SQL Server 2022 | GDR | 16.0.1220.3 | KB5132747 |
-| SQL Server 2022 | CU27 + GDR | 16.0.4315.2 | KB5129300 |
-| SQL Server 2019 | GDR | 15.0.2210.4 | KB5132751 |
-| SQL Server 2019 | CU32 + GDR | 15.0.4510.2 | KB5132745 |
-| SQL Server 2017 | GDR | 14.0.2150.2 | KB5132749 |
-| SQL Server 2017 | CU31 + GDR | 14.0.3570.2 | KB5132746 |
+| SQL Server 2025 | GDR | 17.0.1165.4 | KB5136058 |
+| SQL Server 2025 | CU11 + GDR | 17.0.5075.4 | KB5133577 |
+| SQL Server 2022 | GDR | 16.0.1230.4 | KB5136059 |
+| SQL Server 2022 | CU28 + GDR | 16.0.4335.5 | KB5133578 |
+| SQL Server 2019 | GDR | 15.0.2220.5 | KB5136061 |
+| SQL Server 2019 | CU32 + GDR | 15.0.4520.7 | KB5136060 |
+| SQL Server 2017 | GDR | 14.0.2160.6 | KB5136063 |
+| SQL Server 2017 | CU31 + GDR | 14.0.3580.5 | KB5136062 |
 
 ```sql
 SELECT SERVERPROPERTY('ProductVersion') AS Build,
@@ -804,16 +827,18 @@ SELECT SERVERPROPERTY('ProductVersion') AS Build,
 ```
 
 - GDR y CU son ramas distintas: un servidor en rama CU (`CU` no nulo) no se compara contra el build GDR, que es menor.
-  Servidor de 2022, 2019 o 2017 en rama CU: el mínimo es el build `CU + GDR` de la tabla. 2022 CU28 (16.0.4325.4,
-  KB5125472, 12/11/2026) y 2025 CU11 (17.0.5065.9, KB5129223) tienen build mayor, pero sus KB no dicen que incluyan
-  los arreglos del 10/11: no se dan por parcheados sin confirmarlo.
-- Problema conocido de 2022 CU28 y 2025 CU11, sin arreglo en el KB: `SESSION_CONTEXT` en planes paralelos puede
+  Servidor en rama CU: el mínimo es el build `CU + GDR` de la tabla. 2025 CU11 (17.0.5065.9) y 2022 CU28
+  (16.0.4325.4) a secas son de noviembre y quedan por debajo. SQL Server 2016 no recibió actualización en
+  diciembre (su último GDR es de julio de 2026): se reporta como versión sin parches.
+- Problema conocido de 2022 CU28 y 2025 CU11, que son la base de los `CU + GDR` de diciembre (KB5133578 y KB5133577
+  no lo listan ni dicen que lo corrijan): `SESSION_CONTEXT` en planes paralelos puede
   devolver resultados incorrectos o dar access violation. Si la base lo usa en consultas (auditoría con
   `sp_set_session_context`, [18](./18-stored-procedures-sql.md); RLS), se avisa al dueño de la base antes de aplicar
   ese CU. No es un CVE. Con el CU ya aplicado se avisa igual. Si el KB suma una mitigación, esa manda; mientras no
   la tenga, forzar plan serie (`OPTION (MAXDOP 1)`) en las consultas que leen `SESSION_CONTEXT` evita el plan
   paralelo a costo de rendimiento. Lo decide el dueño de la base, no se aplica sin pedido.
-- Problema conocido de 2025 CU10: consultar `sys.dm_exec_requests` con una base en recovery (`RESTORE`, arranque,
+- Problema conocido de 2025 desde CU10 y de 2022 CU28 + GDR (sigue sin arreglo en KB5133577 y KB5133578, del
+  08/12/2026): consultar `sys.dm_exec_requests` con una base en recovery (`RESTORE`, arranque,
   réplica de AG que no levantó) puede dar access violation y dump. Workaround de Microsoft: trace flag 4696 o no
   consultar la DMV durante el recovery. Se avisa al dueño de la base si hay monitoreo que la consulta (scripts de DBA,
   `sp_WhoIsActive`).

@@ -1,5 +1,41 @@
 # Changelog
 
+## 4.0.37
+
+- `develop-back` §11.8 y `SKILL.md` §0: el piso del runtime sube a 10.0.16 (11.0.1 en .NET 11), servicing del
+  08/12/2026, 23 CVE. Filas nuevas: MsQuic en Windows (CVE-2026-135352, 9.8, y CVE-2026-139922),
+  `SocketAsyncEventArgs` (CVE-2026-133293), Negotiate en Linux (CVE-2026-133290), OCSP y channel binding en Linux
+  (CVE-2026-133284, CVE-2026-133301), ZIP (CVE-2026-133285), passkeys de Identity (CVE-2026-136581, con el código
+  generado corregido a mano) y los paquetes que piden versión propia, en 10.0.16: `System.Security.Cryptography.Cose`,
+  `System.Net.Http.WinHttpHandler` y `Microsoft.AspNetCore.Grpc.JsonTranscoding` (el runtime no alcanza);
+  `System.Text.Json`, `System.Formats.Cbor`, `Microsoft.Bcl.Cryptography` y `Microsoft.Extensions.Validation` si se
+  referencian. El módulo de IIS se corrige con el Hosting Bundle (CVE-2026-133288). Ítem en `checklists.md`.
+- `develop-back` §20.2: SDK del build en 10.0.405 (10.0.116 en la banda 1xx) por CVE-2026-136567: con un SDK
+  anterior, `packageSourceMapping` se podía saltear. Después de subir, `dotnet nuget locals all --clear` y limpiar la
+  cache del CI. Ítems en §20.8 y `checklists.md`.
+- `develop-back` §9: credenciales del proceso solo hacia hosts propios; `WinHttpHandler` con credenciales por defecto
+  no sigue redirects automáticos hacia un host de un tercero (CVE-2026-133287).
+- `develop-back` §11.8: build mínimo del motor SQL Server al 08/12/2026 (2025 GDR 17.0.1165.4 / CU11 + GDR
+  17.0.5075.4, 2022 GDR 16.0.1230.4 / CU28 + GDR 16.0.4335.5, 2019 GDR 15.0.2220.5 / CU32 + GDR 15.0.4520.7, 2017 GDR
+  14.0.2160.6 / CU31 + GDR 14.0.3580.5). Los `CU + GDR` de 2025 y 2022 siguen con el problema conocido de
+  `sys.dm_exec_requests`.
+- `develop-back` §15.5: `ExecuteUpdateAsync` / `ExecuteDeleteAsync` no pasan por `SaveChangesAsync`: la auditoría va
+  en el mismo `SetProperty`, las entidades ya cargadas quedan viejas, no hay eventos de dominio y no esperan al
+  `SaveChangesAsync` del handler (post de Milan Jovanović). Ítem en `checklists.md`.
+- `develop-back` §22.15 y `develop-front` §15.10: piso de Node 22.24.0, 24.24.0 o 26.15.0 (release de seguridad del
+  09/12/2026: 17 CVE, 4 altos, HTTP/2 y TLS).
+- `develop-front` §15.10 y §18.7: piso de pnpm 12.28.0, publicada el 07/12/2026 y `latest` al 09/12 (RUSTSEC-2026-0650); un rango
+  `>*` ya no resuelve ninguna versión.
+- `develop-front` §9.6.2: en router resources, `nonBlocking()` primero; bloqueante solo si la página no tiene nada
+  que mostrar sin el dato o un error tiene que cancelar la navegación (post de Armen Vardanyan). Ítem en
+  `checklists.md`.
+- `FUENTES.md`: filas nuevas (Milan Jovanović, CSA Labs y Filippo Valsorda, Kubernetes, resúmenes de Patch Tuesday) y
+  27 filas repasadas al 2026-12-09. Fuera de la skill: nginx CVE-2026-123007 y cuatro más (1.31.9 / 1.30.7),
+  Kubernetes 1.37.4 / 1.36.8 / 1.35.12, .NET Framework CVE-2026-142748, Kerberos CVE-2026-132566, Entra Connect
+  CVE-2026-20961.
+- Pendiente: PDF del aviso de la NSA (sin abrir; corregir la fila de criptografía si nombra algoritmos); confirmar en
+  MSRC los avisos de Patch Tuesday leídos por fuentes secundarias.
+
 ## 4.0.36
 
 - `develop-front` §8.3: se prueba como piden las fuentes originales, sin archivos de test. Claude Code (*Give Claude

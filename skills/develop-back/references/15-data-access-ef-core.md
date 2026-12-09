@@ -361,8 +361,24 @@ internal class CreateItemHandler(IValidator<CreateItemRequest> validator, IUnitO
   `CommitAsync`) solo si hay varios `SaveChangesAsync` o SQL a mano en el medio, dentro de la
   execution strategy (§15.1).
 - Updates y deletes masivos con `ExecuteUpdateAsync` / `ExecuteDeleteAsync` (una sentencia, sin
-  cargar entidades). Nunca un loop que carga, modifica y guarda fila por fila. Ojo: no pasan por el
-  change tracker ni disparan la invalidación de cache: invalidar a mano.
+  cargar entidades). Nunca un loop que carga, modifica y guarda fila por fila. Ojo: corren en el momento
+  y no pasan por el change tracker ni por `SaveChangesAsync`:
+  - No corre la auditoría de `SaveChangesAsync` ni de sus interceptores (abajo): las columnas de
+    auditoría van en el mismo `SetProperty`. Si cada fila tiene que auditarse en otra tabla o
+    despachar un evento de dominio (en un repo que los tiene), cargar las entidades y guardar.
+  - Las entidades de esas filas ya cargadas en el `DbContext` quedan con el valor viejo: no mezclar
+    las dos formas sobre las mismas filas en un handler (igual que `ExecuteSql`, §15.4).
+  - No esperan al `SaveChangesAsync`: si el handler además guarda entidades y todo tiene que ser
+    atómico, transacción explícita (arriba).
+  - No disparan la invalidación de cache: invalidar a mano.
+
+  ```csharp
+  await dbContext.Subscriptions
+      .Where(x => x.Status == SubscriptionStatus.Trial && x.EndsAt < now)
+      .ExecuteUpdateAsync(s => s
+          .SetProperty(x => x.Status, SubscriptionStatus.Expired)
+          .SetProperty(x => x.UpdatedAt, now), cancellationToken); // auditoría a mano: acá no corre el interceptor
+  ```
 - Contadores, stock y saldos: nunca cargar, calcular en C# y `SaveChangesAsync` (dos requests leen el mismo valor y uno pisa al otro). Una sentencia atómica con la condición en el `WHERE`, mirando las filas afectadas:
 
   ```csharp

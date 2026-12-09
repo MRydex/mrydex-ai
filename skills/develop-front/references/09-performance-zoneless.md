@@ -377,8 +377,10 @@ export class ProductoDetalle {
 }
 ```
 
-- **Bloqueante** para lo que la página no puede mostrar sin el dato (el producto). **`nonBlocking`**
-  para lo secundario que puede llegar tarde (reseñas, recomendaciones, una tarjeta lateral).
+- **`nonBlocking` primero**: la página aparece ya y el componente muestra `isLoading()` / `error()` del
+  resource. **Bloqueante** solo cuando la página no tiene nada que mostrar sin el dato (el producto) o
+  un error tiene que cancelar la navegación; lo secundario (reseñas, recomendaciones, una tarjeta
+  lateral) nunca bloquea.
 - Un error **bloqueante** cancela la navegación (ahí sí sirve `RedirectCommand`, ej. 404 → listado).
   Un error **no bloqueante** es solo UI: la navegación ya terminó, `RedirectCommand` no hace nada;
   manejar el `error()` en el template o redirigir con `router.navigateByUrl` desde el loader.

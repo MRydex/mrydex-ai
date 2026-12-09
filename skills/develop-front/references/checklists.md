@@ -72,7 +72,7 @@ Proceso del agente · Verificación rápida (Do & Don't).
 - [ ] ¿Params de query con `HttpParams` u objeto `params`, no concatenando strings?
 - [ ] ¿Refrescar con el **mismo id** usa `reload()`? ¿Polling solo en el servicio, con `interval` + `takeUntilDestroyed()` y constante nombrada? ¿Refresco al volver a la pestaña con `visibilitychange` + `throttleTime`, sin `effect()`? ¿Tabla paginada conserva la página anterior con `linkedSignal` mientras carga? (§4.9)
 - [ ] ¿Sondeo de un trabajo largo con `rxResource` sobre el id, `timer` + `exhaustMap` + `takeWhile(..., true)` en el servicio y tope de intentos? ¿Sin `switchMap` en el `timer` ni `Subject` + `toSignal`? (§4.14)
-- [ ] ¿Datos de ruta con `resources` en la `Route` (no `ResolveFn` nuevo)? ¿`nonBlocking()` solo para lo secundario, con `error()` manejado en el template? ([09](./09-performance-zoneless.md) §9.6.2)
+- [ ] ¿Datos de ruta con `resources` en la `Route` (no `ResolveFn` nuevo)? ¿`nonBlocking()` salvo que la página no tenga nada que mostrar sin el dato, con `isLoading()` y `error()` manejados en el template? ([09](./09-performance-zoneless.md) §9.6.2)
 - [ ] ¿Se valida el shape de la respuesta (`parse` con Zod/Valibot) cuando el contrato no es confiable?
 
 ### Interceptores / concerns transversales ([05](./05-http-interceptors.md))
@@ -302,7 +302,7 @@ Proceso del agente · Verificación rápida (Do & Don't).
 - [ ] ¿Sin `postinstall` que edite `node_modules`? ¿Paquetes internos con versión exacta y `ng build` tras el upgrade? (§15.10)
 - [ ] ¿Eventos de seguridad reportados sin datos sensibles? (§15.11)
 - [ ] ¿Payload XSS probado a mano en componentes/pipes que renderizan datos externos? (§15.12)
-- [ ] ¿`@angular/*` en el piso con parche o más (22.2.1 / 21.2.25 / 20.3.34) y Node de build, CI y SSR en 22.23.5 / 24.22.3 / 26.13.1 o más? ¿TypeScript en 6.0.x, sin `typescript@7` en `package.json` ni en el lockfile? (§15.10, §2.1)
+- [ ] ¿`@angular/*` en el piso con parche o más (22.2.1 / 21.2.25 / 20.3.34) y Node de build, CI y SSR en 22.24.0 / 24.24.0 / 26.15.0 o más? ¿TypeScript en 6.0.x, sin `typescript@7` en `package.json` ni en el lockfile? (§15.10, §2.1)
 - [ ] ¿Sin `i18n-on*`, y cada `i18n-href` / `i18n-src` sobre un valor que el usuario no controla (`grep -rnE "i18n-(on|href|src)" src`)? ¿Origen de los `.xlf` revisado en el PR? ¿Sin `[attr.href]` / `[attr.xlink:href]` en `<script>` SVG? (§15.3)
 - [ ] ¿Host bindings `attr.href` / `attr.src` (`host:` y `@HostBinding`) con valor constante o con esquema validado? (§15.7)
 - [ ] ¿`.npmrc` con `min-release-age` y el flujo de parche urgente escrito? ¿Scripts de instalación aprobados uno por uno con el allowlist commiteado? ¿Sin dependencias `github:` ni por URL? ¿CI de publicación sin secretos accesibles desde forks? (§15.10)
@@ -325,7 +325,7 @@ Proceso del agente · Verificación rápida (Do & Don't).
 - [ ] ¿Sin desactivar ni excluir del antivirus, sin túneles ni dev server expuesto, pipeline con ramas protegidas y builds de forks sin secretos ni publicación de artefactos? ¿PR aprobado de nuevo después de un force-push? ¿Agente de IA del pipeline que lee texto de externos en un job sin shell, sin secretos y con `persist-credentials: false`? (§15.15)
 - [ ] ¿Cookie de sesión con prefijo `__Host-`? ¿El logout responde `Clear-Site-Data`? ¿`postMessage` rechaza el origen `"null"` y envía con `targetOrigin` explícito? (§15.5, §15.7)
 - [ ] ¿`@angular/core` ≥ 22.3.2 si algún `[innerHTML]` recibe HTML que no escribió el equipo? (§15.3, §15.10)
-- [ ] (solo pnpm) ¿`minimumReleaseAge` en minutos y pnpm ≥ 12.26.0? (§15.10)
+- [ ] (solo pnpm) ¿`minimumReleaseAge` en minutos y pnpm ≥ 12.28.0, sin rangos `>*`? (§15.10)
 - [ ] Repo clonado, PR de fork o checkout viejo: ¿archivos de build y de arranque revisados antes de compilar o servir (línea de cientos de espacios al final)? ¿`main` sin force-push? (§15.10)
 - [ ] ¿`X-Frame-Options`, `Cross-Origin-Opener-Policy` y `Cross-Origin-Resource-Policy` en el `web.config`? ¿Script de CDN con `integrity`, versión fija y `crossorigin`? (§15.9, §15.10)
 - [ ] ¿Transitivas de tooling en su piso cuando aplica la condición (`npm ls cross-spawn minimatch glob ws tar terser http-proxy-middleware websocket-driver node-forge undici unzipper`), subidas dentro del rango del padre y con `overrides` solo si el padre fija la versión exacta, sin `npm audit fix --force`? ¿`cross-spawn` ≥ 7.1.1 y `minimatch` ≥ 11.0.10? ¿`undici` ≥ 6.29.2 / 7.30.4 / 8.14.1 con SSR o scripts que hacen HTTP? ¿`unzipper` por `exceljs` reportado con su alcance, sin forzarlo? ¿Scripts propios con `spawn` de programa y argumentos separados? (§15.10)
