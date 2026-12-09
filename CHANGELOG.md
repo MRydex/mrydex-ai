@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.0.39
+
+- `develop-back` `02-csharp-design.md`: `field` (C# 14) en una propiedad con lógica en el accessor, en vez de un campo
+  privado que solo usa esa propiedad. Sin lógica, auto-property; si otro miembro usa el campo directo, queda el campo
+  explícito. Solo en `net10.0`.
+
 ## 4.0.38
 
 - Nada avisa de una versión nueva: se van el aviso del comando al terminar (`doctor`, `install`...), el del hook de
