@@ -3,6 +3,7 @@
 Reglas de lenguaje C# 14 y diseño de clases. Leer al escribir cualquier código C#.
 
 - **Primary constructors** para inyección en controllers, handlers, repositorios y servicios: `internal class CreateItemHandler(IValidator<CreateItemRequest> validator, IUnitOfWork unitOfWork) : IRequestHandler<...>`.
+- **`field` (C# 14)** en una propiedad con lógica en el accessor, en vez de un campo privado que solo usa esa propiedad: `get => field ??= new Acceso(this);`. Sin lógica, auto-property `{ get; set; }`. Si otro miembro (constructor, otro método) usa el campo directo, queda el campo explícito. Solo en `net10.0`: `net8.0` no tiene C# 14.
 - **Records** para requests y responses inmutables; `class` para entidades y responses con setters requeridos por Dapper.
 - **Nullable de verdad**: sin `!` para callar warnings (en tests, `null!` para probar un input nulo sí); validar o modelar como `T?`. Sin warnings nuevos en build.
 - `async`/`await` en toda la cadena. **Nunca** `.Result`, `.Wait()`, `GetAwaiter().GetResult()` ni `async void`.
