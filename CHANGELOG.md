@@ -1,5 +1,42 @@
 # Changelog
 
+## 4.0.41
+
+- `develop-back` §11.8: CVE-2026-133289 y CVE-2026-133291 salen de "avisos que no listan paquete" (GHSA del
+  09/12/2026). El primero es la normalización Unicode de Identity y lista `Microsoft.Extensions.Identity.Core`
+  (10.0.16; 11.0.1 en .NET 11; 2.3.15 en ASP.NET Core 2.3); el segundo, el formateador XML de MVC
+  (`Microsoft.AspNetCore.Mvc.Formatters.Xml` 2.3.15, solo ASP.NET Core 2.3). El piso del runtime no cambia.
+  `Identity.Core` entra en el ítem de paquetes de `checklists.md`.
+- `develop-back` §11.8: CVE-2026-142762 de SQL Server (8.8, `PR:N/UI:R`, ruta de búsqueda no confiable, no
+  explotado según MSRC) queda cubierto por los builds del 08/12/2026 de la tabla: MSRC ya lista las cuatro líneas
+  con esos KB. Sin piso nuevo.
+- `develop-back` §20.10 y `develop-front` §15.15: los secretos de release (clave de firma, token de publicación) no
+  llegan al job que compila y prueba; el código que corre en ese job los hereda sin tocar el YAML y los saca por un
+  commit, un artefacto o el log, así que bloquear el egreso no alcanza (Fivetran, 08 y 09/12/2026, por
+  StepSecurity). En `develop-back`, además: una cuenta de máquina con token de larga vida se reemplaza por una
+  identidad con token corto, y §20.4 dice que `Push` y `dotnet package stage push` van en el job del stage de
+  publicación, no en `BuildAndTest`. En un pipeline que ya existe se reporta y se propone, sin reestructurarlo sin
+  pedido. Ítems en los dos `checklists.md`.
+- §14.9 de las dos skills: las carpetas del agente (`~/.claude`, `~/.codex`, `~/.gemini`) y `.mcp.json` no guardan
+  tokens pegados a mano (Mops Stealer, la carga de TrojanPony, las copia enteras; por StepSecurity); el login del
+  propio agente no cuenta como hallazgo. La rotación tras un hit suma las claves de nube y de proveedores de IA.
+  Ítems en los dos `checklists.md`.
+- `develop-front` §15.10: con SSR en v21, piso de `@angular/ssr` 21.2.33 (10/12/2026, backport del endurecimiento
+  de cabeceras de proxy y de host; sin aviso publicado). Ítem en `checklists.md`.
+- `FUENTES.md`: filas nuevas (IIS fuera de ciclo, incidentes de CI con exfiltración dentro del proveedor,
+  infostealers sobre carpetas de agentes, servidores de CI en KEV, pgAdmin) y fechas de repaso al 2026-12-11. La
+  fila de .NET Framework en IIS se corrige: MSRC dice explotado desde el 09/12. Fuera de la skill: CVE-2026-105519
+  (IIS, parche fuera de ciclo del 10/12, en KEV, límite 13/12), TeamCity CVE-2026-136858, nginx 1.30.9 / 1.31.11,
+  pgAdmin 9.20, y en KEV Fortinet y PAN-OS (altas del 10/12) y F5 y Cisco (altas del 09/12, ya contadas en el
+  repaso anterior).
+- No se volcó, con motivo: la regla "la autorización no vive solo en `web.config`" (CVE-2026-105519), porque su
+  precondición no se pudo leer en MSRC y `<system.web><authorization>` no aplica a ASP.NET Core; el tope de longitud
+  antes de `UserManager`, porque §6 ya pide `MaximumLength` en todo texto de entrada; fijar la versión de
+  `graphifyy`, Engram y uv, porque ya se decidió dejarlos en la última.
+- Pendiente: MSRC y blog de MSRC de CVE-2026-105519 (vector, KB por versión de Windows y precondición); PDF del aviso
+  de la NSA; rango de CVE-2026-137219 (MSAL Node); notas de pnpm 11.29.1 y 10.34.10; CVE-2026-145705 de IIS en MSRC;
+  KB de .NET Framework por versión de Windows; sintaxis de `allowedHosts` con puerto; consulta de OSV por paquete.
+
 ## 4.0.40
 
 - Auditoría de instrucciones (`/claude-api prompt-audit`): las dos `SKILL.md` decían que el instalador configura el

@@ -1048,7 +1048,8 @@ aviso, no si hay avisos nuevos. Antes de citarlo en un reporte, mirar además si
   `domino` "to prevent CSS property injection" y admite puertos en `allowedHosts`; la segunda endurece el parseo y la
   validación de las cabeceras de proxy y de host. Es un endurecimiento sin aviso de seguridad, igual que 22.3.2; una
   SPA servida como estáticos no lo necesita. `ng update @angular/core@22.3.3 @angular/cli@22.3.1` y
-  `npm ls @angular/ssr @angular/platform-server`.
+  `npm ls @angular/ssr @angular/platform-server`. En v21 con SSR, el mismo endurecimiento de cabeceras llega en
+  `@angular/ssr` 21.2.33 (10/12/2026): `ng update @angular/cli@21.2.33 @angular/ssr@21.2.33`.
 - **Piso del CLI (`@angular/build` y `@angular/cli`), aparte del de `@angular/core`: 22.x ≥ 22.3.0,
   21.x ≥ 21.2.31.** Son las primeras que traen Vite con el parche del dev server (8.3.8 y 7.3.8). 20.x no
   tiene release con parche (20.3.43, la última, trae `vite` 7.3.7): hasta migrar,
@@ -1505,7 +1506,10 @@ permisos y secretos.
   `develop-back` §20.10).
 - `npm ci` con lockfile y scripts de instalación solo de los paquetes aprobados (§15.10). Sin `curl ... | bash` ni
   `npx <paquete>@latest` en el pipeline.
-- Secretos solo en el stage que los usa; nunca en un `echo`, en el bundle ni en un `environment.ts` (§15.8).
+- Secretos solo en el stage que los usa; nunca en un `echo`, en el bundle ni en un `environment.ts` (§15.8). El job
+  que instala, compila y prueba no ve el token de publicación de la librería interna: un `postinstall` o un config de
+  build lo hereda y lo saca por un commit, un artefacto o el log: bloquear el egreso no lo frena (caso y detalle en
+  `develop-back` §20.10).
 - `npm audit --omit=dev` como paso que falla el build con `high` o `critical`, más el análisis estático que el repo ya
   usa. Sin `continueOnError` para taparlos.
 - Lo que se publica sale del pipeline, nunca de una máquina de desarrollo. Un cambio al YAML es de riesgo alto

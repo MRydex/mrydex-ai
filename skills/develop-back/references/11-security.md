@@ -780,11 +780,14 @@ dotnet --list-runtimes   # Microsoft.AspNetCore.App 10.0.16 o superior
 El resto de los avisos del 08/12/2026 quedan cubiertos con el runtime al mínimo: CVE-2026-133297 (carrera en el
 buffer de render de Blazor Server que muestra datos del circuito de otro usuario), CVE-2026-133299 (DoS en SignalR
 sobre WebSocket), CVE-2026-133296 (tasa mínima del body en HTTP/2 y HTTP/3), CVE-2026-133298 (DoS, CVSS 7.5; en
-ASP.NET Core 2.3 sobre .NET Framework pide además `Microsoft.AspNetCore.Mvc.Core` 2.3.15) y dos DoS de ASP.NET Core
-cuyo aviso no lista paquete (CVE-2026-133289, CVSS 7.5; CVE-2026-133291, 5.3). CVE-2026-133302, CVE-2026-136572 y
-CVE-2026-136580 son solo de .NET 11 (11.0.0): no aplican a `net10.0`; al migrar, piso 11.0.1. Uno no sale
-con el runtime de la app: CVE-2026-133288 (DoS por una carrera con WebSocket en el módulo de IIS fuera de proceso) se
-corrige instalando el **Hosting Bundle** 10.0.16 (11.0.1) en el servidor IIS.
+ASP.NET Core 2.3 sobre .NET Framework pide además `Microsoft.AspNetCore.Mvc.Core` 2.3.15), CVE-2026-133289 (DoS,
+CVSS 7.5: normalización Unicode costosa en ASP.NET Core Identity; su aviso afecta además al paquete
+`Microsoft.Extensions.Identity.Core` 10.0.0 a 10.0.15: si se referencia, su piso es 10.0.16 (11.0.1; 2.3.15 en
+ASP.NET Core 2.3)) y CVE-2026-133291 (DoS, 5.3: formateador XML de MVC; en `net10.0` alcanza el runtime, y el
+paquete `Microsoft.AspNetCore.Mvc.Formatters.Xml` 2.3.15 es solo de ASP.NET Core 2.3). CVE-2026-133302,
+CVE-2026-136572 y CVE-2026-136580 son solo de .NET 11 (11.0.0): no aplican a `net10.0`; al migrar, piso 11.0.1. Uno
+no sale con el runtime de la app: CVE-2026-133288 (DoS por una carrera con WebSocket en el módulo de IIS fuera de
+proceso) se corrige instalando el **Hosting Bundle** 10.0.16 (11.0.1) en el servidor IIS.
 
 El resto de los avisos de noviembre de 2026 del runtime y de ASP.NET Core quedan cubiertos con el runtime al mínimo:
 CVE-2026-105544 y CVE-2026-114155 (elevación de privilegios), CVE-2026-109475 y CVE-2026-114149 (DoS)
@@ -815,11 +818,13 @@ parchea servidores: reporta la versión (`SHOW server_version`) como hallazgo `H
 
 **Motor SQL Server: build de la actualización de seguridad del 08/12/2026 como mínimo** (93 CVE en SQL Server 2025
 según KB5136058, entre ellos de ejecución remota de código; el KB no declara explotación activa. El login de la API
-sin DDL ni roles de servidor, §5.1, acota quién llega a los que piden una cuenta en el motor). El driver al día no
-cubre el motor: `Microsoft.Data.SqlClient` 7.1.2 no corrige nada del servidor. El agente no parchea servidores:
-lee el build en una revisión o auditoría con acceso a la base y, si está por debajo, lo reporta como hallazgo `High`
-con build y KB de la línea. Una versión sin soporte se reporta como tal y se propone el upgrade, sin hacerlo sin
-pedido.
+sin DDL ni roles de servidor, §5.1, acota quién llega a los que piden una cuenta en el motor). CVE-2026-142762
+(CVSS 8.8, `AV:N/AC:L/PR:N/UI:R`, ruta de búsqueda no confiable: pide la interacción de un usuario; MSRC lo da
+como no explotado) toca las cuatro líneas y se corrige con los mismos KB de la tabla, sin piso nuevo. El driver al
+día no cubre el motor: `Microsoft.Data.SqlClient` 7.1.2 no corrige nada del servidor. El agente no parchea
+servidores: lee el build en una revisión o auditoría con acceso a la base y, si está por debajo, lo reporta como
+hallazgo `High` con build y KB de la línea. Una versión sin soporte se reporta como tal y se propone el upgrade, sin
+hacerlo sin pedido.
 
 | Línea | Rama | Build mínimo | KB |
 | :--- | :--- | :--- | :--- |

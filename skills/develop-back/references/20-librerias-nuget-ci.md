@@ -147,6 +147,7 @@ stages:
               nobuild: true
               versioningScheme: byBuildNumber   # exige un build number X.Y.Z (ver `name:` arriba)
 
+          # Push: en el job del stage de publicación, no en BuildAndTest (§20.10)
           - task: DotNetCoreCLI@2
             displayName: Push
             condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
@@ -158,6 +159,10 @@ stages:
 ```
 
 - El push solo desde la rama principal (o desde un tag de release), nunca desde ramas de feature.
+- El ejemplo muestra los dos pasos seguidos para abreviar. `Pack` puede quedar en el job que compila (no usa
+  credenciales) y dejar el `.nupkg` como artefacto. `Push` y `dotnet package stage push` van en el job del stage
+  de publicación, no en `BuildAndTest`: ese job baja el artefacto y apunta `packagesToPush` a la ruta donde quedó.
+  El job que prueba no debe tener permiso de publicar en el feed ni la clave de nuget.org (§20.10).
 - Una versión publicada **no se sobrescribe ni se borra**: se corrige con una versión nueva.
 - **Paquete público en nuget.org: staged publishing** (desde el 17/11/2026; el feed privado de Azure Artifacts no lo
   usa). El pipeline sube a staging con una clave API *staging-only* o Trusted Publishing (credenciales cortas), y la
@@ -387,6 +392,14 @@ pipeline se revisa como código de Producción (§20.5, riesgo alto).
   para el job siguiente.
 - **Secretos** (suma a §20.5): solo en el stage que los usa; nunca como argumento de línea de comandos, en un `echo`
   ni en un artefacto. Un secreto que apareció en un log se rota, no se borra el log y listo.
+- **Secretos de release** (clave de firma, token de publicación): el job que compila y prueba no los ve. Todo código
+  que corre en ese job hereda sus secretos sin tocar el YAML (un `[ModuleInitializer]` en un archivo de test, un
+  target de MSBuild). Ese código los puede sacar por un commit a una rama nueva, un artefacto o el log, así que
+  bloquear el egreso no lo frena (Fivetran, 08 y 09/12/2026, análisis de StepSecurity: un `init()` de Go en un
+  archivo de test). Los secretos de release van en el stage de publicación, que corre solo desde un tag o una rama
+  protegida y con la aprobación de §20.5. Una cuenta de máquina con token de larga vida se reemplaza por una
+  identidad con token corto. En un pipeline que ya existe, lo que no cumple se reporta y se propone: no se
+  reestructura sin pedido.
 - **Escaneo en el pipeline**: dependencias (`dotnet list package --vulnerable --include-transitive`, NuGet Audit con
   `NU1903` / `NU1904` como error, §11.4), análisis estático (el que el repo ya usa, §20.3), secretos
   (`implementing-secret-scanning-with-gitleaks`) y la imagen (§20.9). Análisis dinámico contra un ambiente propio, a

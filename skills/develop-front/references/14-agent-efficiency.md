@@ -715,8 +715,15 @@ force-push no llega solo en la próxima instalación.
 npx -y skills@1.10.1 add DietrichGebert/ponytail#ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10 --global --yes --skill '*'
 ```
 
-Comprobación del kit de esa campaña en el puesto. Cualquier resultado: máquina comprometida, contención de
-[15](./15-security.md) §15.10 y rotación de los tokens de GitHub desde una máquina limpia.
+**Las carpetas del agente no guardan tokens pegados a mano.** La carga de la campaña TrojanPony (Mops Stealer,
+infostealer de Windows; análisis de StepSecurity, 08/12/2026) copia enteras `~/.claude`, `~/.codex` y `~/.gemini`.
+Ni ahí ni en un `.mcp.json` va en texto un token de GitHub, de nube o de un proveedor de IA: en `.mcp.json` se
+referencia una variable de entorno (`"GITHUB_TOKEN": "${GITHUB_TOKEN}"`). El login del propio agente, que él guarda
+en su carpeta, no es un hallazgo: se revoca con el resto si hay un hit.
+
+Comprobación del kit de TrojanPony en el puesto. Cualquier resultado: máquina comprometida, contención de
+[15](./15-security.md) §15.10 y rotación de los tokens de GitHub, las claves de nube y las de proveedores de IA
+desde una máquina limpia.
 
 ```powershell
 Get-ChildItem $HOME\.claude,$HOME\.agents -Recurse -Include libcurl.dll,gup.xml -ErrorAction SilentlyContinue

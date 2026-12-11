@@ -317,7 +317,7 @@ Proceso del agente · Verificación rápida (Do & Don't).
 - [ ] ¿`npm ls vite` da 8.3.7+, 8.2.5+, 8.1.7+, 7.3.8+ o 6.4.6+? ¿`@angular/build` y `@angular/cli` en 22.3.0 / 21.2.31 o más, o `overrides` de `vite` en 20.x? ¿Sin `--host`, `"host": "0.0.0.0"`, túnel ni proxy inverso sobre `ng serve` (`grep -rnE '"host"|--host' angular.json package.json .vscode`)? (§15.10)
 - [ ] (SSR o prerender, si existe) ¿`@angular/build` ≥ 22.2.5 / 21.2.29 / 20.3.42 y `@angular/ssr` ≥ 22.1.7 / 21.2.23 / 20.3.36? ¿`getPrerenderParams()` filtra con allowlist? ¿Sin `CommonEngine`? ¿El proxy no reenvía `X-Forwarded-Prefix` si la app no lo usa? (§15.4, §15.10)
 - [ ] ¿Diff de `scripts` del `package.json` propio revisado en el PR, sin `.ci-*.sh` ni `.sh` nuevo en la raíz que el equipo no haya agregado? ¿Ninguna versión deprecada por seguridad en el lockfile? ¿Imágenes Docker por digest o versión completa, sin `latest`? (§15.10)
-- [ ] (pipeline que publica la librería interna) ¿Environment con aprobadores, tags protegidos y chequeo de rama protegida antes de publicar? (§15.10)
+- [ ] (pipeline que publica la librería interna) ¿Environment con aprobadores, tags protegidos y chequeo de rama protegida antes de publicar? ¿El token de publicación fuera del job que instala, compila y prueba? (§15.10, §15.15)
 - [ ] ¿"Auditá" a secas o pedido de seguridad? ¿Auditoría completa red + blue + network con cobertura por área, y pruebas en vivo solo contra hosts autorizados por el usuario? (§15.14)
 - [ ] ¿Pedido de seguridad? ¿CVE de Node consultados en vivo ese día (feed de Node y NVD por CPE con versión), con fuentes y fecha en el reporte? La lista de versiones mínimas no cuenta como consulta. (§15.10)
 - [ ] ¿Cada CVE leído como cadena contra el modo de despliegue real (estáticos en IIS, NGINX, SSR), y "no aplica" solo con el `archivo:línea` que lo prueba? (§15.15)
@@ -325,7 +325,7 @@ Proceso del agente · Verificación rápida (Do & Don't).
 - [ ] ¿Sin desactivar ni excluir del antivirus, sin túneles ni dev server expuesto, pipeline con ramas protegidas y builds de forks sin secretos ni publicación de artefactos? ¿PR aprobado de nuevo después de un force-push? ¿Agente de IA del pipeline que lee texto de externos en un job sin shell, sin secretos y con `persist-credentials: false`? (§15.15)
 - [ ] ¿Cookie de sesión con prefijo `__Host-`? ¿El logout responde `Clear-Site-Data`? ¿`postMessage` rechaza el origen `"null"` y envía con `targetOrigin` explícito? (§15.5, §15.7)
 - [ ] ¿`@angular/core` ≥ 22.3.2 si algún `[innerHTML]` recibe HTML que no escribió el equipo? (§15.3, §15.10)
-- [ ] (SSR, si existe) ¿`@angular/platform-server` ≥ 22.3.3 y `@angular/ssr` ≥ 22.3.1? (§15.10)
+- [ ] (SSR, si existe) ¿`@angular/platform-server` ≥ 22.3.3 y `@angular/ssr` ≥ 22.3.1? En v21, ¿`@angular/ssr` ≥ 21.2.33 (21.2.23 es el piso de los avisos del ítem de SSR o prerender; 21.2.33 suma el endurecimiento de cabeceras)? (§15.10)
 - [ ] (MCP de Angular CLI en uso) ¿`@angular/cli` ≥ 22.3.1? ([10](./10-environment-tooling.md) §10.8)
 - [ ] (SPA estática en IIS) ¿Application pool en "No Managed Code"? (§15.15)
 - [ ] (compromiso confirmado del servidor) ¿Secretos que vivían en él rotados y front desplegado de nuevo desde un build limpio, además del parche? (§15.11)
@@ -374,7 +374,7 @@ Antes de publicar un sitio o una app nueva, además de los bloques anteriores:
 - [ ] ¿Auditoría pedida? ¿Cubrió todas las áreas de §11.9 con tabla de cobertura, candidatos verificados y correcciones en tandas con build y prueba manual? ¿Vulnerabilidades de `npm audit` corregidas y `npm audit` repetido en limpio? (§11.9)
 - [ ] ¿Se delegó solo lo que bajaba el costo total (lecturas 3+ archivos, ediciones 8+ archivos) y lo chico se hizo directo? (§14.3.4)
 - [ ] ¿Respuestas al usuario en modo caveman (salvo excepciones de seguridad y artefactos persistidos)? (§14.1)
-- [ ] ¿Skill externa instalada solo desde el `owner/repo` de §14.8 o del instalador, sin forks, copias "improved", resultados de marketplace ni binarios adentro? (§14.9)
+- [ ] ¿Skill externa instalada solo desde el `owner/repo` de §14.8 o del instalador, sin forks, copias "improved", resultados de marketplace ni binarios adentro? ¿Sin tokens pegados a mano (GitHub, nube, proveedor de IA) en `~/.claude`, `~/.codex`, `~/.gemini` ni `.mcp.json`? (§14.9)
 
 ---
 
