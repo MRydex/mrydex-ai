@@ -19,7 +19,7 @@ Instala dos skills del equipo en Claude Code, Codex, Cursor, Windsurf, GitHub Co
 
 | Skill | Stack | Se carga sola en repos con | A mano |
 | --- | --- | --- | --- |
-| `develop-back` | .NET 10 (ASP.NET Core, Clean Architecture, Dapper / EF Core, SQL) y APIs NestJS | `*.sln`, `*.csproj`, `Program.cs` o `nest-cli.json` | `/develop-back` |
+| `develop-back` | .NET 10 (ASP.NET Core, Clean Architecture o MVC, Dapper / EF Core, SQL) y APIs NestJS | `*.sln`, `*.csproj`, `Program.cs` o `nest-cli.json` | `/develop-back` |
 | `develop-front` | Angular 22+ (signals, zoneless, Signal Forms, SCSS) | `angular.json` o código de frontend | `/develop-front` |
 
 La carga automática funciona en los agentes con instrucciones globales ([ver tabla](#qué-recibe-cada-agente)); en

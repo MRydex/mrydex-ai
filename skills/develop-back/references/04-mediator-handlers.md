@@ -2,6 +2,8 @@
 
 Requests, handlers y uso del mediator del equipo. Leer al crear o modificar un caso de uso.
 
+> Forma Clean. En un repo MVC (§23.1) no hay mediator: §23.4 y §23.5.
+
 ```csharp
 // Application/Dtos/ItemDtos/CreateItemRequest.cs
 // EmptyResult es el del mediator del equipo: en el controller choca con Microsoft.AspNetCore.Mvc.EmptyResult (usar alias o nombre completo)

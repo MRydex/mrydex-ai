@@ -225,6 +225,11 @@ Preguntarse como atacante, para cada endpoint o cambio:
   worker reiniciado, reciclado del application pool, reinicios del contenedor (`OOMKilled`) y salto de 5xx, 408 o 413.
   Si el repo ya exporta métricas, se propone una alerta por cada una; si no, se reporta como hueco: sin ellas una
   denegación de servicio se ve recién cuando alguien llama. Una caída se loguea al arrancar de nuevo (motivo y hora).
+- **Parchear un host comprometido no alcanza.** Tras un compromiso confirmado del servidor (webshell, proceso ajeno,
+  archivo inesperado en la carpeta del sitio) se rotan los secretos que vivían en él, de mayor a menor alcance: claves
+  de Data Protection (§8), clave de firma de JWT, connection strings, client secrets y `machineKey` de las apps legacy
+  del mismo servidor. Quien entró se los pudo llevar, y con ellos sigue adentro después del parche. Sin compromiso
+  confirmado no se rota en masa (mismo criterio que §11.7 para las claves). El agente no rota: lista qué secretos usa la app y dónde se cambia cada uno.
 - Health check (`Echo/HealthCheck`) sin datos internos en la respuesta.
 - Ante vulnerabilidad encontrada: reportarla al usuario en prosa normal, con `archivo:línea`, impacto y fix propuesto, aunque esté fuera del alcance.
 
@@ -299,11 +304,14 @@ Nunca `<NuGetAudit>false</NuGetAudit>`. `NuGetAuditSuppress` solo con el advisor
 
 **Antigüedad mínima de publicación (cooldown).** `nuget.config` acepta `minPublishAgeHours` en el `<add>` de cada fuente de
 `<packageSources>` (ej. `minPublishAgeHours="72"`) y la sección `<minPublishAgeExceptions>` con `<package pattern="Corp.*" />`
-para excluir paquetes propios. Alcance de la primera versión: lo respetan `dotnet package update`,
-`dotnet package list --outdated` y Visual Studio al elegir versión; **`dotnet restore` no lo verifica** (solo falla si hay
-versiones flotantes con el cooldown activo), así que no reemplaza al lock file ni a NuGet Audit. Un fix de seguridad también
-queda demorado: ante un aviso se sube igual a la versión corregida. Se propone, no se activa sin pedido, y antes se confirma
-que el SDK del repo lo soporta ([nuget.config](https://learn.microsoft.com/en-us/nuget/reference/nuget-config-file)).
+para excluir paquetes propios. Llega con NuGet 8.0: SDK de .NET 11.0.100 o superior (sirve para compilar `net10.0`) y
+Visual Studio 18.12; con un SDK 10 la clave no hace nada. Lo respetan `dotnet package add` sin versión y
+`dotnet package update` al elegir la última; pedir una versión explícita lo saltea. **`dotnet restore` no lo
+verifica**: con el cooldown activo, una versión flotante (`1.2.*`) falla con `NU1020`, y las fijas restauran sin chequeo
+de antigüedad; no reemplaza al lock file ni a NuGet Audit. `dotnet package update --vulnerable` tampoco lo saltea: ante
+un aviso se sube a la versión corregida con la versión explícita o con una excepción en `<minPublishAgeExceptions>`. Se
+propone, no se activa sin pedido, y solo si el repo ya compila con SDK 11 (`global.json`): subir el SDK es otro cambio
+([minimum package publish age](https://learn.microsoft.com/en-us/nuget/consume-packages/minimum-package-publish-age)).
 
 **Qué hacer con el resultado:**
 
@@ -717,7 +725,7 @@ builder.Services.AddAuthorizationBuilder()
 
 ### 11.8 Avisos de seguridad vigentes (mínimos con parche)
 
-Repasado el 2026-12-09 (`FUENTES.md`). Es una foto mantenida a mano: un piso, no la lista completa. Manda la auditoría
+Repasado el 2026-12-10 (`FUENTES.md`). Es una foto mantenida a mano: un piso, no la lista completa. Manda la auditoría
 de §11.4 y, en un pedido de seguridad, la consulta de CVE en vivo de §11.4, que se hace antes de citar esta tabla; de
 acá se toma qué hacer con cada aviso, no si hay avisos nuevos. Una versión por
 debajo de un mínimo que aplica al repo es hallazgo `High` (bloquea la entrega). Actualizar el servidor no alcanza para
@@ -738,7 +746,9 @@ ASP.NET Core 8.0.0 a 8.0.33.
 | CVE-2026-136568 (alto, CVSS 7.5, 08/12/2026, DoS sin autenticación: los errores de validación se acumulan en tiempo cuadrático) | Runtime 10.0.0 a 10.0.15 **y** paquete `Microsoft.Extensions.Validation` 10.0.0 a 10.0.15 | Runtime al mínimo; paquete 10.0.16. |
 | CVE-2026-133285 (alto, CVSS 7.5, 08/12/2026, DoS: el tamaño declarado de una entrada ZIP sin comprimir saltea los chequeos de longitud) | Runtime: código que abre un ZIP de un tercero | Runtime al mínimo; sigue valiendo el tope de entradas y de bytes de §11.2. |
 | CVE-2026-133286 (alto, CVSS 7.5, DoS por hash flooding en cabeceras COSE_Sign1), CVE-2026-133287 (medio, 5.9: `WinHttpHandler` manda las credenciales por defecto a otro servidor después de un redirect; Windows) y CVE-2026-133295 (medio, 5.3, DoS: valores `Any` en gRPC JSON transcoding), 08/12/2026 | Paquetes `System.Security.Cryptography.Cose`, `System.Net.Http.WinHttpHandler` y `Microsoft.AspNetCore.Grpc.JsonTranscoding` 10.0.0 a 10.0.15 (11.0.0) | **El runtime no alcanza**: paquete 10.0.16 (11.0.1), rebuild y redeploy. `WinHttpHandler`: además, [09](./09-http-integrations.md). |
-| CVE-2026-136581 (medio, CVSS 6.5, 08/12/2026, DoS con una cuenta: passkeys de Identity sin tope) | ASP.NET Core Identity con passkeys: runtime y paquetes `Microsoft.AspNetCore.Identity.EntityFrameworkCore` y `Microsoft.Extensions.Identity.Core` 10.0.0 a 10.0.15 (11.0.0) | Runtime y paquetes al mínimo **y corregir el código ya generado**: en una Blazor Web App con cuentas individuales creada antes del parche, `MaxPasskeyCount` pasa de 100 a 10 en `Components/Account/Pages/Manage/Passkeys.razor`. |
+| CVE-2026-136581 (medio, CVSS 6.5, 08/12/2026, DoS con una cuenta: passkeys de Identity sin tope) | ASP.NET Core Identity con passkeys: runtime y paquetes `Microsoft.AspNetCore.Identity.EntityFrameworkCore` y `Microsoft.Extensions.Identity.Core` 10.0.0 a 10.0.15 (11.0.0); templates `Microsoft.DotNet.Web.ProjectTemplates.10.0` anteriores a 10.0.16 | Runtime y paquetes al mínimo **y corregir el código ya generado**: en una Blazor Web App con cuentas individuales creada antes del parche, `MaxPasskeyCount` pasa de 100 a 10 en `Components/Account/Pages/Manage/Passkeys.razor`. Los templates de `dotnet new` se corrigen con el SDK al mínimo (§20.2). |
+| CVE-2026-133292 (alto, CVSS 7.5, 08/12/2026, DoS sin autenticación: la deserialización de MVC con Newtonsoft sigue después de alcanzar el máximo de errores de model state) | Paquete `Microsoft.AspNetCore.Mvc.NewtonsoftJson` 10.0.0 a 10.0.15 (11.0.0): app con `AddNewtonsoftJson()` | **El runtime no alcanza**: paquete 10.0.16 (11.0.1), rebuild y redeploy. Sin workaround. En ASP.NET Core 2.3 sobre .NET Framework: `Microsoft.AspNetCore.Mvc.Formatters.Json` 2.3.15. |
+| CVE-2026-80092 (moderado, GHSA del 09/12/2026: el contexto del usuario autenticado no quedaba bien asociado al acceso delegado a una API downstream) | Paquete `Microsoft.Identity.Web` menor a 3.16.0 y 4.0.0 a 4.16.0, directo o transitivo: app web con inicio de sesión interactivo **y** llamadas a una API en nombre del usuario. No aplica a una API que solo valida el bearer ni a credenciales de aplicación | 3.16.0 o 4.16.1. Sin workaround. |
 | CVE-2026-114146 (crítico, elevación de privilegios por autorización incorrecta) | ASP.NET Core 8 a 11 y `Microsoft.AspNetCore.Http.Connections` | Runtime al mínimo; `Http.Connections` 1.2.14 o superior si se referencia directo. Sin workaround. |
 | CVE-2026-114147 (DoS) | Hubs con backplane Redis: `Microsoft.AspNetCore.SignalR.StackExchangeRedis` | Actualizar runtime **y** paquete (§16.6). |
 | CVE-2026-118747 (DoS) | Paquete `System.Formats.Cbor` | El runtime no alcanza: actualizar el paquete (8.0.2 o 9.0.24 según la línea; en 10.x y 11.x manda el piso de CVE-2026-128145, arriba: 10.0.16 u 11.0.1). |
@@ -763,14 +773,16 @@ ASP.NET Core 8.0.0 a 8.0.33.
 Para ver qué paquetes del servicing de diciembre piden versión propia:
 
 ```bash
-dotnet list package --include-transitive | grep -E "System\.Text\.Json|System\.Formats\.Cbor|Bcl\.Cryptography|Extensions\.Validation|Cryptography\.Cose|WinHttpHandler|Grpc\.JsonTranscoding|Identity\."
+dotnet list package --include-transitive | grep -E "System\.Text\.Json|System\.Formats\.Cbor|Bcl\.Cryptography|Extensions\.Validation|Cryptography\.Cose|WinHttpHandler|Grpc\.JsonTranscoding|Mvc\.NewtonsoftJson|Identity\."
 dotnet --list-runtimes   # Microsoft.AspNetCore.App 10.0.16 o superior
 ```
 
 El resto de los avisos del 08/12/2026 quedan cubiertos con el runtime al mínimo: CVE-2026-133297 (carrera en el
 buffer de render de Blazor Server que muestra datos del circuito de otro usuario), CVE-2026-133299 (DoS en SignalR
-sobre WebSocket), CVE-2026-133296 (tasa mínima del body en HTTP/2 y HTTP/3) y cuatro DoS de ASP.NET Core cuyo aviso
-no lista paquete (CVE-2026-133289, CVE-2026-133292 y CVE-2026-133298, CVSS 7.5; CVE-2026-133291, 5.3). Uno no sale
+sobre WebSocket), CVE-2026-133296 (tasa mínima del body en HTTP/2 y HTTP/3), CVE-2026-133298 (DoS, CVSS 7.5; en
+ASP.NET Core 2.3 sobre .NET Framework pide además `Microsoft.AspNetCore.Mvc.Core` 2.3.15) y dos DoS de ASP.NET Core
+cuyo aviso no lista paquete (CVE-2026-133289, CVSS 7.5; CVE-2026-133291, 5.3). CVE-2026-133302, CVE-2026-136572 y
+CVE-2026-136580 son solo de .NET 11 (11.0.0): no aplican a `net10.0`; al migrar, piso 11.0.1. Uno no sale
 con el runtime de la app: CVE-2026-133288 (DoS por una carrera con WebSocket en el módulo de IIS fuera de proceso) se
 corrige instalando el **Hosting Bundle** 10.0.16 (11.0.1) en el servidor IIS.
 
@@ -878,6 +890,17 @@ severidad se contestan siete preguntas con el código y la configuración del re
     `web.config`): la app corre dentro de `w3wp.exe`, sin Kestrel. Mandan los límites de IIS y los de
     `IISServerOptions`; los de Kestrel no aplican.
   - IIS **fuera de proceso** (`OutOfProcess`): IIS reenvía a Kestrel. Aplican los CVE y los límites de los dos.
+  - En los dos modos de IIS, el application pool va en **"No Managed Code"** (`managedRuntimeVersion` vacío):
+    ASP.NET Core no usa el CLR de .NET Framework, y un pool en `v4.0` lo carga igual, con sus CVE. Microsoft Learn lo
+    da como opcional pero recomendado, y obligatorio en sub-apps. Es quitar una pieza sin uso (abajo), no una
+    mitigación confirmada de ningún CVE: el parche de .NET Framework del servidor va igual. El agente no cambia el
+    pool: lo pide o lo reporta.
+
+    ```powershell
+    Import-Module WebAdministration
+    Get-ChildItem IIS:\AppPools | Select-Object Name, managedRuntimeVersion    # qué pools cargan el CLR
+    Set-ItemProperty IIS:\AppPools\MiApi -Name managedRuntimeVersion -Value ''   # DO: pool de una API ASP.NET Core
+    ```
   - Kestrel directo, contenedor, self-contained o servicio de Windows: se anota cuál, y qué hay delante (proxy,
     balanceador, gateway).
 - Todo lo que el repo declara y no es un paquete NuGet se consulta igual que el runtime (§11.4): proxy inverso,

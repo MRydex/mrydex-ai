@@ -127,9 +127,11 @@ stages:
 - Orden: restore → build `--no-restore` → test `--no-build` → publish `--no-build`. Cada paso reutiliza el anterior; no se compila dos veces.
 - **Cobertura**: `--collect:"XPlat Code Coverage"` y publicar el resultado con `PublishCodeCoverageResults@2` si el repo ya lo muestra. Sin umbral inventado; el que exista en el repo se respeta.
 - **SonarCloud**: si el repo ya lo tiene, `SonarCloudPrepare` antes del build, `SonarCloudAnalyze` después del test y `SonarCloudPublish`; con el quality gate como condición de merge (§11.2). Se agrega solo si el proyecto ya lo usa.
-  Las tareas de SonarCloud `@1` y `@2` ya no existen y la `@3` está deprecada: un pipeline nuevo usa `@4`
-  (`scannerMode: dotnet`) con `jdkversion: JAVA_HOME_21_X64` en `SonarCloudAnalyze` (Java 17 ya no se soporta). Un repo
-  en `@3` se reporta; subirla es otro cambio.
+  Las tareas de SonarCloud `@1` y `@2` ya no existen; desde el 07/12/2026 (extensión 5.0.0) `@3` y `@4` están
+  deprecadas y se quitan el 07/06/2027: un pipeline que las use falla desde ese día. Un pipeline nuevo usa `@5` en las
+  tres tareas (`SonarCloudPrepare@5`, `SonarCloudAnalyze@5`, `SonarCloudPublish@5`, misma mayor en las tres), que traen
+  SonarScanner for .NET 12.1 y piden agente de Azure Pipelines 3.232.1 o superior. Java: el que pida la tarea (`@4`
+  exigía `jdkversion: JAVA_HOME_21_X64`). Un repo en `@3` o `@4` se reporta con la fecha de baja; subirla es otro cambio.
 - **Un job de pipeline que falla corta el despliegue**: nunca `continueOnError: true` en build, test o análisis para "que pase" (§13.7).
 - Versión de cada tarea (`@2`, `@3`...): la que el repo ya usa. Subirla es otro cambio.
 

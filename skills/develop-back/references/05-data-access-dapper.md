@@ -2,6 +2,8 @@
 
 Conexiones, transacciones, SQL con Dapper y cache por decorator. Leer al tocar repositorios, SQL o cache.
 
+> En un repo MVC (§23.1), §5.1 a §5.3 se reemplazan por §23.5; §5.4 y §5.5 valen igual.
+
 ### 5.1 Conexiones y transacciones
 
 - `DapperContext` (singleton) crea conexiones por base (ej. `MainDb`, `LogsDb`). `DbSession` (scoped) abre la conexión del request. `UnitOfWork` (scoped) expone los repos de comando y la transacción.

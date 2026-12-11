@@ -330,15 +330,16 @@ pide. Nunca antes.
 - ¿Lo aprobaría un staff engineer al revisar el diff?
 - ¿Qué se rompe primero (dato vacío o nulo, volumen x10, red o servicio caído)? Cubierto, o
   avisado en una línea.
-- ¿Hubo corrección del usuario? Entonces `tasks/lessons.md` actualizado (§13.8).
+- ¿Hubo una corrección del usuario que sirva a sesiones futuras? Entonces `tasks/lessons.md` actualizado (§13.8).
 
 Si la solución simple tiene un límite real (rendimiento, seguridad), elegir la simple igual y avisar
 el límite en una línea. El usuario decide si vale la complejidad extra.
 
 ### 13.8 Ciclo de auto-mejora: `tasks/lessons.md`
 
-- Después de cualquier corrección del usuario (rechazó un enfoque, señaló un error, pidió deshacer algo)
-  registrar el patrón en `tasks/lessons.md`: qué se hizo mal y la regla concreta para no repetirlo.
+- Después de una corrección del usuario (rechazó un enfoque, señaló un error, pidió deshacer algo),
+  registrar en `tasks/lessons.md` solo lo que ayudaría a sesiones futuras: qué se hizo mal y la regla
+  concreta para no repetirlo. Un tropiezo puntual de esta sesión no se vuelve regla.
 - Formato de cada lección, 5 líneas cortas:
 
   ```markdown

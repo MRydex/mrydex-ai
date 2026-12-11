@@ -2,6 +2,8 @@
 
 Excepciones tipadas, `IExceptionHandler` y `ProblemDetails`. Leer al manejar errores o definir respuestas.
 
+> Forma Clean. En un repo MVC (§23.1): `CorpException` + `try/catch` con `CorpErrorResult`, §23.4 y §23.5.
+
 - Excepciones de `Application/Exceptions`: `SystemValidationException` (400), `NotFoundException` (404), `ConflictException` (409: el recurso ya está en el estado pedido o hubo un conflicto de concurrencia: `RowVersion` que no coincide, deadlock con reintentos agotados; un duplicado es validación, 400), `LoginException` / `ClaimException` (401/403), `ExternalApiException` (502/503/504 según la falla, §9), `CommandException` / `QueryException` (500), `KeyVaultException` (500).
 - Cada excepción tiene su `IExceptionHandler` en `Exceptions/Handlers/`, registrado con `AddExceptionHandler<T>()` en orden de lo específico a lo general; `UnhandledExceptionHandler` último.
 - **Cada `IExceptionHandler` loguea él.** Desde .NET 10, si `TryHandleAsync` devuelve `true` el middleware ya no escribe el diagnóstico de la excepción: sin log propio, un 500 no deja rastro. Loguear dentro del handler (5xx y 401/403 con `traceId`, §11.3) antes de devolver `true`.

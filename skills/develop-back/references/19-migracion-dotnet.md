@@ -72,7 +72,7 @@ app.Run();
 ### 19.5 Serialización: Newtonsoft vs System.Text.Json
 
 - Desde ASP.NET Core 3.0 el default es `System.Text.Json`. Un repo que viene de 2.x usa Newtonsoft por defecto; al migrar el comportamiento del JSON cambia.
-- **Si el contrato con el front depende de Newtonsoft** (atributos `[JsonProperty]`, `JsonConverter` propios, `JObject`, `null` y fechas con su formato), mantenelo: `builder.Services.AddControllers().AddNewtonsoftJson()` (paquete `Microsoft.AspNetCore.Mvc.NewtonsoftJson` 10.x). Sacarlo es otra tarea, con pedido (§12).
+- **Si el contrato con el front depende de Newtonsoft** (atributos `[JsonProperty]`, `JsonConverter` propios, `JObject`, `null` y fechas con su formato), mantenelo: `builder.Services.AddControllers().AddNewtonsoftJson()` (paquete `Microsoft.AspNetCore.Mvc.NewtonsoftJson` 10.x, en el piso de §11.8: el runtime no lo actualiza). Sacarlo es otra tarea, con pedido (§12).
 - Si migrás a `System.Text.Json`, diferencias que rompen contratos:
   - Property names: MVC usa `JsonSerializerDefaults.Web` (camelCase, insensible a mayúsculas al deserializar). Un `JsonSerializer` usado fuera de MVC es sensible a mayúsculas y no cambia el casing.
   - Enums: número por defecto en ambos; strings solo con `JsonStringEnumConverter` (§17.5).
@@ -129,7 +129,8 @@ app.Run();
   </PropertyGroup>
   <ItemGroup>
     <!-- Microsoft.AspNetCore.App ya viene con el SDK Web: se quita la PackageReference -->
-    <PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="10.0.0" />
+    <!-- 10.0.16 o superior: 10.0.0 a 10.0.15 tienen CVE-2026-133292 (§11.8) -->
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="10.0.16" />
   </ItemGroup>
 </Project>
 ```

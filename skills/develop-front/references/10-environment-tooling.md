@@ -321,7 +321,7 @@ Graphify convierte el repo en un grafo de conocimiento (`graphify-out/graph.json
 para preguntas de flujo sin nombre conocido. Reglas y medición en
 [14-agent-efficiency.md](./14-agent-efficiency.md) §14.5.
 
-Resumen de comandos (fuente: [github.com/safishamsi/graphify](https://github.com/safishamsi/graphify) y `graphify --help`):
+Resumen de comandos (fuente: [github.com/Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify) y `graphify --help`):
 
 ```bash
 pip install graphifyy && graphify install   # una vez por máquina (el paquete PyPI lleva doble "y")
@@ -348,6 +348,8 @@ dependencias (element e environment injectors) de la app corriendo.
 Reglas del equipo:
 
 - Está OK usarlo localmente para scaffolding, consulta de buenas prácticas y migraciones.
+- Con el MCP en uso, `@angular/cli` 22.3.1 o superior: desde esa versión el servidor valida las rutas que recibe
+  contra los *roots* que declara el cliente MCP, y no lee ni escribe fuera del workspace.
 - Cualquier código generado por AI **debe pasar este checklist** ([checklists.md](./checklists.md))
   igual que el código humano antes de mergear.
 - No commitear código generado sin revisar imports y tipos. Nunca generar archivos de test (§8).

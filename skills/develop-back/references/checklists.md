@@ -2,6 +2,7 @@
 
 Los usa el orquestador antes de entregar y el subagente `revisor-checklist-backend` sobre el diff.
 Cada bloque remite a su referencia. Revisar solo los bloques que toca el cambio; seguridad y proceso, siempre.
+En un repo MVC (§23.1), los bloques Controller, Handler y Datos se reemplazan por §23.9. De "Estructura y C#" no aplican los ítems de capas, de forma (§1 u Onion) ni de contrato `Request` / `Response` (§1.2, §1.4, §1.5): rigen las capas y el naming de §23.2. Primary constructors, `record` y sufijo `Async`, solo si el repo ya los usa (§23.2, §23.6). Los demás ítems de ese bloque valen igual. En cualquier otro bloque, un ítem que nombra algo que §23 reemplaza (mediator o handler, FluentValidation, `ProblemDetails` o `IExceptionHandler`, `IUnitOfWork`, Dapper, `CancellationToken`) se lee con su equivalente de §23.7: service, validación en el SP y en el service (§23.5), `CorpException` con `CorpErrorResult`, transacción del `ICorpDb`. Ante la duda manda §23.7.
 
 ### Verificación rápida (Do & Don't)
 
@@ -157,6 +158,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] `nuget.config` sin feeds retirados (MyGet de Dapper) ni fuentes que nadie reconoce. (§5.2, §11.4)
 - [ ] Sin sintaxis de PostgreSQL 19 ni APIs de EF Core 11 en un repo que no los declara. (§5.4, §15)
 - [ ] Código scaffoldeado de Identity revisado a mano: el mail sale a `GetEmailAsync(user)`, no a `Input.Email`. (§11.8)
+- [ ] Con `AddNewtonsoftJson()`: `Microsoft.AspNetCore.Mvc.NewtonsoftJson` en 10.0.16 o superior. App web con inicio de sesión y llamadas a una API en nombre del usuario: `Microsoft.Identity.Web` en 3.16.0 o 4.16.1, también transitivo. (§11.8)
 - [ ] Paquete nuevo: nombre confirmado con `dotnet package search --exact-match`, contenido que coincide con su repo, sin `build/*.targets` ni analyzers sin revisar. NuGet Audit sin apagar. (§11.4)
 - [ ] API nueva: campos JSON desconocidos rechazados (`UnmappedMemberHandling.Disallow`). (§6)
 - [ ] Ninguna protección desactivada (token, roles, TLS, CORS, cabeceras).
@@ -175,6 +177,8 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Cada CVE leído como cadena (superficie, disparador, impacto, alcance del daño) contra el modo de despliegue real (IIS en proceso o fuera de proceso, Kestrel, contenedor); "no aplica" solo con el `archivo:línea` que lo prueba. (§11.9)
 - [ ] Descompresión de pedidos apagada o acotada a sus rutas y con tope de cuerpo; timeouts de Kestrel sin subir y timeout por pedido; middleware, protocolos y módulos de IIS sin uso, fuera. El WAF no cuenta como fix. (§11.9)
 - [ ] Alertas de CPU, memoria, reinicios y 5xx propuestas o el hueco reportado. (§11.3)
+- [ ] Sitio de IIS que sirve la API: application pool en "No Managed Code". (§11.9)
+- [ ] Compromiso confirmado del servidor: además del parche, lista de secretos a rotar (Data Protection, firma de JWT, connection strings, client secrets, `machineKey` de apps legacy). Sin compromiso confirmado, sin rotación en masa. (§11.3)
 - [ ] Sin desactivar ni excluir del antivirus, sin túneles ni acceso remoto sin pedido, una identidad por app y ambiente, recursos críticos sin acceso público. (§11.9)
 - [ ] Parser o endpoint que recibe entrada externa: tests negativos con entradas hostiles. (§10.2)
 - [ ] (si la API emite cookies) ¿Cookie de sesión con prefijo `__Host-`, `HttpOnly`, `Secure` y `SameSite`? ¿El logout responde `Clear-Site-Data`? (§11.2)
@@ -237,7 +241,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Delegación solo si ahorra tokens (3+ archivos a leer, 8+ a editar) (§14.3.4).
 - [ ] Todo resultado de un ejecutor revisado por el orquestador antes de entregarlo (§14.3.5).
 - [ ] Estado en `odd/tasks/<feature>.md` y compactación propuesta al cerrar cada fase (§14.4).
-- [ ] Corrección del usuario registrada en `tasks/lessons.md` (§13.8).
+- [ ] Corrección del usuario que sirve a sesiones futuras, registrada en `tasks/lessons.md` (§13.8).
 - [ ] Respuestas en caveman (salvo excepciones de seguridad y artefactos persistidos); reporte final corto: qué cambió, qué falló y qué decide el usuario, con links `archivo:línea` (§14.1).
 - [ ] `ponytail-review` corrido sobre el diff si el cambio no es trivial (§13.3); herramienta del agente que faltaba instalada y avisada en una línea (§14.8).
 - [ ] Skill externa instalada solo desde el `owner/repo` de §14.8 o del instalador, sin forks, copias "improved", resultados de marketplace ni binarios adentro. (§14.9)

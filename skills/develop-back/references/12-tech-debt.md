@@ -31,3 +31,4 @@ con el mismo defecto; arreglarlos solo si el usuario lo pide o si la tarea ya to
 - Query inline con `QueryAsync(sql, params)` sin `CommandDefinition`, `CancellationToken` ni timeout; `catch (Exception)` genérico en repos.
 - `KeyVault:ClientSecret` o connection strings en `appsettings.json` versionado.
 - Registros duplicados en DI.
+- Repos MVC: además, la lista de §23.8.

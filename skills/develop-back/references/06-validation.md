@@ -1,6 +1,9 @@
 ## 6. Validación
 
 Validadores FluentValidation y qué se valida dónde. Leer al crear o modificar un request de entrada.
+
+> Forma Clean. En un repo MVC (§23.1): validación en el SP y en el service, §23.5.
+
 Repo nuevo con nullable: `SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true` en `AddControllers`,
 si no el `[Required]` implícito de `[ApiController]` responde antes que FluentValidation y con otro mensaje.
 Textos libres (nombre, email): el handler guarda y filtra con `Trim()`, salvo que el repo no normalice (el repo manda); el validador mide el largo sin espacios de borde.

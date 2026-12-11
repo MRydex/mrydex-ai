@@ -1030,7 +1030,7 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
 
 #### Versiones mínimas con parche: `@angular/*` y Node
 
-Repasado el 09/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
+Repasado el 10/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
 consulta de CVE en vivo ("Auditoría de dependencias"), que se hacen antes de citarla; de acá se toma qué hacer con cada
 aviso, no si hay avisos nuevos. Antes de citarlo en un reporte, mirar además si hay avisos más nuevos en
 `github.com/angular/angular/security/advisories` y en `github.com/angular/angular-cli/security/advisories`
@@ -1044,6 +1044,11 @@ aviso, no si hay avisos nuevos. Antes de citarlo en un reporte, mirar además si
 - **Con HTML de terceros en `[innerHTML]`, piso de `@angular/core`: 22.3.2** (01/12/2026; el sanitizador cierra
   `window.opener`, §15.3). Es un endurecimiento sin aviso de seguridad; no está confirmado un backport a 21.x.
   La 22.3.1 no existe en npm: antes de citar el piso, `npm view @angular/core dist-tags.latest`.
+- **Con SSR, piso de `@angular/platform-server`: 22.3.3, y de `@angular/ssr`: 22.3.1** (09/12/2026). La primera sube
+  `domino` "to prevent CSS property injection" y admite puertos en `allowedHosts`; la segunda endurece el parseo y la
+  validación de las cabeceras de proxy y de host. Es un endurecimiento sin aviso de seguridad, igual que 22.3.2; una
+  SPA servida como estáticos no lo necesita. `ng update @angular/core@22.3.3 @angular/cli@22.3.1` y
+  `npm ls @angular/ssr @angular/platform-server`.
 - **Piso del CLI (`@angular/build` y `@angular/cli`), aparte del de `@angular/core`: 22.x ≥ 22.3.0,
   21.x ≥ 21.2.31.** Son las primeras que traen Vite con el parche del dev server (8.3.8 y 7.3.8). 20.x no
   tiene release con parche (20.3.43, la última, trae `vite` 7.3.7): hasta migrar,
@@ -1128,6 +1133,7 @@ runtime del navegador: cada fila aplica solo con su condición. `npm ls <paquete
 | `node-forge` | 1.4.4 · CVE-2026-85393, CVE-2026-140099 | El repo lo usa directo para verificar firmas RSA, certificados o PKCS#7 (con WebCrypto no hace falta, §15.5.2) |
 | `undici` | 6.29.2, 7.30.4 u 8.14.1 · 14 CVE del 04/12/2026, entre ellos CVE-2026-141997 | SSR o un script de Node que hace HTTP contra un servidor que no controla. CVE-2026-141997 alcanza a `fetch()`: una respuesta HTTP/1.1 armada tira el proceso; el resto pide un interceptor o `ProxyAgent`. El `fetch` global usa el `undici` de Node (`node -p process.versions.undici`): sube con el parche de Node, no con npm |
 | `unzipper` | 0.12.4 · CVE-2026-59972 | Código propio de Node llama `unzipper.Extract()` u `Open.*.extract()` con un ZIP que no controla: escribe en la carpeta hermana (`out` acepta `out-evil`). Llega por `exceljs` 4.4.0, que pide `^0.10.11` y solo usa `unzipper.Parse`, que no escribe a disco: `npm audit` lo marca `high` igual. Se reporta con ese alcance; el `overrides` a 0.12 salta de minor en 0.x (cambio que puede romper): se pregunta antes y se prueba la lectura de `.xlsx` si el repo la usa (§19.4) |
+| `css-what` | 8.1.0 · CVE-2026-141399, CVE-2026-141400, CVE-2026-141401 | Código que parsea selectores CSS de un tercero (desborde de pila con selectores muy anidados; `stringify()` reemite delimitadores de regla). Llega por `@angular/build` y `@angular/ssr` 22.3.1 → `beasties` 0.5.5, que pide `^8.0.0` y lo usa con el CSS propio de la app: `npm audit` lo marca `moderate` igual. Con CSS de terceros inyectado en SSR, el alcance sube |
 
 - La transitiva se sube dentro del rango que ya pide el padre (`npm update <paquete>`); `overrides` solo si el padre
   la fija exacta. Si el mínimo queda fuera del rango del padre (`tar` 8 con un padre en `^7`), se reporta y se
@@ -1148,8 +1154,8 @@ spawn('npm', ['install', paqueteValidado]);
 
 ```bash
 # DO: el padre pide ^7.0.6, alcanza con refrescar el lockfile
-npm update cross-spawn minimatch
-npm ls cross-spawn minimatch tar ws
+npm update cross-spawn minimatch css-what
+npm ls cross-spawn minimatch tar ws css-what
 ```
 
 ```jsonc
@@ -1277,6 +1283,11 @@ y SSR), **IIS** y **Angular SSR**. Son pocos avisos y la mayoría no toca un fro
   proyecto no las tiene, se reporta como hueco (§15.15).
 - Ante una vulnerabilidad confirmada: contener (feature flag o rollback), corregir, rotar lo
   expuesto (tokens, claves), revisar los logs y documentar la lección en `tasks/lessons.md` (§11.8).
+- **Parchear un host comprometido no alcanza.** Tras un compromiso confirmado del servidor que sirve el front o del
+  de SSR (webshell, proceso ajeno, archivo inesperado en la carpeta del sitio) se rota lo que vivía en él: client
+  secrets del BFF, claves de firma, tokens del pipeline que despliega ahí y variables de entorno del proceso de SSR.
+  Además se vuelve a desplegar desde un build limpio: un `main-*.js` o un `index.html` alterado sigue sirviéndose
+  después del parche. Sin compromiso confirmado no se rota en masa (mismo criterio que §15.5.2 para las claves).
 
 ### 15.12 Verificación manual de seguridad
 
@@ -1420,6 +1431,16 @@ datos), hasta dónde llega (la pestaña de un usuario, el proceso de SSR, la má
 - Modo de despliegue, que cambia qué CVE aplican y qué límites mandan: archivos estáticos en IIS (§15.9), contenedor
   con NGINX ([10](./10-environment-tooling.md) §10.13) o SSR con Node. Se anota cuál y qué hay delante (proxy,
   balanceador, gateway).
+- SPA estática en IIS: el application pool del sitio va en **"No Managed Code"** (`managedRuntimeVersion` vacío). Los
+  estáticos no usan el CLR de .NET Framework, y un pool en `v4.0` lo carga igual, con sus CVE. Es quitar una pieza sin
+  uso, no una mitigación confirmada de ningún CVE: el parche de .NET Framework del servidor va igual. El agente no
+  cambia el pool: lo pide o lo reporta.
+
+  ```powershell
+  Import-Module WebAdministration
+  Get-ChildItem IIS:\AppPools | Select-Object Name, managedRuntimeVersion    # qué pools cargan el CLR
+  Set-ItemProperty IIS:\AppPools\MiSpa -Name managedRuntimeVersion -Value ''   # DO: pool de una SPA estática
+  ```
 - Versión real de lo que corre: `node -v` del servidor de build y de SSR, tag o digest de la imagen. El servidor web
   también se consulta (§15.10): CPE probado `cpe:2.3:a:f5:nginx_open_source:<versión>`; último parche y fin de soporte
   en `https://endoflife.date/api/nginx.json`.

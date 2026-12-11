@@ -2,6 +2,8 @@
 
 Dónde va cada archivo, naming y límites de tamaño. Leer al crear archivos o carpetas, o cuando algo supera el límite de líneas.
 
+> Forma Clean. En un repo MVC (§23.1) rige [23](./23-arquitectura-mvc.md); de acá valen solo los límites de §1.3.
+
 ```text
 <Solucion>/
 ├── <Api>/                       # Host ASP.NET Core
@@ -102,6 +104,8 @@ Las referencias entre proyectos (`<ProjectReference>`) van hacia adentro, nunca 
 - No se crean proyectos ni capas nuevas (`Shared`, `Common`, `Core`) sin pedido explícito. Excepción: armar la estructura de §1 en un repo nuevo.
 
 ### 1.5 Qué forma usar: la de §1 (por defecto) u Onion
+
+Primero se decide entre Clean y MVC (§23.1). Esta sección elige, dentro de Clean, entre la de §1 y Onion.
 
 Se decide una sola vez, al crear el repo o el módulo, según para qué se usa. Los 4 proyectos, el mediator,
 los controllers, la validación y los errores son los mismos en las dos: cambia dónde viven las reglas de

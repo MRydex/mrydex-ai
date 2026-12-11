@@ -1,5 +1,65 @@
 # Changelog
 
+## 4.0.40
+
+- Auditoría de instrucciones (`/claude-api prompt-audit`): las dos `SKILL.md` decían que el instalador configura el
+  advisor `fable`, y no lo configura (§14.3.4, `lib/claude.js`): ahora dicen apagado por defecto. `develop-back`
+  registra en `tasks/lessons.md` solo la corrección que sirve a sesiones futuras, igual que `develop-front` (§13.8,
+  checklist y archivos puente). `templates/front/CLAUDE.md` da las mismas excepciones a caveman que la skill.
+- Archivos puente de back: `AGENTS.md` suma la regla 9 de listados (paginado, orden estable, vacío ⇒ `204`), así sus
+  reglas 1 a 9 llevan el mismo número que en `SKILL.md` y en §23.7, y dice qué reglas cambian en un repo MVC;
+  `.cursorrules` y `CLAUDE.md` nombran las secciones exactas que reemplaza la referencia 23. Los subagentes
+  `ejecutor-backend` y `revisor-checklist-backend` conocen la forma MVC.
+- `develop-back` §11.8 y `19`: `Microsoft.AspNetCore.Mvc.NewtonsoftJson` en 10.0.16 (11.0.1 en .NET 11) por
+  CVE-2026-133292 (DoS sin autenticación, CVSS 7.5): es paquete aparte, el runtime no alcanza. Sale del párrafo de
+  "avisos que no listan paquete". El ejemplo de `.csproj` de §19.6.1 fijaba 10.0.0. CVE-2026-133298 suma
+  `Microsoft.AspNetCore.Mvc.Core` 2.3.15 (solo ASP.NET Core 2.3) y CVE-2026-136581, los templates
+  `Microsoft.DotNet.Web.ProjectTemplates.10.0` 10.0.16. Tres CVE del 08/12 son solo de .NET 11. Ítem en
+  `checklists.md`.
+- `develop-back` §11.8: piso de `Microsoft.Identity.Web` 3.16.0 / 4.16.1 (CVE-2026-80092) en apps web con inicio de
+  sesión interactivo y llamadas delegadas a una API; no aplica a una API que solo valida el bearer.
+- `develop-back` §11.9 y `develop-front` §15.15: el application pool de IIS de una API ASP.NET Core o de una SPA
+  estática va en "No Managed Code" (Microsoft Learn). No reemplaza el parche de .NET Framework. Ítem en los dos
+  `checklists.md`.
+- `develop-back` §11.3 y `develop-front` §15.11: tras un compromiso confirmado del servidor, parchear no alcanza:
+  se rotan las claves de Data Protection, la clave de firma de JWT, los connection strings y los client secrets
+  que vivían en él; el front se despliega de nuevo desde un build limpio. Sin compromiso confirmado no se rota en
+  masa.
+- `develop-front` §15.10: con SSR, piso `@angular/platform-server` 22.3.3 y `@angular/ssr` 22.3.1 (09/12/2026:
+  `domino` actualizado y cabeceras de proxy y de host endurecidas; sin aviso publicado). Fila de `css-what` 8.1.0
+  (CVE-2026-141399 a 141401) en la tabla de transitivas: llega por `beasties` y se sube con `npm update`.
+- `develop-front` §10.8: con el MCP de Angular CLI, `@angular/cli` 22.3.1 o superior (valida las rutas contra los
+  roots de MCP).
+- `develop-back` `23-arquitectura-mvc.md` (nueva): forma MVC además de Clean.
+  Controller sobre `CorpController` con `RunAsUserAsync` y `CorpResponse<T>`, `<Datos>` con
+  `Interfaces/` + `Service/` + `Models/`, `ICorpDb` sobre stored procedures con `resultCode` / `resultMessage`. Se
+  detecta por la forma del repo (§23.1); en un repo nuevo se pregunta Clean o MVC (sin usuario, Clean). §23.7 dice
+  qué reglas de la skill siguen valiendo; §23.8 lista la deuda y §23.9 su checklist. `SKILL.md`, `01`, `03` a `07`,
+  `12`, `checklists.md`, `README.md` y los templates remiten a ella. Contrastada contra un repo MVC del equipo por
+  sus usos (las firmas internas de la librería, paquete sin fuente, no se pudieron ver): sobrecargas de
+  `RunAsUserAsync` por cantidad de argumentos, clase base `CorpService`, `await` en toda llamada asíncrona, service
+  de la librería inyectado y no creado con `new`, `412` (nunca el `resultCode` del SP) como status de
+  `CorpException`, modelos de paginado usados desde donde el repo los tiene. Los tipos y métodos de la librería
+  (`CorpController`, `RunAsUserAsync`, `CorpResponse<T>`, `CorpException`, `ICorpDb`) y los nombres de estructura
+  (`<Datos>`, `<EntradaComun>/`, `<SalidaComun>/`, `<Registro>.cs`, `AddAppServices`, `EntityBase`, `PageIn` /
+  `PageOut`, `page` / `pageSize`, `resultCode` / `resultMessage`) son placeholder: en el repo se leen los reales del
+  archivo vecino. `Interfaces/`, `Service/`, `Models/` y `Base/` quedan como nombres habituales.
+- `develop-back` §11.4 (verificado en Microsoft Learn): la antigüedad mínima de publicación de NuGet
+  llega con NuGet 8.0 (SDK 11.0.100, Visual Studio 18.12); `NU1020` con versiones flotantes; una versión explícita
+  la saltea y `--vulnerable` no; se propone solo si el repo ya compila con SDK 11.
+- `develop-back` §20 (verificado en la doc de Sonar): tareas de SonarCloud `@5` (07/12/2026); `@3` y
+  `@4` deprecadas, se quitan el 07/06/2027.
+- §14.5 de las dos skills y `develop-front` `10`: el repo de graphify pasó a `Graphify-Labs/graphify`; consultas
+  puntuales `def` / `callers` / `outline`, sin medir: `grep` sigue primero.
+- `FUENTES.md`: filas nuevas (avisos de `microsoft-identity-web`, .NET Framework en servidores IIS, ASP.NET Core en
+  IIS, kernel Linux en KEV, arquitectura MVC, `css-what`), la de HashiCorp pasa a tener comunicado oficial y fechas
+  de repaso al 2026-12-10. Fuera de la skill: CVE-2026-142748 (NemesIIS) en KEV desde el 09/12: parche de .NET
+  Framework y reinicio en todo servidor IIS; kernel Linux CVE-2026-52910 en KEV; HCP Terraform suspendido
+  (HCSEC-2026-64); Kerberos CVE-2026-132566 y Entra Connect CVE-2026-20961 confirmados en MSRC.
+- Pendiente: PDF del aviso de la NSA (sigue sin abrir); CVE-2026-145705 de IIS en MSRC; KB de .NET Framework por
+  versión de Windows; sintaxis de `allowedHosts` con puerto; avisos de `angular/angular` y `angular/angular-cli`
+  (las páginas llegaron en copias viejas, sus filas conservan la fecha); consulta de OSV por paquete; CVE-2026-142762 de SQL Server (8.8): confirmar qué líneas toca antes de volcarlo.
+
 ## 4.0.39
 
 - `develop-back` `02-csharp-design.md`: `field` (C# 14) en una propiedad con lógica en el accessor, en vez de un campo

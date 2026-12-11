@@ -524,7 +524,7 @@ errores sin resolver. Descartar: salidas de tools ya procesadas, exploración de
 
 ### 14.5 Graphify: grafo por hook git, consulta solo sin nombre conocido
 
-[Graphify](https://github.com/safishamsi/graphify) indexa el repo en un grafo (`graphify-out/graph.json`).
+[Graphify](https://github.com/Graphify-Labs/graphify) indexa el repo en un grafo (`graphify-out/graph.json`).
 Armarlo y actualizarlo con `graphify update .` no usa LLM: cuesta cero tokens. Consultarlo sí cuesta: cada
 `graphify query` devuelve un subgrafo de 500 a 6.000 tokens.
 
@@ -571,7 +571,12 @@ graphify explain "<Nodo>"                     # un nodo y sus vecinos
 ```
 
 Si el resultado trae nodos de otra comunidad (archivos sin relación con la pregunta), descartarlo y seguir
-con `grep`. Repo desconocido: `graphify-out/GRAPH_REPORT.md` (god nodes, comunidades) orienta en una lectura,
+con `grep`.
+
+Graphify trae además consultas puntuales que responden `archivo:línea`: `def`, `callers`, `callees`, `chain`,
+`importers`, `tests` y `outline` (sintaxis: `graphify <comando> --help`). Sin medir todavía contra `grep`: con un
+nombre, `grep` sigue primero; `graphify callers` solo cuando `grep` devuelve demasiado ruido (un nombre común) o hay
+que seguir llamadas por interfaz o DI. Repo desconocido: `graphify-out/GRAPH_REPORT.md` (god nodes, comunidades) orienta en una lectura,
 más barato que varios query. Con `grep`: `-rl` primero (archivos), después `-n` en esos archivos; leer solo el
 rango que hace falta.
 
