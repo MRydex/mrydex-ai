@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.1.1
+
+- Línea "Security" del bloque global: la carga de skills en una auditoría de seguridad dice ahora que va una por
+  clase de ataque o control; que la auditoría de solo lectura usa `security-audit` en modo guía y la que corrige
+  la corre completa; que una pregunta puntual carga solo `security-audit` en modo guía; y que `claude-security`
+  nunca es una de esas skills profundas (solo con pedido explícito o costo aceptado). La línea "Agent tools"
+  dice que en un pedido de solo lectura lo que falta no se instala, solo se avisa.
+- `templates/` (`CLAUDE.md`, `AGENTS.md` y `.cursorrules` de back y front): la regla de seguridad dice que la
+  auditoría de solo lectura también corre, sin editar, cargando `security-audit` en modo guía y la skill del
+  área antes de reportar. La línea de herramientas de las plantillas y §14.8 de las dos skills y la regla 7
+  de las dos `SKILL.md` dicen también que en un pedido de solo lectura lo que falta no se instala.
+
 ## 4.1.0
 
 Correcciones de defectos que ya estaban antes de la 4.0.41 y lo que dejó la auditoría de prompts contra el post

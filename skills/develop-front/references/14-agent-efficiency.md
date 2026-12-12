@@ -682,7 +682,7 @@ concretos ("que lo revise Opus", "usá Haiku para buscar", "corré `/compact`"):
 
 Estas herramientas complementan a caveman y graphify. El instalador de la skill las instala siempre: las skills, en el
 commit revisado de cada repo (`PINNED` de `lib/external-skills.js`); el resto, en su última versión. El agente las
-**usa siempre**: si falta una, la instala y avisa en una línea (con el error exacto si falla). El bloque global
+**usa siempre**: si falta una, la instala (en un pedido de solo lectura no: solo avisa) y avisa en una línea (con el error exacto si falla). El bloque global
 (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`) repite estas reglas para que rijan en todas las
 sesiones.
 

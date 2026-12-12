@@ -108,7 +108,11 @@ try {
   }
   assert.ok(fs.existsSync(path.join(stateDir, 'review.js')) && read('.claude', 'CLAUDE.md').includes('## Review with evidence'));
   let claudeMd = read('.claude', 'CLAUDE.md');
-  assert.ok(claudeMd.includes('also a read-only one, loads `security-audit` and the deep skill of each sensitive area or finding before it reports (`develop-back` §11.6 / `develop-front` §15.14)'), 'la auditoría de seguridad de solo lectura carga las skills externas');
+  assert.ok(claudeMd.includes('also a read-only one, loads `security-audit` and the deep skill of each sensitive area or finding before it reports (`develop-back` §11.6 / `develop-front` §15.14), one per attack class or control; naming them is not enough. A read-only audit uses `security-audit` in guide mode') && claudeMd.includes('in a read-only request do not install it, only tell me:'), 'la auditoría de seguridad de solo lectura carga las skills externas y no instala');
+  for (const file of ['back/CLAUDE.md', 'back/AGENTS.md', 'back/.cursorrules', 'front/CLAUDE.md', 'front/AGENTS.md', 'front/.cursorrules']) {
+    assert.ok(fs.readFileSync(path.join(__dirname, '..', 'templates', file), 'utf8').includes('A read-only audit ("only report") runs it too, without editing'), `${file}: la auditoría de solo lectura también corre`);
+    assert.ok(fs.readFileSync(path.join(__dirname, '..', 'templates', file), 'utf8').includes('in a read-only request do not install it, only say so'), `${file}: en solo lectura no instala`);
+  }
   // Un problema anterior al cambio no frena el recibo: lo dicen el bloque, los lentes y el refutador
   assert.ok(claudeMd.includes('is `PREVIO`'), 'el bloque separa lo previo');
   assert.ok(read('.claude', 'agents', 'revisor-riesgo.md').includes('[PREVIO]') && read('.claude', 'agents', 'revisor-confiabilidad.md').includes('[PREVIO]'), 'los lentes separan lo previo');

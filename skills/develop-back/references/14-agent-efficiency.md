@@ -700,7 +700,7 @@ concretos ("que lo revise Opus", "usá Haiku para buscar", "corré `/compact`"):
 
 Cuatro herramientas complementan a caveman y graphify: las tres de la tabla y el plugin `claude-security` (abajo). El
 instalador de la skill las instala: las skills, en el commit revisado de cada repo (`PINNED` de
-`lib/external-skills.js`); los plugins, en su última versión. El agente las **usa siempre**: si falta una, la instala
+`lib/external-skills.js`); los plugins, en su última versión. El agente las **usa siempre**: si falta una, la instala (en un pedido de solo lectura no: solo avisa)
 y avisa en una línea (con el error exacto si falla). El bloque global (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`,
 `~/.gemini/GEMINI.md`) repite estas reglas para que rijan en todas las sesiones.
 
