@@ -1,6 +1,6 @@
 ## Checklists de verificación y code review
 
-Los usa el orquestador antes de entregar y el subagente `revisor-checklist-backend` sobre el diff.
+Los usa el orquestador antes de entregar y el subagente `revisor-checklist` sobre el diff.
 Cada bloque remite a su referencia. Revisar solo los bloques que toca el cambio; seguridad y proceso, siempre.
 En un repo MVC (§23.1), los bloques Controller, Handler y Datos se reemplazan por §23.9. De "Estructura y C#" no aplican los ítems de capas, de forma (§1 u Onion) ni de contrato `Request` / `Response` (§1.2, §1.4, §1.5): rigen las capas y el naming de §23.2. Primary constructors, `record` y sufijo `Async`, solo si el repo ya los usa (§23.2, §23.6). Los demás ítems de ese bloque valen igual. En cualquier otro bloque, un ítem que nombra algo que §23 reemplaza (mediator o handler, FluentValidation, `ProblemDetails` o `IExceptionHandler`, `IUnitOfWork`, Dapper, `CancellationToken`) se lee con su equivalente de §23.7: service, validación en el SP y en el service (§23.5), `CorpException` con `CorpErrorResult`, transacción del `ICorpDb`. Ante la duda manda §23.7.
 

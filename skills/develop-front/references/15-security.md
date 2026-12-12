@@ -1339,7 +1339,7 @@ saltea en silencio, y la profundidad de cada una la decide el agente según lo q
    §15.3–15.11 (Blue Team), `npm audit --omit=dev` + `npm audit`, la consulta de CVE en vivo de Node y el feed
    Zero Wire (§15.10; en .NET, `dotnet list package --vulnerable`). La consulta en vivo se hace siempre, también en
    una pregunta de seguridad sobre algo concreto: la lista de versiones mínimas no la reemplaza.
-4. **Profundizar donde haga falta.** Por cada área, invocar su herramienta profunda (tabla) cuando se
+4. **Profundizar donde haga falta.** Por cada área, invocar su herramienta profunda (tabla; son skills externas: nombrarlas no alcanza, se cargan con la herramienta Skill o leyendo el `SKILL.md` de la skill instalada, y no se saltean por costo: cargar una es leer una guía. De cada fila se carga la de cada clase de ataque o control que aplica al alcance (esté el control o falte), no la fila entera, también en la auditoría que corrige; si varias cubren lo mismo basta una, la `offensive-*` primero; una pregunta sobre una parte no suma herramientas profundas) cuando se
    da **cualquiera** de estas condiciones:
    - la revisión base encontró un hallazgo o una señal dudosa;
    - el área es sensible: auth, tokens, pagos, datos personales, uploads, permisos por usuario;
@@ -1347,9 +1347,10 @@ saltea en silencio, y la profundidad de cada una la decide el agente según lo q
 
    Un área N/A no se profundiza. Solo sobre el código propio o entornos autorizados (§15.1).
 5. **Auditoría general** (auditoría pedida de una feature o del repo; una pregunta como "¿es seguro X?"
-   usa `security-audit` en modo guía, sin este paso): correr además la skill `security-audit`
+   usa `security-audit` en modo guía, sin este paso; una auditoría de solo lectura también la carga en modo guía,
+   porque su corrida completa escribe un reporte): correr además la skill `security-audit`
    (Cloudflare), que busca lo que la tabla no anticipa y verifica cada hallazgo antes de reportarlo.
-   El plugin `claude-security` (Anthropic, escaneo multiagente que gasta muchos tokens) solo con pedido explícito o si el usuario acepta su costo cuando se le ofrece en una línea; si no, se anota en la cobertura. En solo lectura, además, que acepte que escriba su reporte fuera del repo. En un diff chico no: alcanza con los pasos 3–4.
+   El plugin `claude-security` (Anthropic, escaneo multiagente que gasta muchos tokens) solo con pedido explícito o si el usuario acepta su costo cuando se le ofrece en una línea; si no, se anota en la cobertura. En solo lectura `claude-security` necesita, además, que acepte que escriba su reporte fuera del repo. En un diff chico no: alcanza con los pasos 3–4.
 6. **Priorizar** por riesgo (crítico → bajo), mapeado a OWASP (§15.13). Una línea por hallazgo:
    archivo, línea, riesgo, fix propuesto. Triage de hallazgos dudosos o de scanners:
    `performing-web-application-vulnerability-triage`. Redacción: `offensive-reporting`.
@@ -1405,7 +1406,7 @@ cobertura.
 **Eficiencia sin perder cobertura:** la revisión base de todas las áreas es obligatoria; lo que se
 dosifica es la profundidad. No releer lo mismo para cada skill: pasarles los `archivo:línea` que ya
 ubicó graphify. Delegar el barrido por área a subagentes en paralelo cuando cumple la regla de §14.3.4
-(3+ archivos a leer, lo leído 3x o más que lo necesario);
+(3+ archivos a leer, lo leído 3x o más que lo necesario), con la skill del área cargada antes por quien orquesta (§14.9);
 la priorización, la corrección y la decisión final quedan en el modelo principal. Si falta una skill
 de la tabla, instalar solo esa skill (`npx -y skills@1.10.1 add <owner/repo>#<commit> --global --yes --skill <nombre>`: las `offensive-*` vienen de `SnailSploit/claude-red`, las de AppSec de `mukul975/Anthropic-Cybersecurity-Skills`, `security-audit` de `cloudflare/security-audit-skill`) y avisar en una línea (solo lectura: solo avisar); si no se puede, hacer
 esa área con la revisión base y decirlo en el reporte de cobertura.
@@ -1442,6 +1443,7 @@ datos), hasta dónde llega (la pestaña de un usuario, el proceso de SSR, la má
   Get-ChildItem IIS:\AppPools | Select-Object Name, managedRuntimeVersion    # qué pools cargan el CLR
   Set-ItemProperty IIS:\AppPools\MiSpa -Name managedRuntimeVersion -Value ''   # DO: pool de una SPA estática
   ```
+
 - Versión real de lo que corre: `node -v` del servidor de build y de SSR, tag o digest de la imagen. El servidor web
   también se consulta (§15.10): CPE probado `cpe:2.3:a:f5:nginx_open_source:<versión>`; último parche y fin de soporte
   en `https://endoflife.date/api/nginx.json`.
@@ -1488,7 +1490,8 @@ justifica saltear la sanitización, la CSP o un parche.
 **Contenedor y Kubernetes** (solo si el proyecto ya despliega así): imagen sin privilegios y por digest
 ([10](./10-environment-tooling.md) §10.13), sin `--privileged` ni `docker.sock`, con límites de memoria, filesystem de
 solo lectura, sin token de service account montado (el front no usa la API de Kubernetes) y con `NetworkPolicy`. El
-detalle es el mismo que en la API: skill `develop-back` §20.9.
+detalle es el mismo que en la API: skill `develop-back` §20.9. Las remisiones a `develop-back` de esta sección
+suman detalle: si esa skill no está instalada, alcanza con lo que dice esta.
 
 **El pipeline como superficie de ataque.** Un PR o un push es un punto de entrada: el pipeline ejecuta código solo, con
 permisos y secretos.
@@ -1508,7 +1511,7 @@ permisos y secretos.
   `npx <paquete>@latest` en el pipeline.
 - Secretos solo en el stage que los usa; nunca en un `echo`, en el bundle ni en un `environment.ts` (§15.8). El job
   que instala, compila y prueba no ve el token de publicación de la librería interna: un `postinstall` o un config de
-  build lo hereda y lo saca por un commit, un artefacto o el log: bloquear el egreso no lo frena (caso y detalle en
+  build lo hereda y lo saca por un commit, un artefacto o el log. Bloquear el egreso no lo frena (caso y detalle en
   `develop-back` §20.10).
 - `npm audit --omit=dev` como paso que falla el build con `high` o `critical`, más el análisis estático que el repo ya
   usa. Sin `continueOnError` para taparlos.

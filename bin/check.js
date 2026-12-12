@@ -88,7 +88,7 @@ for (const [files, own] of [...skills.map((skill) => [skill.templates, [skill]])
 }
 
 // 5. Subagentes citados están definidos
-const defined = new Set([...read(path.join(root, 'lib', 'roles.js')).matchAll(/^\s{4}name: '([a-z0-9-]+)'/gm)].map((match) => match[1]));
+const defined = new Set([...read(path.join(root, 'lib', 'roles.js')).matchAll(/^ +name: '([a-z0-9-]+)'/gm)].map((match) => match[1]));
 for (const file of [...skills.flatMap((skill) => skill.docs), ...rootDocs, ...code]) {
   for (const [, name] of read(file).matchAll(/`((?:investigador|ejecutor|revisor|auditor|migrador|generador|operador)[a-z0-9_-]*)`/g)) {
     check(defined.has(name.replaceAll('_', '-')), `${rel(file)}: subagente \`${name}\` no está definido`);

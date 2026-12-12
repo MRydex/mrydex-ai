@@ -355,7 +355,7 @@ app completa (`src/`; en un workspace de librerías, `projects/<lib>/src` y `tsc
 | Pedido | Corre |
 | :--- | :--- |
 | Auditoría a secas ("auditá", "auditá la app", "revisá todo") | Esta pasada completa + auditoría de seguridad completa red + blue + network (§15.14) |
-| Solo seguridad ("auditá la seguridad", "¿es segura la app?", "pentest", "hardening") | Solo §15.14 |
+| Solo seguridad ("auditá la seguridad", "¿es segura la app?", "pentest", "hardening") | Solo §15.14; con "solo reportá", sin editar y con `security-audit` en modo guía (regla 8) |
 | Pregunta de seguridad sobre algo concreto ("¿es seguro X?") | Solo lectura: `security-audit` en modo guía, sin auditoría completa (§15.14 pasos 5 y 7), más la consulta de CVE en vivo (§15.10) |
 | Solo calidad ("optimizá", "limpiá", "qué sobra", "auditá la calidad / performance") | Esta pasada + seguridad base (tabla de §15.2 y `npm audit`, §15.10) |
 | Calidad y seguridad juntas ("auditá la calidad y la seguridad", con o sin alcance) | Esta pasada + §15.14, sobre el alcance pedido (igual que auditoría a secas) |

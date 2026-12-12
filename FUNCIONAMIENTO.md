@@ -71,7 +71,7 @@ hook no falla.
 | Momento | Qué hace |
 | --- | --- |
 | Al abrir la sesión | Carga `tasks/lessons.md` del repo (si no está versionado en git ni es un enlace) y borra snapshots viejos de graphify. |
-| Antes de editar | `guard-secrets` frena secretos en lo que el agente edita (no en lo que escribe por terminal). En Angular, `guard-spec` pide confirmación para crear `*.spec.ts` o `*.test.ts`. |
+| Antes de editar | `guard-secrets` frena secretos en lo que el agente edita y, en los comandos de terminal y los pedidos web (`WebFetch`, `WebSearch`), tokens y claves de formato conocido. En Angular, `guard-spec` pide confirmación para crear `*.spec.ts` o `*.test.ts`. |
 | Después de editar | Formatea: `dotnet format` si hay `.editorconfig`, prettier si el repo ya lo usa (corre el prettier que dejó `npm install` en un repo git, con la configuración del repo; uno versionado, fuera de un repo git, o si git no responde, no se ejecuta). |
 | Al terminar el turno | En Angular, `guard-rules` revisa las líneas agregadas. Si hubo un cambio de alto riesgo sin recibo, recuerda la revisión con evidencia. |
 
@@ -80,10 +80,11 @@ hook no falla.
 Se piden por nombre en el mensaje, por ejemplo "revisá este cambio con `auditor-sql`". En Codex los nombres
 llevan guion bajo: `auditor_sql`.
 
-- Para cualquier stack: `investigador`, `auditor-contrato-api`, `revisor-auth`.
-- Backend: `ejecutor-backend`, `revisor-checklist-backend`, `migrador-dotnet`, `auditor-sql`,
-  `generador-tests-backend`, `operador-pipeline`.
-- Frontend: `ejecutor`, `revisor-checklist`, `migrador-angular`.
+- Para cualquier stack: `investigador`, `ejecutor`, `revisor-checklist`, `auditor-contrato-api`, `revisor-auth`.
+  `ejecutor` y `revisor-checklist` traen las reglas de los stacks instalados. Migrar (.NET o Angular),
+  escribir los tests que faltan y crear o arreglar un pipeline también se piden a `ejecutor`: el pedido
+  dice qué tipo de trabajo es.
+- Backend: `auditor-sql`.
 - Revisión con evidencia: `revisor-confiabilidad`, `revisor-riesgo`, `refutador`.
 
 ## Memoria, doctor, estado y revisión: la letra chica

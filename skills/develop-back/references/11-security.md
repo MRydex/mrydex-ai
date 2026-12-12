@@ -438,7 +438,7 @@ npx -y skills@1.10.1 add cloudflare/security-audit-skill#c1c8a8c1471069fb0e188ee
 **Cuándo usarla:**
 
 - **Modo guía:** en cambios de riesgo medio o alto (§13.3) que tocan endpoints nuevos, auth, SQL, uploads, HTTP saliente o secretos, cargar la skill y revisar el cambio con ella.
-- **Auditoría completa (solo si el usuario la pide):** "security audit this codebase", pen test, reporte, o un pedido de seguridad con alcance feature o repo (§11.6 paso 5). Es cara (varios subagentes): no lanzarla sin pedido.
+- **Auditoría completa (solo si el usuario la pide):** "security audit this codebase", pen test, reporte, o un pedido de seguridad con alcance feature o repo que no sea de solo lectura (§11.6 paso 5). Es cara (varios subagentes): no lanzarla sin pedido.
 - **Salida de la auditoría completa:** por defecto en `~/security-audit-skill/<repo>/run-<N>`, fuera del repo. Nunca commitear los reportes.
 
 **Qué hacer con el resultado:** igual que §11.3. Cada hallazgo con `archivo:línea`, severidad, impacto y fix propuesto. Crítico/alto bloquea la entrega.
@@ -468,7 +468,7 @@ saltea en silencio, y la profundidad de cada una la decide el agente según lo q
    Blue Team), `dotnet list package --vulnerable --include-transitive`, la consulta de CVE en vivo de runtime, motor
    de base y Node, y el feed Zero Wire (§11.4). La consulta en vivo se hace siempre, también en una pregunta de
    seguridad sobre algo concreto: la tabla de §11.8 no la reemplaza.
-4. **Profundizar donde haga falta.** Por cada área, invocar su herramienta profunda (tabla) cuando se
+4. **Profundizar donde haga falta.** Por cada área, invocar su herramienta profunda (tabla; son skills externas: nombrarlas no alcanza, se cargan con la herramienta Skill o leyendo el `SKILL.md` de la skill instalada, y no se saltean por costo: cargar una es leer una guía. De cada fila se carga la de cada clase de ataque o control que aplica al alcance (esté el control o falte), no la fila entera, también en la auditoría que corrige; si varias cubren lo mismo basta una, la `offensive-*` primero; una pregunta sobre una parte no suma herramientas profundas) cuando se
    da **cualquiera** de estas condiciones:
    - la revisión base encontró un hallazgo o una señal dudosa;
    - el área es sensible: auth, tokens, pagos, datos personales, uploads, permisos por usuario;
@@ -476,9 +476,10 @@ saltea en silencio, y la profundidad de cada una la decide el agente según lo q
 
    Un área N/A no se profundiza. Solo sobre el código propio o entornos autorizados.
 5. **Auditoría general** (auditoría pedida de una feature o del repo; una pregunta como "¿es seguro X?"
-   usa `security-audit` en modo guía, sin este paso): correr además la skill `security-audit`
+   usa `security-audit` en modo guía, sin este paso; una auditoría de solo lectura también la carga en modo guía,
+   porque su corrida completa escribe un reporte): correr además la skill `security-audit`
    (Cloudflare, §11.5), que busca lo que la tabla no anticipa y verifica cada hallazgo antes de
-   reportarlo. El plugin `claude-security` (Anthropic, escaneo multiagente que gasta muchos tokens) solo con pedido explícito o si el usuario acepta su costo cuando se le ofrece en una línea; si no, se anota en la cobertura. En solo lectura, además, que acepte que escriba su reporte fuera del repo. En un diff chico no: alcanza con los
+   reportarlo. El plugin `claude-security` (Anthropic, escaneo multiagente que gasta muchos tokens) solo con pedido explícito o si el usuario acepta su costo cuando se le ofrece en una línea; si no, se anota en la cobertura. En solo lectura `claude-security` necesita, además, que acepte que escriba su reporte fuera del repo. En un diff chico no: alcanza con los
    pasos 3–4.
 6. **Priorizar** por riesgo (crítico → bajo), mapeado a OWASP API Top 10. Una línea por hallazgo:
    archivo, línea, riesgo, fix propuesto. Triage de hallazgos dudosos o de scanners:
@@ -540,7 +541,7 @@ prueba en vivo" en la cobertura.
 
 **Eficiencia sin perder cobertura:** la revisión base de todas las áreas es obligatoria; lo que se
 dosifica es la profundidad. No releer lo mismo para cada skill: pasarles los `archivo:línea` que ya
-ubicó el `grep`. Si el alcance es grande, delegar el barrido por área a subagentes en paralelo (§14.3);
+ubicó el `grep`. Si el alcance es grande, delegar el barrido por área a subagentes en paralelo (§14.3), con la skill del área cargada antes por quien orquesta (§14.9);
 la priorización, la corrección y la decisión final quedan en el modelo principal. Si falta una skill
 de la tabla, instalar solo esa skill (`npx -y skills@1.10.1 add <owner/repo>#<commit> --global --yes --skill <nombre>`: las `offensive-*` vienen de `SnailSploit/claude-red`, las de AppSec de `mukul975/Anthropic-Cybersecurity-Skills`, `security-audit` de `cloudflare/security-audit-skill`) y avisar en una línea (solo lectura: solo avisar); si no se puede, hacer
 esa área con la revisión base y decirlo en el reporte de cobertura.
@@ -906,6 +907,7 @@ severidad se contestan siete preguntas con el código y la configuración del re
     Get-ChildItem IIS:\AppPools | Select-Object Name, managedRuntimeVersion    # qué pools cargan el CLR
     Set-ItemProperty IIS:\AppPools\MiApi -Name managedRuntimeVersion -Value ''   # DO: pool de una API ASP.NET Core
     ```
+
   - Kestrel directo, contenedor, self-contained o servicio de Windows: se anota cuál, y qué hay delante (proxy,
     balanceador, gateway).
 - Todo lo que el repo declara y no es un paquete NuGet se consulta igual que el runtime (§11.4): proxy inverso,

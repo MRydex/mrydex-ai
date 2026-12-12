@@ -521,7 +521,7 @@ fuera del repo; `format-prettier` sí reescribe el archivo editado). Saber qué 
 | Hook | Qué hace |
 | :--- | :--- |
 | `guard-spec` | Pide confirmación antes de crear `*.spec.ts` / `*.test.ts` en repos Angular (§8). Aprobar **solo** si el usuario pidió tests |
-| `guard-secrets` | Bloquea escribir secretos: claves privadas, tokens de npm, connection strings, `"Password"` en JSON, valores literales entre comillas de `Password` / `ApiKey` de 8+ caracteres, claves y tokens de formatos conocidos; ignora valores con `(` o `[` (regex o código). Revisa solo Edit / Write / MultiEdit (no Bash); no revisa `.md` / `.mdx`; acepta placeholders (`${VAR}`, `#{token}#`, `<valor>`, `{0}`, `%VAR%`) |
+| `guard-secrets` | Bloquea escribir secretos: claves privadas, tokens de npm, connection strings, `"Password"` en JSON, valores literales entre comillas de `Password` / `ApiKey` de 8+ caracteres, claves y tokens de formatos conocidos; ignora valores con `(` o `[` (regex o código). Revisa Edit / Write / MultiEdit / NotebookEdit; en `.md` / `.mdx` y en comandos de terminal (Bash, PowerShell) y pedidos web (WebFetch, WebSearch), solo tokens y claves de formato conocido; acepta placeholders (`${VAR}`, `#{token}#`, `<valor>`, `{0}`, `%VAR%`) |
 | `format-prettier` | Corre el `prettier` **local** sobre el archivo editado, busca la config y `prettier` en `node_modules` subiendo hasta la raíz del repo (sirve para librerías en `projects/`). Si el archivo está versionado y en HEAD no pasaba `prettier --check`, no lo formatea (no ensucia el diff). Nunca descarga nada |
 | `guard-rules` | Al cerrar el turno (hook `Stop`), en repos Angular: revisa las líneas agregadas y los archivos nuevos contra las reglas que más se violan (`effect()`, `@Input`, `*ngIf`, `style` inline, `row` / `col-*`, `::ng-deep`, `font-size` en `px` en una app o `rem` en una librería del workspace, un `_privado` leído en un `.html`, `components/` fuera de `shared/`, límites de líneas; en archivos nuevos, handler sin prefijo `on` y `private` sin `_`; según la versión: Reactive Forms, `ControlValueAccessor` propio, `standalone: true`, `OnPush`). Con hallazgos devuelve el turno una vez con la lista. Sin hallazgos no imprime nada |
 
@@ -570,7 +570,7 @@ por tu cuenta; si hace falta una, pedirla al usuario. Una configuración de pre-
 ```
 
 Los certificados se generan en cada máquina (por ejemplo con `mkcert`), viven en `.certs/` y **fuera
-de git** (`.gitignore`). Nunca commitear la clave privada (`.certs/` en `.gitignore`; `guard-secrets` solo frena que el agente la escriba con Edit/Write).
+de git** (`.gitignore`). Nunca commitear la clave privada (`.certs/` en `.gitignore`; `guard-secrets` solo frena que el agente la escriba).
 
 **El dev server queda en `localhost`.** Sin `"host": "0.0.0.0"` en `serve.options`, sin `ng serve --host`
 y sin proxy inverso, túnel ni port forward delante: el dev server de Vite tuvo un RCE con explotación

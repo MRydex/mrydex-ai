@@ -640,9 +640,9 @@ function uninstallExternal(removed, remaining) {
 
 // doctor: skills y restos de un stack. Las carpetas son las mismas que escribe install para esos agentes
 function stackChecks(key, agents, hooksJson) {
-  const { skill, oldSkill, doctorAgent, legacyMarker } = STACKS[key];
+  const { skill, oldSkill, doctorAgents, legacyMarker } = STACKS[key];
   const checks = globalSkillDirs(agents).map(([dir, label]) => [`${skill} en ${label}`, fs.existsSync(path.join(dir, skill, 'SKILL.md'))]);
-  if (agents === 'all' || agents.includes('claude')) checks.push([`subagentes de ${key} en Claude Code`, fs.existsSync(path.join(homeDir, '.claude', 'agents', `${doctorAgent}.md`))]);
+  if (agents === 'all' || agents.includes('claude')) checks.push([`subagentes de ${key} en Claude Code`, doctorAgents.every((agent) => fs.existsSync(path.join(homeDir, '.claude', 'agents', `${agent}.md`)))]);
   checks.push(
     [`sin carpeta con el nombre anterior (${oldSkill})`, !['.claude', '.agents'].some((dir) => fs.existsSync(path.join(homeDir, dir, 'skills', oldSkill)))],
     // Paquete anterior todavía registrado: install lo migra

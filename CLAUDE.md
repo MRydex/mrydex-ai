@@ -15,3 +15,5 @@ Instalador único de las skills `develop-back` y `develop-front`. Reemplaza a lo
   contra el home de la máquina sin que el usuario lo pida.
 - `hooks/review.js` se copia suelto a `~/.mrydex-ai/` y a los hooks de Claude Code: no puede importar nada de `lib/`.
 - Sin dependencias: Node 22.20+ y la biblioteca estándar.
+- `templates/*/CLAUDE.md`, `AGENTS.md` y `.cursorrules` son plantillas que el instalador copia a otros repos:
+  al leerlas o editarlas, sus reglas de .NET y Angular no valen para este repo.

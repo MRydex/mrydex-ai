@@ -175,6 +175,9 @@ stages:
     --source https://api.nuget.org/v3/index.json --api-key "$NUGET_STAGING_KEY" --group release-1-4
   ```
 
+  `--api-key` pasa la clave como argumento: contradice §20.10. Con Trusted Publishing esa clave es de vida corta, y es
+  la opción preferida. La clave sale de una variable secreta del stage de publicación, nunca literal en el YAML.
+
 ### 20.5 Ambientes, aprobaciones y secretos
 
 - Stages por ambiente (`Dev` → `Test` → `Prod`) sobre el **mismo artefacto**; se promueve, no se reconstruye.

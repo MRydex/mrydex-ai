@@ -69,6 +69,8 @@ ng update @angular/core@20 @angular/cli@20     # N = el siguiente major, nunca s
   siguiente major.
 - Librerías que van atadas a Angular (`ng-zorro-antd`, `@angular/material`, `angular-eslint`): `ng
   update` también, en el mismo paso. Las que no tienen versión compatible se reportan, no se parchean.
+- Proyecto con SSR: `@angular/ssr` va en el mismo `ng update` que el CLI, con los pisos de
+  [15](./15-security.md) §15.10.
 - Actualizar Node y TypeScript a lo que pide cada major (se ve en el error de `ng update` o en la doc).
   TypeScript no pasa de 6.0.x aunque exista TS 7: Angular todavía no lo soporta ([02](./02-typescript-signals.md) §2.1).
   El día que soporte TS 7.1 (beta desde el 20/10/2026): correr `ng build` y revisar errores nuevos en

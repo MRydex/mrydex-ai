@@ -48,8 +48,12 @@ otra carpeta, invocala a mano. No existe `/mrydex-ai`: es el nombre del instalad
 > configuración: abrí con Claude Code solo repos en los que confiás. Un prettier sin versionar solo se ejecuta
 > dentro de un repo git (es el que deja `npm install`); si git no responde, no se formatea.
 >
-> `guard-secrets` es una red de seguridad, no una barrera: revisa lo que el agente edita, no lo que escribe por
-> terminal.
+> `guard-secrets` es una red de seguridad, no una barrera: en los archivos revisa lo que el agente edita; en los
+> comandos de terminal y en los pedidos web (`WebFetch`, `WebSearch`), solo tokens y claves de formato conocido. El recibo de `review run` guarda el comando sin
+> los valores que reconoce como secreto; `-p valor` fuera de `docker login`, `az login`, `mysql`, `mysqldump` y
+> `mysqladmin` (pegada), `sqlcmd`, `osql` y `bcp` (estos tres, `-P`) no se reconoce (de `dotnet user-secrets set` se
+> tapan la clave y el valor), y un valor sin comillas termina en el primer espacio. Dos comandos que solo difieren en ese
+> valor cuentan como la misma verificación: vale la última corrida.
 
 ## Instalar
 
@@ -381,8 +385,9 @@ revisar igual, pero a su manera: sin medir el riesgo, sin revisores fijos y sin 
 | 4 | `run -- <comando>` | Corre el build o los tests y ata el resultado a ese mismo cambio. |
 | 5 | `approve` | Emite el recibo solo si están todos los revisores y la verificación, y el código no cambió después de congelarlo. |
 
-Si se edita algo después de `start`, el hash cambia y la revisión empieza de nuevo. Con riesgo `passive` o
-`medium` no hay revisión, salvo que la pidas.
+Si se edita algo después de `start`, el hash cambia y la revisión empieza de nuevo. Si después de dos
+correcciones los revisores siguen confirmando hallazgos, el agente deja de corregir y te informa lo que queda
+abierto: decidís vos. Con riesgo `passive` o `medium` no hay revisión, salvo que la pidas.
 
 Revisar lo que tenés sin commitear, incluidos los archivos nuevos (por defecto):
 

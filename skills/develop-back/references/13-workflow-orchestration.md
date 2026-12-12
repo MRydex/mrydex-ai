@@ -193,7 +193,7 @@ revisarlo: la revisión no agrega features.
 | :--- | :--- | :--- |
 | **Trivial** | No cambia comportamiento: textos, comentarios, formato, rename mecánico | Releer el diff + `dotnet build` + preguntas de [11-security.md](./11-security.md) §11.1 |
 | **Medio** | Todo lo demás: lógica de handler o servicio, validadores, queries Dapper, logs, config | Lo anterior + `ponytail-review` sobre el diff (+ `dotnet test` si hay proyecto de tests) + `security-audit` en modo guía si toca endpoints nuevos, auth, SQL, uploads, HTTP saliente o secretos (§11.5); un endpoint gemelo de otro ya protegido (misma auth, sin SQL ni HTTP saliente nuevos) solo pasa §11.1 a mano |
-| **Alto** | Auth, JWT, permisos, secretos, SQL DDL o migraciones, borrado de datos, pipeline de `Program.cs`, paquetes en `.csproj`, cambio de status o de forma de un error que el front ya maneja (§17.8) (el scaffold inicial de un repo nuevo: `ponytail-review` + revisor de checklist + `security-audit` en modo guía alcanzan) | Lo anterior + revisor independiente (`/code-review`; `revisor-checklist-backend` solo cubre el checklist; en auth, también `revisor-auth`) + revisión ofensiva profunda con la skill del área ([11-security.md](./11-security.md) §11.6) |
+| **Alto** | Auth, JWT, permisos, secretos, SQL DDL o migraciones, borrado de datos, pipeline de `Program.cs`, paquetes en `.csproj`, cambio de status o de forma de un error que el front ya maneja (§17.8) (el scaffold inicial de un repo nuevo: `ponytail-review` + revisor de checklist + `security-audit` en modo guía alcanzan) | Lo anterior + revisor independiente (`/code-review`; `revisor-checklist` solo cubre el checklist; en auth, también `revisor-auth`) + revisión ofensiva profunda con la skill del área ([11-security.md](./11-security.md) §11.6) |
 
 - El revisor independiente recibe el pedido (`L1`), las specs y el diff; no el razonamiento de quien
   lo escribió. Así juzga contra lo pedido y no hereda sus supuestos.
@@ -410,7 +410,7 @@ pedido: la solución completa, sin preguntar.
 | Pedido | Corre |
 | :--- | :--- |
 | Auditoría a secas ("auditá", "auditá la app", "revisá todo") | Esta pasada completa + auditoría de seguridad completa red + blue + network (§11.6) |
-| Solo seguridad ("auditá la seguridad", "¿es segura la app?", "pentest", "hardening") | Solo §11.6 |
+| Solo seguridad ("auditá la seguridad", "¿es segura la app?", "pentest", "hardening") | Solo §11.6; con "solo reportá", sin editar y con `security-audit` en modo guía (regla 8) |
 | Pregunta de seguridad sobre algo concreto ("¿es seguro X?") | Solo lectura: `security-audit` en modo guía, sin auditoría completa (§11.6 pasos 5 y 7), más la consulta de CVE en vivo (§11.4) |
 | Solo calidad ("optimizá", "limpiá", "qué sobra", "auditá la calidad / performance") | Esta pasada + seguridad base (§11.1 y auditoría de dependencias, §11.4) |
 | Calidad y seguridad juntas ("auditá la calidad y la seguridad", con o sin alcance) | Esta pasada + §11.6, sobre el alcance pedido (igual que auditoría a secas) |
@@ -420,7 +420,7 @@ motivo). Ninguna se saltea en silencio.
 
 | Área | Qué se busca | Herramienta |
 | :--- | :--- | :--- |
-| Calidad | Bugs de lógica, errores mal manejados (§7), convenciones de la skill ([checklists.md](./checklists.md)), deuda de §12 copiada, sobreingeniería (§13.7.1), handlers sin test (§10.2) | `code-review-and-quality`, `ponytail-audit`, `revisor-checklist-backend` |
+| Calidad | Bugs de lógica, errores mal manejados (§7), convenciones de la skill ([checklists.md](./checklists.md)), deuda de §12 copiada, sobreingeniería (§13.7.1), handlers sin test (§10.2) | `code-review-and-quality`, `ponytail-audit`, `revisor-checklist` |
 | Legibilidad y mantenimiento | Nombres que no dicen qué hacen, métodos largos o con complejidad ciclomática alta, más de 3 niveles de anidación, clases fuera del límite de §1.3 o con demasiadas dependencias inyectadas, capas que se saltean (Domain o Application que referencian Infrastructure, §1.4), números mágicos, comentarios desactualizados o que repiten el código | CA1502 (complejidad) y CA1506 (acoplamiento) en `warning` en el `.editorconfig`; `dotnet list reference` por proyecto; lectura del código |
 | Escalabilidad | Lo que se rompe cuando crecen los datos, el tráfico o las instancias: endpoints de lista sin paginado, consultas que escanean la tabla (sin índice para el filtro), estado en memoria del proceso (`static`, `IMemoryCache` como fuente de verdad) que se desincroniza con varias instancias, trabajo pesado dentro del request en vez de en segundo plano, endpoints sin rate limiting (§11.2), llamadas externas sin timeout ni resiliencia (§9) | Plan de ejecución SQL, `graphify query` sobre los flujos con más datos, lectura del código |
 | Eficiencia | N+1 y consultas en loop, `SELECT *` o columnas de más, falta de paginado, tracking innecesario en EF (§15.3), LINQ evaluado en memoria (§15.8), sync sobre async (`.Result`, `.Wait()`), `CancellationToken` no propagado, cache que falta o que no se invalida (§5.3), `HttpClient` sin factory (§9), búsquedas dentro de loops (§15.8), allocations en caminos calientes | `performance-optimization`, plan de ejecución SQL, logs de duración |
@@ -467,7 +467,7 @@ motivo). Ninguna se saltea en silencio.
      (los puede usar otro cliente), cambios de esquema o SPs, refactors de más de ~400 líneas.
    - Pedido de solo lectura ("solo revisá", "no toques nada"): solo el reporte.
    - Tras cada tanda: `dotnet build`, `dotnet test` en verde, `ponytail-review` y
-     `revisor-checklist-backend` si la tanda toca 3+ archivos (§13.3).
+     `revisor-checklist` si la tanda toca 3+ archivos (§13.3).
 6. **Escala.** Barrido por área en subagentes en paralelo si cumple §14.3.4. 5+ unidades
    independientes (ej. un proyecto o feature por unidad): proponer `/batch <instrucción>`.
 

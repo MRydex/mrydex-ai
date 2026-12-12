@@ -265,12 +265,20 @@ function assess(root, candidate, escalation) {
   };
 }
 
+// Lentes con hallazgos, y si el refutador los confirmó
+const lensFindings = (tx) => tx.lenses.filter((lens) => tx.results[lens]?.verdict === 'hallazgos');
+const hasConfirmed = (tx) => lensFindings(tx).length > 0 && tx.results[REFUTER]?.verdict === 'hallazgos';
+// Tope de correcciones seguidas con hallazgos confirmados: después decide la persona, no otra vuelta
+const MAX_CORRECTIONS = 2;
+const CHAIN_MS = 24 * 3600 * 1000;
+
 // Qué le falta a la transacción para aprobarse
 function missing(tx) {
   const out = tx.lenses.filter((lens) => !tx.results[lens]).map((lens) => `falta el lente ${lens}`);
-  const findings = tx.lenses.filter((lens) => tx.results[lens]?.verdict === 'hallazgos');
+  const findings = lensFindings(tx);
   if (findings.length && !tx.results[REFUTER]) out.push(`hay hallazgos (${findings.join(', ')}): falta el veredicto de ${REFUTER}`);
-  else if (findings.length && tx.results[REFUTER].verdict === 'hallazgos') out.push('hallazgos confirmados: corregir el código y correr start de nuevo');
+  else if (hasConfirmed(tx) && (tx.corrections ?? 0) >= MAX_CORRECTIONS) out.push(`hallazgos confirmados después de ${MAX_CORRECTIONS} correcciones: no seguir corrigiendo, informar al usuario lo que queda abierto`);
+  else if (hasConfirmed(tx)) out.push('hallazgos confirmados: corregir el código y correr start de nuevo');
   const last = new Map(tx.checks.map((check) => [check.command, check]));
   for (const check of last.values()) if (check.exit !== 0) out.push(`falló (salida ${check.exit}): ${check.command}`);
   if (![...last.values()].some((check) => check.exit === 0)) out.push('falta una verificación que pase: run -- <build o tests>');
@@ -362,18 +370,25 @@ function startSkipMessage(candidate, result) {
 }
 
 // El cambio es otro: todos los lentes lo miran de nuevo. Un veredicto sobre el diff anterior no dice
-// nada del código que sumó la corrección. `correction_of` deja el rastro en el recibo.
-function newTx(root, args, candidate, result, old) {
+// nada del código que sumó la corrección. `correction_of` deja el rastro en el recibo. `corrections`
+// cuenta las vueltas que siguieron a hallazgos confirmados: un start repetido antes de los lentes no suma.
+// Sale de la revisión que estaba abierta (`opened`), también con --fresh: descartarla no reinicia el tope.
+// Una que quedó abierta hace más de un día no cuenta: era otro trabajo.
+function newTx(root, args, candidate, result, old, opened) {
+  const previous = opened && Date.now() - Date.parse(opened.started_at) < CHAIN_MS ? opened : null;
   return {
     candidate: candidate.id, repo: root, head: candidate.head, base: candidate.base, risk: result.risk, reasons: result.reasons,
     escalation: args.escalation,
     lenses: result.lenses,
-    results: {}, checks: [], correction_of: old?.candidate ?? null, started_at: new Date().toISOString(),
+    results: {}, checks: [], correction_of: old?.candidate ?? null,
+    corrections: (previous?.corrections ?? 0) + (previous && previous.candidate !== candidate.id && hasConfirmed(previous) ? 1 : 0),
+    started_at: new Date().toISOString(),
   };
 }
 
 function printFrozen(tx, print) {
-  const correction = tx.correction_of ? ` · corrección de ${short(tx.correction_of)}` : '';
+  const round = tx.corrections ? ` · correcciones ${Math.min(tx.corrections, MAX_CORRECTIONS)} de ${MAX_CORRECTIONS}` : '';
+  const correction = `${tx.correction_of ? ` · corrección de ${short(tx.correction_of)}` : ''}${round}`;
   print(`cambio congelado ${short(tx.candidate)} · riesgo ${tx.risk}${correction}`);
   for (const reason of tx.reasons) print(`  - ${describe(reason)}`);
   print(`lentes (un subagente cada uno, en paralelo, con el diff y el pedido): ${tx.lenses.join(', ')}`);
@@ -389,7 +404,7 @@ function cmdStart(args, root, print) {
   if (skip) return print(skip);
   let tx = old;
   if (old?.candidate !== candidate.id) {
-    tx = newTx(root, args, candidate, result, old);
+    tx = newTx(root, args, candidate, result, old, opened);
     writeJson(txPath, tx);
   }
   if (args.json) return print(JSON.stringify(tx, null, 2));
@@ -413,6 +428,200 @@ function cmdStatus(args, root, print) {
   return print(`siguiente: ${next}`);
 }
 
+// El recibo guarda el comando que verificó el cambio, sin los valores con forma de secreto: argumentos
+// (--api-key v, /p:Password=v), asignaciones (TOKEN=v, Password = v;), cabeceras (Authorization, X-Api-Key),
+// usuario:clave y tokens de formato conocido. El nombre tiene que cerrar el argumento: --password-stdin o
+// --secret-file no llevan un secreto. Un valor entre comillas se tapa hasta la comilla de cierre, o hasta el
+// final si no cierra; uno sin comillas termina en el primer espacio.
+// También la contraseña de -p en docker login y az login, de -p pegada en mysql, mysqldump y mysqladmin, de
+// -P en sqlcmd, osql y bcp, y la clave y el valor de dotnet user-secrets set (redactByProgram).
+// Es una reducción, no una garantía: -p valor en otro programa, o un secreto posicional de otro comando, no
+// se reconocen (ahí -p suele ser un puerto o un proyecto). Dos comandos que solo difieren en el valor quedan
+// con el mismo texto y cuentan como la misma verificación: vale la última corrida. Distinguirlos pediría
+// guardar algo derivado del secreto.
+const SECRET_NAME = '(?:api[-_]?key|password|pwd|token|secret)';
+const SECRET_VALUE = String.raw`(\\?"(?:\\.|[^"\\])*(?:"|$)|'[^']*(?:'|$)|[^\s;&]*[^\s;&"'])`;
+const ASSIGNED = String.raw`(\b\w*${SECRET_NAME}\s*=(?!=)\s*)`;
+// Dentro de una cadena entre comillas dobles ("Server=a;Password=v 1;") el valor puede traer espacios: se
+// tapa hasta el ; o la comilla. Las comillas se cuentan una sola vez, de izquierda a derecha.
+const QUOTED_ASSIGNMENT = new RegExp(String.raw`${ASSIGNED}[^;&"'\\\s][^;"\\]*`, 'gi');
+function redactQuotedAssignments(text) {
+  let from = 0;
+  let inside = false;
+  return text.replace(QUOTED_ASSIGNMENT, (match, name, offset) => {
+    if ((text.slice(from, offset).match(/(?<!\\)"/g) ?? []).length % 2 === 1) inside = !inside;
+    from = offset;
+    return inside ? `${name}***` : match;
+  });
+}
+// Secretos que dependen del programa. La bandera se busca en todo el comando, desde donde aparece el
+// programa, sin mirar comillas ni separadores: así no la esconden un `;` entre comillas, una ruta de Windows
+// que termina en \" ("C:\dir\"), una línea continuada ni otro programa delante (docker exec db sqlcmd -P v).
+// El costo es tapar de más (docker login ... && docker run -p 80:80 guarda -p ***); dejar a la vista, no.
+// Un valor: texto sin espacios, con sus tramos entre comillas y sus caracteres escapados (\ o acento grave,
+// también el salto de una línea continuada). \" siempre cuenta como comilla escapada y una comilla sin cerrar
+// llega al final: es la lectura más larga. Un tramo entre dos \" (bash -c "sqlcmd -P \"a b\"") también es
+// parte del valor. Fuera de comillas, ^ también escapa (cmd: ^&, ^ + salto). Termina en & o |; un ; pegado en
+// medio (valor;otro) no lo corta.
+const ESCAPED = String.raw`[\\\x60](?:\r\n|[\s\S]|$)`;
+const TOKEN = new RegExp(String.raw`(?:\\"(?:(?!\\")[^"\r\n])*\\"|${ESCAPED}|"(?:${ESCAPED}|[^"\\\x60])*(?:"|$)|'[^']*(?:'|$)|\^(?:\r\n|[\s\S]|$)|[^\s"'\\\x60&|^])+`, 'y');
+// Lo que queda de un valor que empezó dentro de comillas ("-pvalor con espacios"), hasta la de cierre
+const INSIDE = { '"': new RegExp(String.raw`(?:${ESCAPED}|[^"\\\x60])*`, 'y'), "'": /[^']*/y };
+// Espacios dentro de un mismo comando: una línea continuada (\, acento grave o ^ de cmd) cuenta, un salto de
+// línea solo no
+const GAP = /(?:[ \t]|[\\\x60^]\r?\n)+/y;
+// El ; con que termina un valor sin comillas se conserva: separa el comando siguiente
+const ENDING = /;*$/;
+// Lo que sigue a la bandera es otra opción (-Q, --server), no la contraseña
+const IS_OPTION = /^(?:-[A-Za-z]|--[A-Za-z][\w-]*)$/;
+// -P en sqlcmd, osql y bcp, y -p después de `login` en docker y az: el valor va pegado o separado. En mysql
+// solo pegado: -p suelto pide la clave por teclado (lo que sigue es la base) y -P es el puerto.
+// El programa: no es parte de otra palabra (mi-sqlcmd, mysql:8) y puede traer ruta, .exe o comillas
+const WORD_END = String.raw`["']?(?=[\s\\\x60)}]|$)`;
+const programAt = (names) => new RegExp(String.raw`(?<![\w.-])(?:${names})(?:\.(?:exe|cmd|bat))?${WORD_END}`, 'i');
+const SQL_PROGRAM = programAt('sqlcmd|osql|bcp');
+const MYSQL_PROGRAM = programAt('mysql|mysqldump|mysqladmin');
+const LOGIN_PROGRAM = programAt('docker|az');
+const DOTNET_PROGRAM = programAt('dotnet');
+const LOGIN = new RegExp(String.raw`[\s"']login${WORD_END}`, 'i');
+// La bandera, o <<< (docker login --password-stdin <<< valor)
+const FLAG = /(^|[\s"'])-([pP])|<<<[ \t]*/g;
+const indexOf = (text, regex, from = 0) => {
+  const found = from === Infinity ? null : regex.exec(text.slice(from));
+  return found ? from + found.index : Infinity;
+};
+
+function redactPasswordFlags(text) {
+  const sql = indexOf(text, SQL_PROGRAM);
+  const mysql = indexOf(text, MYSQL_PROGRAM);
+  const login = indexOf(text, LOGIN, indexOf(text, LOGIN_PROGRAM));
+  if (sql === Infinity && mysql === Infinity && login === Infinity) return text;
+  let out = '';
+  let pos = 0;
+  FLAG.lastIndex = 0;
+  for (let match = FLAG.exec(text); match; match = FLAG.exec(text)) {
+    let start = FLAG.lastIndex;
+    let value = TOKEN;
+    if (!match[2]) {
+      if (match.index < login) continue;
+    } else {
+      const spaced = match.index > (match[2] === 'P' ? sql : login);
+      if (!spaced && !(match[2] === 'p' && match.index > mysql)) continue;
+      // La bandera puede venir entre comillas, sola ('-p') o con el valor ("-pvalor con espacios")
+      const quote = /["']/.test(match[1]) ? match[1] : '';
+      const alone = quote !== '' && text[start] === quote;
+      if (alone) start += 1;
+      if (start >= text.length || /\s/.test(text[start])) {
+        GAP.lastIndex = start;
+        if (!spaced || !GAP.test(text)) continue;
+        start = GAP.lastIndex;
+      } else if (quote && !alone) value = INSIDE[quote];
+    }
+    value.lastIndex = start;
+    const found = value.exec(text);
+    if (!found || !found[0] || (match[2] && value === TOKEN && IS_OPTION.test(found[0]))) continue;
+    out += `${text.slice(pos, start)}***${value === TOKEN ? ENDING.exec(found[0])[0] : ''}`;
+    pos = value.lastIndex;
+    FLAG.lastIndex = pos;
+  }
+  return out + text.slice(pos);
+}
+
+// dotnet user-secrets [opciones] set [opciones] <clave> <valor>: se tapan la clave y el valor (son
+// posicionales); quedan las opciones del comando, el valor de las que lo llevan y las redirecciones con su
+// destino. Cualquier otro argumento se tapa, también uno que empieza con guion. Después de `--` todo es
+// posicional. Se recorre hasta el salto de línea, & o | (o un ; suelto o al final de un argumento). Si el
+// valor entra por un heredoc (<<EOF), se tapa su cuerpo. Vale desde donde aparece dotnet en el comando.
+const USER_SECRETS = new RegExp(String.raw`(?<![\w.])user-secrets${WORD_END}`, 'gi');
+const OPTION_WITH_VALUE = /^(?:-p|--project|-c|--configuration|--id)$/;
+const KNOWN_OPTION = /^(?:(?:-p|--project|-c|--configuration|--id)(?:[=:].*)?|-v|--verbose|-\?|-h|--help)$/;
+// <<< no es una redirección a un archivo: lo que sigue puede ser el valor
+const REDIRECTION = /(?:\d*(?:>>?|<(?!<<)<?)(?:&\d*)?|&>>?)/y;
+function redactUserSecrets(text) {
+  let out = '';
+  let pos = 0;
+  USER_SECRETS.lastIndex = indexOf(text, DOTNET_PROGRAM);
+  while (USER_SECRETS.test(text)) {
+    let at = USER_SECRETS.lastIndex;
+    let isSet = false;
+    let keep = false;
+    let positional = false;
+    let heredoc = false;
+    let tag = '';
+    let tabs = false;
+    for (;;) {
+      GAP.lastIndex = at;
+      if (GAP.test(text)) at = GAP.lastIndex;
+      REDIRECTION.lastIndex = at;
+      const redirection = REDIRECTION.exec(text);
+      if (redirection) {
+        at = REDIRECTION.lastIndex;
+        keep = /[<>]$/.test(redirection[0]);
+        heredoc = redirection[0].endsWith('<<');
+        continue;
+      }
+      TOKEN.lastIndex = at;
+      const found = TOKEN.exec(text);
+      if (!found || found[0] === ';') break;
+      const start = at;
+      const argument = found[0];
+      at = TOKEN.lastIndex;
+      // El valor de una opción (--project set) no es el subcomando, ni la clave
+      const last = argument.endsWith(';');
+      if (keep) {
+        keep = false;
+        if (heredoc) {
+          tag = argument.replace(/^-|["';]/g, '');
+          tabs = argument.startsWith('-');
+        }
+        heredoc = false;
+      } else if (!isSet) {
+        isSet = argument.replace(/^["']|["']$/g, '').toLowerCase() === 'set';
+        keep = OPTION_WITH_VALUE.test(argument);
+      } else if (!positional && argument === '--') positional = true;
+      else if (!positional && KNOWN_OPTION.test(argument)) keep = OPTION_WITH_VALUE.test(argument);
+      else {
+        out += `${text.slice(pos, start)}***${ENDING.exec(argument)[0]}`;
+        pos = at;
+      }
+      if (last) break;
+    }
+    const body = tag ? text.indexOf('\n', at) + 1 : 0;
+    if (body) {
+      // Hasta la línea que es solo la etiqueta (con tabuladores delante si es <<-); sin cierre, hasta el final
+      at = text.length;
+      for (let line = body; line < text.length; line = text.indexOf('\n', line) + 1) {
+        const next = text.indexOf('\n', line);
+        const content = text.slice(line, next < 0 ? text.length : next).replace(/\r$/, '');
+        if ((tabs ? content.replace(/^\t+/, '') : content) === tag) {
+          at = line - (text[line - 2] === '\r' ? 2 : 1);
+          break;
+        }
+        if (next < 0) break;
+      }
+      if (at > body) {
+        out += `${text.slice(pos, body)}***`;
+        pos = at;
+      }
+    }
+    USER_SECRETS.lastIndex = at;
+  }
+  return out + text.slice(pos);
+}
+const redactByProgram = (text) => redactPasswordFlags(redactUserSecrets(text));
+const REDACTIONS = [
+  [new RegExp(String.raw`((?:^|\s)(?:--?|/)[\w:.-]*${SECRET_NAME}(?:[ =]+|:\s*))${SECRET_VALUE}`, 'gi'), '$1***'],
+  [new RegExp(String.raw`${ASSIGNED}${SECRET_VALUE}`, 'gi'), '$1***'],
+  // Clave de JSON o de cabecera: con comillas, también sin espacio tras los dos puntos ({"token":"v"})
+  [new RegExp(String.raw`((?<![\w-])[\w-]*${SECRET_NAME}(?:\\?["']\s*:\s*|:\s+))${SECRET_VALUE}`, 'gi'), '$1***'],
+  [/(\bAuthorization\\?["']?\s*[:=]\s*(?:\\?["'])?(?:[A-Za-z]+\s+)?)[^\s"'\\]+/gi, '$1***'],
+  [/\b(Bearer|Basic)\s+[\w.~+/=-]+/gi, '$1 ***'],
+  [/(:\/\/[^/\s:@]+:)[^@\s]+@/g, '$1***@'],
+  [/(\s-u\s+[^\s:]+:)\S+/g, '$1***'],
+  [/\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_\w{50,}|sk-ant-[\w-]{20,}|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|[sr]k_live_[A-Za-z0-9]{20,}|AIza[\w-]{35}|eyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,})/g, '***'],
+];
+const redact = (command) => REDACTIONS.reduce((text, [regex, to]) => text.replace(regex, to), redactQuotedAssignments(redactByProgram(command)));
+
 function cmdRun(args, root, print) {
   const { txPath, tx: frozen } = boundTx(root);
   if (!args.rest.length) refuse('run -- <comando>');
@@ -426,7 +635,7 @@ function cmdRun(args, root, print) {
   print(output.trimEnd().split('\n').slice(-40).join('\n'));
   if (readCandidate(root, frozen.base).id !== frozen.candidate) refuse('el comando cambió archivos del repo: no se registró. Correr start de nuevo');
   const exit = result.status ?? 1;
-  const check = { command, exit, output_sha256: sha(output), ms: Date.now() - started, at: new Date().toISOString() };
+  const check = { command: redact(command), exit, output_sha256: sha(output), ms: Date.now() - started, at: new Date().toISOString() };
   updateTx(txPath, frozen.candidate, (tx) => tx.checks.push(check));
   print(`registrado para ${short(frozen.candidate)}: salida ${exit}`);
   return exit;
@@ -552,4 +761,4 @@ function main(argv) {
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
 
-module.exports = { main, assess };
+module.exports = { main, assess, redact };
