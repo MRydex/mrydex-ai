@@ -103,7 +103,10 @@ app.Run();
   convencionales y la métrica de duración suma `error.type` (revisar tableros y alertas antes del deploy); response
   compression siempre emite `Vary: Accept-Encoding`; las claves de login externo de Identity se comparan en ordinal;
   un `BackgroundService` que falla hace lanzar a `RunAsync` / `StopAsync` y el proceso sale con código distinto de 0
-  (revisar la política de reinicio del servicio o del contenedor).
+  (revisar la política de reinicio del servicio o del contenedor); la conversión de `double` a `decimal` cambia:
+  `[InlineData(0.1)]` sobre un parámetro `decimal` da `0.1000000000000000055511151231m` y el `Assert.Equal(0.1m, …)`
+  falla, así que esos casos van con `TheoryData<decimal>` y `[MemberData]`; tras subir EF Core se agrega una
+  migración para regenerar el snapshot (§15.1).
 - Con el endpoint routing de 3.x, el orden `UseRouting` → `UseCors` → `UseAuthentication` → `UseAuthorization` → `UseEndpoints` / `MapControllers` es obligatorio.
 - Las APIs obsoletas se reemplazan por la que indica el mensaje del compilador (`CS0618`): no se suprime la advertencia para "que compile" (§13.7).
 - Código nuevo de la migración usa lo moderno (§0 regla maestra) solo donde la migración ya obliga a tocar esa línea; el resto, intacto (§13.5).

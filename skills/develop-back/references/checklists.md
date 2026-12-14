@@ -178,6 +178,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Descompresión de pedidos apagada o acotada a sus rutas y con tope de cuerpo; timeouts de Kestrel sin subir y timeout por pedido; middleware, protocolos y módulos de IIS sin uso, fuera. El WAF no cuenta como fix. (§11.9)
 - [ ] Alertas de CPU, memoria, reinicios y 5xx propuestas o el hueco reportado. (§11.3)
 - [ ] Sitio de IIS que sirve la API: application pool en "No Managed Code". (§11.9)
+- [ ] Con `XForwardedHost`: `AllowedHosts` con hosts exactos, sin `*`, `0.0.0.0` ni `[::]`. Servidor o agente Windows con `dotnet-dump` / `dotnet-sos`: en 10.0.745401 o superior. (§11.2, §11.8)
 - [ ] Compromiso confirmado del servidor: además del parche, lista de secretos a rotar (Data Protection, firma de JWT, connection strings, client secrets, `machineKey` de apps legacy). Sin compromiso confirmado, sin rotación en masa. (§11.3)
 - [ ] Sin desactivar ni excluir del antivirus, sin túneles ni acceso remoto sin pedido, una identidad por app y ambiente, recursos críticos sin acceso público. (§11.9)
 - [ ] Parser o endpoint que recibe entrada externa: tests negativos con entradas hostiles. (§10.2)
@@ -224,7 +225,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Módulo nuevo importado en `AppModule`; sin módulos ni services vacíos; specs de la plantilla borrados; tests del service y e2e de los casos de error. (§22.1, §22.11)
 - [ ] Mayor de Nest, de TypeORM, formato de módulos (CommonJS / ESM) y adaptador HTTP (Express / `NodeAdapter`) sin cambiar de paso. (§22.0)
 - [ ] Repo que no cumple: el feature nuevo valida y protege sus rutas sin romper las viejas (pipe en el controller si los DTOs viejos no tienen decoradores); pendientes reportados; lint sin fallas nuevas y con el fin de línea del repo. (§22.13)
-- [ ] Ningún `where` con `null` / `undefined`; paquetes en la versión mínima con parche (`@nestjs/core`, `typeorm`, `mysql2`, `multer`; `engine.io` si hay gateways de Socket.IO; `undici` ≥ 6.29.2 / 7.30.4 / 8.14.1 si está; Node en 22.24.0 / 24.24.0 / 26.15.0 o más) o `npm audit` sin altos nuevos; rutas con un nombre externo comparadas con `path.relative`, no con `startsWith`. (§22.6, §22.15)
+- [ ] Ningún `where` con `null` / `undefined`; paquetes en la versión mínima con parche (`@nestjs/core`, `typeorm`, `mysql2` ≥ 3.26.5, `multer`; `engine.io` si hay gateways de Socket.IO; `ws` ≥ 8.23.0 si hay gateways WebSocket; `undici` ≥ 6.29.2 / 7.30.4 / 8.14.1 si está; Node en 22.24.0 / 24.24.0 / 26.15.0 o más) o `npm audit` sin altos nuevos; rutas con un nombre externo comparadas con `path.relative`, no con `startsWith`. (§22.6, §22.15)
 
 ### Proceso del agente ([13](./13-workflow-orchestration.md), [14](./14-agent-efficiency.md))
 
@@ -244,5 +245,5 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Corrección del usuario que sirve a sesiones futuras, registrada en `tasks/lessons.md` (§13.8).
 - [ ] Respuestas en caveman (salvo excepciones de seguridad y artefactos persistidos); reporte final corto: qué cambió, qué falló y qué decide el usuario, con links `archivo:línea` (§14.1).
 - [ ] `ponytail-review` corrido sobre el diff si el cambio no es trivial (§13.3); herramienta del agente que faltaba instalada y avisada en una línea (§14.8).
-- [ ] Skill externa instalada solo desde el `owner/repo` de §14.8 o del instalador, sin forks, copias "improved", resultados de marketplace ni binarios adentro. Sin tokens pegados a mano (GitHub, nube, proveedor de IA) en `~/.claude`, `~/.codex`, `~/.gemini` ni `.mcp.json`. (§14.9)
+- [ ] Skill externa instalada solo desde el `owner/repo` de §14.8 o del instalador, sin forks, copias "improved", resultados de marketplace ni binarios adentro. Sin tokens pegados a mano (GitHub, nube, proveedor de IA) en `~/.claude`, `~/.codex`, `~/.gemini` ni `.mcp.json`. SDK de IA instalado por su nombre exacto, sin variantes `*-utils`. (§14.9)
 - [ ] `.gitignore` cubre archivos de IA y `graphify-out/` (§13.9).

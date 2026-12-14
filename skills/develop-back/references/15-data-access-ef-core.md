@@ -49,6 +49,11 @@ Las reglas de la skill no cambian con EF: controllers delgados, handlers `intern
     `AsSingleQuery()` o una transacción snapshot.
   - `Migrate()` / `MigrateAsync()` lanzan si el ensamblado no tiene migraciones. Si el esquema se maneja por otro
     medio, se quita la llamada.
+  - Con un snapshot creado por una mayor anterior, `Migrate()` registra `OldMigrationVersionWarning` en vez de
+    lanzar: después de subir de versión se agrega una migración para regenerar el snapshot, y su script se lee
+    entero (§15.7). En SQL Server el cambio de un índice puede salir como `DROP_EXISTING` en una sola sentencia.
+  - `ChangeTracker.GetEntriesForState(...)` no llama a `DetectChanges`: en una auditoría dentro de
+    `SaveChanges` no reemplaza a `Entries()` sin revisar quién detecta los cambios.
   - Las clases de migración nuevas llevan el id en el nombre (`_20261118152232_AddBlog`): con CA1707 como error no
     compilan. Se reporta; `.editorconfig` no se toca sin pedido.
   - `Property()` ya no configura colecciones primitivas: va `PrimitiveCollection()`. `OwnsMany(...).ToJson()` sin
@@ -56,7 +61,8 @@ Las reglas de la skill no cambian con EF: controllers delgados, handlers `intern
   - La misma instancia owned en dos navegaciones lanza. `EFOptimizeContext` se quitó (quedan `EFScaffoldModelStage`
     y `EFPrecompileQueriesStage`). `Microsoft.EntityFrameworkCore.Tools` ya no trae
     `Microsoft.EntityFrameworkCore.Design`: se referencia directo. Las propiedades `SqlVector<T>` no se cargan al
-    materializar la entidad: se leen con una proyección explícita.
+    materializar la entidad: se leen con una proyección explícita, o se vuelve a la carga automática con
+    `Property(b => b.Embedding).Metadata.IsAutoLoaded = true`.
 - EF Core 10 cambia SQL y conexión respecto de 8 y 9. Al subir de versión (solo con pedido, [19](./19-migracion-dotnet.md)):
   - **`Application Name` explícito** en la connection string si el repo mezcla EF con Dapper o ADO.NET, y una sola
     string para todos. EF 10 lo agrega cuando falta (no pisa el que está): con strings distintas SqlClient usa otro
@@ -132,7 +138,9 @@ internal class ItemConfiguration : IEntityTypeConfiguration<Item>
 - Las entidades no salen del repositorio hacia el controller: el handler devuelve DTOs ([04](./04-mediator-handlers.md)).
 - Enums: `HasConversion<string>()` solo si la columna ya es texto; si no, el valor numérico.
 - JSON y table splitting en código nuevo sobre EF 10: complex types (`ComplexProperty(...).ToJson()`); owned entities
-  solo si el repo ya las usa. `ExecuteUpdateAsync` sobre JSON funciona con complex types, no con `OwnsOne(...).ToJson()`:
+  solo si el repo ya las usa. Una consulta con tracking que proyecta una entidad owned sin su dueño lanza
+  ("A tracking query projects owned entity without corresponding owner"): va `AsNoTracking()` o se proyecta el
+  dueño; proyectar propiedades sueltas no lo necesita. `ExecuteUpdateAsync` sobre JSON funciona con complex types, no con `OwnsOne(...).ToJson()`:
 
   ```csharp
   modelBuilder.Entity<Blog>().ComplexProperty(b => b.Details, d => d.ToJson());

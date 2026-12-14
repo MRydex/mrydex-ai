@@ -460,7 +460,8 @@ pedidos a la vez? ¿qué dice el error?
 | `@nestjs/core` | 11.1.18 | CVE-2026-35515, inyección en la salida |
 | `@nestjs/common` | 11.0.16 (10.4.16 en la línea 10) | CVE-2024-29409, ejecución de código por `Content-Type` |
 | `typeorm` | 0.3.31 (1.1.0 en la línea 1) | SQL injection en `save` / `update` (CVE-2025-60542, hasta 0.3.25) y en `orderBy` de update / soft delete con MySQL (hasta 0.3.28); inyección de código en `migration:generate` (CVE-2026-73651) |
-| `mysql2` | 3.23.1 | Baja del plugin de auth que filtra la contraseña en claro (hasta 3.21.x); bomba de descompresión |
+| `mysql2` | 3.26.5 | Baja del plugin de auth que filtra la contraseña en claro (hasta 3.21.x); bomba de descompresión (hasta 3.23.0); 3.26.2 a 3.26.5 (09 y 10/12/2026) suman arreglos de seguridad sin CVE: charset del cliente releído antes de escapar, valores que pasan el fin del paquete y tope de `maxAllowedPacket` |
+| `ws` (directo, o por `@nestjs/platform-ws` y `engine.io`; `npm ls ws`) | 8.23.0 (7.5.14, 6.2.7 o 5.2.8 en sus líneas) | Gateways WebSocket: DoS sin autenticación, un par que manda pings sin leer agota la memoria con los pong encolados (CVE-2026-140009). `@nestjs/platform-ws` 11.2.12 la fija exacta en 8.21.2: `"overrides": { "@nestjs/platform-ws": { "ws": "8.23.0" } }`; 12.6.x ya trae 8.23.0 y `engine.io` 6.6.13 pide `^8.23.0` |
 | `multer` (viene con `@nestjs/platform-express` y con `@nestjs/platform-node`) | 2.5.0 | Serie de denegaciones de servicio en subida de archivos |
 | `jsonwebtoken` / `jws` (vienen con `@nestjs/jwt`) | 9.0.0 / 3.2.3 o 4.0.1 | Verificación de firma (CVE-2022-23540, CVE-2025-65945) |
 | `class-validator` | 0.14.0 | CVE-2019-18413 |
