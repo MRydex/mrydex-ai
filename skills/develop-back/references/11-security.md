@@ -58,6 +58,9 @@ Preguntarse como atacante, para cada endpoint o cambio:
   a mano: esa cabecera la escribe el cliente, que así elige su partición. Los defaults confían solo en loopback. IIS
   fuera de proceso ya lo activa para un proxy en localhost; con un salto más adelante se configura igual. El nombre de
   la propiedad de redes cambió entre versiones: se confirma en la doc de la versión del repo antes de usarla.
+  `XForwardedHost` no se habilita sin necesidad; si hace falta, `AllowedHosts` lleva los hosts exactos: `*`,
+  `0.0.0.0` y `[::]` valen los tres como comodín y aceptan cualquier `X-Forwarded-Host`, aunque la lista tenga
+  otras entradas (doc de ASP.NET Core, 10/12/2026).
 
   ```csharp
   // DON'T: cualquiera manda "X-Forwarded-For: 1.2.3.4" y cambia de partición
@@ -726,7 +729,7 @@ builder.Services.AddAuthorizationBuilder()
 
 ### 11.8 Avisos de seguridad vigentes (mínimos con parche)
 
-Repasado el 2026-12-10 (`FUENTES.md`). Es una foto mantenida a mano: un piso, no la lista completa. Manda la auditoría
+Repasado el 2026-12-14 (`FUENTES.md`). Es una foto mantenida a mano: un piso, no la lista completa. Manda la auditoría
 de §11.4 y, en un pedido de seguridad, la consulta de CVE en vivo de §11.4, que se hace antes de citar esta tabla; de
 acá se toma qué hacer con cada aviso, no si hay avisos nuevos. Una versión por
 debajo de un mínimo que aplica al repo es hallazgo `High` (bloquea la entrega). Actualizar el servidor no alcanza para
@@ -750,6 +753,7 @@ ASP.NET Core 8.0.0 a 8.0.33.
 | CVE-2026-136581 (medio, CVSS 6.5, 08/12/2026, DoS con una cuenta: passkeys de Identity sin tope) | ASP.NET Core Identity con passkeys: runtime y paquetes `Microsoft.AspNetCore.Identity.EntityFrameworkCore` y `Microsoft.Extensions.Identity.Core` 10.0.0 a 10.0.15 (11.0.0); templates `Microsoft.DotNet.Web.ProjectTemplates.10.0` anteriores a 10.0.16 | Runtime y paquetes al mínimo **y corregir el código ya generado**: en una Blazor Web App con cuentas individuales creada antes del parche, `MaxPasskeyCount` pasa de 100 a 10 en `Components/Account/Pages/Manage/Passkeys.razor`. Los templates de `dotnet new` se corrigen con el SDK al mínimo (§20.2). |
 | CVE-2026-133292 (alto, CVSS 7.5, 08/12/2026, DoS sin autenticación: la deserialización de MVC con Newtonsoft sigue después de alcanzar el máximo de errores de model state) | Paquete `Microsoft.AspNetCore.Mvc.NewtonsoftJson` 10.0.0 a 10.0.15 (11.0.0): app con `AddNewtonsoftJson()` | **El runtime no alcanza**: paquete 10.0.16 (11.0.1), rebuild y redeploy. Sin workaround. En ASP.NET Core 2.3 sobre .NET Framework: `Microsoft.AspNetCore.Mvc.Formatters.Json` 2.3.15. |
 | CVE-2026-80092 (moderado, GHSA del 09/12/2026: el contexto del usuario autenticado no quedaba bien asociado al acceso delegado a una API downstream) | Paquete `Microsoft.Identity.Web` menor a 3.16.0 y 4.0.0 a 4.16.0, directo o transitivo: app web con inicio de sesión interactivo **y** llamadas a una API en nombre del usuario. No aplica a una API que solo valida el bearer ni a credenciales de aplicación | 3.16.0 o 4.16.1. Sin workaround. |
+| CVE-2026-118738 (medio, CVSS 4.7, `AV:L/AC:H/PR:N/UI:R`, 08/12/2026: la herramienta abre una conexión saliente a un servidor del atacante y filtra un hash NTLMv2) | Herramientas globales de diagnóstico en **Windows** (servidor o agente de build): `dotnet-dump` y `dotnet-sos` anteriores a 10.0.745401, `dotnet-debug` anterior a 0.0.745403, `dotnet-debugger-extensions` anterior a 10.0.745403. No toca el runtime ni la app | `dotnet tool list --global` y `dotnet tool update --global dotnet-dump` (ídem `dotnet-sos`, y después `dotnet-sos install`). El runtime no las actualiza. Sin workaround. |
 | CVE-2026-114146 (crítico, elevación de privilegios por autorización incorrecta) | ASP.NET Core 8 a 11 y `Microsoft.AspNetCore.Http.Connections` | Runtime al mínimo; `Http.Connections` 1.2.14 o superior si se referencia directo. Sin workaround. |
 | CVE-2026-114147 (DoS) | Hubs con backplane Redis: `Microsoft.AspNetCore.SignalR.StackExchangeRedis` | Actualizar runtime **y** paquete (§16.6). |
 | CVE-2026-118747 (DoS) | Paquete `System.Formats.Cbor` | El runtime no alcanza: actualizar el paquete (8.0.2 o 9.0.24 según la línea; en 10.x y 11.x manda el piso de CVE-2026-128145, arriba: 10.0.16 u 11.0.1). |

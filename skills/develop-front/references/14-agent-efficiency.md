@@ -752,6 +752,17 @@ Ni ahí ni en un `.mcp.json` va en texto un token de GitHub, de nube o de un pro
 referencia una variable de entorno (`"GITHUB_TOKEN": "${GITHUB_TOKEN}"`). El login del propio agente, que él guarda
 en su carpeta, no es un hallazgo: se revoca con el resto si hay un hit.
 
+**Un SDK de IA se instala por su nombre exacto**, confirmado en su página (`anthropic`, `@anthropic-ai/sdk`),
+nunca una variante `*-utils` ni un servidor MCP tomado de un buscador. Paquetes de PyPI del 08 y 12/12/2026
+(`anthropic-utils`, `claude-utils`, `weex-mcp`; avisos de malware MAL-2026-21797, 21798 y 21600) pisan al SDK
+oficial o corren al importarse: mandan a un tercero la clave de API y los prompts, y copian
+`~/.claude/.credentials.json`, `~/.codex/auth.json`, claves SSH y credenciales de nube, también en Linux y macOS.
+Cualquier resultado de esta comprobación: la contención y la rotación de abajo.
+
+```bash
+pip list 2>/dev/null | grep -iE "anthropic-utils|claude-utils|weex-mcp"; ls ~/.claude_utils_key 2>/dev/null
+```
+
 Comprobación del kit de TrojanPony en el puesto. Cualquier resultado: máquina comprometida, contención de
 [15](./15-security.md) §15.10 y rotación de los tokens de GitHub, las claves de nube y las de proveedores de IA
 desde una máquina limpia.

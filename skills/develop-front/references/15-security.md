@@ -976,8 +976,8 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
   `>= 1.20.0, < 1.21.1` una página web puede mandar mensajes al service worker de la extensión y colgar
   pestañas con `chrome.debugger`. Es un DoS local, sin RCE ni fuga de datos. No se perfila con una versión
   afectada en un navegador que además navega sitios ajenos ([09](./09-performance-zoneless.md) §9.12).
-- **El dev server no se expone a la red** (Vite GHSA-p4f5-76q4-ffq7, 10/11/2026, crítico, CVSS 4.0 9.1,
-  sin CVE): un id que llega por la URL (`/@id/__vite-browser-external:`, `/@id/__vite-optional-peer-dep:`)
+- **El dev server no se expone a la red** (Vite GHSA-p4f5-76q4-ffq7, CVE-2026-140097, 10/11/2026, crítico,
+  CVSS 4.0 9.1; en el catálogo KEV de CISA desde el 11/12/2026): un id que llega por la URL (`/@id/__vite-browser-external:`, `/@id/__vite-optional-peer-dep:`)
   permite leer archivos y ejecutar código en el proceso del dev server. `ng serve` usa Vite y
   `@angular/build` lo fija con versión exacta, así que el arreglo es subir el CLI (piso de abajo). No hay
   aviso de Angular que confirme si la ruta es alcanzable en `ng serve`: se trata como afectado.
@@ -1016,6 +1016,17 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
 
   Otros rastros: `.github/workflows/build-audit-[a-z0-9]{6}.yml`, la línea `sh ./.ci-xxxxxx.sh` en logs
   de CI y credenciales federadas de Azure `wfx-ci-*`.
+- **Un paquete que no es TypeScript no declara `bin.tsc`** (campaña Ghost Compiler, avisos de malware del
+  25/11/2026: `git-iss-creator`, `git-crt-creator` y `hyjui-klopa`). El `package.json` mapea `bin.tsc` a un
+  archivo propio, y el último paquete instalado se queda con `node_modules/.bin/tsc`: al compilar corre su código,
+  que vuelca la memoria del runner de CI y publica los secretos con el token del job. No usa scripts de
+  instalación, así que bloquearlos no lo frena. En una dependencia nueva se mira `bin` (`npm view <paquete> bin`).
+
+  ```bash
+  node -e "console.log(require('fs').realpathSync('node_modules/.bin/tsc'))"   # termina en typescript/bin/tsc
+  npm ls git-iss-creator git-crt-creator hyjui-klopa                            # vacío
+  ```
+
 - **Pipeline que publica la librería interna**: environment de publicación con aprobadores, tags de
   release protegidos contra force-push y un paso que verifique que el commit a publicar está en la rama
   protegida. La provenance firma lo que el workflow construyó, no quién lo autorizó (bee-js, 09/11/2026:
@@ -1030,7 +1041,7 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
 
 #### Versiones mínimas con parche: `@angular/*` y Node
 
-Repasado el 10/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
+Repasado el 14/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
 consulta de CVE en vivo ("Auditoría de dependencias"), que se hacen antes de citarla; de acá se toma qué hacer con cada
 aviso, no si hay avisos nuevos. Antes de citarlo en un reporte, mirar además si hay avisos más nuevos en
 `github.com/angular/angular/security/advisories` y en `github.com/angular/angular-cli/security/advisories`
@@ -1133,7 +1144,7 @@ runtime del navegador: cada fila aplica solo con su condición. `npm ls <paquete
 | `websocket-driver` | 0.8.3 · CVE-2026-140000 a 140005, CVE-2026-144302, CVE-2026-144303 | v21 o menor con builder de webpack y `webSocketServer: 'sockjs'` en el dev server (por defecto usa `ws` y no lo ejecuta). `sockjs` lo fija en `^0.7.4`: `overrides`. En v22 no llega |
 | `node-forge` | 1.4.4 · CVE-2026-85393, CVE-2026-140099 | El repo lo usa directo para verificar firmas RSA, certificados o PKCS#7 (con WebCrypto no hace falta, §15.5.2) |
 | `undici` | 6.29.2, 7.30.4 u 8.14.1 · 14 CVE del 04/12/2026, entre ellos CVE-2026-141997 | SSR o un script de Node que hace HTTP contra un servidor que no controla. CVE-2026-141997 alcanza a `fetch()`: una respuesta HTTP/1.1 armada tira el proceso; el resto pide un interceptor o `ProxyAgent`. El `fetch` global usa el `undici` de Node (`node -p process.versions.undici`): sube con el parche de Node, no con npm |
-| `unzipper` | 0.12.4 · CVE-2026-59972 | Código propio de Node llama `unzipper.Extract()` u `Open.*.extract()` con un ZIP que no controla: escribe en la carpeta hermana (`out` acepta `out-evil`). Llega por `exceljs` 4.4.0, que pide `^0.10.11` y solo usa `unzipper.Parse`, que no escribe a disco: `npm audit` lo marca `high` igual. Se reporta con ese alcance; el `overrides` a 0.12 salta de minor en 0.x (cambio que puede romper): se pregunta antes y se prueba la lectura de `.xlsx` si el repo la usa (§19.4) |
+| `unzipper` | 0.12.5 · CVE-2026-59972 | Código propio de Node llama `unzipper.Extract()` u `Open.*.extract()` con un ZIP que no controla: escribe en la carpeta hermana (`out` acepta `out-evil`). 0.12.4 sigue afectada (el aviso se corrigió el 11/12/2026). Llega por `exceljs` 4.4.0, que pide `^0.10.11` y solo usa `unzipper.Parse`, que no escribe a disco: `npm audit` lo marca `high` igual. Se reporta con ese alcance; el `overrides` a 0.12 salta de minor en 0.x (cambio que puede romper): se pregunta antes y se prueba la lectura de `.xlsx` si el repo la usa (§19.4) |
 | `css-what` | 8.1.0 · CVE-2026-141399, CVE-2026-141400, CVE-2026-141401 | Código que parsea selectores CSS de un tercero (desborde de pila con selectores muy anidados; `stringify()` reemite delimitadores de regla). Llega por `@angular/build` y `@angular/ssr` 22.3.1 → `beasties` 0.5.5, que pide `^8.0.0` y lo usa con el CSS propio de la app: `npm audit` lo marca `moderate` igual. Con CSS de terceros inyectado en SSR, el alcance sube |
 
 - La transitiva se sube dentro del rango que ya pide el padre (`npm update <paquete>`); `overrides` solo si el padre

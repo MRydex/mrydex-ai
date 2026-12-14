@@ -316,6 +316,7 @@ Proceso del agente · Verificación rápida (Do & Don't).
 - [ ] (compromiso confirmado de supply chain) ¿Host aislado y watcher quitado **antes** de revocar o rotar tokens? (§15.10)
 - [ ] ¿`npm ls vite` da 8.3.7+, 8.2.5+, 8.1.7+, 7.3.8+ o 6.4.6+? ¿`@angular/build` y `@angular/cli` en 22.3.0 / 21.2.31 o más, o `overrides` de `vite` en 20.x? ¿Sin `--host`, `"host": "0.0.0.0"`, túnel ni proxy inverso sobre `ng serve` (`grep -rnE '"host"|--host' angular.json package.json .vscode`)? (§15.10)
 - [ ] (SSR o prerender, si existe) ¿`@angular/build` ≥ 22.2.5 / 21.2.29 / 20.3.42 y `@angular/ssr` ≥ 22.1.7 / 21.2.23 / 20.3.36? ¿`getPrerenderParams()` filtra con allowlist? ¿Sin `CommonEngine`? ¿El proxy no reenvía `X-Forwarded-Prefix` si la app no lo usa? (§15.4, §15.10)
+- [ ] ¿`node_modules/.bin/tsc` resuelve dentro de `typescript`, y ninguna dependencia nueva declara un `bin` con el nombre de una herramienta del build? (§15.10)
 - [ ] ¿Diff de `scripts` del `package.json` propio revisado en el PR, sin `.ci-*.sh` ni `.sh` nuevo en la raíz que el equipo no haya agregado? ¿Ninguna versión deprecada por seguridad en el lockfile? ¿Imágenes Docker por digest o versión completa, sin `latest`? (§15.10)
 - [ ] (pipeline que publica la librería interna) ¿Environment con aprobadores, tags protegidos y chequeo de rama protegida antes de publicar? ¿El token de publicación fuera del job que instala, compila y prueba? (§15.10, §15.15)
 - [ ] ¿"Auditá" a secas o pedido de seguridad? ¿Auditoría completa red + blue + network con cobertura por área, y pruebas en vivo solo contra hosts autorizados por el usuario? (§15.14)
@@ -332,7 +333,7 @@ Proceso del agente · Verificación rápida (Do & Don't).
 - [ ] (solo pnpm) ¿`minimumReleaseAge` en minutos y pnpm ≥ 12.28.0, sin rangos `>*`? (§15.10)
 - [ ] Repo clonado, PR de fork o checkout viejo: ¿archivos de build y de arranque revisados antes de compilar o servir (línea de cientos de espacios al final)? ¿`main` sin force-push? (§15.10)
 - [ ] ¿`X-Frame-Options`, `Cross-Origin-Opener-Policy` y `Cross-Origin-Resource-Policy` en el `web.config`? ¿Script de CDN con `integrity`, versión fija y `crossorigin`? (§15.9, §15.10)
-- [ ] ¿Transitivas de tooling en su piso cuando aplica la condición (`npm ls cross-spawn minimatch glob ws tar terser http-proxy-middleware websocket-driver node-forge undici unzipper css-what`), subidas dentro del rango del padre y con `overrides` solo si el padre fija la versión exacta, sin `npm audit fix --force`? ¿`cross-spawn` ≥ 7.1.1 y `minimatch` ≥ 11.0.10? ¿`undici` ≥ 6.29.2 / 7.30.4 / 8.14.1 con SSR o scripts que hacen HTTP? ¿`unzipper` por `exceljs` reportado con su alcance, sin forzarlo? ¿Scripts propios con `spawn` de programa y argumentos separados? (§15.10)
+- [ ] ¿Transitivas de tooling en su piso cuando aplica la condición (`npm ls cross-spawn minimatch glob ws tar terser http-proxy-middleware websocket-driver node-forge undici unzipper css-what`), subidas dentro del rango del padre y con `overrides` solo si el padre fija la versión exacta, sin `npm audit fix --force`? ¿`cross-spawn` ≥ 7.1.1 y `minimatch` ≥ 11.0.10? ¿`undici` ≥ 6.29.2 / 7.30.4 / 8.14.1 con SSR o scripts que hacen HTTP? ¿`unzipper` ≥ 0.12.5 si el código propio extrae ZIP, y el que llega por `exceljs` reportado con su alcance, sin forzarlo? ¿Scripts propios con `spawn` de programa y argumentos separados? (§15.10)
 - [ ] (app híbrida) ¿HTML saneado fuera de todo template que AngularJS compila, y DOMPurify ≥ 3.5.0 si se usa `SAFE_FOR_TEMPLATES`? (§15.3)
 - [ ] ¿Parámetros de WebCrypto (algoritmo, curva, largo de clave) en un solo lugar, y una clave nueva en P-384 o RSA ≥ 3072, sin P-256 ni Ed25519? En una auditoría, ¿inventario criptográfico entregado? (§15.5.2, §15.14)
 
@@ -374,7 +375,7 @@ Antes de publicar un sitio o una app nueva, además de los bloques anteriores:
 - [ ] ¿Auditoría pedida? ¿Cubrió todas las áreas de §11.9 con tabla de cobertura, candidatos verificados y correcciones en tandas con build y prueba manual? ¿Vulnerabilidades de `npm audit` corregidas y `npm audit` repetido en limpio? (§11.9)
 - [ ] ¿Se delegó solo lo que bajaba el costo total (lecturas 3+ archivos, ediciones 8+ archivos) y lo chico se hizo directo? (§14.3.4)
 - [ ] ¿Respuestas al usuario en modo caveman (salvo excepciones de seguridad y artefactos persistidos)? (§14.1)
-- [ ] ¿Skill externa instalada solo desde el `owner/repo` de §14.8 o del instalador, sin forks, copias "improved", resultados de marketplace ni binarios adentro? ¿Sin tokens pegados a mano (GitHub, nube, proveedor de IA) en `~/.claude`, `~/.codex`, `~/.gemini` ni `.mcp.json`? (§14.9)
+- [ ] ¿Skill externa instalada solo desde el `owner/repo` de §14.8 o del instalador, sin forks, copias "improved", resultados de marketplace ni binarios adentro? ¿Sin tokens pegados a mano (GitHub, nube, proveedor de IA) en `~/.claude`, `~/.codex`, `~/.gemini` ni `.mcp.json`? ¿SDK de IA instalado por su nombre exacto, sin variantes `*-utils`? (§14.9)
 
 ---
 

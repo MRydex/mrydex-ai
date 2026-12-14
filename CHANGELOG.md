@@ -1,5 +1,43 @@
 # Changelog
 
+## 4.1.2
+
+- `develop-front` §15.10: el piso de `unzipper` pasa de 0.12.4 a 0.12.5: GHSA-2756-j7rr-9464 se corrigió el
+  11/12/2026 y 0.12.4 sigue afectada. El alcance no cambia (`exceljs` solo usa `Parse`). Ítem en `checklists.md`.
+- `develop-front` §15.10: el aviso del dev server de Vite (GHSA-p4f5-76q4-ffq7) es CVE-2026-140097 y está en el
+  catálogo KEV desde el 11/12/2026. Mismos pisos.
+- `develop-front` §15.10: un paquete que no es TypeScript no declara `bin.tsc` (campaña Ghost Compiler:
+  `git-iss-creator`, `git-crt-creator`, `hyjui-klopa`; se queda con `node_modules/.bin/tsc` y vuelca los secretos
+  del runner al compilar). Ítem en `checklists.md`.
+- `develop-back` §22.15: fila de `ws` 8.23.0 (CVE-2026-140009; `@nestjs/platform-ws` 11.2.12 la fija en 8.21.2 y
+  pide `overrides`) y piso de `mysql2` en 3.26.5 (arreglos de seguridad del 09 y 10/12/2026, sin CVE). Ítem en
+  `checklists.md`.
+- `develop-back` §11.2: `XForwardedHost` solo si hace falta y con `AllowedHosts` de hosts exactos; `*`, `0.0.0.0` y
+  `[::]` valen como comodín (doc de ASP.NET Core, 10/12/2026). Ítem en `checklists.md`.
+- `develop-back` §11.8: `dotnet-dump` y `dotnet-sos` en 10.0.745401 o superior en servidores y agentes Windows
+  (CVE-2026-118738, 4.7: fuga de hash NTLMv2; el runtime no las actualiza).
+- `develop-back` §15.2: una entidad owned proyectada sin su dueño va con `AsNoTracking()`. §15.1 y §19.6, al migrar
+  a EF Core 11 / .NET 11: `OldMigrationVersionWarning` (agregar una migración tras subir de versión),
+  `DROP_EXISTING` en índices de SQL Server, `GetEntriesForState` sin `DetectChanges`, opt-in de `SqlVector`
+  (`IsAutoLoaded`) y tests con `decimal` sin `[InlineData]`.
+- §14.9 de las dos skills: un SDK de IA se instala por su nombre exacto (`anthropic-utils`, `claude-utils` y
+  `weex-mcp` en PyPI roban claves y las credenciales de `~/.claude` y `~/.codex`, también en Linux y macOS). Ítems
+  en los dos `checklists.md`.
+- `FUENTES.md`: filas nuevas (registros de CVE por `cvelistV5`, blog de MSRC, `ossf/malicious-packages`, repos de
+  docs de Microsoft por git, herramientas de diagnóstico de .NET, Azure DevOps, OWASP Cheat Sheets) y fechas de
+  repaso al 2026-12-14. Corrige `unzipper` (0.12.5) y `@tiptap/core` (< 3.30.5). Fuera de la skill: IIS
+  CVE-2026-105519 con precondición y KB confirmados en el blog de MSRC, Azure DevOps Server CVE-2026-130223, IIS y
+  HTTP.sys del 08/12, VS Code y Copilot.
+- Se quita `informes/2026-12-14.md`, que entró por error: los informes no van al repo (`.gitignore`), se vuelcan
+  sus reglas.
+- No se volcó, con motivo: `libmsquic` en Linux (inferencia, no texto del aviso de .NET), el calendario nuevo de
+  PostgreSQL y el retiro de PAT de Azure DevOps (sin fuente primaria), `HtmlSanitizer` 11.0.88 (§6.1 ya prohíbe
+  `style`).
+- Pendiente: fijar `caveman` y `agent-browser` a commit o versión en `lib/external.js`; leer el diff de `skills`
+  1.11.0 (14/12) antes de subir `SKILLS_CLI`; NVD, MSRC y OSV (sin acceso desde la sesión programada); PDF del
+  aviso de la NSA; KB de .NET Framework por versión de Windows; `bin/test.js` falla en Linux al borrar un enlace
+  con `rmdirSync` (`ENOTDIR`).
+
 ## 4.1.1
 
 - Línea "Security" del bloque global: la carga de skills en una auditoría de seguridad dice ahora que va una por
