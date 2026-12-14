@@ -40,6 +40,10 @@ plugins, `context7`, el CLI de Claude Code, `agent-browser` y Engram) se baja en
 controle uno de esos repos o paquetes puede correr código en tu máquina. Engram y uv se verifican contra el SHA-256 que publica su mismo release. Las skills de terceros que su autor
 marcó solo para `/nombre` quedan también disponibles para que el agente las cargue solo.
 
+No instala herramientas de pentest dinámico. Antes de una release, opcional: Shannon (`KeygraphHQ/shannon`) o ARTEX
+(`BaaRai/ARTEX`) contra staging, nunca producción, y solo con autorización escrita: lanzan ataques reales, modifican
+datos y consumen API del LLM.
+
 ## Qué cambia en Claude Code
 
 En `~/.claude/settings.json`: autocompactación al 40%, subagentes sin modelo propio en Sonnet, skills del

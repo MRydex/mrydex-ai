@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.1.3
+
+- `FUNCIONAMIENTO.md`: el instalador no trae herramientas de pentest dinámico; nota de Shannon (`KeygraphHQ/shannon`)
+  y ARTEX (`BaaRai/ARTEX`) como paso opcional antes de una release, contra staging, nunca producción, con
+  autorización escrita (atacan de verdad, modifican datos y consumen API del LLM).
+
 ## 4.1.2
 
 - `develop-front` §15.10: el piso de `unzipper` pasa de 0.12.4 a 0.12.5: GHSA-2756-j7rr-9464 se corrigió el
