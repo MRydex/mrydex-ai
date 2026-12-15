@@ -729,7 +729,7 @@ builder.Services.AddAuthorizationBuilder()
 
 ### 11.8 Avisos de seguridad vigentes (mínimos con parche)
 
-Repasado el 2026-12-14 (`FUENTES.md`). Es una foto mantenida a mano: un piso, no la lista completa. Manda la auditoría
+Repasado el 2026-12-15 (`FUENTES.md`). Es una foto mantenida a mano: un piso, no la lista completa. Manda la auditoría
 de §11.4 y, en un pedido de seguridad, la consulta de CVE en vivo de §11.4, que se hace antes de citar esta tabla; de
 acá se toma qué hacer con cada aviso, no si hay avisos nuevos. Una versión por
 debajo de un mínimo que aplica al repo es hallazgo `High` (bloquea la entrega). Actualizar el servidor no alcanza para

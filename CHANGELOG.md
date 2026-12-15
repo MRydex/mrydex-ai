@@ -1,5 +1,35 @@
 # Changelog
 
+## 4.2.1
+
+- `develop-back` §15.3: nunca `ToAsyncEnumerable()` sobre una consulta de EF: es el método de .NET 10 para
+  `IEnumerable<T>` y la recorre sincrónicamente; va `AsAsyncEnumerable()` (doc de EF Core del 10/12/2026; EF Core 11
+  lo marca con el analyzer `EF1004`). Ítem en `checklists.md`.
+- `develop-back` §15.1, al migrar a EF Core 11 (doc del 10/12/2026, commit `0152c5c` de `dotnet/EntityFramework.Docs`):
+  el conflicto de `LastMigrationId` en el snapshot se resuelve regenerando la migración de una rama; nunca
+  `dotnet ef database drop --context "*" --force`; `ExcludeForeignKeyFromMigrations()` sigue con `INNER JOIN` y para
+  filas huérfanas va `IsConstrained(false)`; `RemoveDbContext<T>()` antes de cambiar el proveedor en un test.
+- `develop-back` §22.15: fila de `tedious` 20.4.1 (CVE-2026-150442, GHSA-2mw9-3rwf-qwcg, 14/12/2026: un servidor SQL
+  malicioso o suplantado cuelga el proceso de Node; llega por `mssql`, el driver de SQL Server de TypeORM). Ítem en
+  `checklists.md`.
+- `develop-front` §15.10: un repo que sigue en pnpm 11 va en 11.28.5 o superior (CVE-2026-151531, lockfile armado con
+  `variations` que suplanta un paquete de `allowBuilds` y corre scripts en CI; CVE-2026-151532, corregido en
+  11.28.1). La línea 12 no está afectada: el piso 12.28.0 no cambia. Ítem ajustado en `checklists.md`.
+- `FUENTES.md`: fechas de repaso al 2026-12-15 en 34 filas. Fuera de la skill: sin altas en KEV desde el 11/12; IIS
+  CVE-2026-105519 y .NET Framework CVE-2026-142748 siguen siendo la urgencia de los servidores (sin datos nuevos);
+  CodeQL CLI 2.27.7 (CVE-2026-149184, credenciales en archivos de tracing y logs).
+- No se volcó, con motivo: `@vitest-core/vitest` (MAL-2026-21903, suplanta a Vitest: front no usa tests);
+  `claude-code-privacy-guard`, `netvein-mcp` y `@zebbern/hacktricks-mcp` (malware en npm: no están en el instalador y
+  §14.9 ya pide el nombre exacto); `mysql2` 3.26.7 (sin arreglos marcados de seguridad); los paquetes
+  `Microsoft.Native.Quic.MsQuic.*` 2.5.14 / 2.6.5 (GHSA-cq3q-3qc2-2cpx: el aviso de .NET sigue nombrando solo
+  Windows, y `libmsquic` en Linux sigue siendo inferencia); pnpm 13.0.0-alpha.0 y Angular 22.4.0-next.1 (no estables).
+- Pendiente: fijar `caveman` y `agent-browser` a commit o versión en `lib/external.js`; 8 de los 10 repos de `PINNED`
+  tienen HEAD más adelante que el commit fijado; `skills` 1.11.0 reempaqueta el CLI en chunks, sube `tar` a `^8.1.5`
+  y suma `audit` (comparado por tarball, sin ejecutarlo): probar `add owner/repo#<sha>` antes de subir `SKILLS_CLI`;
+  NVD, MSRC, OSV, `postgresql.org`, Chrome Releases y `devblogs.microsoft.com` sin acceso desde la sesión programada
+  (`ENOTFOUND`); PDF del aviso de la NSA; KB de .NET Framework por versión de Windows; `bin/test.js` falla en Linux
+  al borrar un enlace con `rmdirSync` (`ENOTDIR`).
+
 ## 4.2.0
 
 - Skill nueva `develop-game` (stack `game`, también `--stack juegos`) para Godot 4, Unity 6 y Unreal Engine 5:

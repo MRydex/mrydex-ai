@@ -330,7 +330,7 @@ Proceso del agente · Verificación rápida (Do & Don't).
 - [ ] (MCP de Angular CLI en uso) ¿`@angular/cli` ≥ 22.3.1? ([10](./10-environment-tooling.md) §10.8)
 - [ ] (SPA estática en IIS) ¿Application pool en "No Managed Code"? (§15.15)
 - [ ] (compromiso confirmado del servidor) ¿Secretos que vivían en él rotados y front desplegado de nuevo desde un build limpio, además del parche? (§15.11)
-- [ ] (solo pnpm) ¿`minimumReleaseAge` en minutos y pnpm ≥ 12.28.0, sin rangos `>*`? (§15.10)
+- [ ] (solo pnpm) ¿`minimumReleaseAge` en minutos y pnpm ≥ 12.28.0 (≥ 11.28.5 si el repo sigue en la línea 11), sin rangos `>*`? (§15.10)
 - [ ] Repo clonado, PR de fork o checkout viejo: ¿archivos de build y de arranque revisados antes de compilar o servir (línea de cientos de espacios al final)? ¿`main` sin force-push? (§15.10)
 - [ ] ¿`X-Frame-Options`, `Cross-Origin-Opener-Policy` y `Cross-Origin-Resource-Policy` en el `web.config`? ¿Script de CDN con `integrity`, versión fija y `crossorigin`? (§15.9, §15.10)
 - [ ] ¿Transitivas de tooling en su piso cuando aplica la condición (`npm ls cross-spawn minimatch glob ws tar terser http-proxy-middleware websocket-driver node-forge undici unzipper css-what`), subidas dentro del rango del padre y con `overrides` solo si el padre fija la versión exacta, sin `npm audit fix --force`? ¿`cross-spawn` ≥ 7.1.1 y `minimatch` ≥ 11.0.10? ¿`undici` ≥ 6.29.2 / 7.30.4 / 8.14.1 con SSR o scripts que hacen HTTP? ¿`unzipper` ≥ 0.12.5 si el código propio extrae ZIP, y el que llega por `exceljs` reportado con su alcance, sin forzarlo? ¿Scripts propios con `spawn` de programa y argumentos separados? (§15.10)

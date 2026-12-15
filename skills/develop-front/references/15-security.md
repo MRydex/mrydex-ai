@@ -831,6 +831,12 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
   en `"packageManager": "pnpm@12.28.0"` de `package.json`. Al subir: un rango `>*` ya no resuelve ninguna versión
   (`^*`, `=*` y `~*` aceptan cualquiera), y pnpm avisa de las claves de `pnpm-workspace.yaml` que pnpm 13 no va a
   leer (en 12 siguen funcionando): se anotan en el reporte, no se migran sin pedido.
+  Un repo que sigue en **pnpm 11** va en 11.28.5 o superior: de 11.5.3 a 11.28.4, un `pnpm-lock.yaml` armado (por
+  ejemplo, en un pull request) envuelve un tarball ajeno en una resolución `variations`, suplanta un paquete aprobado
+  en `allowBuilds` y corre sus scripts en el `pnpm install` de CI (CVE-2026-151531, GHSA-vhr2-359g-qgjm, alto, CVSS
+  7.5; publicado como CVE el 14/12/2026). La línea 12 no está afectada; de la 10 el aviso dice que 10.34.2 o superior
+  "may be affected", sin examinar. El mismo piso cubre la bomba de descompresión de tarballs (CVE-2026-151532,
+  corregida en 11.28.1). Un cambio de `pnpm-lock.yaml` en un PR se revisa: `grep -n "variations" pnpm-lock.yaml`.
 - **Cooldown en pnpm** (solo repos que ya usan pnpm, en el piso de arriba): `minimumReleaseAge` va en **minutos** y
   vale 1440 (1 día) por defecto. No copiar el `3` de npm, que son días. Fijado a mano,
   `minimumReleaseAgeStrict` pasa a `true`: si ninguna versión cumple la edad, la instalación falla en vez de
@@ -1041,7 +1047,7 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
 
 #### Versiones mínimas con parche: `@angular/*` y Node
 
-Repasado el 14/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
+Repasado el 15/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
 consulta de CVE en vivo ("Auditoría de dependencias"), que se hacen antes de citarla; de acá se toma qué hacer con cada
 aviso, no si hay avisos nuevos. Antes de citarlo en un reporte, mirar además si hay avisos más nuevos en
 `github.com/angular/angular/security/advisories` y en `github.com/angular/angular-cli/security/advisories`
