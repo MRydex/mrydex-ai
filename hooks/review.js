@@ -63,9 +63,9 @@ const DELIVERY_PARTS = [
 ];
 const DELIVERY = new RegExp(DELIVERY_PARTS.join('|'), 'i');
 const RULES = [
-  { code: 'seguridad', lens: 'revisor-auth', words: ['auth', 'authentication', 'authorization', 'authorize', 'login', 'jwt', 'oauth', 'oidc', 'password', 'passwords', 'secret', 'secrets', 'credential', 'credentials', 'crypto', 'cryptography', 'permission', 'permissions', 'cors', 'ldap', 'identity', 'token', 'tokens'], path: /\.guard\.ts$/i, skip: /\.s?css$|design[-_]?tokens/i },
+  { code: 'seguridad', lens: 'revisor-auth', notOnly: 'game', words: ['auth', 'authentication', 'authorization', 'authorize', 'login', 'jwt', 'oauth', 'oidc', 'password', 'passwords', 'secret', 'secrets', 'credential', 'credentials', 'crypto', 'cryptography', 'permission', 'permissions', 'cors', 'ldap', 'identity', 'token', 'tokens'], path: /\.guard\.ts$/i, skip: /\.s?css$|design[-_]?tokens/i },
   { code: 'datos', lens: 'auditor-sql', stack: 'back', words: ['migration', 'migrations'], path: /\.sql$/i },
-  { code: 'contrato', lens: 'auditor-contrato-api', words: ['controller', 'controllers', 'dto', 'dtos', 'contract', 'contracts', 'request', 'response', 'openapi', 'swagger'], path: /\.proto$|public-api\.ts$/i },
+  { code: 'contrato', lens: 'auditor-contrato-api', notOnly: 'game', words: ['controller', 'controllers', 'dto', 'dtos', 'contract', 'contracts', 'request', 'response', 'openapi', 'swagger'], path: /\.proto$|public-api\.ts$/i },
   { code: 'entrega', path: DELIVERY },
 ];
 const CONCURRENCY = /\block\s*\(|\b(SemaphoreSlim|Interlocked\.|Parallel\.|Task\.WhenAll|Task\.Run|ConcurrentDictionary|Mutex|new Worker)\b/;
@@ -204,7 +204,11 @@ function ruleHits(rule, file) {
   return !rule.skip?.test(file) && (rule.path?.test(file) || wordsOf(file).some((word) => rule.words?.includes(word)));
 }
 
-const lensOf = (rule, stacks) => (rule.lens && (!rule.stack || stacks.includes(rule.stack)) ? rule.lens : 'revisor-riesgo');
+// `notOnly`: con solo ese stack instalado, el especialista no está
+const lensOf = (rule, stacks) => {
+  const missing = (rule.stack && !stacks.includes(rule.stack)) || (rule.notOnly && stacks.length === 1 && stacks[0] === rule.notOnly);
+  return rule.lens && !missing ? rule.lens : 'revisor-riesgo';
+};
 
 // Una razón por regla de ruta, con el lente que le toca
 function addRuleReasons(code, stacks, reasons, lenses) {
@@ -217,11 +221,11 @@ function addRuleReasons(code, stacks, reasons, lenses) {
 }
 
 // Razones que salen del contenido del diff, del tamaño o del pedido del agente
-function addContentReasons(candidate, code, escalation, reasons, lenses) {
+function addContentReasons(candidate, code, stacks, escalation, reasons, lenses) {
   const codeLines = code.reduce((sum, file) => sum + file.lines, 0);
   if (!reasons.some((reason) => reason.code === 'seguridad') && SECURITY.test(candidate.added)) {
     reasons.push({ code: 'seguridad', detail: 'el diff toca un atributo o una API de seguridad' });
-    lenses.add('revisor-auth');
+    lenses.add(lensOf(RULES.find((rule) => rule.code === 'seguridad'), stacks));
   }
   if (CONCURRENCY.test(candidate.added)) reasons.push({ code: 'concurrencia' });
   if (codeLines > MAX_LINES) reasons.push({ code: 'tamano', detail: `${codeLines} líneas de código` });
@@ -245,7 +249,7 @@ function assess(root, candidate, escalation) {
   const lenses = new Set();
   addRuleReasons(code, stacks, reasons, lenses);
   const lines = candidate.files.reduce((sum, file) => sum + file.lines, 0);
-  addContentReasons(candidate, code, escalation, reasons, lenses);
+  addContentReasons(candidate, code, stacks, escalation, reasons, lenses);
 
   let risk = 'medium';
   if (reasons.length) risk = 'high';

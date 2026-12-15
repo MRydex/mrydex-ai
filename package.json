@@ -1,13 +1,13 @@
 {
   "name": "mrydex-ai",
-  "version": "4.1.3",
-  "description": "Instalador único de las skills del equipo (.NET 10 backend y Angular 22+ frontend) para agentes de IA: Claude Code, Codex, Cursor, Windsurf, Copilot, Antigravity y Gemini CLI",
+  "version": "4.2.0",
+  "description": "Instalador único de las skills del equipo (.NET 10 backend, Angular 22+ frontend y juegos con Godot, Unity o Unreal) para agentes de IA: Claude Code, Codex, Cursor, Windsurf, Copilot, Antigravity y Gemini CLI",
   "main": "bin/cli.js",
   "bin": {
     "mrydex-ai": "./bin/cli.js"
   },
   "scripts": {
-    "version": "node bin/sync-version.js && git add skills/develop-back/SKILL.md skills/develop-front/SKILL.md",
+    "version": "node bin/sync-version.js && git add skills/develop-back/SKILL.md skills/develop-front/SKILL.md skills/develop-game/SKILL.md",
     "sync-version": "node bin/sync-version.js",
     "test": "node bin/cli.js --help && node bin/check.js && node bin/test.js",
     "check": "node bin/check.js --online"
@@ -25,7 +25,10 @@
     "angular",
     "signals",
     "backend",
-    "frontend"
+    "frontend",
+    "godot",
+    "unity",
+    "unreal-engine"
   ],
   "author": "MRydex",
   "license": "MIT",

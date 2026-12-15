@@ -2,7 +2,7 @@
 
 /**
  * mrydex-ai CLI
- * Instalador único de las skills del equipo (.NET 10 backend y Angular 22+ frontend) para
+ * Instalador único de las skills del equipo (.NET 10 backend, Angular 22+ frontend y juegos) para
  * Antigravity, Claude Code, Cursor, Windsurf, GitHub Copilot, Codex y el estándar Agent Skills.
  *
  * Comandos: install (por defecto), update, sync, uninstall, doctor, restore, review, version. El estado de lo instalado vive en
@@ -69,7 +69,7 @@ function printHelp() {
   banner();
   console.log(`
 ${c.bold}${c.cyan}${PKG_NAME} v${pkgVersion}${c.reset}
-${c.dim}Skills del equipo (.NET 10 backend y Angular 22+ frontend) para agentes de IA${c.reset}
+${c.dim}Skills del equipo (.NET 10 backend, Angular 22+ frontend y juegos) para agentes de IA${c.reset}
 
 ${c.bold}USO:${c.reset}
   npx -y --allow-git=root github:MRydex/${PKG_NAME} [comando] [opciones]
@@ -77,7 +77,7 @@ ${c.bold}USO:${c.reset}
 
 ${c.bold}COMANDOS:${c.reset}
   ${c.green}install${c.reset}                 Instala o actualiza (por defecto). Suma a lo ya instalado: no quita nada
-  ${c.green}update${c.reset}                  Baja la última versión y actualiza lo instalado y este comando. Acepta las
+  ${c.green}update${c.reset}                  Baja la última versión con todos los stacks y actualiza este comando. Acepta las
                           opciones de install
   ${c.green}sync${c.reset}                    Reaplica lo propio (skills, subagentes, bloque global, hooks) según el estado
                           guardado. No baja nada de terceros. Correrlo dos veces no cambia nada la segunda
@@ -90,7 +90,7 @@ ${c.bold}COMANDOS:${c.reset}
   ${c.green}help${c.reset}                    Muestra esta ayuda: todos los comandos y sus opciones
 
 ${c.bold}OPCIONES DE install:${c.reset}
-  ${c.green}-s, --stack <nombre>${c.reset}    ${c.bold}back${c.reset} | ${c.bold}front${c.reset} | ${c.bold}all${c.reset} (default: lo ya instalado, o all). Acepta back,front
+  ${c.green}-s, --stack <nombre>${c.reset}    ${c.bold}back${c.reset} | ${c.bold}front${c.reset} | ${c.bold}game${c.reset} | ${c.bold}all${c.reset} (default: all). Acepta back,front
   ${c.green}-a, --agent <nombre>${c.reset}    Agente objetivo (default: lo ya instalado, o all). Acepta varios: claude,codex
                           ${c.bold}all${c.reset}         (Todos: global + repo actual si hay)
                           ${c.bold}antigravity${c.reset} (Antigravity, global en ~/.gemini/config/skills)
@@ -120,7 +120,7 @@ ${c.bold}OPCIONES DE install:${c.reset}
                           precio del advisor; solo API de Anthropic.
 
 ${c.bold}OPCIONES DE uninstall:${c.reset}
-  ${c.green}-s, --stack <nombre>${c.reset}    Quita solo ese stack y deja el otro
+  ${c.green}-s, --stack <nombre>${c.reset}    Quita solo ese stack y deja los demás
   ${c.green}--all${c.reset}                   También las skills externas, los plugins de Claude Code y el MCP context7
   ${c.green}-y, --yes${c.reset}               Sin pedir confirmación
 
@@ -408,14 +408,16 @@ function cancelInstall() {
 // Devuelve los stacks elegidos, o null si se canceló
 async function askStacks() {
   console.log(`${colors.bold}¿Qué querés instalar?${colors.reset}`);
-  console.log(`  ${colors.green}1)${colors.reset} ${colors.bold}Backend + Frontend${colors.reset}`);
+  console.log(`  ${colors.green}1)${colors.reset} ${colors.bold}Todo${colors.reset}`);
   STACK_KEYS.forEach((key, index) => console.log(`  ${colors.green}${index + 2})${colors.reset} ${STACKS[key].label}`));
-  const stackAnswer = Number(await ask(`${colors.cyan}Opción [1-${STACK_KEYS.length + 1}] (default 1): ${colors.reset}`) || '1');
-  if (stackAnswer !== 1 && !STACK_KEYS[stackAnswer - 2]) {
+  const answer = await ask(`${colors.cyan}Opción [1-${STACK_KEYS.length + 1}], o varias con coma: 2,3 (default 1): ${colors.reset}`) || '1';
+  const picked = answer.split(',').map(Number);
+  if (picked.includes(1)) return [...STACK_KEYS];
+  if (!picked.every((number) => STACK_KEYS[number - 2])) {
     cancelInstall();
     return null;
   }
-  return stackAnswer === 1 ? [...STACK_KEYS] : [STACK_KEYS[stackAnswer - 2]];
+  return STACK_KEYS.filter((key, index) => picked.includes(index + 2));
 }
 
 // Devuelve el agente elegido, o null si se canceló
@@ -457,12 +459,6 @@ function installCustomTarget(customTarget, agentArg, stacks, cwd) {
   }
 }
 
-// Sin estado previo, el default es todo. Con estado, lo que no se nombra queda como estaba.
-// --yes pide todo, haya o no estado
-function resolveStacks(stacks, prev) {
-  return stacks ?? (prev?.stacks.length && !isYes ? prev.stacks : [...STACK_KEYS]);
-}
-
 function resolveAgents(prev, agentArg) {
   const agent = !agentArg && (!prev || isYes) ? 'all' : agentArg;
   const agents = prev?.agents ?? [];
@@ -480,9 +476,10 @@ function resolveRepos(prev, repoRoot, agentArg, agents) {
   return [...repos];
 }
 
-// install suma: nunca achica lo que ya estaba (para quitar, uninstall)
+// install suma: nunca achica lo que ya estaba (para quitar, uninstall). Sin --stack van todos los stacks, también con
+// estado previo: `update` corre este install, y así un stack nuevo llega solo, aun desde un `update` de una versión vieja
 function buildDesired({ prev, stacks: stacksValue, agentArg: agentValue, repoRoot }) {
-  const stacks = resolveStacks(stacksValue, prev);
+  const stacks = stacksValue ?? STACK_KEYS;
   const { agentArg, agents } = resolveAgents(prev, agentValue);
   const memoryOff = has('--no-memory') || (Boolean(prev?.memoryOff) && !has('--memory'));
   return {
@@ -643,9 +640,9 @@ function stackChecks(key, agents, hooksJson) {
   const { skill, oldSkill, doctorAgents, legacyMarker } = STACKS[key];
   const checks = globalSkillDirs(agents).map(([dir, label]) => [`${skill} en ${label}`, fs.existsSync(path.join(dir, skill, 'SKILL.md'))]);
   if (agents === 'all' || agents.includes('claude')) checks.push([`subagentes de ${key} en Claude Code`, doctorAgents.every((agent) => fs.existsSync(path.join(homeDir, '.claude', 'agents', `${agent}.md`)))]);
-  checks.push(
-    [`sin carpeta con el nombre anterior (${oldSkill})`, !['.claude', '.agents'].some((dir) => fs.existsSync(path.join(homeDir, dir, 'skills', oldSkill)))],
-    // Paquete anterior todavía registrado: install lo migra
+  if (oldSkill) checks.push([`sin carpeta con el nombre anterior (${oldSkill})`, !['.claude', '.agents'].some((dir) => fs.existsSync(path.join(homeDir, dir, 'skills', oldSkill)))]);
+  // Paquete anterior todavía registrado: install lo migra
+  if (legacyMarker) checks.push(
     [`sin restos de ${legacyMarker} (bloque global o hooks)`, !hooksJson.includes(`/${legacyMarker}/`)
       && !subagents.delegationPaths(homeDir).some((file) => fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes(`<!-- ${legacyMarker}:start -->`))],
   );

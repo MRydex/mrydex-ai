@@ -28,7 +28,7 @@ Se respetan `CODEX_HOME`, `COPILOT_HOME` y `XDG_CONFIG_HOME` (OpenCode). `MRYDEX
 ## Qué herramientas de terceros baja
 
 caveman, graphify (con uv o Python si falta), las skills externas de cada stack (seguridad, ponytail, agent-skills
-y, en frontend, animación, UI y navegador), los plugins `claude-code-setup` y `claude-security`, el MCP `context7`,
+y, en frontend, animación, UI y navegador; en juegos, solo `security-audit`, ponytail, arquitectura y parte de agent-skills), los plugins `claude-code-setup` y `claude-security`, el MCP `context7`,
 el CLI de Claude Code, la CLI `agent-browser` (frontend) y Engram.
 
 En cada `install`, salvo con `--no-external`, quita las skills `task-observer` y las de Caveman Cloud (`caveman-setup`, `caveman-discover`,

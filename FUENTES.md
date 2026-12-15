@@ -1,18 +1,18 @@
 # Fuentes a repasar en "revisar y actualizar" (mrydex-ai)
 
 Cuando el pedido es revisar, actualizar o poner al día una skill o el instalador, se repasan **todas** las filas
-del stack pedido (las dos tablas si el pedido no nombra un stack), no solo las que el pedido nombra.
+del stack pedido (todas las tablas si el pedido no nombra un stack), no solo las que el pedido nombra.
 
 Por cada fila:
 
 1. Mirar qué cambió en la fuente desde la fecha de "Último repaso".
-2. Volcar a la referencia solo lo que falta y sirve (en una API .NET para backend; en una app Angular con librería de UI para frontend). Como texto, sin instalar nada nuevo.
+2. Volcar a la referencia solo lo que falta y sirve (en una API .NET para backend; en una app Angular con librería de UI para frontend; en un juego, para juegos). Como texto, sin instalar nada nuevo.
 3. Anotar el cambio en `CHANGELOG.md`.
 4. Poner la fecha de hoy en "Último repaso".
 
 Al terminar, decir qué filas se repasaron y cuáles no, con el motivo. Si aparece una fuente nueva, sumar su fila acá.
 
-Las filas de herramientas (skills externas, plugins, graphify, docs de agentes) están en las dos tablas porque
+Las filas de herramientas (skills externas, plugins, graphify, docs de agentes) están en las tablas de backend y frontend (juegos las cita) porque
 impactan en la referencia `14` de cada skill: el instalador (`lib/`) es uno solo y se revisa una vez.
 
 ## Backend (develop-back)
@@ -93,6 +93,7 @@ impactan en la referencia `14` de cada skill: el instalador (`lib/`) es uno solo
 | Herramientas de diagnóstico de .NET (`dotnet-dump`, `dotnet-sos`): GHSA de `dotnet/diagnostics` | Versión mínima | `11` (§11.8), `checklists.md` | 2026-12-14 (primer repaso; CVE-2026-118738, GHSA-jfx5-jp5x-pm67) |
 | Azure DevOps: blog (`devblogs.microsoft.com/devops`) y avisos de Azure DevOps Server | Retiro de PAT globales, parches del servidor | Fuera de la skill (infra/ops) | 2026-12-14 (primer repaso, solo por búsqueda; CVE-2026-130223 de Azure DevOps Server, 8.8, confirmado en el registro del CNA; fecha de retiro de los PAT sin confirmar) |
 | OWASP Cheat Sheet Series (`OWASP/CheatSheetSeries`, log de git) | Cambios en NPM Security, AI Agent Security, MCP Security y JWT | `11` (§11.7), `14` (§14.9), `15` de front (§15.10) | 2026-12-14 (primer repaso; NPM Security del 09/12: en npm 10 `--ignore-scripts` no cubre dependencias git; sin volcar; la tanda del 05/12 sobre P-256 / ES256, sin leer) |
+| `/eval-builder` de Claude Code (`code.claude.com/docs/en/eval-builder`) | Salida de beta, versión mínima, requisitos, costo por defecto, carpeta del set | `21` de back y front, `14` de juegos (§14.9) | 2026-12-14 (primer repaso) |
 
 ## Frontend (develop-front)
 
@@ -156,3 +157,14 @@ impactan en la referencia `14` de cada skill: el instalador (`lib/`) es uno solo
 | Incidentes de CI con exfiltración dentro del proveedor (misma fila que backend) | Igual | `15` (§15.15), `checklists.md` | 2026-12-11 (primer repaso) |
 | Infostealers que apuntan a carpetas de agentes (misma fila que backend) | Igual | `14` (§14.9), `checklists.md` | 2026-12-11 (primer repaso) |
 | Avisos de malware de paquetes (misma fila que backend) | `bin` y scripts de paquetes maliciosos de npm | `15` (§15.10), `14` (§14.9), `checklists.md` | 2026-12-14 (primer repaso; Ghost Compiler) |
+
+## Juegos (develop-game)
+
+| Fuente | Qué mirar | Dónde impacta | Último repaso |
+|---|---|---|---|
+| Godot: `godotengine.org/download/archive`, política de versiones, guías `tutorials/migrating`, docs de CLI, export y `FileAccess` / `DirAccess` | Versión estable y con soporte (hoy 4.8), cambios que rompen, archivos que van al repo | `SKILL.md`, `07` | 2026-12-14 (primer repaso; sin leer: lista de cambios de comportamiento de 4.8. Probado en 4.7.2 de Windows: un error de script en ejecución sale con 0, un `.tres` ejecuta su script al cargarse, `str_to_var` crea objetos, `rename_absolute` reemplaza el destino) |
+| Frameworks de test de Godot: `bitwes/Gut`, `MikeSchulze/gdUnit4` | Versión por versión de Godot, comando headless, códigos de salida | `07` (§7.6) | 2026-12-14 (primer repaso) |
+| Unity: `docs.unity.com/en-us/engine/<versión>`, notas "What's new", política de soporte | LTS vigente (hoy 6.7), APIs obsoletas, recarga de dominio, render pipelines, argumentos de CLI | `SKILL.md`, `08` | 2026-12-14 (primer repaso; sin contrastar con la doc: `UnityYAMLMerge`, `FormerlySerializedAs`, comparación de objetos destruidos, `ObjectPool`, Addressables, `JsonUtility`, IL2CPP) |
+| Unreal: `dev.epicgames.com/documentation/unreal-engine` (release notes, object pointers, core redirects, live coding, automation tests, build operations) | Versión estable (hoy 5.9), tipos deprecados, comandos de build y tests, camino a UE6 y Blueprints | `SKILL.md`, `09` | 2026-12-14 (primer repaso; sin contrastar con la doc: `-unattended -nullrhi -nosplash`, `Build.bat`, clases del framework, Enhanced Input, `USaveGame`, límites de Live Coding con `.h`. Sin leer: noticia sobre Blueprints y UE6) |
+| Repos de juegos del equipo: rama de trabajo y documentos de diseño | Causa raíz de cada arreglo que se repite, patrones que funcionaron. Se vuelca la regla general, sin nombres | `01` a `05`, `07`, `10` | 2026-12-14 (primer repaso, dos juegos en Godot; ninguno en Unity ni Unreal) |
+| Skills externas (misma fila que backend) | Solo las de `GAME_EXTERNAL_SKILLS` | `14` (§14.9) | 2026-12-14 (mismos commits) |

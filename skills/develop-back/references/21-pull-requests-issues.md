@@ -41,6 +41,18 @@ autenticada (`az repos pr`, `glab`, `gh`); si no, se trabaja sobre la rama local
 - Una consulta que falla, viene cortada o choca con un rate limit no prueba nada: no se mergea con eso.
 - Nunca `push --force` sobre la rama de otra persona.
 
+**Medir si la revisión automática encuentra los bugs** (solo con pedido explícito; Claude Code)
+
+- `/eval-builder` arma un set con PRs viejos del repo que metieron un bug conocido y otros sanos, corre `/code-review`
+  sobre ellos y dice cuántos bugs encontró y cuánto ruido hizo. Sirve antes y después de cambiar `REVIEW.md`.
+- Gasta: por defecto, 3 revisiones en esfuerzo `high` por PR. Muestra la cantidad y un límite de costo antes de correr, y
+  el total puede pasar ese límite: lo aprueba el usuario.
+- Pide suscripción de Claude (no API key), Claude Code 2.1.346+, telemetría activa, clon completo y un historial con
+  arreglos o reverts. Con menos de ~20 PRs con bug el puntaje es inestable: orienta, no prueba.
+- Escribe en `.claude/code-review/eval/` y las reglas en `REVIEW.md`. `.claude/` está en `.gitignore`: compartir el set
+  con el equipo pide una excepción, que decide el usuario.
+- Mide `/code-review`, no la revisión con evidencia de mrydex-ai ni sus lentes. Está en beta pública.
+
 **De un issue a un PR**
 
 1. Ver que nadie lo tenga: un PR abierto o una rama con ese tema.

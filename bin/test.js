@@ -264,7 +264,7 @@ try {
         fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
         fs.writeFileSync(path.join(root, name), text);
       }
-      const stacks = stacksForRepo(root, ['back', 'front']);
+      const stacks = stacksForRepo(root, ['back', 'front', 'game']);
       fs.rmSync(root, { recursive: true, force: true });
       return stacks;
     };
@@ -272,7 +272,38 @@ try {
     assert.deepStrictEqual(repo({ 'api/nest-cli.json': '{}', 'angular.json': '{}' }), ['back', 'front'], 'nest-cli.json un nivel abajo es back');
     assert.deepStrictEqual(repo({ 'package.json': '{"dependencies":{"@nestjs/core":"^11.0.1"}}' }), ['back'], '@nestjs/core en package.json es back y no front');
     assert.deepStrictEqual(repo({ 'package.json': '{"dependencies":{"@angular/core":"^22.0.0"}}' }), ['front'], 'un repo Angular no es back');
+    // Juegos: Unity, Unreal y Godot con C# generan .sln y .csproj, y no por eso son backend
+    const unity = { 'ProjectSettings/ProjectVersion.txt': 'm_EditorVersion: 6000.7.0f1', 'Juego.sln': '', 'Assembly-CSharp.csproj': '' };
+    assert.deepStrictEqual(repo(unity), ['game'], 'Unity no es back');
+    assert.deepStrictEqual(repo({ 'Juego.uproject': '{}', 'Juego.sln': '' }), ['game'], 'Unreal no es back');
+    assert.deepStrictEqual(repo({ 'dev/project.godot': '', 'dev/Juego.csproj': '', 'dev/Juego.sln': '' }), ['game'], 'Godot con C# un nivel abajo no es back');
+    assert.deepStrictEqual(repo({ 'project.godot': '', 'Juego.csproj': '', 'Tests/Tests.csproj': '' }), ['game'], 'los tests de un juego no son back');
+    assert.deepStrictEqual(repo({ ...unity, 'server/Program.cs': '' }), ['back', 'game'], 'el servidor dentro de un juego sí es back');
+    assert.deepStrictEqual(repo({ ...unity, 'server/Server.sln': '', 'server/src/Api/Program.cs': '' }), ['back', 'game'], 'un servidor con su solución dentro de un juego es back');
+    assert.deepStrictEqual(repo({ 'dev/project.godot': '', 'server/Api.csproj': '' }), ['back', 'game'], 'juego y servidor en carpetas hermanas');
+    assert.deepStrictEqual(repo({ 'Api.sln': '', 'src/Api.csproj': '' }), ['back'], 'una API .NET no es un juego');
+    // Un juego registrado con solo back y front instalados: no recibe nada y lo dice
+    {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mrydex-ai-stack-'));
+      fs.writeFileSync(path.join(root, 'project.godot'), '');
+      const lines = [];
+      const { log } = console;
+      console.log = (line) => lines.push(line);
+      try {
+        require('../lib/project').installWorkspace(root, ['back', 'front']);
+      } finally {
+        console.log = log;
+      }
+      assert.ok(lines.join().includes('install --stack game') && fs.readdirSync(root).length === 1, 'repo de un stack sin instalar: avisa y no escribe');
+      fs.rmSync(root, { recursive: true, force: true });
+    }
     const { hooksFor } = require('../lib/stacks');
+    assert.deepStrictEqual(hooksFor(['game']).map((hook) => hook.file), ['guard-secrets.js', 'review.js', 'review.js', 'format-dotnet.js'], 'solo juegos: sin hooks de Angular ni Prettier');
+    assert.strictEqual(hooksFor(['back', 'game']).filter((hook) => hook.file === 'format-dotnet.js').length, 1, 'format-dotnet.js: una vez con back y juegos');
+    const onlyGame = require('../lib/roles').sharedRoles(['game']).map((role) => role.instructions).join();
+    assert.ok(!/develop-(back|front)|Angular|dotnet/.test(onlyGame) && onlyGame.includes('develop-game'), 'ejecutor y revisor solo juegos: sin texto web');
+    const webOnly = require('../lib/stacks').STACKS.game.external.flatMap(({ skills }) => skills).filter((name) => /offensive|xss|cors|ui|browser/.test(name));
+    assert.deepStrictEqual(webOnly, [], 'juegos no instala skills web');
     const prettier = (keys) => hooksFor(keys).filter((hook) => hook.file === 'format-prettier.js').length;
     assert.deepStrictEqual([prettier(['back']), prettier(['front']), prettier(['back', 'front'])], [1, 1, 1], 'format-prettier.js: una vez con cualquier stack');
   }
@@ -933,7 +964,9 @@ Regla mía.
 
   // install --yes pide todo aunque el estado tenga un solo stack
   assert.ok(run('install', '--dry-run', '--yes').includes('develop-front'), '--yes suma el stack que falta');
-  assert.ok(!run('install', '--dry-run').includes('develop-front'), 'sin opciones, install actualiza lo que hay');
+  const plain = run('install', '--dry-run');
+  assert.ok(plain.includes('develop-front') && plain.includes('develop-game'), 'sin opciones, install (el que corre `update`) trae todos los stacks');
+  assert.ok(!run('install', '--dry-run', '--stack', 'back').includes('develop-front'), 'con --stack no suma los demás');
 
   // Memoria: install la pone sin pedirla; --no-memory no
   assert.ok(run('install', '--dry-run', '--yes').includes('Engram (local'), 'memoria por defecto');
@@ -1024,6 +1057,31 @@ Regla mía.
   run('restore', oldest);
   assert.strictEqual(read('.claude', 'settings.json'), before);
   assert.ok(read('.claude', 'CLAUDE.md').includes('viejo back'));
+
+  // Solo juegos, un stack sin paquete anterior: se instala, se chequea y se quita sin nada de web
+  fs.writeFileSync(path.join(stateDir, 'state.json'), JSON.stringify({ stacks: ['game'], agents: 'all', repos: [], files: [], settings: {} }));
+  run('sync');
+  assert.ok(fs.existsSync(at('.claude', 'skills', 'develop-game', 'references', '07-godot.md')) && !fs.existsSync(at('.claude', 'skills', 'develop-back')) && !fs.existsSync(at('.claude', 'skills', 'develop-front')), 'solo la skill de juegos');
+  const gameBlock = read('.claude', 'CLAUDE.md').split('<!-- mrydex-ai:start -->')[1];
+  assert.ok(gameBlock.includes('## Game skill') && !gameBlock.includes('## Backend skill') && !gameBlock.includes('## Frontend skill'), 'bloque global solo de juegos');
+  assert.ok(!/revisor-auth|auditor-contrato-api|auditor-sql|LDAP/.test(gameBlock) && !fs.existsSync(at('.claude', 'agents', 'revisor-auth.md')) && !fs.existsSync(at('.claude', 'agents', 'auditor-contrato-api.md')), 'solo juegos: sin subagentes web');
+  // Revisión con solo juegos: un archivo `token*` va al lente general, porque revisor-auth no está instalado
+  const gameRepo = at('juego');
+  fs.mkdirSync(gameRepo);
+  git(gameRepo, 'init', '-q');
+  fs.writeFileSync(path.join(gameRepo, 'token_shop.gd'), 'extends Node\n');
+  const gameReview = review(gameRepo, 'start').stdout;
+  assert.ok(gameReview.includes('revisor-riesgo') && !gameReview.includes('revisor-auth'), 'lentes con solo juegos');
+  fs.rmSync(path.join(gameRepo, 'token_shop.gd'));
+  fs.writeFileSync(path.join(gameRepo, 'web.gd'), 'var html = "innerHTML"\n');
+  const gameContent = review(gameRepo, 'start').stdout;
+  assert.ok(gameContent.includes('seguridad') && !gameContent.includes('revisor-auth'), 'lente por contenido con solo juegos');
+  fs.rmSync(gameRepo, { recursive: true, force: true });
+  const gameDoctor = doctorOut().stdout;
+  assert.ok(marked(gameDoctor, '✔', 'develop-game en Claude Code') && !gameDoctor.includes('undefined'), 'doctor con solo juegos');
+  assert.ok(run('install', '--dry-run', '--stack', 'juegos', '--global').includes('develop-game'), '--stack juegos');
+  run('uninstall', '--stack', 'game', '--yes');
+  assert.ok(!fs.existsSync(at('.claude', 'skills', 'develop-game')) && !read('.claude', 'CLAUDE.md').includes('## Game skill'), 'uninstall --stack game');
 
   // Gemini CLI presente: recibe los subagentes, y la segunda corrida no cambia nada
   fs.mkdirSync(at('.gemini'));

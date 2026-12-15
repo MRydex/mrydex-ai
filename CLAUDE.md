@@ -1,10 +1,10 @@
 # mrydex-ai
 
-Instalador único de las skills `develop-back` y `develop-front`. Reemplaza a los repos
+Instalador único de las skills `develop-back`, `develop-front` y `develop-game`. Reemplaza a los repos
 `skills-backend-mrydex` y `skills-frontend-mrydex`.
 
 - Si el pedido es revisar, actualizar o poner al día una skill o el instalador: leer primero
-  `FUENTES.md` y repasar **todas** las filas del stack pedido (las dos tablas si no nombra uno).
+  `FUENTES.md` y repasar **todas** las filas del stack pedido (todas las tablas si no nombra uno).
 - Lo que cambia entre stacks vive en `lib/stacks.js`, `lib/roles.js` y `lib/external-skills.js`. El resto de
   `lib/` es común: no agregar ahí un `if` por stack.
 - Todo archivo que también es del usuario se escribe con `writeFileSafe` / `removeFile` de `lib/state.js`
@@ -16,4 +16,4 @@ Instalador único de las skills `develop-back` y `develop-front`. Reemplaza a lo
 - `hooks/review.js` se copia suelto a `~/.mrydex-ai/` y a los hooks de Claude Code: no puede importar nada de `lib/`.
 - Sin dependencias: Node 22.20+ y la biblioteca estándar.
 - `templates/*/CLAUDE.md`, `AGENTS.md` y `.cursorrules` son plantillas que el instalador copia a otros repos:
-  al leerlas o editarlas, sus reglas de .NET y Angular no valen para este repo.
+  al leerlas o editarlas, sus reglas de .NET, Angular y juegos no valen para este repo.

@@ -15,12 +15,18 @@
 
 ---
 
-Instala dos skills del equipo en Claude Code, Codex, Cursor, Windsurf, GitHub Copilot, Antigravity y Gemini CLI:
+Instala tres skills del equipo en Claude Code, Codex, Cursor, Windsurf, GitHub Copilot, Antigravity y Gemini CLI:
 
 | Skill | Stack | Se carga sola en repos con | A mano |
 | --- | --- | --- | --- |
 | `develop-back` | .NET 10 (ASP.NET Core, Clean Architecture o MVC, Dapper / EF Core, SQL) y APIs NestJS | `*.sln`, `*.csproj`, `Program.cs` o `nest-cli.json` | `/develop-back` |
 | `develop-front` | Angular 22+ (signals, zoneless, Signal Forms, SCSS) | `angular.json` o código de frontend | `/develop-front` |
+| `develop-game` | Juegos: Godot 4, Unity 6 y Unreal Engine 5 | `project.godot`, `ProjectSettings/ProjectVersion.txt` o `*.uproject` | `/develop-game` |
+
+Cada repo carga solo la skill de su stack. Un juego no carga las de web (aunque Unity o Unreal generen `.sln` y
+`.csproj`), una web no carga la de juegos, y de la de juegos se lee solo la referencia del motor del repo. Con varios
+stacks instalados, lo único fijo por cada uno en toda sesión es un párrafo en las instrucciones globales, el nombre de
+sus skills y unas líneas en las de delegación.
 
 La carga automática funciona en los agentes con instrucciones globales ([ver tabla](#qué-recibe-cada-agente)); en
 otra carpeta, invocala a mano. No existe `/mrydex-ai`: es el nombre del instalador.
@@ -57,7 +63,7 @@ otra carpeta, invocala a mano. No existe `/mrydex-ai`: es el nombre del instalad
 
 ## Instalar
 
-Los dos stacks, en todos los agentes que tengas:
+Todos los stacks, en todos los agentes que tengas:
 
 ```bash
 npx -y --allow-git=root github:MRydex/mrydex-ai --yes
@@ -117,7 +123,7 @@ npx -y --allow-git=root github:MRydex/mrydex-ai install --no-auto
 
 ## Actualizar
 
-Trae la última versión y actualiza lo instalado y el comando `mrydex-ai`:
+Trae la última versión con todos los stacks y actualiza el comando `mrydex-ai`:
 
 ```bash
 mrydex-ai update
@@ -439,7 +445,7 @@ se aplican aunque elijas otro agente.
 | Comando | Qué hace |
 | --- | --- |
 | `install` | Instala o reaplica la versión que tenés. Es el que corre por defecto. |
-| `update` | Trae la última versión y actualiza lo instalado y el comando `mrydex-ai`. |
+| `update` | Trae la última versión con todos los stacks y actualiza el comando `mrydex-ai`. Con `--stack`, solo suma los que se nombran. |
 | `sync` | Repone las skills y subagentes del paquete. |
 | `doctor` | Chequea que la instalación quedó bien. |
 | `restore` | Vuelve tus archivos a una copia anterior. |
@@ -452,7 +458,7 @@ Todos menos `review` aceptan `--dry-run`: muestra qué haría sin escribir nada.
 
 | Opción de `install` | Qué hace |
 | --- | --- |
-| `-s, --stack back\|front\|all` | Stack a instalar. Acepta `back,front`. |
+| `-s, --stack back\|front\|game\|all` | Stack a instalar. Acepta varios con coma: `back,front`. Sin esta opción van todos, también en `update`. Con `--stack` solo se suman los nombrados; para quitar uno, `uninstall --stack`. |
 | `-a, --agent <nombre>` | `all`, `claude`, `codex`, `antigravity`, `cursor` (o `windsurf`), `universal` (o `copilot`). Acepta varios con coma. `cursor`, `windsurf`, `universal` y `copilot` equivalen a `all`. |
 | `-y, --yes` | Sin preguntar: todos los stacks y agentes. En `uninstall`, sin pedir confirmación. |
 | `-g, --global` | Solo el home, aunque estés en un repo. |

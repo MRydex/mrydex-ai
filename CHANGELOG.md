@@ -1,5 +1,20 @@
 # Changelog
 
+## 4.2.0
+
+- Skill nueva `develop-game` (stack `game`, también `--stack juegos`) para Godot 4, Unity 6 y Unreal Engine 5:
+  arquitectura, guardado, economía, rendimiento y UI, tests y build, seguridad, una referencia por motor y checklists.
+  Se carga con `project.godot`, `ProjectSettings/ProjectVersion.txt` o `*.uproject`, y se lee solo el motor del repo.
+- Un juego ya no se toma como backend: los `.sln` y `.csproj` que generan Unity, Unreal y Godot con C# no cuentan.
+  Un servidor en otra carpeta, o con `Program.cs` o su propia solución dentro del juego, sí.
+- `update` e `install` sin `--stack` traen siempre todos los stacks, también uno nuevo o uno que se había quitado. Con
+  `--stack` solo se suman los nombrados (quitar: `uninstall --stack`). `sync` sigue con lo que hay.
+- Menú de instalación: acepta varios stacks con coma.
+- Con solo juegos no se instalan `auditor-contrato-api` ni `revisor-auth`, y la revisión con evidencia usa el lente general.
+- Un repo registrado cuyo stack no está instalado lo avisa con el comando para sumarlo.
+- §21 de `develop-back` y `develop-front`, y §14.9 de `develop-game`: `/eval-builder` de Claude Code, para medir
+  `/code-review` con PRs viejos del repo. Solo a pedido: gasta.
+
 ## 4.1.3
 
 - `FUNCIONAMIENTO.md`: el instalador no trae herramientas de pentest dinámico; nota de Shannon (`KeygraphHQ/shannon`)
