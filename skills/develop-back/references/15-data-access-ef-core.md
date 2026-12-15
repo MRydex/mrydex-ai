@@ -58,6 +58,17 @@ Las reglas de la skill no cambian con EF: controllers delgados, handlers `intern
     compilan. Se reporta; `.editorconfig` no se toca sin pedido.
   - `Property()` ya no configura colecciones primitivas: va `PrimitiveCollection()`. `OwnsMany(...).ToJson()` sin
     clave explícita queda obsoleto: va `ComplexCollection(b => b.Posts, b => b.ToJson())`.
+  - El snapshot del modelo guarda el id de la última migración (`LastMigrationId`): dos ramas con una migración
+    cada una chocan en esa línea al mergear. El conflicto no se resuelve eligiendo un lado: se descarta la migración
+    de una rama y se vuelve a generar sobre la otra (doc *Migrations in team environments*, 10/12/2026).
+  - `dotnet ef` acepta `--context "*"` en `database update`, `migrations script` y `database drop`. Nunca
+    `dotnet ef database drop --context "*" --force`: borra la base de cada contexto del proyecto sin confirmar y
+    `--dry-run` no lo previsualiza. Antes, `dotnet ef database drop --dry-run --context <Contexto>` por contexto.
+  - `ExcludeForeignKeyFromMigrations()` solo saca la constraint del esquema: una relación requerida sigue saliendo
+    con `INNER JOIN` y las filas huérfanas no aparecen. Si la base puede tener huérfanas, va `IsConstrained(false)`
+    (`LEFT JOIN`; el borrado en cascada de las entidades trackeadas no cambia).
+  - Tests que reemplazan el proveedor registrado en DI: `services.RemoveDbContext<TContext>()` antes del
+    `AddDbContext` del test (registrar un segundo proveedor no quita el primero).
   - La misma instancia owned en dos navegaciones lanza. `EFOptimizeContext` se quitó (quedan `EFScaffoldModelStage`
     y `EFPrecompileQueriesStage`). `Microsoft.EntityFrameworkCore.Tools` ya no trae
     `Microsoft.EntityFrameworkCore.Design`: se referencia directo. Las propiedades `SqlVector<T>` no se cargan al
@@ -207,6 +218,18 @@ internal class ItemQueryRepository(AppDbContext dbContext) : IItemQueryRepositor
   paginador (§17.7). El response lleva los ítems y la clave de la última fila (`CreatedAt` + `Id`), que el
   cliente manda en el pedido siguiente.
 - Export o listado grande: no `ToListAsync` de todo. `AsAsyncEnumerable()` (con `AsNoTracking()` y orden estable) entrega fila a fila a la respuesta; mantiene la conexión abierta mientras el cliente lee, así que sin transacción alrededor y con un tope de filas acordado.
+- Nunca `ToAsyncEnumerable()` sobre una consulta de EF: es el método de `System.Linq.AsyncEnumerable` de .NET 10 para
+  cualquier `IEnumerable<T>`, compila sobre un `IQueryable` y la recorre **sincrónicamente**, bloqueando el hilo durante
+  la E/S de la base (doc de EF Core, *Asynchronous programming*, 10/12/2026). Va `AsAsyncEnumerable()`. EF Core 11 trae
+  el analyzer `EF1004` que lo marca; en EF Core 10 no avisa nadie: `grep -rn "ToAsyncEnumerable()"` en el repo.
+
+  ```csharp
+  // DON'T: recorre la consulta en forma sincrónica
+  await foreach (var item in db.Items.AsNoTracking().ToAsyncEnumerable().WithCancellation(ct)) { }
+  // DO
+  await foreach (var item in db.Items.AsNoTracking().AsAsyncEnumerable().WithCancellation(ct)) { }
+  ```
+
 - Existencia con `AnyAsync`, no `CountAsync() > 0` ni `FirstOrDefaultAsync() != null`.
 - **N+1 prohibido**: nada de consultas dentro de un `foreach`. Usar `Select` con navegaciones
   (EF arma el join), `Include` solo cuando se necesita la entidad para modificarla, y `Contains`
