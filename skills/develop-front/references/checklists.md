@@ -129,6 +129,8 @@ Proceso del agente · Verificación rápida (Do & Don't).
 - [ ] ¿`$event.stopPropagation()` inline, sin directiva para eso? (§3.14)
 - [ ] ¿Directivas con selector sobre lo existente, exclusión con `:not([x])`, alias en el input homónimo y estilos por `host: {}`? (§3.15)
 - [ ] ¿Filtros persistidos con clave natural estable (nunca índice ni id generado) y reconciliados contra las opciones **antes** de filtrar? (§3.6)
+- [ ] ¿Filtros, página y pestaña que deben sobrevivir a recarga, atrás o link compartido en query params, leídos por `input()` con `transform` que valida, sin copia en un signal? (§3.6)
+- [ ] ¿Selección de filas como `Set` de ids en un `linkedSignal`, que se conserva mientras recarga? Con paginado en el servidor, ¿no se pierde lo elegido en otras páginas? (§3.6)
 - [ ] ¿El modal no arrastra estado entre aperturas (vive adentro o se resetea en `afterClose`)? ([02](./02-typescript-signals.md) §2.4)
 
 ### SCSS ([07](./07-styles-scss.md))

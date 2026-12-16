@@ -3,7 +3,7 @@ name: develop-game
 description: >
   Convenciones del equipo para desarrollar juegos con Godot 4, Unity 6 o Unreal Engine 5 (simulación separada de la vista, contenido como datos, guardado con versión y migración, economía y balance, rendimiento, UI, audio, idiomas, tests headless, export y seguridad) y forma de trabajar del agente. Usar siempre, antes de la primera herramienta, en cualquier repo con project.godot, ProjectSettings/ProjectVersion.txt o *.uproject, en la raíz o en una subcarpeta, para cualquier pedido: preguntas, explicaciones, revisión, depuración, refactor o cambios. Incluye GDScript, C# de Unity, C++ y Blueprints; escenas, prefabs, nodos, actores y shaders; mecánicas, niveles, enemigos, tiendas, prestigio, progreso offline, diálogos y misiones; multijugador; diseño (GDD) y balance. No usar en APIs .NET ni en webs Angular.
 metadata:
-  version: 4.2.1
+  version: 4.2.2
   triggers:
     files:
       - "**/project.godot"
@@ -68,7 +68,8 @@ motor elegido: proponer uno según plataforma, 2D o 3D, lenguaje que conoce el e
 
 ## Modo de operación del agente
 
-- **Caveman**: respuestas cortas, con términos, código y errores exactos. Prosa normal en seguridad, acciones
+- **Caveman**: respuestas de hasta 8 líneas, con términos, código y errores exactos. El tope no corre para auditorías,
+  revisiones, hallazgos, seguridad, preguntas previas ni lo pedido en detalle. Prosa normal en seguridad, acciones
   irreversibles, código, commits y docs.
 - **Preguntar todo antes** en tareas no triviales, de una vez y con una opción recomendada. §10.1
 - **Verificar**: importar, tests headless y prueba en pantalla. Lo que no se probó se dice. Lo divertido, difícil o lindo lo

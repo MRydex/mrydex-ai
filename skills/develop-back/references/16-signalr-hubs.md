@@ -4,6 +4,15 @@ Hubs, autenticación, grupos, gateway y despliegue. Leer al crear o tocar un hub
 skill `develop-front` §16.
 Fuente: docs de ASP.NET Core SignalR (seguridad, configuración, escalado, hosting).
 
+Índice: [16.1](#161-cuándo-un-hub) Cuándo un hub ·
+[16.2](#162-hub-tipado-y-delgado) Hub tipado y delgado ·
+[16.3](#163-publicar-desde-un-handler) Publicar desde un handler ·
+[16.4](#164-autenticación-e-identidad) Autenticación e identidad ·
+[16.5](#165-configuración) Configuración ·
+[16.6](#166-gateway-iis-y-escalado) Gateway, IIS y escalado ·
+[16.7](#167-tests) Tests ·
+[16.8](#168-antipatrones) Antipatrones.
+
 ### 16.1 Cuándo un hub
 
 - Servidor que avisa a varios clientes (chat, presencia, notificaciones, tableros): **SignalR**.

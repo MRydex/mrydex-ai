@@ -2,6 +2,20 @@
 
 Respuestas tipadas, errores, enums, fechas y cambios compatibles del documento OpenAPI. Leer al crear, modificar o versionar un endpoint, o al tocar la configuración de OpenAPI.
 
+Índice: [17.1](#171-registro-mínimo-net-10) Registro mínimo (.NET 10) ·
+[17.2](#172-respuestas-declaradas) Respuestas declaradas ·
+[17.3](#173-errores-como-problemdetails) Errores como `ProblemDetails` ·
+[17.4](#174-operationid-estable) `operationId` estable ·
+[17.5](#175-enums-nullables-y-tipos) Enums, nullables y tipos ·
+[17.6](#176-fechas) Fechas ·
+[17.7](#177-paginado-y-comentarios) Paginado y comentarios ·
+[17.8](#178-cambios-compatibles-y-breaking-changes) Cambios compatibles y breaking changes ·
+[17.9](#179-seguridad-del-documento-y-de-la-ui) Seguridad del documento y de la UI ·
+[17.10](#1710-deprecar-y-retirar) Deprecar y retirar ·
+[17.11](#1711-clientes-typescript-generados) Clientes TypeScript generados ·
+[17.12](#1712-despliegue-con-pestañas-abiertas-front-viejo-contra-api-nueva) Despliegue con pestañas abiertas (front viejo contra API nueva) ·
+[17.13](#1713-checklist-de-contrato) Checklist de contrato.
+
 **Cuándo aplica**: la API ya expone OpenAPI (`Microsoft.AspNetCore.OpenApi` con `AddOpenApi` / `MapOpenApi`, o Swashbuckle donde ya existe) o el usuario lo pide. Si el proyecto no lo usa, no lo agregues. No cambies de librería (Swashbuckle ↔ `Microsoft.AspNetCore.OpenApi`) salvo pedido explícito: es un cambio de proyecto, no de feature. Lo básico de controllers y `[ProducesResponseType]` está en §3; acá va el contrato completo.
 
 > El documento OpenAPI **es** el contrato con el front. Lo que sale en el JSON generado es lo que el cliente consume, no lo que el C# "quiso decir".

@@ -402,6 +402,8 @@ resources: (ctx) => ({
 }),
 ```
 
+- Desde v22.3 el chunk de `loadComponent` baja **en paralelo** con los `resources`. Con `ResolveFn` baja recién
+  cuando terminan los guards y los resolvers: otra razón para no usarlos.
 - Código nuevo: router resources en vez de `ResolveFn`. Resolvers existentes no se migran salvo que
   se toque esa ruta. Es developer preview: confirmar la API en `angular.dev` antes de usar algo que
   no esté acá.

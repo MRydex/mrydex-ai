@@ -2,6 +2,12 @@
 
 Conexiones, transacciones, SQL con Dapper y cache por decorator. Leer al tocar repositorios, SQL o cache.
 
+Índice: [5.1](#51-conexiones-y-transacciones) Conexiones y transacciones ·
+[5.2](#52-sql) SQL ·
+[5.3](#53-cache) Cache ·
+[5.4](#54-consultas-lentas-primero-el-plan-después-el-índice) Consultas lentas: primero el plan, después el índice ·
+[5.5](#55-concurrencia-muchos-requests-varias-instancias) Concurrencia (muchos requests, varias instancias).
+
 > En un repo MVC (§23.1), §5.1 a §5.3 se reemplazan por §23.5; §5.4 y §5.5 valen igual.
 
 ### 5.1 Conexiones y transacciones

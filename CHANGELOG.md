@@ -1,5 +1,23 @@
 # Changelog
 
+## 4.2.2
+
+- `develop-front` §3.6: selección de filas con checkboxes que sobrevive a un refresco (`linkedSignal` con `Set` de
+  ids; se conserva mientras carga; aviso para el paginado en el servidor) y filtros, orden, página y pestaña en
+  query params, leídos por `input()` con `transform` y cambiados con `router.navigate`. Regla corta en §2.5, dos
+  ítems en `checklists.md`. Ejemplos compilados con `strictTemplates` y ejecutados en Angular 22.3.3.
+- `develop-front` §9.6.2: desde v22.3 el chunk de `loadComponent` baja en paralelo con los `resources`.
+- `develop-front` §8: índice, que pide la guía de skills de Anthropic en referencias de más de 100 líneas.
+- `develop-back`: el mismo índice en las 12 referencias de más de 100 líneas que no lo tenían (`01`, `05`, `06`, `08`,
+  `11`, `16`, `17`, `19`, `20`, `22`, `23` y `checklists.md`). Sin cambios en las reglas.
+- Caveman en las tres skills y las plantillas: tope de 8 líneas por respuesta o reporte final, sin secciones ni tablas,
+  salvo auditorías, revisiones, hallazgos, seguridad, preguntas previas o detalle pedido (§14.1). Antes decía "corto" sin número y los reportes salían largos con el plugin activo.
+- `FUENTES.md`: fila nueva de esa guía en backend y frontend; fila de Angular al 2026-12-16. Las demás filas no se
+  repasaron: son del 15/12 o tienen su fecha.
+- No se volcó, con motivo: `componentLoadStrategy` (solo en 22.4.0-next.1, queda anotado para la estable);
+  `@module-federation/vite` con `vite-plugin-ngp` (fuera del builder de Angular CLI; §17.2 sigue con Native
+  Federation).
+
 ## 4.2.1
 
 - `develop-back` §15.3: nunca `ToAsyncEnumerable()` sobre una consulta de EF: es el método de .NET 10 para

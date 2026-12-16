@@ -2,6 +2,9 @@
 
 Options pattern, DI por capa, lifetimes, secretos en Key Vault y trabajo en segundo plano. Leer al tocar `Program.cs`, `appsettings` o registros de DI, o al crear un worker o job.
 
+Índice: [Trabajo en segundo plano y varias instancias](#trabajo-en-segundo-plano-y-varias-instancias) ·
+[Data Protection con varias instancias](#data-protection-con-varias-instancias).
+
 - Settings tipados con Options pattern: `services.AddOptions<T>().Bind(config.GetSection("X")).ValidateDataAnnotations().ValidateOnStart()` o `IValidateOptions<T>`. Consumir con `IOptions<T>` / `IOptionsMonitor<T>`. **No** `configuration.GetValue<>` disperso en código nuevo.
 - `appsettings.json`: estructura y nombres de secretos (`"ConnectionStrings:MainDb": "<nombre-del-secret>"`). Valores sensibles **solo** en Key Vault. Claves sin espacios ni typos.
 - Única excepción a "solo Key Vault": un repo que ya corre en un ambiente sin Key Vault (on-prem, IIS)

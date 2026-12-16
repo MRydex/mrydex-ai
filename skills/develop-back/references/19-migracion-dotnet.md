@@ -2,6 +2,17 @@
 
 Inventario, orden, estrategia, cambios de hosting, serialización y routing, y qué hacer si algo falla. Leer solo cuando el usuario pide subir el target framework.
 
+Índice: [19.1](#191-inventario-antes-de-tocar-nada) Inventario antes de tocar nada ·
+[19.2](#192-orden-y-estrategia) Orden y estrategia ·
+[19.3](#193-paquetes) Paquetes ·
+[19.4](#194-startupcs--programcs-hosting-mínimo) `Startup.cs` → `Program.cs` (hosting mínimo) ·
+[19.5](#195-serialización-newtonsoft-vs-systemtextjson) Serialización: Newtonsoft vs System.Text.Json ·
+[19.6](#196-cambios-por-salto-de-versión-que-más-rompen) Cambios por salto de versión que más rompen ·
+[19.6.1](#1961-ejemplo-de-csproj-antes-y-después) Ejemplo de `.csproj` antes y después ·
+[19.7](#197-verificación-por-paso) Verificación por paso ·
+[19.8](#198-qué-hacer-si-falla) Qué hacer si falla ·
+[19.9](#199-checklist-de-migración) Checklist de migración.
+
 **Cuándo aplica**: **solo** cuando el usuario pide explícitamente migrar el `TargetFramework` (por ejemplo `netcoreapp2.2`, `netcoreapp3.1`, `net5.0`, `net6.0`, `net8.0` → `net10.0`). Nunca como parte de otra tarea ni "ya que estoy" (§0, §13.5): un repo en otro TFM sigue su TFM y sus paquetes. Si el proyecto no pidió migración, no la propongas más que en una línea. Es riesgo alto (§13.3): cambia `.csproj` y el pipeline de `Program.cs`.
 
 ### 19.1 Inventario antes de tocar nada

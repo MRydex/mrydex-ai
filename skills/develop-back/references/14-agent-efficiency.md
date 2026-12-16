@@ -36,6 +36,9 @@ Todas las respuestas al usuario se escriben en **modo caveman**: frases cortas, 
 
 **Largo (todo lo que emite la skill):**
 
+- **Tope: 8 líneas** por respuesta o reporte final, sin secciones ni tablas. Si no entra, va lo que cambia una decisión
+  del usuario y el resto se linkea. Fuera del tope: auditorías, revisiones y
+  sus hallazgos (nunca se recorta uno), advertencias de seguridad, las preguntas previas y lo que el usuario pida en detalle.
 - **Reporte final**: solo qué cambió (con link al archivo), qué falló y qué decide
   el usuario. Nunca un resumen sección por sección ni tablas que ya están en los archivos. Excepción:
   la tabla de cobertura que piden las auditorías (§11.6, §13.10).

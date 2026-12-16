@@ -2,6 +2,17 @@
 
 Paquetes NuGet propios, pipelines de Azure DevOps, Dockerfile de una API y cambio de la URL de actualizaciones de una app de escritorio. Leer al crear o tocar un paquete publicable, un YAML de pipeline, un `Dockerfile` o el feed de actualizaciones.
 
+Índice: [20.1](#201-paquete-nuget-propio) Paquete NuGet propio ·
+[20.2](#202-feed-privado) Feed privado ·
+[20.3](#203-pipeline-de-azure-devops-yaml) Pipeline de Azure DevOps (YAML) ·
+[20.4](#204-publicar-el-paquete-nuget) Publicar el paquete NuGet ·
+[20.5](#205-ambientes-aprobaciones-y-secretos) Ambientes, aprobaciones y secretos ·
+[20.6](#206-dockerfile-de-una-api) Dockerfile de una API ·
+[20.7](#207-cambiar-la-url-de-actualizaciones-de-una-app-de-escritorio) Cambiar la URL de actualizaciones de una app de escritorio ·
+[20.8](#208-checklist) Checklist ·
+[20.9](#209-contenedores-y-kubernetes-endurecimiento) Contenedores y Kubernetes: endurecimiento ·
+[20.10](#2010-el-pipeline-como-superficie-de-ataque) El pipeline como superficie de ataque.
+
 **Cuándo aplica**: el repo publica un paquete NuGet, o ya tiene pipelines de CI/CD o un `Dockerfile`; o el usuario pide alguno. Si el proyecto no lo usa, no lo agregues. Si el repo ya tiene su forma (por ejemplo un YAML por ambiente, o un solo YAML con stages), **se sigue esa** (§13.5); lo de abajo es el criterio cuando no hay precedente. Para el análisis de dependencias y SonarCloud como regla de seguridad, ver §11.2 y §11.4. Es riesgo alto si toca el pipeline de despliegue (§13.3).
 
 ### 20.1 Paquete NuGet propio

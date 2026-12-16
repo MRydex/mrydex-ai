@@ -8,6 +8,23 @@ Fuente: docs.nestjs.com (validation, serialization, configuration, TypeORM, auth
 rate limiting, migration guide) y los errores vistos en un repo Nest real (§22.14). En un repo existente
 que no cumple estas reglas, leer primero §22.13.
 
+Índice: [22.0](#220-versión-y-alcance) Versión y alcance ·
+[22.1](#221-estructura-y-módulos) Estructura y módulos ·
+[22.2](#222-maints) `main.ts` ·
+[22.3](#223-controllers) Controllers ·
+[22.4](#224-dtos-y-validación) DTOs y validación ·
+[22.5](#225-respuestas-y-errores) Respuestas y errores ·
+[22.6](#226-services-y-typeorm) Services y TypeORM ·
+[22.7](#227-configuración-y-secretos) Configuración y secretos ·
+[22.8](#228-autenticación-y-autorización) Autenticación y autorización ·
+[22.9](#229-seguridad-de-la-api) Seguridad de la API ·
+[22.10](#2210-logging) Logging ·
+[22.11](#2211-tests) Tests ·
+[22.12](#2212-typescript-y-lint) TypeScript y lint ·
+[22.13](#2213-feature-nuevo-en-un-repo-que-no-cumple) Feature nuevo en un repo que no cumple ·
+[22.14](#2214-errores-vistos-en-un-repo-real) Errores vistos en un repo real ·
+[22.15](#2215-auditoría-de-seguridad-de-una-api-nest) Auditoría de seguridad de una API Nest.
+
 ### 22.0 Versión y alcance
 
 - **El repo manda.** Se sigue la mayor de Nest, el ORM, el test runner y el formato de módulos (CommonJS o ESM)

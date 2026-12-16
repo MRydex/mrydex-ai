@@ -7,7 +7,7 @@
 - 3.3 Clases y estilos dinámicos
 - 3.4 Control flow nativo (`@if` / `@for` / `@switch` / `@let`) y `@defer`
 - 3.5 Templates simples, lógica en `computed`/`@let`
-- 3.6 Tablas (nzTable / Material / nativas), filtros persistidos
+- 3.6 Tablas (nzTable / Material / nativas), selección de filas, filtros en la URL y persistidos
 - 3.7 Two-way binding moderno
 - 3.8 Tooltip solo cuando el texto está truncado (`appOverflowDetector`)
 - 3.9 `nz-select`: ancho del dropdown según el option más largo (`nzDropdownMatchSelectWidth`)
@@ -331,9 +331,70 @@ resource ([04](./04-resource-api.md)), sin llamar al back a mano.
   `nzColumnKey` es la clave que llega en `sort` y `filter`.
 - `[nzData]` se reemplaza por un array nuevo, nunca se muta: la tabla es OnPush ([09](./09-performance-zoneless.md) §9.2).
 
+#### Filas seleccionadas que sobreviven a un refresco
+
+Checkboxes por fila: guardar los **ids** en un `linkedSignal` sobre las filas. Al recargar se conservan los
+que siguen en la lista y se descartan los que ya no están, sin `effect()` ni limpieza a mano:
+
+```ts
+protected readonly seleccionados = linkedSignal<readonly Pedido[] | undefined, ReadonlySet<number>>({
+  // Sin valor (cargando o con error) llega undefined: la selección se conserva hasta tener filas nuevas
+  source: () => (this.pedidosResource.hasValue() ? this.pedidosResource.value() : undefined),
+  computation: (filas, previa) => {
+    const ids = previa?.value ?? new Set<number>();
+    return filas ? new Set(filas.map((fila) => fila.id).filter((id) => ids.has(id))) : ids;
+  },
+});
+
+onAlternar(id: number): void {
+  this.seleccionados.update((ids) => {
+    const siguiente = new Set(ids); // copia: mutar el mismo Set no notifica
+    if (!siguiente.delete(id)) siguiente.add(id);
+    return siguiente;
+  });
+}
+```
+
+- Con paginado en el servidor `filas` es solo la página actual: este patrón borra lo elegido en las otras. Si
+  la selección abarca varias páginas, un `signal` de ids que se vacía tras la acción masiva o al cambiar el
+  filtro.
+
+#### Filtros, orden, página y pestaña en la URL
+
+Lo que tiene que sobrevivir a una recarga, al botón atrás o a un link compartido va en **query params**, no en
+un signal ni en un servicio. La URL es la única fuente: el componente la lee por `input()` (requiere
+`withComponentInputBinding()`, [09](./09-performance-zoneless.md) §9.6.4) y, para cambiarla, navega.
+
+```ts
+// /pedidos?estado=pendiente&pagina=2
+readonly estado = input(undefined, {
+  transform: (valor: string | undefined) => (valor !== undefined && esEstado(valor) ? valor : undefined),
+});
+readonly pagina = input(1, {
+  transform: (valor: string | undefined) => {
+    const numero = Number(valor);
+    return Number.isSafeInteger(numero) && numero > 0 ? numero : 1; // descarta NaN, Infinity, negativos y decimales
+  },
+});
+
+onEstado(estado: Estado | undefined): void {
+  // `null` o `undefined` quitan el param; 'merge' conserva el resto
+  this._router.navigate([], { queryParams: { estado, pagina: null }, queryParamsHandling: 'merge' });
+}
+```
+
+- El `transform` valida (cualquiera edita la URL) con el type guard de [02](./02-typescript-signals.md) §2.15 y
+  repone el default: sin el param, el router escribe `undefined` en el input.
+- El `params` del resource lee esos inputs: cambiar la URL recarga los datos. Sin copia en otro signal.
+- Buscador que escribe la URL mientras se tipea: con el valor ya debounced y `replaceUrl: true`, para que
+  "atrás" no recorra letra por letra.
+- Nunca datos personales ni sensibles en la URL: quedan en el historial y en los logs
+  ([15](./15-security.md) §15.8). Estado efímero (modal abierto, hover, texto a medio escribir): signal local.
+
 #### Filtros persistidos (storage o query params)
 
-Si los filtros de un listado sobreviven a la recarga (`localStorage`, query params, servicio de root):
+Por defecto, la URL (arriba). Storage solo para una preferencia de la persona que tiene que seguir en la próxima
+visita y no viaja en un link (último filtro usado, tamaño de página). En los dos casos:
 
 - **Clave natural estable**: el código que manda el back o el texto normalizado
   (`valor.trim().toLowerCase()`). Nunca el índice de la opción ni un id que el front genera al
@@ -342,7 +403,8 @@ Si los filtros de un listado sobreviven a la recarga (`localStorage`, query para
   cruza el filtro guardado contra ellas y lo que ya no existe se descarta; recién entonces se
   filtra o se pide al back. Filtrar antes de tener opciones muestra una tabla vacía o un filtro
   fantasma que el usuario no puede sacar.
-- Todo en signals: el filtro guardado es un `signal`, las opciones vienen del resource, y un
+- Todo en signals: el filtro guardado es un `signal` si viene de storage, o el `input()` de arriba si viene
+  de la URL (sin copiarlo a otro signal); las opciones vienen del resource, y un
   `computed` devuelve el filtro válido (intersección); el `params` del resource de datos lee ese
   `computed`, sin `effect()`. Para forzar el repintado de la tabla tras limpiar un filtro basta
   cambiar el array (`[nzData]`), no un `key` que remonta el componente.

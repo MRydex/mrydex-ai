@@ -2,6 +2,16 @@
 
 Revisión Red Team, reglas fijas, Blue Team y auditoría de dependencias. Leer en todo cambio antes de entregar. §11.6: auditoría completa red + blue + network con todo "auditá" a secas o pedido de seguridad. §11.9: lo que corre antes que el código (runtime, servidor, despliegue, puesto y red).
 
+Índice: [11.1](#111-revisión-red-team-de-cada-cambio-obligatoria-antes-de-entregar) Revisión Red Team de cada cambio (obligatoria antes de entregar) ·
+[11.2](#112-reglas-fijas) Reglas fijas ·
+[11.3](#113-blue-team) Blue Team ·
+[11.4](#114-auditoría-de-dependencias-siempre-no-solo-en-ci) Auditoría de dependencias (siempre, no solo en CI) ·
+[11.5](#115-skill-security-audit-cloudflare) Skill `security-audit` (Cloudflare) ·
+[11.6](#116-pedido-de-seguridad-auditoría-completa-red--blue--network) Pedido de seguridad (auditoría completa red + blue + network) ·
+[11.7](#117-autenticación-y-autorización-detalle) Autenticación y autorización: detalle ·
+[11.8](#118-avisos-de-seguridad-vigentes-mínimos-con-parche) Avisos de seguridad vigentes (mínimos con parche) ·
+[11.9](#119-endurecimiento-del-runtime-del-despliegue-y-del-entorno) Endurecimiento del runtime, del despliegue y del entorno.
+
 ### 11.1 Revisión Red Team de cada cambio (obligatoria antes de entregar)
 
 Preguntarse como atacante, para cada endpoint o cambio:

@@ -3,6 +3,16 @@
 Segunda forma de la solución, junto a la de §1 (Clean, con Onion como variante, §1.5). Leer antes de la primera
 edición en un repo MVC (§23.1) o cuando en un repo nuevo se elige MVC.
 
+Índice: [23.1](#231-cuándo-es-mvc) Cuándo es MVC ·
+[23.2](#232-estructura) Estructura ·
+[23.3](#233-flujo-de-un-pedido) Flujo de un pedido ·
+[23.4](#234-controller) Controller ·
+[23.5](#235-service) Service ·
+[23.6](#236-modelos) Modelos ·
+[23.7](#237-qué-de-la-skill-aplica-en-mvc) Qué de la skill aplica en MVC ·
+[23.8](#238-deuda-que-no-se-copia-en-mvc) Deuda que no se copia en MVC ·
+[23.9](#239-checklist-mvc) Checklist MVC.
+
 En un repo MVC esta referencia **reemplaza** a 01 §1 a §1.2 y §1.4, 03, 04, 05 §5.1 a §5.3, 06 y 07. El resto
 de la skill rige igual (seguridad, flujo de trabajo, agente, configuración, SPs, contrato); qué aplica y qué no,
 en §23.7.

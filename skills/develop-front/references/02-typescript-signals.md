@@ -330,6 +330,8 @@ onClickGuardar(): void {
 
 ### 2.5 Estado — Signals como única fuente de verdad
 
+- Antes de crear un signal o un servicio: si el dato tiene que sobrevivir a una recarga, al botón atrás o a un
+  link compartido (filtros, página, pestaña), va en la URL ([03](./03-html-templates.md) §3.6).
 - Estado local del componente: **signals**.
 - Estado derivado: `computed()`.
 - Estado derivado de **varias** fuentes reactivas que además debe seguir siendo escribible:
@@ -378,6 +380,7 @@ protected readonly activa = linkedSignal<readonly Tab[], Tab | undefined>({
   // Si la tab activa sigue proyectada se conserva; si desapareció, vuelve a la primera
   computation: (tabs, previa) => (previa?.value && tabs.includes(previa.value) ? previa.value : tabs[0]),
 });
+// Varias filas elegidas (Set de ids) que sobreviven a un refresco: 03 §3.6
 // Template: @for (tab of tabs(); track tab) { <button type="button" (click)="activa.set(tab)">{{ tab.label() }}</button> }
 // `track tab` vale acá: son instancias de componente, referencia estable y sin id.
 

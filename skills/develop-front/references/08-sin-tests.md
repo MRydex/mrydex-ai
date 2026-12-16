@@ -1,5 +1,8 @@
 ## 8. Sin archivos de test
 
+**Índice**: 8.1 Angular CLI: `skipTests` por defecto · 8.2 Proyectos con tests existentes · 8.3 Cómo se verifica
+sin archivos de test.
+
 **Regla**: el frontend **no tiene archivos de test**. Nunca generar `*.spec.ts`, `*.test.ts`,
 carpetas `tests/` / `__tests__/`, mocks de test ni configuración de test runner. Tampoco
 "de paso", ni aunque el ejemplo de una librería o de la documentación de Angular los incluya.

@@ -2,6 +2,8 @@
 
 Validadores FluentValidation y qué se valida dónde. Leer al crear o modificar un request de entrada.
 
+Índice: [6.1](#61-texto-libre-sin-etiquetas-ni-código) Texto libre sin etiquetas ni código.
+
 > Forma Clean. En un repo MVC (§23.1): validación en el SP y en el service, §23.5.
 
 Repo nuevo con nullable: `SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true` en `AddControllers`,

@@ -2,6 +2,12 @@
 
 Dónde va cada archivo, naming y límites de tamaño. Leer al crear archivos o carpetas, o cuando algo supera el límite de líneas.
 
+Índice: [1.1](#11-dónde-va-cada-cosa) Dónde va cada cosa ·
+[1.2](#12-naming) Naming ·
+[1.3](#13-límites-de-tamaño-y-cuándo-dividir) Límites de tamaño y cuándo dividir ·
+[1.4](#14-dependencias-entre-capas-clean-architecture) Dependencias entre capas (Clean Architecture) ·
+[1.5](#15-qué-forma-usar-la-de-1-por-defecto-u-onion) Qué forma usar: la de §1 (por defecto) u Onion.
+
 > Forma Clean. En un repo MVC (§23.1) rige [23](./23-arquitectura-mvc.md); de acá valen solo los límites de §1.3.
 
 ```text
