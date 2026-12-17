@@ -1,5 +1,28 @@
 # Changelog
 
+## 4.2.3
+
+- `develop-front` §15.10: el piso de `@angular/ssr` con SSR sube a 22.3.2 (16/12/2026; según el changelog de
+  `angular-cli`: rechaza barras invertidas y segmentos de punto en la ruta del pedido, compara el subtag de idioma
+  completo y admite puertos en `allowedHosts`); `ng update` con `@angular/cli@22.3.2`. Sin aviso de seguridad
+  (no hay GHSA en la Advisory Database). Ítem ajustado en `checklists.md`. Fecha "Repasado el" al 17/12/2026 en
+  §15.10 (front) y §11.8 (back; las tablas se revisaron sin cambios).
+- `FUENTES.md`: fechas de repaso al 2026-12-17 en 10 filas. Fuera de la skill: **Windows HTTP.sys CVE-2026-145705 en
+  KEV desde el 16/12 (límite 19/12)**: lectura fuera de límites, divulgación de memoria remota sin autenticación,
+  7.5 según Microsoft como CNA, publicado el 08/12; afecta a Windows Server 2019, 2022 y 2025 (registro del CNA);
+  IIS corre sobre HTTP.sys: verificar con DevOps que el Patch Tuesday de diciembre está en los servidores
+  (`Get-HotFix`, KB por versión [confirmar] en MSRC). `node-semver` CVE-2026-137201 (ReDoS en rangos, 6.2 local,
+  corregido en 5.7.3, 6.3.2 y 7.8.6; Informativo).
+- No se volcó, con motivo: `node-semver` CVE-2026-137201 (tooling de desarrollo, sin vector remoto; pasa a regla si
+  una app evalúa rangos de semver de un usuario); `@angular/build` 22.3.2 (condiciones del build en dev server,
+  Karma y Vitest: fix de comportamiento, no de seguridad).
+- Pendiente: KB y build corregido de CVE-2026-145705 por versión de Windows (MSRC `403`); fijar `caveman` y
+  `agent-browser` a commit o versión en `lib/external.js`; 8 de los 10 repos de `PINNED` tienen HEAD más adelante que
+  el commit fijado; `skills` 1.11.0 (`SKILLS_CLI` sigue en 1.10.1): probar `add owner/repo#<sha>` antes de subirlo;
+  NVD, MSRC, OSV, `postgresql.org`, Chrome Releases y `devblogs.microsoft.com` sin acceso desde la sesión programada;
+  PDF del aviso de la NSA; KB de .NET Framework por versión de Windows; `bin/test.js` falla en Linux al borrar un
+  enlace con `rmdirSync` (`ENOTDIR`).
+
 ## 4.2.2
 
 - `develop-front` §3.6: selección de filas con checkboxes que sobrevive a un refresco (`linkedSignal` con `Set` de
