@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.2.7
+
+- Bloque global, sección de memoria: toda memoria se guarda siempre en Engram, también una preferencia de trabajo
+  en un agente con memoria de archivos propia (Claude Code). Antes esa preferencia iba solo a la memoria de archivos
+  (regla de la 4.1.x, "one fact, one place"), que queda en una máquina y un agente y no viaja con `engram sync`.
+
 ## 4.2.6
 
 - Comando `usage on | off | status`: mod de Claude Code (`mods/uso-plan`) que muestra arriba del prompt el uso del plan:
