@@ -206,6 +206,26 @@ revisarlo: la revisión no agrega features.
   de iterar.
 - Commit, push y release los decide el usuario.
 
+**Sesiones largas o en la nube (Claude Code)**
+
+Cuando nadie aprueba cada paso, cada control pasa al harness o al entorno ([Anthropic, dic 2026](https://claude.dev/blog/rethinking-claude-code-best-practices/)):
+
+- Una regla que no se puede romper no queda solo en `CLAUDE.md`: ahí la cumple el modelo, y en una sesión larga la
+  instrucción se pierde en una compactación. Va a una regla `deny`, un hook o un chequeo del CI, y en `CLAUDE.md`
+  queda una oración con el motivo.
+- Regla `deny` para lo que no se deshace: descartar cambios sin commitear (`git reset --hard`, `git checkout -- .`,
+  `git clean`, `git stash drop`), mergear (`gh pr merge`), publicar y desplegar. Una regla `Bash(...)` compara el
+  texto del comando: `Bash(git checkout -- *)` no frena `git checkout .`. Código mal escrito se revierte: no pide regla.
+- "Terminado" es un chequeo que pasa o falla, definido antes de empezar: `dotnet build` y `dotnet test` (§10.2), y para una migración o un cambio de contrato, tests de aceptación escritos y revisados por el usuario antes de tocar el código.
+- Hook de `Stop` que corre esos chequeos: salir con 2 y el detalle por stderr devuelve al agente a corregir; con 1,
+  Claude Code lo toma como hook roto y el agente termina igual. Con tope de 3 vueltas, para que un chequeo que no
+  puede pasar no retenga la sesión.
+- El merge lo deciden el CI y las reglas de la rama (PR obligatorio, job requerido por nombre, `CODEOWNERS` sobre los
+  archivos que deciden qué pasa), no la sesión: un hilo de Project en la nube no carga las reglas `deny` ni los hooks
+  del repo.
+- `.claude/` está en `.gitignore` (§13.9): compartir `.claude/settings.json` con el equipo pide una excepción, que
+  decide el usuario. Sin ella, las reglas van en el `settings.json` de cada persona.
+
 ### 13.4 Commits pequeños y acotados
 
 - Un commit = un cambio lógico coherente (una corrección, una feature chica, un refactor). No mezclar

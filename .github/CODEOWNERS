@@ -1,0 +1,3 @@
+# `main` es lo que instala `npx github:MRydex/mrydex-ai`: todo cambio lo aprueba el dueño.
+# Incluye lo que decide qué pasa los chequeos: .github/, .claude/, bin/check.js, bin/test.js, package.json y REVIEW.md.
+* @MRydex
