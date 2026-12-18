@@ -788,6 +788,50 @@ provideClientHydration(
 Por request: `http.get(url, { transferCache: false })`. Nunca `includeRequestsWithAuthHeaders: true`
 con datos por usuario: la respuesta queda serializada en el HTML.
 
+**Datos del servidor que no vienen por HTTP** (`TransferState`): el transfer cache solo cubre lo que pasa por
+`HttpClient`. Un valor que el servidor lee de su proceso (un feature flag de `process.env`, un dato del request)
+viaja al navegador con `TransferState`: el servidor lo escribe con una clave y el navegador lo lee de ahí.
+
+```ts
+// core/flags.ts
+import { inject, InjectionToken, makeStateKey, TransferState } from '@angular/core';
+
+export interface Flags {
+  readonly checkoutBeta: boolean;
+}
+
+export const FLAGS_KEY = makeStateKey<Flags>('flags');
+const SIN_FLAGS: Flags = { checkoutBeta: false };
+
+// Servidor y navegador leen del mismo lugar: renderizan lo mismo y la hydration no se rompe
+export const FLAGS = new InjectionToken<Flags>('FLAGS', {
+  providedIn: 'root',
+  factory: () => inject(TransferState).get(FLAGS_KEY, SIN_FLAGS),
+});
+
+// app.config.server.ts: solo existe en el bundle del servidor, `process.env` no llega al navegador
+providers: [
+  provideServerRendering(withRoutes(serverRoutes)),
+  provideAppInitializer(() => {
+    inject(TransferState).set(FLAGS_KEY, { checkoutBeta: process.env['CHECKOUT_BETA'] === 'true' });
+  }),
+],
+
+// componente
+protected readonly flags = inject(FLAGS);
+```
+
+- **Lo que se escribe queda a la vista**: va como JSON en el `<script id="ng-state">` del HTML. Solo datos públicos,
+  campo por campo. Nunca un secreto, un token ni el `process.env` entero ([15](./15-security.md) §15.8).
+- `process` no existe en el navegador: leer `process.env` en código compartido rompe ahí. Por eso se escribe en
+  `app.config.server.ts` y el resto de la app solo lee el token.
+- `FLAGS` no se inyecta desde otro initializer: si corre antes que el que escribe, el token queda con el default.
+- Sin render en el servidor no hay nada que leer y vale el default: rutas con `RenderMode.Client`. Con
+  `RenderMode.Prerender` queda el valor del build. Un flag que tiene que valer en esas rutas, o cambiar sin
+  redesplegar, viene de un endpoint.
+- Se serializa con `JSON.stringify`: sin `Date`, `Map`, `Set` ni instancias de clase.
+- Lo que viene por `HttpClient` ya viaja solo (transfer cache); un `resource` propio, con su `id` (§4.4).
+
 ### 9.8 Presupuestos de bundle y análisis
 
 ```json

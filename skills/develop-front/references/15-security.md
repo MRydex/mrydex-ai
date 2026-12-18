@@ -725,6 +725,8 @@ this._router.navigateByUrl(destino);
 - **Todo lo que está en el bundle es público**: `environment.ts`, `appsettings.json` (§10.4),
   constantes, source maps. **Nunca** claves de API privadas, connection strings ni secretos. Si una
   integración necesita secreto, pasa por el backend.
+- (SSR) Lo que se escribe en `TransferState` o entra al transfer cache va en el HTML de la página
+  (`<script id="ng-state">`): mismos límites que el bundle ([09](./09-performance-zoneless.md) §9.7.1).
 - Source maps desactivados en producción (`"sourceMap": false`, default) o subidos solo a la
   herramienta de monitoreo, nunca públicos.
 - **Nunca** PII, tokens ni respuestas completas en `console.*`. El build de producción no debe
