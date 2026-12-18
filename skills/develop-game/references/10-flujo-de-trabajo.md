@@ -29,6 +29,9 @@
 - Reporte: qué se probó, qué no, y qué tiene que mirar una persona jugando.
 - Después de 3 intentos fallidos con el mismo error: parar y reportarlo exacto.
 - Una corrección del usuario que sirve para otra sesión va a `tasks/lessons.md`.
+- Sesión larga o en la nube (Claude Code): lo que no se deshace (descartar cambios sin commitear, borrar assets, mergear,
+  publicar un build) va a una regla `deny` o a un chequeo del CI, no solo a `CLAUDE.md`. Un hook de `Stop` que corre los
+  tests devuelve al agente con salida 2; con 1, Claude Code lo toma como hook roto y el agente termina igual.
 
 ## 10.4 Cuidado con el trabajo de la persona
 

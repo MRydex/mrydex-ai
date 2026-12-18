@@ -8,7 +8,13 @@ Thumbs.db
 .atl
 
 # IA / agentes
-.claude/
+.claude/*
+# Excepción: lo que tiene que valer igual para toda sesión de Claude Code en este repo
+!.claude/settings.json
+!.claude/hooks/
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/verify/
 graphify-out/
 .gitattributes
 

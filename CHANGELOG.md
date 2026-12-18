@@ -1,5 +1,23 @@
 # Changelog
 
+## 4.2.4
+
+- Por "Rethinking Claude Code best practices" (Anthropic, 16/12/2026). En las skills, `develop-back` §13.3,
+  `develop-front` §11.3 y `develop-game` §10.3 suman las sesiones largas o en la nube: la regla que no se puede romper
+  va a una regla `deny`, un hook o el CI y no solo a `CLAUDE.md`; regla `deny` para lo que no se deshace; "terminado"
+  como chequeo que pasa o falla; hook de `Stop` que sale con 2 (con 1 es un hook roto y el agente termina igual) y
+  tope de 3 vueltas; el merge lo deciden el CI y las reglas de la rama.
+- En este repo: CI (`.github/workflows/check.yml`: `npm test` en cada PR y en `main`, Ubuntu y Windows, Node 22.20.0
+  y 24, acciones fijadas por commit), `.github/CODEOWNERS`, `REVIEW.md`, y `.claude/` con reglas `deny`
+  (descartar cambios sin commitear, mergear, `npm publish`, push a `main`, editar el hook o el settings), un hook de
+  `Stop` que corre `npm test` solo en sesiones en la nube (con su caso en `bin/test.js`) y la skill `verify`. `.gitignore` deja pasar solo esos
+  tres de `.claude/`.
+- No se volcó, con motivo: reglas `deny` de git en el `settings.json` que escribe el instalador (frenan el comando
+  aunque el usuario lo pida, en todas las máquinas: lo decide el usuario); `autoMode.environment` (es la confianza de
+  cada persona); sandbox (Windows nativo no lo tiene); las plantillas y el bloque global ya no tienen énfasis en
+  mayúsculas ni recorridos de carpetas, y ningún hook del paquete sale con 1 ante un chequeo fallido.
+- `FUENTES.md`: fila de los playbooks de `claude.dev/blog` al 2026-12-17 (back y front).
+
 ## 4.2.3
 
 - `develop-front` §15.10: el piso de `@angular/ssr` con SSR sube a 22.3.2 (16/12/2026; según el changelog de

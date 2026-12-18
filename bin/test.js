@@ -461,7 +461,7 @@ try {
     fs.symlinkSync(at2('dotfiles'), at2('.codex', 'agents'), 'junction');
     require('../lib/state').removeEmptyParent(home2, at2('.codex', 'agents', 'propio.md'));
     assert.ok(fs.lstatSync(at2('.codex', 'agents')).isSymbolicLink(), 'el enlace de la persona queda');
-    fs.rmdirSync(at2('.codex', 'agents'));
+    fs.rmSync(at2('.codex', 'agents')); // rmdirSync solo sirve para la junction de Windows: en Linux el enlace se quita con unlink
     // MCP de memoria en un JSON: al quitarlo no queda un mcp.json sin servidores, y el settings.json de Gemini CLI sigue
     const { setJsonTarget, JSON_TARGETS, needsDownload, replaceBinary } = require('../lib/memory');
     // Engram ya instalado: se baja el release solo si el binario es más viejo o no dice su versión
@@ -1190,6 +1190,37 @@ Regla mía.
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
+  }
+
+  // Hook de Stop de este repo (.claude/hooks/on-stop.js): fuera de la nube no corre nada; en la nube sale con 2
+  // mientras `npm test` falla (con 1, Claude Code lo tomaría como hook roto) y a la cuarta vuelta deja terminar
+  const stopProject = fs.mkdtempSync(path.join(os.tmpdir(), 'mrydex-ai-stop-'));
+  try {
+    const stopTmp = path.join(stopProject, 'tmp');
+    fs.mkdirSync(stopTmp);
+    const tries = path.join(stopTmp, 'mrydex-ai-check.tries');
+    const setTest = (script) => fs.writeFileSync(path.join(stopProject, 'package.json'), JSON.stringify({ name: 'p', version: '1.0.0', scripts: { test: script } }));
+    const stop = (remote) => spawnSync(process.execPath, [path.join(__dirname, '..', '.claude', 'hooks', 'on-stop.js')], {
+      env: { ...env, CLAUDE_PROJECT_DIR: stopProject, CLAUDE_CODE_REMOTE: remote, TMPDIR: stopTmp, TEMP: stopTmp, TMP: stopTmp },
+      encoding: 'utf8',
+    });
+    setTest('node -e "console.error(424242);process.exit(1)"');
+    assert.strictEqual(stop('').status, 0, 'hook de Stop: fuera de la nube deja terminar');
+    assert.ok(!fs.existsSync(tries), 'hook de Stop: fuera de la nube no corre los chequeos');
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const failed = stop('true');
+      assert.strictEqual(failed.status, 2, `hook de Stop: vuelta ${attempt} con chequeos rotos sale con 2`);
+      assert.ok(failed.stderr.includes('424242') && failed.stdout.includes('Chequeos fallidos'), 'hook de Stop: el detalle va por stderr y stdout no queda vacío');
+    }
+    const gaveUp = stop('true');
+    assert.strictEqual(gaveUp.status, 0, 'hook de Stop: a la cuarta vuelta deja terminar');
+    assert.ok(JSON.parse(gaveUp.stdout).systemMessage && !fs.existsSync(tries), 'hook de Stop: avisa al usuario y reinicia el contador');
+    assert.strictEqual(stop('true').status, 2);
+    setTest('node -e "process.exit(0)"');
+    const passed = stop('true');
+    assert.ok(passed.status === 0 && passed.stdout === '' && !fs.existsSync(tries), 'hook de Stop: con los chequeos en verde deja terminar y reinicia el contador');
+  } finally {
+    fs.rmSync(stopProject, { recursive: true, force: true });
   }
 
   console.log('test: ciclo de vida OK');
