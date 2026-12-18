@@ -1,5 +1,22 @@
 # Changelog
 
+## 4.2.8
+
+Sale de una auditoría de las instrucciones (`/claude-api prompt-audit`) contra Claude Fable 5.2.
+
+- Graphify: después de `graphify install`, el instalador corrige dos textos del `SKILL.md` que graphify escribe. La
+  descripción mandaba a usar el grafo "before any raw file search", al revés del bloque global (buscar por nombre va
+  primero a grep, §14.5); y un paso de la extracción decía `MANDATORY: You MUST use the Agent tool`. `sync` repite el
+  parche, por si alguien corrió `graphify install` a mano. Si graphify cambia ese texto, el archivo queda como vino.
+- Caveman en las tres skills, §14.1 y las plantillas: sale el tope de 8 líneas de la 4.2.2. La respuesta o el reporte
+  final lleva qué cambió, qué falló y qué decide el usuario, y nada más; auditorías, revisiones, hallazgos, seguridad
+  y preguntas previas ocupan lo que necesiten. Un tope con número se sigue al pie de la letra en los modelos actuales
+  y corta reportes que tenían que entenderse solos. Sin medir: si los reportes vuelven a salir largos, el tope vuelve.
+- Bloque global, "Review with evidence": `passive` y `medium` no necesitan revisión de lentes (`start`), pero
+  `ponytail-review` sigue valiendo en todo cambio no trivial. Antes decía "need no review" y contradecía la línea de
+  ponytail.
+- `develop-back` §0: el runtime mínimo remite a §11.8, sin repetir el número con un "hoy" sin fecha.
+
 ## 4.2.7
 
 - Bloque global, sección de memoria: toda memoria se guarda siempre en Engram, también una preferencia de trabajo
