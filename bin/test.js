@@ -381,6 +381,20 @@ try {
   const progressOut = run('sync', '--dry-run');
   assert.ok(progressOut.includes('100%') && !progressOut.includes('\r') && !/\x1b\[[0-9;]*[A-HJKfsu]/.test(progressOut), 'avance sin \r ni movimientos de cursor');
   assert.ok(run('update', '--dry-run', '--no-auto').includes('[dry-run] npx -y --allow-git=root github:MRydex/mrydex-ai install --no-auto'), 'update corre el install de la última versión con sus opciones');
+  // El SKILL.md que escribe `graphify install` queda con la regla del bloque global: grep antes que el grafo
+  {
+    const { patchGraphifySkill } = require('../lib/graphify');
+    const upstream = [
+      '---', 'name: graphify',
+      'description: "Use for any question about a codebase — the existing graph should answer the question before any raw file search. Turns any input into a graph."',
+      '---', '', '**MANDATORY: You MUST use the Agent tool here. Reading files yourself one-by-one is forbidden. If you do not use the Agent tool you are doing this wrong.**', '',
+    ].join('\r\n');
+    const patched = patchGraphifySkill(upstream);
+    assert.ok(!/before any raw file search|MANDATORY/.test(patched) && patched.includes('plain text search first') && patched.includes('Use the Agent tool here:'), 'parche de la skill de graphify');
+    assert.ok(patched.startsWith('---\r\nname: graphify\r\ndescription: "Turns any input') && patched.endsWith('slower.\r\n'), 'el parche no toca el resto ni los saltos de línea');
+    assert.strictEqual(patchGraphifySkill(patched), patched, 'parchear dos veces no cambia nada');
+    assert.strictEqual(patchGraphifySkill('otro texto'), 'otro texto', 'sin el texto esperado, queda como vino');
+  }
   // Versión publicada, para `mrydex-ai version`
   const { isNewer, highestTag } = require('../lib/published-version');
   assert.ok(isNewer('2.1.10', '2.1.9') && !isNewer('2.1.9', '2.1.9') && !isNewer('2.0.9', '2.1.0'), 'comparación de versiones');

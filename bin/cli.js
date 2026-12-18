@@ -381,6 +381,9 @@ async function applyChanges(desired, prev, { external: withExternal }) {
     // Una herramienta de terceros puede crear la carpeta de un agente que está en el PATH (visto: ~/.gemini).
     // Sus skills van en esta misma corrida: si no, doctor las marca en falta hasta el próximo install
     installGlobalSkills(stacks, lateSkillDirs(homeDir, agents, firstDirs));
+  } else if (stacks.length) {
+    // sync no corre `graphify install`, pero alguien pudo correrlo a mano: su SKILL.md vuelve a quedar parchado
+    graphify.patchGraphifySkills();
   }
   stepDone('Herramientas de terceros');
   configureClaude(stacks, withExternal, settingsState);
