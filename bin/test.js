@@ -461,7 +461,7 @@ try {
     fs.symlinkSync(at2('dotfiles'), at2('.codex', 'agents'), 'junction');
     require('../lib/state').removeEmptyParent(home2, at2('.codex', 'agents', 'propio.md'));
     assert.ok(fs.lstatSync(at2('.codex', 'agents')).isSymbolicLink(), 'el enlace de la persona queda');
-    fs.rmdirSync(at2('.codex', 'agents'));
+    fs.rmSync(at2('.codex', 'agents')); // rmdirSync solo sirve para la junction de Windows: en Linux el enlace se quita con unlink
     // MCP de memoria en un JSON: al quitarlo no queda un mcp.json sin servidores, y el settings.json de Gemini CLI sigue
     const { setJsonTarget, JSON_TARGETS, needsDownload, replaceBinary } = require('../lib/memory');
     // Engram ya instalado: se baja el release solo si el binario es más viejo o no dice su versión
