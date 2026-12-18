@@ -1,0 +1,6 @@
+{
+  "name": "uso-plan",
+  "version": "0.1.0",
+  "description": "Uso del plan arriba del prompt: sesión de 5 horas, semana y semana de Fable",
+  "types": "./types/index.d.ts"
+}

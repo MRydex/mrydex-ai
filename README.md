@@ -420,6 +420,26 @@ Apagar o volver a prender la revisión automática (viene activada):
 mrydex-ai review mode off
 ```
 
+## Uso del plan en Claude Code
+
+Muestra arriba del prompt cuánto llevás usado del plan: la sesión de 5 horas, la semana y, si tu plan la informa, la
+semana de Fable, cada una con su porcentaje y cuándo se renueva. Sirve en la terminal, en la app de escritorio y en
+la extensión de VS Code. Viene apagado.
+
+```bash
+mrydex-ai usage on
+```
+
+Vale para las sesiones nuevas de Claude Code. No gasta cuota: lee `/usage`, que es un comando local, como mucho una
+vez cada 5 minutos por sesión.
+
+Apagarlo, o ver cómo está:
+
+```bash
+mrydex-ai usage off
+mrydex-ai usage status
+```
+
 ## Qué recibe cada agente
 
 Solo los agentes que ya están en tu máquina. Excepción: las carpetas de skills `~/.claude/skills` y
@@ -451,6 +471,7 @@ se aplican aunque elijas otro agente.
 | `restore` | Vuelve tus archivos a una copia anterior. |
 | `uninstall` | Quita lo que instaló este paquete. |
 | `review` | Revisión con evidencia de un cambio. |
+| `usage on\|off\|status` | Claude Code: uso del plan (sesión de 5 h, semana y semana de Fable) arriba del prompt, en todas las sesiones. Apagado por defecto. |
 | `version` | Muestra la versión que tenés y si hay una más nueva. |
 | `help` | Muestra todos los comandos y qué hace cada uno. |
 
@@ -469,6 +490,18 @@ Todos menos `review` aceptan `--dry-run`: muestra qué haría sin escribir nada.
 | `--bypass` | Claude Code en `bypassPermissions`: las herramientas corren sin revisión ni aprobación. |
 | `--no-external` | No baja caveman, skills externas, plugins, context7, el CLI de Claude Code, `agent-browser` ni la memoria. Graphify se instala igual. |
 | `--advisor <modelo>` | Claude Code: advisor (`fable`, `opus`, `sonnet`, `off`). Sin el flag no se configura. |
+
+| Opción de `uninstall` | Qué hace |
+| --- | --- |
+| `-s, --stack <nombre>` | Quita solo ese stack y deja los demás. |
+| `--all` | También las skills externas, los plugins de Claude Code y el MCP context7. |
+| `-y, --yes` | Sin pedir confirmación. |
+
+| Opción común | Qué hace |
+| --- | --- |
+| `--dry-run` | Muestra qué haría, sin escribir cambios. |
+| `-v, --version` | Muestra la versión del paquete. |
+| `-h, --help` | Muestra la ayuda. |
 
 ## Más detalle
 

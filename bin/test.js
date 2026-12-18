@@ -254,6 +254,32 @@ try {
   assert.strictEqual(modeAfter('--no-auto'), undefined, '--no-auto saca el modo propio');
   assert.strictEqual(modeAfter('--auto'), 'auto', '--auto lo vuelve a poner');
 
+  // Uso del plan: apagado por defecto, on/off por comando, sync lo conserva y la ruta de mods del usuario no se toca
+  {
+    const modDir = at('.mrydex-ai', 'mods', 'uso-plan');
+    const pluginDirs = () => JSON.parse(read('.claude', 'settings.json')).env?.CLAUDE_CODE_PLUGIN_DIRS;
+    assert.ok(run('usage').includes('desactivado') && pluginDirs() === undefined, 'uso del plan apagado por defecto');
+    run('usage', 'on', '--dry-run');
+    assert.ok(pluginDirs() === undefined && !fs.existsSync(modDir), 'usage on --dry-run no escribe');
+    editJson('.claude/settings.json', (data) => { data.env.CLAUDE_CODE_PLUGIN_DIRS = '/mods/mio'; });
+    run('usage', 'on');
+    run('usage', 'on');
+    assert.strictEqual(pluginDirs(), ['/mods/mio', modDir].join(path.delimiter), 'usage on suma el mod una sola vez');
+    assert.ok(fs.existsSync(path.join(modDir, 'hooks', 'register.tsx')) && !fs.existsSync(path.join(modDir, 'tests')), 'mod copiado sin sus pruebas');
+    run('sync');
+    assert.ok(run('usage', 'status').includes(' activado') && pluginDirs().includes(modDir), 'sync conserva el mod');
+    assert.ok(marked(doctorOut().stdout, '✔', 'uso del plan'), 'doctor ve el mod activado');
+    fs.rmSync(modDir, { recursive: true });
+    assert.ok(marked(doctorOut().stdout, '✗', 'uso del plan'), 'doctor avisa si falta la carpeta del mod');
+    run('sync');
+    assert.ok(fs.existsSync(path.join(modDir, 'hooks', 'register.tsx')), 'sync repone el mod');
+    run('usage', 'off');
+    assert.ok(pluginDirs() === '/mods/mio' && !fs.existsSync(modDir), 'usage off quita solo el mod propio');
+    editJson('.claude/settings.json', (data) => { delete data.env.CLAUDE_CODE_PLUGIN_DIRS; });
+    // Queda activado: uninstall lo tiene que quitar
+    run('usage', 'on');
+  }
+
   // El resto de las combinaciones, sin corridas: [modo en el estado, opción, modo actual] -> [modo, estado, aviso]
   // Detección de stack: una API NestJS es backend, por `nest-cli.json` o por `@nestjs/core` en package.json
   {
@@ -1047,7 +1073,7 @@ Regla mía.
   assert.ok(!fs.existsSync(at('.codex', 'AGENTS.md')), 'archivo que era solo el bloque: borrado');
   assert.ok(!fs.existsSync(at('.config', 'opencode', 'AGENTS.md')) && !fs.existsSync(at('.config', 'opencode', 'skills', 'develop-back')));
   assert.strictEqual(fs.readFileSync(editedAgent, 'utf8'), editedText, 'uninstall no borra un archivo con cambios del usuario');
-  for (const gone of [['.claude', 'skills', 'develop-back'], ['.claude', 'agents', 'investigador.md'], ['.claude', 'agents', 'Explore.md'], ['.claude', 'hooks', 'mrydex-ai'], ['.mrydex-ai', 'state.json'], ['.mrydex-ai', 'update-check'], ['.mrydex-ai', 'update-check-codex'], ['.mrydex-ai', 'update-notice.js'], ['.codex', 'hooks.json']]) {
+  for (const gone of [['.claude', 'skills', 'develop-back'], ['.claude', 'agents', 'investigador.md'], ['.claude', 'agents', 'Explore.md'], ['.claude', 'hooks', 'mrydex-ai'], ['.mrydex-ai', 'mods', 'uso-plan'], ['.mrydex-ai', 'state.json'], ['.mrydex-ai', 'update-check'], ['.mrydex-ai', 'update-check-codex'], ['.mrydex-ai', 'update-notice.js'], ['.codex', 'hooks.json']]) {
     assert.ok(!fs.existsSync(at(...gone)), `${gone.join('/')} quitado`);
   }
 

@@ -58,6 +58,13 @@ pensado para contenedores o máquinas aisladas); `--auto` vuelve al modo por def
 corridas siguientes. Un `bypassPermissions` que puso una versión hasta la 2.1.6 pasa a `auto` al actualizar.
 `uninstall` quita el modo que puso el instalador.
 
+Uso del plan (`mrydex-ai usage on`, apagado por defecto): copia un mod a `~/.mrydex-ai/mods/uso-plan` y suma esa
+carpeta a `env.CLAUDE_CODE_PLUGIN_DIRS`, sin quitar las que ya tuvieras ahí. Claude Code lo carga en cada sesión
+nueva y dibuja arriba del prompt el uso de la sesión de 5 horas, de la semana y, si tu plan lo informa, de la semana
+de Fable. Para leerlo corre `claude -p "/usage"` desde tu home, como mucho una vez cada 5 minutos por sesión y solo
+mientras la usás: es un comando local, no un pedido al modelo. `usage off` y `uninstall` quitan la carpeta y la
+variable; `sync` e `install` lo dejan al día.
+
 ## Versión nueva
 
 Ningún comando ni hook avisa de una versión nueva: `mrydex-ai version` consulta la última publicada cuando lo
@@ -99,7 +106,8 @@ llevan guion bajo: `auditor_sql`.
   Claude Code, Codex y Gemini CLI: ahí el agente busca y guarda solo. Cursor tiene las herramientas, sin el protocolo. `sync` y `--no-external` no la bajan. Un `uninstall`
   completo quita el MCP, no el binario ni lo guardado; con `--stack` y otro stack instalado, la memoria queda.
 - **`doctor`** chequea: estado y versión, skills por agente, subagentes y bloque global de Claude Code, hooks, reglas
-  `deny`, `context7`, graphify, memoria (binario y MCP en Claude Code, Cursor y Gemini CLI) y el grafo del repo.
+  `deny`, `context7`, graphify, memoria (binario y MCP en Claude Code, Cursor y Gemini CLI), el mod del uso del plan
+  si está activado y el grafo del repo.
 - **Estado**: `state.json` guarda stacks, agentes, repos, archivos del paquete y lo que agregó a `settings.json`. Una
   corrida que no cambia nada no deja copia. Si una corrida falla a mitad, tus archivos vuelven solos.
 - **`uninstall`** no toca graphify, caveman, el binario de Engram, los recibos de revisión, las copias de seguridad

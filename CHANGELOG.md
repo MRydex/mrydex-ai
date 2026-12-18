@@ -1,5 +1,22 @@
 # Changelog
 
+## 4.2.6
+
+- Comando `usage on | off | status`: mod de Claude Code (`mods/uso-plan`) que muestra arriba del prompt el uso del plan:
+  sesión de 5 horas, semana y semana de Fable. Apagado por defecto. Se carga en todas las sesiones por
+  `CLAUDE_CODE_PLUGIN_DIRS` en `~/.claude/settings.json`, sin tocar otras carpetas que haya en esa variable; `sync` e
+  `install` lo actualizan si está activado y `uninstall` lo quita. El dato de Fable no está en la API de mods: sale de
+  `claude -p "/usage"`, que se resuelve local (medido: 0 turnos, 0 tokens). Si deja de responder como comando local,
+  el mod no vuelve a consultar en esa sesión. La fila de Fable sale solo si el plan la informa. `doctor` chequea el
+  mod cuando está activado.
+- `README.md`: sección "Uso del plan en Claude Code" y, en "Comandos y opciones", las opciones de `uninstall` y las
+  comunes, que solo estaban en `mrydex-ai help`. `FUNCIONAMIENTO.md`: qué cambia `usage on`.
+- `develop-front` §14.9: `unslop-anything` reemplaza a `anti-ui-slop` en la lista de skills bajo demanda y en la fila de
+  pantalla nueva (la anterior era solo guía, con un MCP pago opcional). Su fila suma la prueba del detector hecha el
+  16/12 en un commit anterior (`645fc98`): 11 hallazgos correctos en un componente Angular malo, 0 en uno sano, y tres
+  problemas que no marcó; en el commit fijado (`b132a03`) no se repitió. `FUENTES.md`: fila propia con qué mirar
+  antes de subir el commit.
+
 ## 4.2.5
 
 - `develop-front` §9.7.1: datos del servidor que no vienen por HTTP (un feature flag de `process.env`) con

@@ -5,7 +5,7 @@
  * Instalador único de las skills del equipo (.NET 10 backend, Angular 22+ frontend y juegos) para
  * Antigravity, Claude Code, Cursor, Windsurf, GitHub Copilot, Codex y el estándar Agent Skills.
  *
- * Comandos: install (por defecto), update, sync, uninstall, doctor, restore, review, version. El estado de lo instalado vive en
+ * Comandos: install (por defecto), update, sync, uninstall, doctor, restore, review, usage, version. El estado de lo instalado vive en
  * ~/.mrydex-ai/state.json y cada corrida que cambia archivos del usuario deja un snapshot para `restore`.
  */
 
@@ -29,8 +29,9 @@ const { SKILL_DIRS, skillDirs, lateSkillDirs } = require('../lib/agents');
 const { installGlobalCommand, updateToLatest } = require('../lib/global-command');
 const { publishedVersion, isNewer } = require('../lib/published-version');
 const noticeHooks = require('../lib/notice-hooks');
+const usageMod = require('../lib/usage-mod');
 
-const COMMANDS = new Set(['install', 'sync', 'uninstall', 'doctor', 'restore', 'review', 'update', 'version', 'help']);
+const COMMANDS = new Set(['install', 'sync', 'uninstall', 'doctor', 'restore', 'review', 'usage', 'update', 'version', 'help']);
 const AGENTS = new Set(['all', 'antigravity', 'claude', 'codex', 'cursor', 'windsurf', 'universal', 'copilot']);
 const ADVISOR_ALIASES = ['fable', 'opus', 'sonnet', 'off'];
 
@@ -86,6 +87,8 @@ ${c.bold}COMANDOS:${c.reset}
   ${c.green}restore${c.reset}                 Devuelve los archivos de un snapshot: --list | latest | <id>
   ${c.green}review${c.reset}                  Revisión con evidencia del cambio del repo actual: assess | start |
                           run -- <comando> | record | approve | status | mode on|off|status
+  ${c.green}usage${c.reset}                   Claude Code: uso del plan (sesión de 5 h, semana y semana de Fable) arriba del
+                          prompt, en todas las sesiones: on | off | status. Apagado por defecto
   ${c.green}version${c.reset}                 Muestra la versión que tenés y consulta si hay una más nueva
   ${c.green}help${c.reset}                    Muestra esta ayuda: todos los comandos y sus opciones
 
@@ -703,6 +706,7 @@ function doctor() {
     ...claudeChecks(stacks, agents, settings, hooksJson),
     ...memoryChecks(prev),
   );
+  if (prev?.settings.usageMod) checks.push(['uso del plan (mod en CLAUDE_CODE_PLUGIN_DIRS)', usageMod.isEnabled(settings)]);
   if (repoRoot) checks.push(['grafo del repo', fs.existsSync(path.join(repoRoot, 'graphify-out', 'graph.json'))]);
   for (const [label, ok] of checks) {
     const mark = ok ? colors.green + '✔' : colors.yellow + '✗';
@@ -745,6 +749,29 @@ function restore() {
   logDim(`restore devuelve tus archivos (settings.json, CLAUDE.md, AGENTS.md, .gitignore...). Las skills y subagentes propios se reponen con: ${PKG_NAME} sync (o ${PKG_NAME} install, si habías desinstalado)`);
 }
 
+// Prende o apaga el mod del uso del plan. No reinstala nada más: conserva la versión del estado
+function usage() {
+  const action = args.find((arg) => !arg.startsWith('-')) ?? 'status';
+  if (!['on', 'off', 'status'].includes(action)) fail(`usage: opción desconocida "${action}". Usar on | off | status`);
+  const prev = state.readState();
+  if (action === 'status') {
+    console.log(`Uso del plan en Claude Code: ${prev?.settings.usageMod ? 'activado' : 'desactivado'}. Cambiarlo: ${PKG_NAME} usage on | off`);
+    return;
+  }
+  if (!prev) fail(`No hay una instalación de ${PKG_NAME} registrada. Correr primero: ${PKG_NAME} install`);
+  const settings = fs.existsSync(settingsPath) ? subagents.readClaudeSettings(settingsPath) : {};
+  if (!settings) fail(`${settingsPath} no es JSON válido: no se cambió nada.`);
+  if (!fs.existsSync(path.dirname(settingsPath))) fail('Claude Code no está instalado (falta ~/.claude).');
+
+  const isOn = action === 'on';
+  if (isOn) usageMod.enable(settings);
+  else usageMod.disable(settings);
+  state.writeFileSafe(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
+  state.writeState({ ...prev, settings: { ...prev.settings, usageMod: isOn } }, prev.version);
+  if (!opts.dryRun) state.finishSnapshot();
+  logOk(`${opts.dryRun ? '[dry-run] ' : ''}Uso del plan ${isOn ? 'activado' : 'desactivado'}. Vale para las sesiones nuevas de Claude Code`);
+}
+
 const review = () => fail('review: assess | start | run -- <comando> | record | approve | status | mode on|off|status');
 
 // Después de un `fetch`, `process.exit` inmediato aborta Node en Windows (aserción de libuv en async.c, visto en
@@ -761,7 +788,7 @@ function finish() {
   setTimeout(() => process.exit(process.exitCode ?? 0), 2000).unref();
 }
 
-Promise.resolve({ install, sync, uninstall, doctor, restore, review, update, version }[command]()).then(finish).catch((err) => { // NOSONAR: CommonJS no admite await de nivel superior
+Promise.resolve({ install, sync, uninstall, doctor, restore, review, usage, update, version }[command]()).then(finish).catch((err) => { // NOSONAR: CommonJS no admite await de nivel superior
   console.error(`${colors.red}Error durante la ejecución:${colors.reset}`, err);
   process.exitCode = 1;
   finish();
