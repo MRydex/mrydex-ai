@@ -311,6 +311,7 @@ Proceso del agente · Verificación rápida (Do & Don't).
 - [ ] ¿Sin `strict-ssl=false` en `.npmrc` (la CA del registry privado va en `ca[]`; con pnpm, 12.25.0 o más)? (§15.10, §18.7)
 - [ ] (solo pnpm) ¿`verifyDepsBeforeRun: error` en CI? (§15.10)
 - [ ] (SSR, si existe) ¿`allowedHosts`, borde que rechaza `/.//`, `/.;/` y query de más de 2.048 bytes, `transferCache` revisado, HTML con datos del usuario con `Cache-Control: private` o `no-store`, sin `defaultQueryParamsHandling: 'merge' | 'preserve'` sin necesidad, sin `id` del DOM tomado de un dato del usuario? (§15.4)
+- [ ] (SSR, si existe) ¿`TransferState` solo con datos públicos, campo por campo (va en el HTML), escrito en `app.config.server.ts` y leído por un token, sin `process.env` en código compartido? (§9.7.1)
 - [ ] ¿Extensión Angular Language Service ≥ 21.2.4 y repos ajenos en Restricted Mode? ¿Lockfile sin `axios@1.14.1`, `axios@0.30.4` ni `plain-crypto-js`? ¿Release nuevo sin la provenance de los anteriores revisado a mano? ¿Proyecto en `^20` con plan de migración (LTS hasta 2026-11-28)? (§15.10)
 - [ ] ¿Repo ajeno: `.claude/settings*.json` (hooks, `statusLine`, `apiKeyHelper`, `env`, aprobación de MCP), `.mcp.json`, `CLAUDE.md` y `AGENTS.md` leídos antes de abrirlo con el agente? (§15.10)
 - [ ] ¿Servidor MCP clonado de GitHub leído (punto de entrada y lo que corre al importar) antes de registrarlo? (§15.10)

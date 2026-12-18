@@ -1,5 +1,22 @@
 # Changelog
 
+## 4.2.5
+
+- `develop-front` §9.7.1: datos del servidor que no vienen por HTTP (un feature flag de `process.env`) con
+  `TransferState`: se escribe en `app.config.server.ts` con `provideAppInitializer` y se lee por un token, igual en
+  servidor y navegador. Avisos: va a la vista en el HTML (`ng-state`), no hay valor en rutas `RenderMode.Client`,
+  con prerender queda el del build, y solo viaja JSON. Línea en §15.8 e ítem en `checklists.md`. Ejemplo compilado y
+  corrido con SSR en Angular 22.3 (flag en `true` y `false`, ruta de servidor y ruta de cliente).
+- `develop-front` §14.9: `unslop-anything` (erkamyaman/unslop-anything) bajo demanda, para auditar o corregir una
+  pantalla que se ve genérica, solo con pedido. No se instala con el paquete: trae 660 kB de scripts y su repo tiene 5
+  semanas y decenas de commits por día. El comando que se propone fija el commit leído (`b132a03`, en `PINNED` de
+  `lib/external-skills.js`); sus scripts se leyeron sin ejecutarlos: sin red ni procesos hijos. Su detector no se probó con plantillas de Angular.
+- No se sumó, porque ya estaba: guard `canDeactivate` para cambios sin guardar (§9.6.4) y selección de filas que
+  sobrevive a un refresco con `linkedSignal` (§3.6, desde 4.2.2).
+- `bin/test.js`: el enlace de prueba se quita con `rmSync` (`rmdirSync` fallaba con `ENOTDIR` en Linux; ya estaba
+  en `main` desde el PR del CI).
+- `FUENTES.md`: fila de Angular y fila de skills externas del front al 2026-12-17.
+
 ## 4.2.4
 
 - Por "Rethinking Claude Code best practices" (Anthropic, 16/12/2026). En las skills, `develop-back` §13.3,
