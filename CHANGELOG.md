@@ -1,5 +1,48 @@
 # Changelog
 
+## 5.0.0
+
+El instalador, los hooks y la revisión con evidencia pasan de JavaScript a Go: un solo binario, sin dependencias.
+Los comandos, las opciones y lo que escriben son los mismos.
+
+- **Un binario.** `mrydex-ai` (`cmd/mrydex-ai`) trae adentro las skills, los templates y el mod de Claude Code.
+  `install` y `sync` dejan una copia en `~/.mrydex-ai/bin`. Node ya no hace falta para instalar ni para los hooks:
+  solo para `npx` y para las herramientas de terceros que se instalan con npm (caveman, skills externas,
+  `agent-browser`); sin Node, esas se saltean con un aviso.
+- **Hooks de Claude Code**: dejan de ser scripts de Node en `~/.claude/hooks/mrydex-ai/`. Son subcomandos del
+  binario (`mrydex-ai hook guard-secrets | guard-rules | guard-spec | format-dotnet | format-prettier | session-start`
+  y `mrydex-ai review hook-start | hook-stop`), registrados en `settings.json` con la ruta del binario instalado.
+  El primer `install` o `sync` cambia los comandos, borra los scripts viejos y `~/.mrydex-ai/review.js`, y
+  `restore` los devuelve. Fuera de Claude Code: `mrydex-ai hook guard-rules --reporte`.
+- **Revisión con evidencia**: el bloque global nombra `<binario> review <command>` en lugar de
+  `node ".../review.js" <command>`. Los recibos y las revisiones abiertas de la versión anterior siguen valiendo.
+- **Distribución**: `npx github:MRydex/mrydex-ai` sigue igual. El paquete de npm es un lanzador
+  (`bin/mrydex-ai.js`) que usa el binario de esta versión que ya esté en la máquina; si no, baja el del release de
+  GitHub y lo verifica contra su SHA-256; si no lo consigue o no corre, lo compila con Go si está instalado. Sin
+  Node: `install.ps1`, `install.sh` o `go install github.com/MRydex/mrydex-ai/cmd/mrydex-ai@main`.
+- **Releases**: `.github/workflows/release.yml` publica, en cada push a `main` con una versión sin release, el
+  binario de Windows, Linux y macOS (amd64 y arm64), `checksums.txt` y su `package.json`, después de pasar las
+  pruebas. Como el binario lleva adentro las skills y los templates, todo cambio en ellos sube la versión: el CI
+  frena el PR que cambia `cmd/`, `internal/`, `skills/`, `templates/` o `mods/` sin versión nueva. Mientras el
+  release de una versión nueva todavía no está publicado, `npx` sin Go usa el del último release y lo avisa.
+- **`update`**: por `npx` no cambia. Con el binario solo, baja el del último release, lo verifica contra su
+  SHA-256, comprueba que corre, lo pone en su lugar con un rename y ejecuta su `install`. La última versión la lee del
+  `package.json` del último release (por `npx`, del de `main`).
+- **Sin red**: `MRYDEX_AI_RELEASE_URL` y `MRYDEX_AI_VERSION_URL` aceptan `file://`: el lanzador, `update` y los
+  scripts instalan desde un release copiado a una carpeta.
+- **Antivirus**: un antivirus corporativo puede frenar o borrar un ejecutable recién bajado que no conoce (visto con
+  Symantec Endpoint Protection, que lo hizo con el binario bajado por Node, por curl y por el propio comando). El
+  lanzador cae a compilar con Go; `update` e `install.ps1` lo dicen en su mensaje.
+- **Paridad**: las reglas de `guard-secrets`, `guard-rules`, el redactado de `review run` y el cálculo de riesgo
+  se compararon contra la versión en JavaScript con miles de textos generados (`internal/*/testdata`); los
+  subagentes, el bloque global y el JSON de `settings.json` salen byte a byte iguales. `internal/jsre` traduce las
+  regex de JavaScript y `internal/jsonx` conserva el orden de las claves y el formato de `JSON.stringify`.
+- **Para quien mantiene el repo**: `npm test` corre `go vet`, `go run ./cmd/dev check` (suma el formato con
+  gofmt) y `go test ./...`. `bin/check.js`, `bin/sync-version.js` y `bin/test.js` pasan a `cmd/dev` y a las pruebas
+  de cada paquete. El CI prueba en Linux, Windows y macOS con Go 1.24 y el estable, y compila las seis plataformas.
+  `.claude/hooks/on-stop.js` (hook de Stop de este repo en la nube) sigue en JavaScript.
+- `doctor` chequea el binario de los hooks en lugar del script de revisión.
+
 ## 4.2.8
 
 Sale de una auditoría de las instrucciones (`/claude-api prompt-audit`) contra Claude Fable 5.2.

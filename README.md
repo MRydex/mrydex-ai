@@ -5,7 +5,7 @@
 **Un solo comando deja a tus agentes de IA trabajando con las reglas del equipo.**
 
 [![Versión](https://img.shields.io/github/v/tag/MRydex/mrydex-ai?label=versi%C3%B3n&color=2ea44f)](https://github.com/MRydex/mrydex-ai/tags)
-[![Node](https://img.shields.io/badge/node-%E2%89%A5%2022.20-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
+[![Go](https://img.shields.io/badge/binario-Go-00ADD8?logo=go&logoColor=white)](https://go.dev)
 [![Dependencias](https://img.shields.io/badge/dependencias-0-blue)](package.json)
 [![Licencia](https://img.shields.io/badge/licencia-MIT-yellow)](LICENSE)
 
@@ -31,7 +31,9 @@ sus skills y unas líneas en las de delegación.
 La carga automática funciona en los agentes con instrucciones globales ([ver tabla](#qué-recibe-cada-agente)); en
 otra carpeta, invocala a mano. No existe `/mrydex-ai`: es el nombre del instalador.
 
-**Requisitos:** Node 22.20+ (18 y 20 ya no tienen soporte; el CLI `skills` pide 22.20) y `git` en el `PATH`. Sin dependencias.
+**Requisitos:** `git` en el `PATH`. El instalador es un binario (Go), sin dependencias. Node 22.20+ hace falta solo
+para instalarlo con `npx` y para las herramientas de terceros que se instalan con npm (caveman, las skills externas,
+`agent-browser`): sin Node, esas se saltean con un aviso y el resto se instala igual.
 
 ## Antes de instalar
 
@@ -42,7 +44,7 @@ otra carpeta, invocala a mano. No existe `/mrydex-ai`: es el nombre del instalad
 | Qué hace | Cómo evitarlo |
 | --- | --- |
 | Baja herramientas de terceros ([lista](FUNCIONAMIENTO.md)): las skills externas, cada una en un commit revisado; el resto, en su última versión. Confiás en sus autores. | `--no-external` evita casi todas. graphify (con uv o Python si faltan) se instala igual. |
-| Cambia `settings.json` de Claude Code: hooks que corren `node` al abrir la sesión y al editar, reglas `deny`, variables de entorno. | — |
+| Cambia `settings.json` de Claude Code: hooks que corren el binario `mrydex-ai` al abrir la sesión y al editar, reglas `deny`, variables de entorno. | — |
 | Registra dos servidores MCP: `context7` (remoto) y la memoria `engram` (local). | `--no-memory` evita la memoria. |
 | Escribe un bloque de instrucciones en el archivo global de cada agente (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`...). Lo tuyo en esos archivos queda. | — |
 | Deja Claude Code en modo de permisos `auto` si no elegiste otro: un clasificador revisa cada acción y frena las riesgosas. Si tu cuenta no tiene ese modo, sigue pidiendo aprobación. | `--no-auto` |
@@ -69,6 +71,9 @@ Todos los stacks, en todos los agentes que tengas:
 npx -y --allow-git=root github:MRydex/mrydex-ai --yes
 ```
 
+`npx` baja el binario de tu plataforma del release de GitHub y verifica su SHA-256; si no lo consigue o no corre, lo
+compila con Go si está instalado. Sin Node, [el binario se instala solo](#sin-node-el-binario-solo).
+
 Verificar la instalación (todo en verde está bien; una cruz dice qué falta):
 
 ```bash
@@ -88,6 +93,37 @@ mrydex-ai help
 ```bash
 npm install -g --allow-git=root github:MRydex/mrydex-ai
 ```
+
+### Sin Node: el binario solo
+
+Baja el binario del último release, lo verifica contra su SHA-256 y lo deja en `~/.mrydex-ai/bin`. Después se corre
+`install` desde ahí.
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/MRydex/mrydex-ai/main/install.ps1 | iex
+& "$HOME\.mrydex-ai\bin\mrydex-ai.exe" install --yes
+```
+
+Linux y macOS:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/MRydex/mrydex-ai/main/install.sh | sh
+~/.mrydex-ai/bin/mrydex-ai install --yes
+```
+
+Con Go 1.24+ instalado, compilado en tu máquina:
+
+```bash
+go install github.com/MRydex/mrydex-ai/cmd/mrydex-ai@main
+mrydex-ai install --yes
+```
+
+> [!WARNING]
+> Un antivirus corporativo puede frenar o borrar un ejecutable recién bajado que todavía no conoce (visto con
+> Symantec Endpoint Protection). Si el binario bajado no corre, `npx` lo compila con Go cuando está instalado; con
+> `install.ps1` o `mrydex-ai update` el mensaje lo dice y la salida es `go install`, o pedir que se permita el binario.
 
 ### Instalar solo una parte
 
@@ -128,6 +164,9 @@ Trae la última versión con todos los stacks y actualiza el comando `mrydex-ai`
 ```bash
 mrydex-ai update
 ```
+
+Instalado con `npx`, `update` vuelve a pasar por `npx`. Con el binario solo, baja el del último release, lo verifica
+contra su SHA-256 y corre su `install`.
 
 Sin el comando instalado, o con una versión anterior a la 2.1.8:
 
@@ -204,7 +243,7 @@ Quitar también las skills externas y, si no queda ningún stack, los plugins de
 mrydex-ai uninstall --all
 ```
 
-Quitar el comando `mrydex-ai` (`uninstall` no lo quita):
+Quitar el comando `mrydex-ai` (`uninstall` no lo quita): borrar `~/.mrydex-ai/bin` y, si lo instalaste con npm:
 
 ```bash
 npm uninstall -g mrydex-ai

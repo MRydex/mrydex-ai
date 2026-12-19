@@ -1,11 +1,11 @@
 ---
 name: verify
-description: Comprueba un cambio de mrydex-ai corriendo el instalador de verdad en un home descartable. Usar antes de dar por terminado un cambio en bin/, lib/, hooks/, skills/ o templates/.
+description: Comprueba un cambio de mrydex-ai corriendo el instalador de verdad en un home descartable. Usar antes de dar por terminado un cambio en cmd/, internal/, bin/, skills/ o templates/.
 ---
 
 # Verificar un cambio de mrydex-ai
 
-Sin dependencias que instalar: alcanza con Node 22.20+ y git. Todo corre desde la raíz del repo, sin pantalla.
+Sin dependencias que instalar: alcanza con Go 1.24+ y git (Node solo para la prueba del lanzador de npx). Todo corre desde la raíz del repo, sin pantalla.
 
 ## 1. La prueba del paquete
 
@@ -13,8 +13,12 @@ Sin dependencias que instalar: alcanza con Node 22.20+ y git. Todo corre desde l
 npm test
 ```
 
-Tarda cerca de 80 s. Instala, sincroniza, desinstala y restaura en un home temporal, y revisa links, anclas, `§N.M`
-y versión de los `.md`. Termina con `test: ciclo de vida OK` y sale con 0.
+Tarda unos minutos. Corre `go vet`, revisa links, anclas, `§N.M`, versión de los `.md` y formato del código
+(`go run ./cmd/dev check`), y corre las pruebas: instala, sincroniza, desinstala y restaura en un home temporal con el
+binario de verdad. Sale con 0 si todo pasa. Las pruebas de `update`, del lanzador de npx y de
+`install.sh` / `install.ps1` leen el release de una carpeta (`file://`), sin red; se saltean solo si falta
+Node o no se puede armar un `PATH` con Node y sin Go (la del lanzador), o si falta el shell o `curl` del script (la
+de `install.sh` / `install.ps1`).
 
 ## 2. La parte que cambió, con el CLI
 
@@ -24,16 +28,17 @@ usuario lo pide.
 
 ```bash
 tmp=$(mktemp -d)
-run() { HOME="$tmp" USERPROFILE="$tmp" MRYDEX_AI_HOME="$tmp/.mrydex-ai" CODEX_HOME= COPILOT_HOME= XDG_CONFIG_HOME= node bin/cli.js "$@"; }
+go build -o "$tmp/mrydex-ai" ./cmd/mrydex-ai   # en Windows: "$tmp/mrydex-ai.exe"
+run() { HOME="$tmp" USERPROFILE="$tmp" MRYDEX_AI_HOME="$tmp/.mrydex-ai" CODEX_HOME= COPILOT_HOME= XDG_CONFIG_HOME= "$tmp/mrydex-ai" "$@"; }
 
 run install --dry-run --no-external --global --agent claude --stack back   # cambiar stack y agente por los tocados
 run doctor
 ```
 
 - Cambio en una skill o plantilla: leer en la salida que el archivo tocado figura entre lo que se copiaría.
-- Cambio en un hook de `hooks/`: correrlo suelto con el JSON del evento por stdin y mirar salida y código:
-  `echo '<json del evento>' | node hooks/<hook>.js; echo "salida=$?"`. La forma del JSON de cada hook está en sus casos
-  de `bin/test.js`. Un hook que frena responde por stdout y sale con 0; sin salida, dejó pasar.
+- Cambio en un hook de `internal/hooks`: correrlo suelto con el JSON del evento por stdin y mirar salida y código:
+  `echo '<json del evento>' | run hook <nombre>; echo "salida=$?"`. La forma del JSON de cada hook está en sus casos
+  de `internal/hooks/hooks_test.go`. Un hook que frena responde por stdout y sale con 0; sin salida, dejó pasar.
 
 ## 3. Algo que tiene que fallar
 

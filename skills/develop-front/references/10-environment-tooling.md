@@ -529,7 +529,7 @@ fuera del repo; `format-prettier` sí reescribe el archivo editado). Saber qué 
   de entorno o al secreto del pipeline (§15.8). No se "desactiva" el hook.
 - Si `guard-rules` devuelve el turno: corregir, o decir en la respuesta final que es una excepción pedida o una
   convención que el repo ya tenía. Fuera de Claude Code o en CI:
-  `node ~/.claude/hooks/mrydex-ai/guard-rules.js --reporte` (sale con 1 si hay hallazgos).
+  `mrydex-ai hook guard-rules --reporte` (sale con 1 si hay hallazgos; el binario está en `~/.mrydex-ai/bin`).
 - `format-prettier` no crea la config de prettier: sin ella, no formatea.
 
 ### 10.13 Despliegue: `baseHref`, configuraciones, HTTPS local y Docker

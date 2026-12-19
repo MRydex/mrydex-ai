@@ -13,17 +13,25 @@ El detalle de lo que hace el instalador. Para instalarlo y usarlo alcanza con el
 - **Instrucciones globales**: un bloque entre `<!-- mrydex-ai:start -->` y `<!-- mrydex-ai:end -->` en
   `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`, `~/.config/opencode/AGENTS.md`,
   `~/.config/kilo/AGENTS.md`, `~/.qwen/QWEN.md` y `~/.copilot/copilot-instructions.md`. Lo demás del archivo no se toca.
-- **Hooks**: `~/.claude/hooks/mrydex-ai/` y su registro en `~/.claude/settings.json`.
+- **Binario**: `~/.mrydex-ai/bin/mrydex-ai` (`.exe` en Windows). `install` y `sync` dejan ahí una copia del que corrió.
+- **Hooks**: registrados en `~/.claude/settings.json` como `<binario> hook <nombre>` y `<binario> review hook-start|hook-stop`. La ruta va sin comillas si no las necesita, así la línea corre igual en sh, Git Bash y PowerShell; con espacios va entre comillas simples y, en Windows sin Git Bash, como `& '<binario>' …` con `"shell": "powershell"`.
+  Los scripts de Node que dejaban las versiones hasta la 4.2.8 (`~/.claude/hooks/mrydex-ai/` y `~/.mrydex-ai/review.js`)
+  se quitan en el primer `install` o `sync`.
 - **En el repo**: `.agents/skills/<skill>`, `skills/<skill>`, `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, las entradas
   de IA en `.gitignore`, el grafo de graphify con un hook de git (post-commit) que lo mantiene al día, y las reglas
   de caveman (salvo con `--no-external`). Solo el stack que el repo usa. Un archivo puente ajeno no se pisa.
-- **Comando `mrydex-ai`**: en el prefijo global de npm. Se quita con `npm uninstall -g mrydex-ai`.
+- **Comando `mrydex-ai`**: por `npx`, en el prefijo global de npm (un lanzador que corre el binario; se quita con
+  `npm uninstall -g mrydex-ai`) y el binario que bajó o compiló, en `~/.mrydex-ai/cache/`. Con `install.ps1`,
+  `install.sh` o `mrydex-ai update`, en `~/.mrydex-ai/bin`.
 - **Estado y copias**: `~/.mrydex-ai/state.json` y `~/.mrydex-ai/backups/`. La carpeta de cada skill se reemplaza entera en
   `install` y `sync` y se borra en `uninstall`. Si le hiciste cambios después de instalar con 2.1.12 o más nueva, antes queda una copia en
   `~/.mrydex-ai/editadas/` (esa carpeta no se poda sola). Si la copia falla, la skill no se toca. Recibos de revisión: `~/.mrydex-ai/reviews/`.
 
 Se respetan `CODEX_HOME`, `COPILOT_HOME` y `XDG_CONFIG_HOME` (OpenCode). `MRYDEX_AI_HOME` cambia la carpeta de estado.
-`MRYDEX_AI_NO_UPDATE_CHECK` con cualquier valor apaga la consulta de `mrydex-ai version`.
+`MRYDEX_AI_NO_UPDATE_CHECK` con cualquier valor apaga la consulta de `mrydex-ai version` (y con ella `update` con el
+binario solo). `MRYDEX_AI_RELEASE_URL` y `MRYDEX_AI_VERSION_URL` cambian de dónde se bajan el binario y su
+versión (el lanzador de npx, `update`, `install.sh` e `install.ps1`); aceptan `file://`, para instalar sin red desde un
+release copiado a una carpeta (`<carpeta>/vX.Y.Z/` con los binarios y `checksums.txt`, y `<carpeta>/package.json`); `install.sh` lo hace con curl.
 
 ## Qué herramientas de terceros baja
 
@@ -34,10 +42,10 @@ el CLI de Claude Code, la CLI `agent-browser` (frontend) y Engram.
 En cada `install`, salvo con `--no-external`, quita las skills `task-observer` y las de Caveman Cloud (`caveman-setup`, `caveman-discover`,
 `caveman-evidence-review`, `caveman-manage`, `caveman-optimize`, `caveman-learn`), que no se usan. Los restos de Headroom se quitan en todo `install`.
 
-Las skills externas se bajan del commit revisado de cada repo (`PINNED` en `lib/external-skills.js`): un cambio
+Las skills externas se bajan del commit revisado de cada repo (`pinned` en `internal/installer/externalskills.go`): un cambio
 posterior en esos repos no llega hasta que una versión de mrydex-ai sube el commit. El resto (caveman, graphify, los
 plugins, `context7`, el CLI de Claude Code, `agent-browser` y Engram) se baja en su última versión, sin fijar: quien
-controle uno de esos repos o paquetes puede correr código en tu máquina. Engram y uv se verifican contra el SHA-256 que publica su mismo release. Las skills de terceros que su autor
+controle uno de esos repos o paquetes puede correr código en tu máquina. Engram, uv y el binario de mrydex-ai se verifican contra el SHA-256 que publica su mismo release. Las skills de terceros que su autor
 marcó solo para `/nombre` quedan también disponibles para que el agente las cargue solo.
 
 No instala herramientas de pentest dinámico. Antes de una release, opcional: Shannon (`KeygraphHQ/shannon`) o ARTEX
@@ -120,14 +128,20 @@ llevan guion bajo: `auditor_sql`.
 
 ## Para quien mantiene el repo
 
-Antes de terminar un cambio: corre la ayuda, el chequeo del paquete y el ciclo completo en un home temporal.
+Hace falta Go 1.24+ (y Node solo para probar el lanzador de npx). Antes de terminar un cambio: corre `go vet`, el
+chequeo del paquete (`go run ./cmd/dev check`) y las pruebas, con el ciclo completo en un home temporal.
 
 ```bash
 npm test
 ```
 
 Publicar una versión: subir `version` en `package.json`, copiarla a las skills, hacer el commit y crear el tag
-anotado `vX.Y.Z`. El comando `mrydex-ai` se instala desde ese tag; `mrydex-ai version` lee el `package.json` de `main` y, si no puede, esos tags. Con `npm version` los pasos van juntos.
+anotado `vX.Y.Z`. El comando `mrydex-ai` se instala desde ese tag; `mrydex-ai version` lee el `package.json` de `main` (por `npx`) o el del último release (binario solo) y, si no puede, esos tags. Todo cambio en lo que lleva el binario (`cmd/`, `internal/`, `skills/`, `templates/`, `mods/`) sube la versión: el lanzador y `update` eligen el binario por versión, y el CI frena el PR que no la sube. Con `npm version` los pasos van juntos.
+
+Los binarios los publica el CI: en cada push a `main`, `.github/workflows/release.yml` mira la versión de
+`package.json` y, si todavía no tiene release, compila las seis plataformas (Windows, Linux y macOS, en amd64 y arm64)
+y publica el release `vX.Y.Z` con `checksums.txt`. Hasta que ese release existe (unos minutos después del push),
+`npx` compila con Go si está instalado y, si no, avisa.
 
 ```bash
 npm version minor
@@ -153,7 +167,8 @@ git tag -a vX.Y.Z -m "X.Y.Z"
 
 ## Si falta el comando `mrydex-ai`
 
-`install` lo deja instalado cuando corre por `npx`. No lo instala con `--no-external`, con `--dry-run`, en un servidor
+`install` lo deja instalado en el npm global cuando corre por `npx`. Con el binario solo, el comando es
+`~/.mrydex-ai/bin/mrydex-ai`: `install` avisa si esa carpeta no está en el `PATH`. No lo instala con `--no-external`, con `--dry-run`, en un servidor
 de CI o si npm falla (avisa el motivo). En ese caso cada comando se corre con
 `npx -y --allow-git=root github:MRydex/mrydex-ai <comando>`. Con `--no-external`, `doctor` marca en falta `context7`, la
 memoria y, en frontend, `agent-browser`: es lo esperado. `doctor` sale con código 1 si falta algo.
