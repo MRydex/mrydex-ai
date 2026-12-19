@@ -1049,7 +1049,7 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
 
 #### Versiones mínimas con parche: `@angular/*` y Node
 
-Repasado el 17/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
+Repasado el 19/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
 consulta de CVE en vivo ("Auditoría de dependencias"), que se hacen antes de citarla; de acá se toma qué hacer con cada
 aviso, no si hay avisos nuevos. Antes de citarlo en un reporte, mirar además si hay avisos más nuevos en
 `github.com/angular/angular/security/advisories` y en `github.com/angular/angular-cli/security/advisories`
@@ -1070,13 +1070,19 @@ aviso, no si hay avisos nuevos. Antes de citarlo en un reporte, mirar además si
   locale y admite puertos en `allowedHosts`. Es un endurecimiento sin aviso de seguridad, igual que 22.3.2; una
   SPA servida como estáticos no lo necesita. `ng update @angular/core@22.3.3 @angular/cli@22.3.2` y
   `npm ls @angular/ssr @angular/platform-server`. En v21 con SSR, el mismo endurecimiento de cabeceras llega en
-  `@angular/ssr` 21.2.33 (10/12/2026): `ng update @angular/cli@21.2.33 @angular/ssr@21.2.33`.
+  `@angular/ssr` 21.2.33 (10/12/2026): `ng update @angular/cli@21.2.33 @angular/ssr@21.2.33`. Según los changelogs, el 17/12/2026
+  salieron `@angular/ssr` 21.2.34 (rechaza barras invertidas y segmentos de punto en la ruta, como la 22.3.2) y
+  `@angular/platform-server` 21.2.28 (`domino` actualizado); sin aviso de seguridad.
 - **Piso del CLI (`@angular/build` y `@angular/cli`), aparte del de `@angular/core`: 22.x ≥ 22.3.0,
   21.x ≥ 21.2.31.** Son las primeras que traen Vite con el parche del dev server (8.3.8 y 7.3.8). 20.x no
   tiene release con parche (20.3.43, la última, trae `vite` 7.3.7): hasta migrar,
   `"overrides": { "vite": "7.3.8" }` en `package.json`, probando `ng serve` y `ng build` con el override.
-- **Node de build, CI y SSR: 22.24.0, 24.24.0 o 26.15.0 como mínimo** (release de seguridad del 09/12/2026:
-  17 CVE, 4 altos, HTTP/2 y TLS; sube también `undici`, `llhttp`, OpenSSL y `zstd` embebidos). El tag de Docker lleva el parche y se revisa en cada release de seguridad
+- **Node de build, CI y SSR: 22.24.0, 24.24.0 o 26.15.1 como mínimo** (release de seguridad del 09/12/2026:
+  17 CVE, 4 altos, HTTP/2 y TLS; sube también `undici`, `llhttp`, OpenSSL y `zstd` embebidos). **En la línea 26, 26.15.1
+  (17/12/2026) y no 26.15.0: CVE-2026-143945, use-after-free en el parser JSON de V8 (`JSON.parse` de un documento
+  mal formado y muy anidado; el `try/catch` no ayuda), CVSS 3.0 9.8 (`AV:N/AC:L/PR:N/UI:N`, CNA OpenJS), CWE-416, con
+  ejecución de código demostrada al proyecto. Afecta a Node 26.0.0 hasta 26.15.0; 22 y 24 no.** Un body parser de
+  JSON es el vector: `node -v` en cada servidor SSR, agente de CI y tag de imagen. El tag de Docker lleva el parche y se revisa en cada release de seguridad
   de Node ([10](./10-environment-tooling.md) §10.13). Angular 22 no soporta Node 20.
 - No hay major de Angular hasta v23 (~jun 2027); v22 tiene soporte activo hasta 2027-06 y LTS hasta 2028-06.
   Hasta entonces, mantenerse en la última 22.x. **v20 perdió el LTS el 2026-11-28** y v21 lo pierde en

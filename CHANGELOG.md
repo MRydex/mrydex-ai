@@ -43,6 +43,26 @@ Los comandos, las opciones y lo que escriben son los mismos.
   `.claude/hooks/on-stop.js` (hook de Stop de este repo en la nube) sigue en JavaScript.
 - `doctor` chequea el binario de los hooks en lugar del script de revisión.
 
+## 4.2.9
+
+- `develop-front` §15.10 y `checklists.md`, y `develop-back` §22.15 y `checklists.md`: el piso de Node en la línea 26
+  sube de 26.15.0 a 26.15.1. CVE-2026-143945 (GHSA-x786-6gw9-p85p, 17/12/2026): use-after-free en el parser JSON de V8,
+  `JSON.parse` de un documento mal formado y muy anidado; CVSS 3.0 9.8 (`AV:N/AC:L/PR:N/UI:N`, asignado por la CNA de
+  OpenJS), CWE-416, ejecución de código demostrada al proyecto; afecta a Node 26.0.0 hasta 26.15.0, no a 22 ni a 24.
+  Corrección de un dato: el piso de 26.15.0 de la 4.0.x ya no alcanza. Fuente: `nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability`
+  y registro del CVE en `cvelistV5`.
+- `develop-front` §15.10: `@angular/ssr` 21.2.34 y `@angular/platform-server` 21.2.28 (17/12/2026, según los
+  changelogs; sin aviso de seguridad) para v21 con SSR. Fecha "Repasado el" de §15.10 (front) y §11.8 (back) al 19/12/2026.
+- `FUENTES.md`: filas de .NET, Angular, Node, KEV y Advisory Database al 2026-12-19. Fuera de la skill: KEV del 16 al
+  18/12 sin altas para el stack nuevas (Windows HTTP.sys CVE-2026-145705 ya anotado, límite 19/12: verificar con
+  DevOps el parche en los servidores IIS); Mitel MiCollab, Barracuda ESG, Drupal y PingAM no están en el stack.
+- No se volcó, con motivo: `typescript` 7.1.2 en `latest` (la regla del equipo es 6.0.x; sin cambio de guía todavía);
+  Angular 22.4.0-next (solo `-next`).
+- Pendiente: KB y build corregido de CVE-2026-145705 por versión de Windows (MSRC sin acceso desde la sesión);
+  `skills` 1.11.0 (`SKILLS_CLI` sigue en 1.10.1); fijar `caveman` y `agent-browser`; NVD, MSRC, OSV, `postgresql.org`
+  y Chrome Releases sin revisar; `lib/` sin revisar esta vez salvo `SKILLS_CLI`; malware de paquetes: las altas de `ossf/malicious-packages` desde el 16/12 se buscaron
+  por nombre de las skills externas y del stack (caveman, agent-browser, engram, graphify, angular, nestjs, dapper, npgsql, anthropic): sin coincidencias.
+
 ## 4.2.8
 
 Sale de una auditoría de las instrucciones (`/claude-api prompt-audit`) contra Claude Fable 5.2.
