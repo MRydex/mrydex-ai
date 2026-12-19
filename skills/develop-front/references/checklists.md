@@ -304,7 +304,7 @@ Proceso del agente · Verificación rápida (Do & Don't).
 - [ ] ¿Sin `postinstall` que edite `node_modules`? ¿Paquetes internos con versión exacta y `ng build` tras el upgrade? (§15.10)
 - [ ] ¿Eventos de seguridad reportados sin datos sensibles? (§15.11)
 - [ ] ¿Payload XSS probado a mano en componentes/pipes que renderizan datos externos? (§15.12)
-- [ ] ¿`@angular/*` en el piso con parche o más (22.2.1 / 21.2.25 / 20.3.34) y Node de build, CI y SSR en 22.24.0 / 24.24.0 / 26.15.0 o más? ¿TypeScript en 6.0.x, sin `typescript@7` en `package.json` ni en el lockfile? (§15.10, §2.1)
+- [ ] ¿`@angular/*` en el piso con parche o más (22.2.1 / 21.2.25 / 20.3.34) y Node de build, CI y SSR en 22.24.0 / 24.24.0 / 26.15.1 o más (26.15.0 tiene CVE-2026-143945)? ¿TypeScript en 6.0.x, sin `typescript@7` en `package.json` ni en el lockfile? (§15.10, §2.1)
 - [ ] ¿Sin `i18n-on*`, y cada `i18n-href` / `i18n-src` sobre un valor que el usuario no controla (`grep -rnE "i18n-(on|href|src)" src`)? ¿Origen de los `.xlf` revisado en el PR? ¿Sin `[attr.href]` / `[attr.xlink:href]` en `<script>` SVG? (§15.3)
 - [ ] ¿Host bindings `attr.href` / `attr.src` (`host:` y `@HostBinding`) con valor constante o con esquema validado? (§15.7)
 - [ ] ¿`.npmrc` con `min-release-age` y el flujo de parche urgente escrito? ¿Scripts de instalación aprobados uno por uno con el allowlist commiteado? ¿Sin dependencias `github:` ni por URL? ¿CI de publicación sin secretos accesibles desde forks? (§15.10)

@@ -456,8 +456,9 @@ pedidos a la vez? ¿qué dice el error?
 - Dependencias: `npm audit --omit=dev` (con `--package-lock-only` si no hay `node_modules`). Lo que marca en
   dependencias de desarrollo se lista aparte. Paquetes de auth instalados y sin uso: hallazgo.
 - Node y motor de base: consulta de CVE en vivo de §11.4 (obligatoria en todo pedido de seguridad). Si `npm audit`
-  no se puede correr, OSV con `"ecosystem":"npm"`. Piso de Node al 09/12/2026: 22.24.0, 24.24.0 o 26.15.0 (release
-  de seguridad con 17 CVE, 4 altos, de HTTP/2 y TLS; trae el `undici` embebido en 6.29.2, 7.30.4 y 8.14.1, el piso de la tabla).
+  no se puede correr, OSV con `"ecosystem":"npm"`. Piso de Node al 17/12/2026: 22.24.0, 24.24.0 o 26.15.1 (release
+  de seguridad del 09/12 con 17 CVE, 4 altos, de HTTP/2 y TLS; trae el `undici` embebido en 6.29.2, 7.30.4 y 8.14.1, el piso de la tabla). En la línea 26 el piso es 26.15.1 y no 26.15.0:
+  CVE-2026-143945, use-after-free crítico (9.8) de `JSON.parse` en Node 26.0.0 a 26.15.0, alcanzable por un body parser JSON (detalle en `develop-front` §15.10).
 - Ruta armada con un nombre externo (entrada de un ZIP o TAR, nombre de archivo, clave de storage): la regla de §11.2.
   En Node, `destino.startsWith(raiz)` deja pasar la carpeta hermana (`/srv/out` acepta `/srv/out-evil/x`, el defecto
   de CVE-2026-59972 en `unzipper`); se compara con `path.relative`:
