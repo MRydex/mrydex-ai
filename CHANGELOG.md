@@ -42,6 +42,11 @@ Los comandos, las opciones y lo que escriben son los mismos.
   de cada paquete. El CI prueba en Linux, Windows y macOS con Go 1.24 y el estable, y compila las seis plataformas.
   `.claude/hooks/on-stop.js` (hook de Stop de este repo en la nube) sigue en JavaScript.
 - `doctor` chequea el binario de los hooks en lugar del script de revisión.
+- `develop-front` §6.3 y `checklists.md`: lo que maneja el campo (`min`, `max`, `required`, `maxlength`, `disabled`,
+  `readonly`, `value`, `name`) no se escribe en un elemento con `[formField]`: va en el schema; el build falla con
+  NG8022. §6.1 ya no sugiere bindear esos atributos en controles nativos. §4.5: una ruta hija encadena con el
+  resource de una ruta ancestro con `chain(ctx.resources()['x'] as Resource<T>)`. Fuente: `angular.dev/errors/NG8022`
+  y `angular.dev/guide/routing/data-fetching-with-resources`.
 
 ## 4.2.9
 

@@ -199,6 +199,20 @@ readonly pedidos = httpResource<Pedido[]>(
 El `usuario ?` no sobra: sin `defaultValue`, el tipo de `value()` incluye `undefined` y `chain()` lo
 conserva. Si el dato ya viene en la misma respuesta, no se encadena: un solo request.
 
+En los `resources` de una ruta ([09](./09-performance-zoneless.md) §9.6), una ruta hija encadena con el
+resource de una ruta ancestro igual, tomándolo de `ctx.resources()`. Viene tipado como
+`Resource<unknown>`, así que se castea; y se lee dentro de `params` o del callback, no en el cuerpo de
+`resources`, porque el ancestro puede estar inicializando todavía:
+
+```ts
+resources: (ctx) => ({
+  pedidos: httpResource<Pedido[]>(({ chain }) => {
+    const usuario = chain(ctx.resources()['usuario'] as Resource<Usuario>);
+    return usuario ? `${environment.API_URL}usuarios/${usuario.id}/pedidos` : undefined;
+  }),
+}),
+```
+
 ### 4.6 Derivar / mapear el `value()` con `computed`
 
 Para transformar la respuesta (mapear `Response`→modelo, filtrar, ordenar) se usa un `computed` que
