@@ -230,7 +230,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Módulo nuevo importado en `AppModule`; sin módulos ni services vacíos; specs de la plantilla borrados; tests del service y e2e de los casos de error. (§22.1, §22.11)
 - [ ] Mayor de Nest, de TypeORM, formato de módulos (CommonJS / ESM) y adaptador HTTP (Express / `NodeAdapter`) sin cambiar de paso. (§22.0)
 - [ ] Repo que no cumple: el feature nuevo valida y protege sus rutas sin romper las viejas (pipe en el controller si los DTOs viejos no tienen decoradores); pendientes reportados; lint sin fallas nuevas y con el fin de línea del repo. (§22.13)
-- [ ] Ningún `where` con `null` / `undefined`; paquetes en la versión mínima con parche (`@nestjs/core`, `typeorm`, `mysql2` ≥ 3.26.5, `tedious` ≥ 20.4.1 si la base es SQL Server, `multer`; `engine.io` si hay gateways de Socket.IO; `ws` ≥ 8.23.0 si hay gateways WebSocket; `undici` ≥ 6.29.2 / 7.30.4 / 8.14.1 si está; Node en 22.24.0 / 24.24.0 / 26.15.0 o más) o `npm audit` sin altos nuevos; rutas con un nombre externo comparadas con `path.relative`, no con `startsWith`. (§22.6, §22.15)
+- [ ] Ningún `where` con `null` / `undefined`; paquetes en la versión mínima con parche (`@nestjs/core`, `typeorm`, `mysql2` ≥ 3.26.5, `tedious` ≥ 20.4.1 si la base es SQL Server, `multer`; `engine.io` si hay gateways de Socket.IO; `ws` ≥ 8.23.0 si hay gateways WebSocket; `undici` ≥ 6.29.2 / 7.30.4 / 8.14.1 si está; Node en 22.24.0 / 24.24.0 / 26.15.1 o más) o `npm audit` sin altos nuevos; rutas con un nombre externo comparadas con `path.relative`, no con `startsWith`. (§22.6, §22.15)
 
 ### Proceso del agente ([13](./13-workflow-orchestration.md), [14](./14-agent-efficiency.md))
 
