@@ -35,10 +35,14 @@ func launchedByNpm() bool { return os.Getenv("MRYDEX_AI_LAUNCHER") == "npm" }
 
 var globalVersion = jsre.Compile(`^\S+ mrydex-ai@(\d+\.\d+\.\d+\S*)`, "m")
 
+var ansiColor = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+
 // Versión global según `npm ls -g --depth=0 mrydex-ai` (línea "+-- mrydex-ai@2.1.4"), o "".
 // No sirve probar `mrydex-ai --version`: npx mete su carpeta temporal en el PATH mientras corre el instalador.
 func globalVersionOf(npmLsOutput string) string {
-	if match := globalVersion.FindStringSubmatch(lineEnds(npmLsOutput)); match != nil {
+	// Con `color=always` (.npmrc o npm_config_color) npm pinta también hacia un pipe: "\x1b[0m`-- \x1b[33mmrydex-ai@2.1.4\x1b[39m"
+	plain := ansiColor.ReplaceAllString(npmLsOutput, "")
+	if match := globalVersion.FindStringSubmatch(lineEnds(plain)); match != nil {
 		return match[1]
 	}
 	return ""
@@ -91,8 +95,11 @@ func installGlobalCommand(run func(args ...string) result) (status int, version 
 		logDim("  No se pudo instalar: %s", cause)
 		return globalMissing, ""
 	}
+	// npm sale con 0 también cuando deja el paquete roto (visto: `mrydex-ai@ -> <clon temporal ya borrado>`, sin
+	// bin/): sin versión en `npm ls` no se da por instalado
 	if version = installed(); version == "" {
-		version = pkgVersion
+		logDim("  npm terminó sin error pero el paquete global no quedó instalado (npm ls -g no lo muestra con su versión)")
+		return globalMissing, ""
 	}
 	return globalInstalled, version
 }

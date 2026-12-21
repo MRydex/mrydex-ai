@@ -807,6 +807,8 @@ func TestInstallGlobalCommand(t *testing.T) {
 	equal(t, globalVersionOf("C:\\npm\n`-- mrydex-ai@2.1.4\n"), "2.1.4", "versión global")
 	equal(t, globalVersionOf("+-- mrydex-ai@2.1.4-beta.1 (git+https://github.com/MRydex/mrydex-ai.git#abc)"), "2.1.4-beta.1", "versión global con sufijo")
 	equal(t, globalVersionOf("+-- mrydex-ai@2.1.4 -> ./repo"), "2.1.4", "versión global enlazada")
+	// Salida real de npm 12.2.0 con npm_config_color=always
+	equal(t, globalVersionOf("\x1b[0mC:\\npm\x1b[0m\n\x1b[0m`-- \x1b[33mmrydex-ai@2.1.4\x1b[39m\x1b[0m\n\x1b[0m\x1b[0m\n"), "2.1.4", "versión global con color")
 	equal(t, globalVersionOf("C:\\npm\n`-- (empty)\n"), "", "sin paquete global")
 	equal(t, globalVersionOf("npm error could not resolve mrydex-ai@2.1.4"), "", "una línea de error no cuenta como instalado")
 
@@ -852,6 +854,11 @@ func TestInstallGlobalCommand(t *testing.T) {
 	expect(t, strings.HasSuffix((*calls)[2], "github:MRydex/mrydex-ai"), "rama principal: %s", (*calls)[2])
 	_, run = fake(listed(""), answer{output: "EACCES"}, answer{output: "EACCES"})
 	equal(t, global(run), []any{globalMissing, ""}, "si npm falla no se da por instalado")
+	// npm sale con 0 y deja un enlace a un clon temporal ya borrado: `npm ls` lo muestra sin versión
+	broken := answer{ok: true, output: "C:\\npm\n`-- mrydex-ai@ -> .\\..\\..\\Local\\npm-cache\\_cacache\\tmp\\git-cloneWZVzUM\n"}
+	equal(t, globalVersionOf(broken.output), "", "paquete global roto: sin versión")
+	_, run = fake(listed(""), answer{ok: true}, broken)
+	equal(t, global(run), []any{globalMissing, ""}, "npm sale bien pero el paquete quedó roto: no se da por instalado")
 	opts.noExternal = true
 	equal(t, global(never), []any{globalMissing, ""}, "con --no-external no corre npm")
 	opts.noExternal = false

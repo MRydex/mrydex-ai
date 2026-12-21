@@ -1,5 +1,17 @@
 # Changelog
 
+## 5.0.3
+
+- **Comando global roto tras `install` por npx** (`Error: Cannot find module ...\node_modules\mrydex-ai\bin\mrydex-ai.js`).
+  `package.json` tenía un script `build`: con ese nombre npm corre un segundo `npm install` dentro del clon al
+  instalar desde git, y en un `npm install -g` ese segundo también es global y deja `node_modules/mrydex-ai` sin
+  `bin/`. El script pasa a llamarse `compile`, y `go run ./cmd/dev check` falla si vuelve un script `postinstall`,
+  `build`, `preinstall`, `install`, `prepack` o `prepare`. Si el comando ya quedó roto:
+  `npm install -g --allow-git=root github:MRydex/mrydex-ai`.
+- `install` ya no da por instalado el comando global si npm termina sin error pero `npm ls -g` no muestra el paquete
+  con su versión: avisa y deja el comando para instalarlo a mano.
+- La versión del comando global se lee bien también cuando npm pinta su salida con color (`color=always`).
+
 ## 5.0.2
 
 - `README.md` más corto, sin perder comandos: la memoria paso a paso (llevarla a otra máquina, sincronizarla, cambiar
