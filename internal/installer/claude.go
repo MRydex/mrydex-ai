@@ -19,7 +19,7 @@ import (
 
 func claudeSettingsPath() string { return filepath.Join(rootOf("claude"), "settings.json") }
 
-// Carpeta donde las versiones hasta la 4.2.8 copiaban los hooks como scripts de Node
+// Carpeta donde las versiones hasta la 4.2.9 copiaban los hooks como scripts de Node
 func legacyHookDir() string { return filepath.Join(rootOf("claude"), "hooks", pkgName) }
 
 const (
@@ -117,7 +117,7 @@ func anyCommand(entry any, match func(command string) bool) bool {
 	return false
 }
 
-// Hook de este paquete (el binario, o los scripts de Node de las versiones hasta la 4.2.8) o de uno de los
+// Hook de este paquete (el binario, o los scripts de Node de las versiones hasta la 4.2.9) o de uno de los
 // paquetes anteriores con esos marcadores
 func usesMarker(entry any, markers []string) bool {
 	return anyCommand(entry, func(command string) bool {
@@ -546,7 +546,7 @@ func cleanClaudeSettings(settingsState *jsonx.Object) {
 	if writeJSON(settingsPath, settings) {
 		logOk("%sClaude Code: hooks y configuración de %s fuera de settings.json", pick(opts.dryRun, "[dry-run] ", ""), pkgName)
 	}
-	// Scripts de hooks de las versiones hasta la 4.2.8
+	// Scripts de hooks de las versiones hasta la 4.2.9
 	if !opts.dryRun {
 		check(os.RemoveAll(legacyHookDir()))
 	}

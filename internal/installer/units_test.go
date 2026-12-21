@@ -252,7 +252,7 @@ func containsAll(text string, parts ...string) bool {
 }
 
 // Los subagentes, los hooks y el bloque global de cada combinación de stacks, contra lo que generaba la versión
-// en JavaScript (hasta la 4.2.8). testdata/roles.json guarda el hash de cada texto.
+// en JavaScript (hasta la 4.2.9). testdata/roles.json guarda el hash de cada texto.
 func TestRolesGolden(t *testing.T) {
 	sandbox(t)
 	var cases []struct {

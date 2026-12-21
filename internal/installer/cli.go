@@ -451,7 +451,7 @@ func applyChanges(desired desiredState, prev *installState, withExternal bool) {
 	stepDone("Subagentes y bloque global")
 
 	reportEdited(pruneStale(prev, trackedFiles()))
-	// Carpeta de hooks de Claude Code: si la poda sacó de ahí los scripts de las versiones hasta la 4.2.8 y quedó vacía
+	// Carpeta de hooks de Claude Code: si la poda sacó de ahí los scripts de las versiones hasta la 4.2.9 y quedó vacía
 	removeEmptyParent(legacyHookDir())
 
 	if len(keys) > 0 {

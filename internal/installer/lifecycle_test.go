@@ -813,7 +813,7 @@ func commands2() []string {
 	return []string{"install", "update", "sync", "uninstall", "doctor", "restore", "review", "usage", "version", "help"}
 }
 
-// Quien viene de una versión en JavaScript (hasta la 4.2.8): los hooks eran scripts de Node en
+// Quien viene de una versión en JavaScript (hasta la 4.2.9): los hooks eran scripts de Node en
 // ~/.claude/hooks/mrydex-ai y la revisión, ~/.mrydex-ai/review.js. sync los cambia por el binario sin dejar restos
 // ni hooks repetidos, y restore los devuelve.
 func TestMigrationFromNode(t *testing.T) {
@@ -825,7 +825,7 @@ func TestMigrationFromNode(t *testing.T) {
 	current := w.settings()
 	wantHooks := ownHookCommands(current)
 
-	// Vuelta atrás a lo que dejaba la 4.2.8: scripts, comandos `node "..."` y el bloque con review.js
+	// Vuelta atrás a lo que dejaba la 4.2.9: scripts, comandos `node "..."` y el bloque con review.js
 	var oldFiles []any
 	for _, name := range []string{"session-start.js", "guard-secrets.js", "guard-rules.js", "guard-spec.js", "format-dotnet.js", "format-prettier.js", "review.js"} {
 		w.put("// "+name+"\n", ".claude", "hooks", "mrydex-ai", name)
@@ -848,14 +848,14 @@ func TestMigrationFromNode(t *testing.T) {
 		settingsText = strings.ReplaceAll(settingsText, jsonx.Quote(command), jsonx.Quote(oldCommand(command)))
 	}
 	w.put(settingsText, ".claude", "settings.json")
-	expect(t, len(ownHookCommands(w.settings())) == 0 && count(settingsText, "/hooks/mrydex-ai/") == len(wantHooks), "settings.json como lo dejaba la 4.2.8")
+	expect(t, len(ownHookCommands(w.settings())) == 0 && count(settingsText, "/hooks/mrydex-ai/") == len(wantHooks), "settings.json como lo dejaba la 4.2.9")
 	for _, file := range [][]string{{".claude", "CLAUDE.md"}, {".codex", "AGENTS.md"}} {
 		w.put(strings.ReplaceAll(w.read(file...), `"`+binary+`" review`, `node "`+reviewScript+`"`), file...)
 	}
 	w.editJSON(func(state *jsonx.Object) {
 		files, _ := state.Array("files")
 		state.Set("files", append(files, oldFiles...))
-		state.Set("version", "4.2.8")
+		state.Set("version", "4.2.9")
 	}, ".mrydex-ai", "state.json")
 	os.RemoveAll(filepath.Join(w.stateDir, "bin"))
 	oldSettings, oldClaudeMd := w.read(".claude", "settings.json"), w.read(".claude", "CLAUDE.md")
@@ -890,7 +890,7 @@ func TestMigrationFromNode(t *testing.T) {
 	// restore del snapshot de la migración: vuelven settings.json, el bloque y los scripts
 	sort.Strings(snapshots)
 	w.run("restore", snapshots[len(snapshots)-1])
-	equal(t, []string{w.read(".claude", "settings.json"), w.read(".claude", "CLAUDE.md")}, []string{oldSettings, oldClaudeMd}, "restore devuelve la configuración de la 4.2.8")
+	equal(t, []string{w.read(".claude", "settings.json"), w.read(".claude", "CLAUDE.md")}, []string{oldSettings, oldClaudeMd}, "restore devuelve la configuración de la 4.2.9")
 	expect(t, w.has(".claude", "hooks", "mrydex-ai", "guard-secrets.js") && exists(filepath.Join(w.stateDir, "review.js")), "restore devuelve los scripts que corrían esos hooks")
 }
 

@@ -15,7 +15,7 @@ El detalle de lo que hace el instalador. Para instalarlo y usarlo alcanza con el
   `~/.config/kilo/AGENTS.md`, `~/.qwen/QWEN.md` y `~/.copilot/copilot-instructions.md`. Lo demás del archivo no se toca.
 - **Binario**: `~/.mrydex-ai/bin/mrydex-ai` (`.exe` en Windows). `install` y `sync` dejan ahí una copia del que corrió.
 - **Hooks**: registrados en `~/.claude/settings.json` como `<binario> hook <nombre>` y `<binario> review hook-start|hook-stop`. La ruta va sin comillas si no las necesita, así la línea corre igual en sh, Git Bash y PowerShell; con espacios va entre comillas simples y, en Windows sin Git Bash, como `& '<binario>' …` con `"shell": "powershell"`.
-  Los scripts de Node que dejaban las versiones hasta la 4.2.8 (`~/.claude/hooks/mrydex-ai/` y `~/.mrydex-ai/review.js`)
+  Los scripts de Node que dejaban las versiones hasta la 4.2.9 (`~/.claude/hooks/mrydex-ai/` y `~/.mrydex-ai/review.js`)
   se quitan en el primer `install` o `sync`.
 - **En el repo**: `.agents/skills/<skill>`, `skills/<skill>`, `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, las entradas
   de IA en `.gitignore`, el grafo de graphify con un hook de git (post-commit) que lo mantiene al día, y las reglas
