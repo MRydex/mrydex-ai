@@ -195,6 +195,13 @@ func check(root string, online bool) (failed bool, err error) {
 	code = slices.DeleteFunc(code, func(file string) bool { return c.rel(file) == "cmd/dev/check.go" })
 	code = append(code, walk(filepath.Join(root, "bin"), ".js")...)
 
+	// 0. package.json sin scripts de preparación. Con uno, npm corre un segundo `npm install` dentro del clon al
+	// instalar desde git (pacote, lib/git.js); en un `npm install -g` ese segundo también es global y deja
+	// node_modules/mrydex-ai sin bin/mrydex-ai.js: el comando queda roto ("Cannot find module").
+	prepareScript := regexp.MustCompile(`"(postinstall|build|preinstall|install|prepack|prepare)"\s*:`)
+	c.check(!prepareScript.MatchString(c.read(filepath.Join(root, "package.json"))),
+		"package.json: un script postinstall, build, preinstall, install, prepack o prepare rompe `npm install -g` desde git")
+
 	// 1. Links relativos y anclas
 	for _, file := range slices.Concat(skillDocs, rootDocs) {
 		for _, match := range mdLink.FindAllStringSubmatch(stripCode(c.read(file)), -1) {

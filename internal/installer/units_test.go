@@ -852,6 +852,11 @@ func TestInstallGlobalCommand(t *testing.T) {
 	expect(t, strings.HasSuffix((*calls)[2], "github:MRydex/mrydex-ai"), "rama principal: %s", (*calls)[2])
 	_, run = fake(listed(""), answer{output: "EACCES"}, answer{output: "EACCES"})
 	equal(t, global(run), []any{globalMissing, ""}, "si npm falla no se da por instalado")
+	// npm sale con 0 y deja un enlace a un clon temporal ya borrado: `npm ls` lo muestra sin versión
+	broken := answer{ok: true, output: "C:\\npm\n`-- mrydex-ai@ -> .\\..\\..\\Local\\npm-cache\\_cacache\\tmp\\git-cloneWZVzUM\n"}
+	equal(t, globalVersionOf(broken.output), "", "paquete global roto: sin versión")
+	_, run = fake(listed(""), answer{ok: true}, broken)
+	equal(t, global(run), []any{globalMissing, ""}, "npm sale bien pero el paquete quedó roto: no se da por instalado")
 	opts.noExternal = true
 	equal(t, global(never), []any{globalMissing, ""}, "con --no-external no corre npm")
 	opts.noExternal = false

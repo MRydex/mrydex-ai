@@ -91,8 +91,11 @@ func installGlobalCommand(run func(args ...string) result) (status int, version 
 		logDim("  No se pudo instalar: %s", cause)
 		return globalMissing, ""
 	}
+	// npm sale con 0 también cuando deja el paquete roto (visto: `mrydex-ai@ -> <clon temporal ya borrado>`, sin
+	// bin/): sin versión en `npm ls` no se da por instalado
 	if version = installed(); version == "" {
-		version = pkgVersion
+		logDim("  npm terminó sin error pero el paquete global no quedó instalado (npm ls -g no lo muestra con su versión)")
+		return globalMissing, ""
 	}
 	return globalInstalled, version
 }

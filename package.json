@@ -1,6 +1,6 @@
 {
   "name": "mrydex-ai",
-  "version": "5.0.2",
+  "version": "5.0.3",
   "description": "Instalador único de las skills del equipo (.NET 10 backend, Angular 22+ frontend y juegos con Godot, Unity o Unreal) para agentes de IA: Claude Code, Codex, Cursor, Windsurf, Copilot, Antigravity y Gemini CLI",
   "main": "bin/mrydex-ai.js",
   "bin": {
@@ -9,7 +9,7 @@
   "scripts": {
     "version": "go run ./cmd/dev sync-version && git add skills/develop-back/SKILL.md skills/develop-front/SKILL.md skills/develop-game/SKILL.md",
     "sync-version": "go run ./cmd/dev sync-version",
-    "build": "go build -trimpath -o dist/ ./cmd/mrydex-ai",
+    "compile": "go build -trimpath -o dist/ ./cmd/mrydex-ai",
     "test": "go vet ./... && go run ./cmd/dev check && go test ./...",
     "check": "go run ./cmd/dev check --online"
   },
