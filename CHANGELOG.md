@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.0.1
+
+- **develop-back** (§11.6, §20.9) y **develop-front** (§15.14): escáneres externos que se usan solo a pedido, sin
+  que mrydex-ai instale nada. Semgrep Community Edition (análisis estático, con `--metrics off` y su límite de un
+  archivo), Trivy (dependencias, secretos y configuración; fijado por commit SHA o digest por CVE-2026-33634),
+  Gitleaks (ya cubierto por su skill) y los agentes de pentest Strix y Shannon (pedido explícito y destino
+  confirmado, solo la app propia en un ambiente aislado).
+
 ## 5.0.0
 
 El instalador, los hooks y la revisión con evidencia pasan de JavaScript a Go: un solo binario, sin dependencias.

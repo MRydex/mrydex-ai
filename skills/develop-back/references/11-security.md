@@ -559,6 +559,38 @@ la priorización, la corrección y la decisión final quedan en el modelo princi
 de la tabla, instalar solo esa skill (`npx -y skills@1.10.1 add <owner/repo>#<commit> --global --yes --skill <nombre>`: las `offensive-*` vienen de `SnailSploit/claude-red`, las de AppSec de `mukul975/Anthropic-Cybersecurity-Skills`, `security-audit` de `cloudflare/security-audit-skill`) y avisar en una línea (solo lectura: solo avisar); si no se puede, hacer
 esa área con la revisión base y decirlo en el reporte de cobertura.
 
+**Escáneres externos, solo a pedido.** Complementan los pasos 3 a 5, no los reemplazan. mrydex-ai no los instala
+y el agente tampoco: si falta el programa, avisa y propone instalarlo, no lo instala por su cuenta. Semgrep y Trivy
+se usan si el usuario los pide o si el repo o el pipeline ya los tienen. Strix y Shannon, solo con un pedido
+explícito del usuario en esa conversación: que el repo o el pipeline los traigan no alcanza. Lo que no corrió
+figura en el reporte de cobertura.
+
+- **Semgrep Community Edition** (análisis estático, LGPL-2.1): `semgrep scan --config p/ci --metrics off`. Sin
+  `--metrics off`, las reglas del Registry mandan métricas de uso (nunca el código). La edición gratuita analiza
+  dentro de una función o de un archivo y no sigue un dato de un archivo a otro: un resultado limpio no cierra los
+  pasos 3 y 4. `semgrep ci` pide iniciar sesión: no se usa.
+- **Trivy** (dependencias, secretos y configuración, Apache-2.0; no analiza el código propio):
+  `trivy fs --scanners vuln,secret,misconfig --disable-telemetry .`. Ve las dependencias solo si hay un
+  lockfile (por ejemplo `packages.lock.json`): sin él, un resultado limpio no dice nada y la fuente sigue siendo
+  `dotnet list package --vulnerable`. Lo que suma es la configuración insegura de los `Dockerfile` y de los
+  manifiestos de despliegue. `trivy` v0.69.4, `trivy-action` anterior a 0.35.0 y `setup-trivy` anterior a 0.2.6 se
+  publicaron con un programa que robaba credenciales (CVE-2026-33634). Antes de la primera corrida local se averigua
+  la versión instalada sin ejecutar el programa (con el gestor de paquetes que lo instaló): con una versión afectada
+  no se corre y se avisa. La lista completa está en el advisory GHSA-69fq-xp46-6x23. Si el pipeline ya usa Trivy,
+  va fijado por commit SHA (la action) o por digest (la imagen). Si la máquina o el pipeline corrieron una de esas
+  versiones, se rotan sus secretos.
+- **Gitleaks**: ya está cubierto por `implementing-secret-scanning-with-gitleaks`. Su README lo declara terminado:
+  solo recibe parches de seguridad.
+- **Strix** (Apache-2.0) y **Shannon** (AGPL-3.0): agentes de IA que atacan la app con exploits reales.
+  Antes de correr, el usuario confirma por escrito el destino (URL o carpeta) y que el código sale hacia el
+  proveedor de LLM configurado. Solo contra la app del equipo, en local o en un ambiente de prueba aislado, con
+  credenciales de prueba, datos descartables y una configuración que apunta solo a recursos de prueba (una app
+  local con la cadena de conexión de producción es producción). Nunca producción, sistemas de terceros, ni un staging
+  que comparte base de datos, inicio de sesión, correo o pagos con producción. Necesitan Docker y la clave de un
+  proveedor de LLM. Strix tarda de 1 a 4 horas en su modo por defecto (Deep) y menos en Quick
+  y Standard; Shannon, de 1 a 1,5 horas. El costo en tokens no está documentado. Strix se corre con
+  `STRIX_TELEMETRY=0`: sin esa variable manda telemetría. No se agregan al pipeline.
+
 ### 11.7 Autenticación y autorización: detalle
 
 Amplía §11.2 (JWT, policy global, M2M, CORS); no lo repite. Leer al tocar `AddJwtBearer`, policies, CORS, un IdP propio, LDAP o la migración de un esquema de auth.

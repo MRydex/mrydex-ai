@@ -299,6 +299,7 @@ la siguiente: cada regla corta uno de esos saltos.
   (`docker history`). Se usa `--mount=type=secret` (§20.6) y, si ya se publicó, se rota el secreto.
 - Escaneo de la imagen construida antes de publicarla (`trivy image <imagen>` o el escáner del registro). Crítico o
   alto con fix disponible bloquea, igual que la auditoría de paquetes (§11.4). Sin escáner disponible, se dice.
+  Si el pipeline ya usa Trivy, va fijado por commit SHA o por digest (§11.6).
 - Solo del registro propio o del oficial del fabricante. Una imagen de un usuario desconocido es código no confiable
   (§11.4).
 
