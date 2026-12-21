@@ -1,16 +1,17 @@
 {
   "name": "mrydex-ai",
-  "version": "4.2.9",
+  "version": "5.0.0",
   "description": "Instalador único de las skills del equipo (.NET 10 backend, Angular 22+ frontend y juegos con Godot, Unity o Unreal) para agentes de IA: Claude Code, Codex, Cursor, Windsurf, Copilot, Antigravity y Gemini CLI",
-  "main": "bin/cli.js",
+  "main": "bin/mrydex-ai.js",
   "bin": {
-    "mrydex-ai": "./bin/cli.js"
+    "mrydex-ai": "./bin/mrydex-ai.js"
   },
   "scripts": {
-    "version": "node bin/sync-version.js && git add skills/develop-back/SKILL.md skills/develop-front/SKILL.md skills/develop-game/SKILL.md",
-    "sync-version": "node bin/sync-version.js",
-    "test": "node bin/cli.js --help && node bin/check.js && node bin/test.js",
-    "check": "node bin/check.js --online"
+    "version": "go run ./cmd/dev sync-version && git add skills/develop-back/SKILL.md skills/develop-front/SKILL.md skills/develop-game/SKILL.md",
+    "sync-version": "go run ./cmd/dev sync-version",
+    "build": "go build -trimpath -o dist/ ./cmd/mrydex-ai",
+    "test": "go vet ./... && go run ./cmd/dev check && go test ./...",
+    "check": "go run ./cmd/dev check --online"
   },
   "keywords": [
     "antigravity",
@@ -28,7 +29,8 @@
     "frontend",
     "godot",
     "unity",
-    "unreal-engine"
+    "unreal-engine",
+    "go"
   ],
   "author": "MRydex",
   "license": "MIT",
@@ -41,12 +43,16 @@
   },
   "homepage": "https://github.com/MRydex/mrydex-ai#readme",
   "engines": {
-    "node": ">=22.20.0"
+    "node": ">=18"
   },
   "files": [
     "bin",
-    "lib",
-    "hooks",
+    "cmd",
+    "internal",
+    "!internal/**/testdata",
+    "!**/*_test.go",
+    "embed.go",
+    "go.mod",
     "mods",
     "skills",
     "templates",

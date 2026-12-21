@@ -204,7 +204,7 @@ La revisión final no se delega: la hace siempre el orquestador (§14.3.5).
 **El instalador los crea en todos los agentes.** La opción global genera `investigador` (modelo
 intermedio, solo lectura; en Claude Code la exploración va primero a `Explore`),
 `ejecutor`, `revisor-checklist` (barato, solo lectura) y los especializados desde una sola definición
-(`lib/subagents.js`), en el formato de cada agente instalado en la máquina. `investigador`,
+(`internal/installer/subagents.go`), en el formato de cada agente instalado en la máquina. `investigador`,
 `ejecutor`, `revisor-checklist`, `auditor-contrato-api` y `revisor-auth` son los mismos que instala la skill
 de frontend; el resto es solo de backend. En Codex los guiones pasan a `_`:
 
@@ -702,15 +702,15 @@ concretos ("que lo revise Opus", "usá Haiku para buscar", "corré `/compact`"):
 ### 14.8 Herramientas del agente: instalar y usar siempre
 
 Cuatro herramientas complementan a caveman y graphify: las tres de la tabla y el plugin `claude-security` (abajo). El
-instalador de la skill las instala: las skills, en el commit revisado de cada repo (`PINNED` de
-`lib/external-skills.js`); los plugins, en su última versión. El agente las **usa siempre**: si falta una, la instala (en un pedido de solo lectura no: solo avisa)
+instalador de la skill las instala: las skills, en el commit revisado de cada repo (`pinned` de
+`internal/installer/externalskills.go`); los plugins, en su última versión. El agente las **usa siempre**: si falta una, la instala (en un pedido de solo lectura no: solo avisa)
 y avisa en una línea (con el error exacto si falla). El bloque global (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`,
 `~/.gemini/GEMINI.md`) repite estas reglas para que rijan en todas las sesiones.
 
 | Herramienta | Qué hace | Instalación (si falta) | Uso obligatorio |
 | :--- | :--- | :--- | :--- |
 | [ponytail](https://github.com/DietrichGebert/ponytail) | Reglas de código mínimo: menos líneas, plataforma antes que dependencias | `npx -y skills@1.10.1 add DietrichGebert/ponytail#ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10 --skill '*' -g` | Escribir solo el código necesario; `ponytail-review` sobre el diff en todo cambio que no sea trivial (§13.3); `ponytail-help` y `ponytail-gain` solo las pide el usuario |
-| [agent-skills](https://github.com/addyosmani/agent-skills) | Skills de ingeniería por fase (spec, plan, build, review, ship) | `npx -y skills@1.10.1 add addyosmani/agent-skills#57d90c8b288b6d87787e6451f24af6e095ef4488 -g --skill <todas menos browser-testing-with-devtools y frontend-ui-engineering>` (lista en `lib/external-skills.js`) | Usar la skill de la fase en curso. Esas dos no aplican a backend; los tests siguen §10.2 |
+| [agent-skills](https://github.com/addyosmani/agent-skills) | Skills de ingeniería por fase (spec, plan, build, review, ship) | `npx -y skills@1.10.1 add addyosmani/agent-skills#57d90c8b288b6d87787e6451f24af6e095ef4488 -g --skill <todas menos browser-testing-with-devtools y frontend-ui-engineering>` (lista en `internal/installer/externalskills.go`) | Usar la skill de la fase en curso. Esas dos no aplican a backend; los tests siguen §10.2 |
 | [claude-code-setup](https://github.com/anthropics/claude-plugins-official) | Recomienda hooks, subagentes, skills y MCP para el repo (Claude Code) | `/plugin install claude-code-setup@claude-plugins-official` | En un repo sin carpeta `.claude/`: ofrecer `claude-automation-recommender` a lo sumo una vez por conversación y correrlo si el usuario acepta |
 
 - **Claude Code**: el instalador instala claude-code-setup y claude-security (escaneo de vulnerabilidades
@@ -721,9 +721,9 @@ y avisa en una línea (con el error exacto si falla). El bloque global (`~/.clau
   chequeos puntuales de API, NuGet o dependencias con la skill `offensive-*` o de
   Anthropic-Cybersecurity-Skills que corresponda. Solo para endurecer el código propio (§11.1, §11.6),
   nunca contra sistemas de terceros.
-- **Arranque automático en Claude Code (hook `SessionStart`).** El instalador copia
-  `hooks/session-start.js` a `~/.claude/hooks/mrydex-ai/` y lo registra en
-  `~/.claude/settings.json`. En cada sesión:
+- **Arranque automático en Claude Code (hook `SessionStart`).** El instalador registra en
+  `~/.claude/settings.json` el comando `mrydex-ai hook session-start` (el binario instalado en
+  `~/.mrydex-ai/bin`). En cada sesión:
   - Inyecta `tasks/lessons.md` del proyecto como contexto (tope 12.000 caracteres, §13.8).
   - No avisa de versiones nuevas: la última publicada se consulta con `mrydex-ai version`.
 - **Headroom se retiró** (nov 2026). Medido en 14.558 requests (oct-nov 2026, suscripción): ahorró 1,52% de los
@@ -757,7 +757,7 @@ Además de las reglas de esta skill, el agente carga la skill externa del área 
 como método o checklist. Si chocan, gana la regla del repo de la última columna. Si una skill de la tabla no está instalada: avisar en una línea, instalar solo esa skill
 (`npx -y skills@1.10.1 add <owner/repo>#<commit> --global --yes --skill <nombre>`; solo lectura: solo avisar) y mientras tanto seguir con las reglas del repo. `<commit>` es el de ese repo en la lista de commits fijados de abajo; `mrydex-ai install` también reinstala todas con su commit.
 
-**Commits fijados** (los de `PINNED` en `lib/external-skills.js`; `check.js` los compara):
+**Commits fijados** (los de `pinned` en `internal/installer/externalskills.go`; `go run ./cmd/dev check` los compara):
 
 - `cloudflare/security-audit-skill#c1c8a8c1471069fb0e188eeaff69b8e8db6564a8`
 - `mukul975/Anthropic-Cybersecurity-Skills#54a798831d2266a3ca61ce68a7acb80b81160d57`
@@ -766,7 +766,7 @@ como método o checklist. Si chocan, gana la regla del repo de la última column
 - `DietrichGebert/ponytail#ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10`
 - `addyosmani/agent-skills#57d90c8b288b6d87787e6451f24af6e095ef4488`
 
-**Una skill externa se instala solo desde el `owner/repo` exacto** de §14.8 o del instalador (`lib/external-skills.js`
+**Una skill externa se instala solo desde el `owner/repo` exacto** de §14.8 o del instalador (`internal/installer/externalskills.go`
 de mrydex-ai): se copia de ahí y se compara el dueño antes de correr el comando. Nunca un fork, una copia
 "`-improved`" ni un resultado de un marketplace (`find-skills`, skills.sh): estrellas, forks e insignias de
 auditoría no prueban nada (campaña TrojanPony, AIR Security, 26/11/2026: cientos de forks falsos de skills de agentes, uno de ellos

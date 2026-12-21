@@ -1,0 +1,86 @@
+name: release
+
+# `main` es el release. Cada push a `main` con una versión de package.json que todavía no tiene release compila
+# el binario para cada plataforma y publica el release `vX.Y.Z` con sus SHA-256 (checksums.txt). De ahí los bajan
+# el lanzador de npx (bin/mrydex-ai.js), install.ps1, install.sh y `mrydex-ai update`. El release lleva también su
+# package.json: de ahí leen `update` y los scripts cuál es la última versión publicada.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # Solo `main` publica: lanzado a mano desde otra rama no hace nada
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # El commit anterior, para saber qué cambia este push
+          fetch-depth: 2
+      - name: versión
+        id: version
+        run: |
+          version="$(sed -n 's/^ *"version": *"\([0-9][0-9.]*\)".*/\1/p' package.json | head -n 1)"
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "package.json sin una versión X.Y.Z: '$version'" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "El release v$version ya existe: no se publica de nuevo."
+            # Un push que cambia lo que lleva el binario sin versión nueva no le llega a nadie
+            if git rev-parse --verify --quiet HEAD^ >/dev/null && ! git diff --quiet HEAD^ HEAD -- cmd internal skills templates mods embed.go go.mod; then
+              echo "::warning::Este push cambia lo que lleva el binario y package.json sigue en $version: sin versión nueva no se publica. Subir la versión (npm version patch)."
+            fi
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        if: steps.version.outputs.publish == 'true'
+        with:
+          go-version: stable
+          cache: false
+      # No se publica un binario que no pasa las pruebas, aunque el push haya llegado a `main` sin PR
+      - name: probar
+        if: steps.version.outputs.publish == 'true'
+        run: go vet ./... && go run ./cmd/dev check && go test ./...
+      - name: compilar
+        if: steps.version.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir dist
+          for target in windows/amd64 windows/arm64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+            os="${target%/*}"
+            arch="${target#*/}"
+            ext=""
+            if [ "$os" = "windows" ]; then ext=".exe"; fi
+            GOOS="$os" GOARCH="$arch" CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "dist/mrydex-ai_${VERSION}_${os}_${arch}${ext}" ./cmd/mrydex-ai
+          done
+          (cd dist && sha256sum mrydex-ai_* > checksums.txt && cat checksums.txt)
+          # El binario de esta plataforma dice la versión que se publica
+          test "$(./dist/mrydex-ai_${VERSION}_linux_amd64 --version)" = "v${VERSION}"
+          cp package.json dist/package.json
+      - name: publicar
+        if: steps.version.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$VERSION" \
+            --notes "Binarios de mrydex-ai v$VERSION. Cambios: https://github.com/$GITHUB_REPOSITORY/blob/v$VERSION/CHANGELOG.md"

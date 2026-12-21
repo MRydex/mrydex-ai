@@ -16,20 +16,52 @@ concurrency:
 
 jobs:
   check:
-    name: check (${{ matrix.os }}, node ${{ matrix.node }})
+    name: check (${{ matrix.os }}, go ${{ matrix.go }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        # El piso de `engines` en package.json y la versión actual
-        node: ['22.20.0', '24']
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        # El piso de `go.mod` y la versión actual
+        go: ['1.24', 'stable']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # En un PR, HEAD es el merge con la rama base y HEAD^1 es esa base: el paso de la versión compara contra ella
+          fetch-depth: 2
+      # El lanzador y `update` eligen el binario por versión: un cambio en lo que el binario lleva adentro, sin
+      # versión nueva, no le llegaría a nadie (release.yml no publica dos veces la misma versión)
+      - name: versión nueva si cambia lo que se publica
+        if: github.event_name == 'pull_request' && matrix.os == 'ubuntu-latest' && matrix.go == 'stable'
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- cmd internal skills templates mods embed.go go.mod; then
+            echo "Sin cambios en lo que lleva el binario."
+            exit 0
+          fi
+          version() { sed -n 's/^ *"version": *"\([0-9][0-9.]*\)".*/\1/p' | head -n 1; }
+          before="$(git show HEAD^1:package.json | version)"
+          after="$(version < package.json)"
+          if [ "$before" = "$after" ]; then
+            echo "::error::Cambia lo que lleva el binario y package.json sigue en $after: subir la versión (npm version patch)."
+            exit 1
+          fi
+          echo "Versión $before -> $after"
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      # Node solo para probar el lanzador de npx (bin/mrydex-ai.js): el instalador no lo necesita
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ matrix.node }}
+          node-version: '24'
       - run: npm test
+      # Las seis plataformas de un release compilan
+      - name: compilar para cada plataforma
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          for target in windows/amd64 windows/arm64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+            GOOS="${target%/*}" GOARCH="${target#*/}" CGO_ENABLED=0 go build -o /dev/null ./cmd/mrydex-ai
+            GOOS="${target%/*}" GOARCH="${target#*/}" go vet ./...
+          done

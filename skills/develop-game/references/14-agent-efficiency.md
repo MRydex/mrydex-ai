@@ -41,7 +41,7 @@ en un juego, aunque estén instaladas.
 | Medir si `/code-review` encuentra los bugs del repo, solo a pedido | `/eval-builder` (viene con Claude Code; 3 revisiones por PR, gasta) | El usuario aprueba el costo |
 | Auditoría de seguridad | `security-audit` en modo guía | §6 |
 
-**Commits fijados** (los de `PINNED` en `lib/external-skills.js`; `check.js` los compara):
+**Commits fijados** (los de `pinned` en `internal/installer/externalskills.go`; `go run ./cmd/dev check` los compara):
 
 - `cloudflare/security-audit-skill#c1c8a8c1471069fb0e188eeaff69b8e8db6564a8`
 - `DietrichGebert/ponytail#ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10`

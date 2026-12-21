@@ -41,8 +41,8 @@ migración incremental (control por control); el objetivo es no necesitarlo en c
    (`WritableSignal`), `controlValue` (el valor crudo del control, sin debounce — ver nota abajo),
    `valid()`, `invalid()`, `pending()`, `touched()`, `dirty()`, `disabled()`, `hidden()`,
    `readonly()`, `required()`, `errors()`, `errorSummary()`, y también `min()`/`max()`/`minLength()`/
-   `maxLength()`/`pattern()` (las restricciones activas, útiles para bindear atributos nativos o de
-   NG-ZORRO — ver §6.9).
+   `maxLength()`/`pattern()` (las restricciones activas: en un control nativo `[formField]` ya pone el
+   atributo solo, §6.3; sirven para pasarlas a un componente propio o de NG-ZORRO — ver §6.9).
 4. En el template se ata con **`[formField]`** (y el `<form>` con **`[formRoot]`**).
 
 > **`value` vs. `controlValue`**: `value` es el que sincroniza con el modelo y puede llegar
@@ -138,6 +138,12 @@ inválido o pendiente.
 - **`[formRoot]` siempre** en el `<form>`: agrega `novalidate` (mata los tooltips nativos), conecta el
   `action` de `submission` con el evento `submit` y evita mensajes de validación duplicados. Con él
   alcanza un `<button type="submit">` para disparar el submit; no hace falta un `(submit)` manual.
+- **Lo que maneja el campo no se escribe en el template** (NG8022, el build falla): en un elemento con
+  `[formField]` no van `value`, `checked`, `required`, `min`, `max`, `minlength`, `maxlength`, `pattern`,
+  `disabled`, `readonly`, `hidden` ni `name`, ni como atributo fijo ni como binding. Las reglas van en el
+  schema (`min(path.nivel, 1)`, `required(...)`, `disabled(path.x, { when: ... })`) y el valor inicial en el
+  modelo. En un control nativo, `[formField]` pone solo `required`, `min`, `max`, `minlength` y `maxlength`
+  desde el schema; `pattern` no, porque un campo admite varios. Así hay una sola fuente de verdad.
 - **Mostrar errores solo tras interacción**: `touched() && invalid()`. Nunca errores en rojo apenas
   se pinta el formulario.
 - **Usar `invalid()`, no `!valid()`** cuando hay validación asíncrona: durante `pending()`, `valid()`

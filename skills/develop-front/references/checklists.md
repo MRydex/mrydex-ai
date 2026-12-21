@@ -94,6 +94,7 @@ Proceso del agente · Verificación rápida (Do & Don't).
 
 - [ ] ¿Es **Signal Forms**? (cero `FormGroup` / `FormControl` / `ngModel` / `valueChanges`)
 - [ ] ¿El `<form>` tiene `[formRoot]` y los campos `[formField]`?
+- [ ] ¿Ningún elemento con `[formField]` repite en el template lo que maneja el campo (`min`, `max`, `required`, `maxlength`, `disabled`, `readonly`, `value`, `name`)? Va en el schema (NG8022)
 - [ ] ¿Un solo envoltorio genérico (`<ng-content>`) que lee `required` / errores del `FieldTree`, sin reexponer atributos del control? ¿Layout con SCSS propio (BEM + Grid), sin `nz-row` / `nz-col` / `nz-form-item` ni `row` / `col-md-*`, reutilizando el `@mixin` de grilla si ya existe? (§7.11) ([06](./06-signal-forms.md) §6.10)
 - [ ] ¿Controles de NG-ZORRO si está instalado, si no Angular Material, si no propios? ¿Una sola librería por formulario? (§6.10)
 - [ ] ¿NG-ZORRO `>= 22.1.2` con Signal Forms (`>= 22.2.1` en zoneless) y sin `NzDestroyService`? ¿Adaptador de fechas (`provideNzDateFnsAdapter` o `provideNzNativeDateAdapter`) y `provideNzI18n` registrados si hay date-picker o textos de la librería? ([10](./10-environment-tooling.md) §10.10)
