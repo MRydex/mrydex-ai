@@ -94,6 +94,54 @@ hook no falla.
 | Después de editar | Formatea: `dotnet format` si hay `.editorconfig`, prettier si el repo ya lo usa (corre el prettier que dejó `npm install` en un repo git, con la configuración del repo; uno versionado, fuera de un repo git, o si git no responde, no se ejecuta). |
 | Al terminar el turno | En Angular, `guard-rules` revisa las líneas agregadas. Si hubo un cambio de alto riesgo sin recibo, recuerda la revisión con evidencia. |
 
+`guard-secrets` es una red de seguridad, no una barrera. El recibo de `review run` guarda el comando sin los valores
+que reconoce como secreto; `-p valor` fuera de `docker login`, `az login`, `mysql`, `mysqldump` y `mysqladmin`
+(pegada), `sqlcmd`, `osql` y `bcp` (estos tres, `-P`) no se reconoce (de `dotnet user-secrets set` se tapan la clave y
+el valor), y un valor sin comillas termina en el primer espacio. Dos comandos que solo difieren en ese valor cuentan
+como la misma verificación: vale la última corrida.
+
+## Revisión con evidencia: cómo se dispara
+
+Las instrucciones globales que deja `install` le indican al agente seguir los pasos de la revisión cuando la pedís, y
+también solo cuando el cambio es de riesgo alto. En Claude Code, además, un hook se lo recuerda si termina un cambio
+de riesgo alto sin recibo.
+
+Los revisores son subagentes: el flujo completo corre en Claude Code y en Codex. Sin `mrydex-ai`, el agente puede
+revisar igual, pero a su manera: sin medir el riesgo, sin revisores fijos y sin recibo.
+
+Si después de dos correcciones los revisores siguen confirmando hallazgos, el agente deja de corregir y te informa lo
+que queda abierto: decidís vos.
+
+## Comandos y opciones
+
+La lista de comandos está en el [README](./README.md#comandos); `mrydex-ai help` muestra lo mismo que estas tablas.
+
+| Opción de `install` | Qué hace |
+| --- | --- |
+| `-s, --stack back\|front\|game\|all` | Stack a instalar. Acepta varios con coma: `back,front`. Sin esta opción van todos, también en `update`. Con `--stack` solo se suman los nombrados; para quitar uno, `uninstall --stack`. |
+| `-a, --agent <nombre>` | `all`, `claude`, `codex`, `antigravity`, `cursor` (o `windsurf`), `universal` (o `copilot`). Acepta varios con coma. `cursor`, `windsurf`, `universal` y `copilot` equivalen a `all`. |
+| `-y, --yes` | Sin preguntar: todos los stacks y agentes. En `uninstall`, sin pedir confirmación. |
+| `-g, --global` | Solo el home, aunque estés en un repo. |
+| `-w, --workspace` (o `-b, --bridge`) | También en el repo actual, con archivos puente (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`). Dentro de un repo git ya es así con `--agent all`, `codex`, `cursor`, `windsurf`, `universal` o `copilot`. |
+| `-t, --target <ruta>` | Solo copia las skills a `<ruta>/<skill>`. No configura nada más. |
+| `--no-memory` / `--memory` | Sin memoria persistente / con memoria. |
+| `--no-auto` / `--auto` | Sin modo de permisos en Claude Code / con el modo `auto` (por defecto). |
+| `--bypass` | Claude Code en `bypassPermissions`: las herramientas corren sin revisión ni aprobación. |
+| `--no-external` | No baja caveman, skills externas, plugins, context7, el CLI de Claude Code, `agent-browser` ni la memoria. Graphify se instala igual. |
+| `--advisor <modelo>` | Claude Code: advisor (`fable`, `opus`, `sonnet`, `off`). Sin el flag no se configura. |
+
+| Opción de `uninstall` | Qué hace |
+| --- | --- |
+| `-s, --stack <nombre>` | Quita solo ese stack y deja los demás. |
+| `--all` | También las skills externas, los plugins de Claude Code y el MCP context7. |
+| `-y, --yes` | Sin pedir confirmación. |
+
+| Opción común | Qué hace |
+| --- | --- |
+| `--dry-run` | Muestra qué haría, sin escribir cambios. Lo aceptan todos los comandos menos `review`. |
+| `-v, --version` | Muestra la versión del paquete. |
+| `-h, --help` | Muestra la ayuda. |
+
 ## Subagentes
 
 Se piden por nombre en el mensaje, por ejemplo "revisá este cambio con `auditor-sql`". En Codex los nombres
