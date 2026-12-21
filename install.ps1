@@ -70,7 +70,16 @@ try {
     if (-not $expected) {
         throw "${name}: checksums.txt no trae $asset"
     }
-    $actual = (Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash
+    # Con .NET y no con Get-FileHash: si otro programa lanza Windows PowerShell desde PowerShell 7, hereda su
+    # PSModulePath y ese cmdlet no aparece
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $stream = [System.IO.File]::OpenRead($download)
+    try {
+        $actual = [System.BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '')
+    } finally {
+        $stream.Dispose()
+        $sha.Dispose()
+    }
     if ($actual -ne $expected) {
         throw "${name}: el binario descargado no coincide con su SHA-256 publicado: no se instalo"
     }
