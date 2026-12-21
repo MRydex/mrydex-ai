@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.0.2
+
+- `README.md` más corto, sin perder comandos: la memoria paso a paso (llevarla a otra máquina, sincronizarla, cambiar
+  la carpeta) pasa a `MEMORIA.md`, que viaja en el paquete; las opciones de `install` y `uninstall`, el detalle de
+  `guard-secrets` y cómo se dispara la revisión con evidencia pasan a `FUNCIONAMIENTO.md`. "Sin Node" e "Instalar solo
+  una parte" quedan plegadas.
+- `go run ./cmd/dev check` revisa también los links y anclas de `MEMORIA.md`.
+
 ## 5.0.1
 
 - **develop-back** (§11.6, §20.9) y **develop-front** (§15.14): escáneres externos que se usan solo a pedido, sin

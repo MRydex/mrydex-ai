@@ -3,7 +3,7 @@ name: develop-game
 description: >
   Convenciones del equipo para desarrollar juegos con Godot 4, Unity 6 o Unreal Engine 5 (simulación separada de la vista, contenido como datos, guardado con versión y migración, economía y balance, rendimiento, UI, audio, idiomas, tests headless, export y seguridad) y forma de trabajar del agente. Usar siempre, antes de la primera herramienta, en cualquier repo con project.godot, ProjectSettings/ProjectVersion.txt o *.uproject, en la raíz o en una subcarpeta, para cualquier pedido: preguntas, explicaciones, revisión, depuración, refactor o cambios. Incluye GDScript, C# de Unity, C++ y Blueprints; escenas, prefabs, nodos, actores y shaders; mecánicas, niveles, enemigos, tiendas, prestigio, progreso offline, diálogos y misiones; multijugador; diseño (GDD) y balance. No usar en APIs .NET ni en webs Angular.
 metadata:
-  version: 5.0.1
+  version: 5.0.2
   triggers:
     files:
       - "**/project.godot"

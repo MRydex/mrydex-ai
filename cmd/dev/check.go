@@ -186,7 +186,7 @@ func check(root string, online bool) (failed bool, err error) {
 	for _, each := range skills {
 		skillDocs = append(skillDocs, each.docs...)
 	}
-	rootDocs := []string{filepath.Join(root, "README.md"), filepath.Join(root, "FUENTES.md"), filepath.Join(root, "FUNCIONAMIENTO.md")}
+	rootDocs := []string{filepath.Join(root, "README.md"), filepath.Join(root, "FUENTES.md"), filepath.Join(root, "FUNCIONAMIENTO.md"), filepath.Join(root, "MEMORIA.md")}
 	// El código: los .go (sin los datos de prueba ni este archivo, que nombra los patrones que busca) y el lanzador de npm
 	var code []string
 	for _, dir := range []string{"cmd", "internal"} {
