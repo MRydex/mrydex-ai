@@ -10,6 +10,7 @@
   `npm install -g --allow-git=root github:MRydex/mrydex-ai`.
 - `install` ya no da por instalado el comando global si npm termina sin error pero `npm ls -g` no muestra el paquete
   con su versión: avisa y deja el comando para instalarlo a mano.
+- La versión del comando global se lee bien también cuando npm pinta su salida con color (`color=always`).
 
 ## 5.0.2
 

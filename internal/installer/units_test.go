@@ -807,6 +807,8 @@ func TestInstallGlobalCommand(t *testing.T) {
 	equal(t, globalVersionOf("C:\\npm\n`-- mrydex-ai@2.1.4\n"), "2.1.4", "versión global")
 	equal(t, globalVersionOf("+-- mrydex-ai@2.1.4-beta.1 (git+https://github.com/MRydex/mrydex-ai.git#abc)"), "2.1.4-beta.1", "versión global con sufijo")
 	equal(t, globalVersionOf("+-- mrydex-ai@2.1.4 -> ./repo"), "2.1.4", "versión global enlazada")
+	// Salida real de npm 12.2.0 con npm_config_color=always
+	equal(t, globalVersionOf("\x1b[0mC:\\npm\x1b[0m\n\x1b[0m`-- \x1b[33mmrydex-ai@2.1.4\x1b[39m\x1b[0m\n\x1b[0m\x1b[0m\n"), "2.1.4", "versión global con color")
 	equal(t, globalVersionOf("C:\\npm\n`-- (empty)\n"), "", "sin paquete global")
 	equal(t, globalVersionOf("npm error could not resolve mrydex-ai@2.1.4"), "", "una línea de error no cuenta como instalado")
 
