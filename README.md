@@ -13,6 +13,9 @@
 [Memoria](#memoria) · [Revisión](#revisión-con-evidencia) · [Agentes](#qué-recibe-cada-agente) ·
 [Comandos](#comandos)
 
+Más documentos: [Funcionamiento](FUNCIONAMIENTO.md) · [Memoria](MEMORIA.md) · [Fuentes](FUENTES.md) ·
+[Changelog](CHANGELOG.md)
+
 ---
 
 Instala tres skills del equipo en Claude Code, Codex, Cursor, Windsurf, GitHub Copilot, Antigravity y Gemini CLI:
