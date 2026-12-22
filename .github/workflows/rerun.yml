@@ -1,0 +1,65 @@
+name: rerun
+
+# GitHub a veces no asigna runner a un job de `check` (casi siempre los de macOS): el job queda en cola, se cancela
+# solo ("The job was not acquired by Runner of type hosted even after multiple attempts") y el run termina en
+# `failure` sin haber corrido nada. Este workflow hace el "Re-run failed jobs" que si no hay que hacer a mano.
+#
+# Reintenta solo si todos los jobs caídos nunca tuvieron runner (sin runner y sin pasos): un job que corrió y falló
+# es una falla de verdad y se deja como está. Un run cancelado por un push más nuevo termina en `cancelled`, no en
+# `failure`, y tampoco se reintenta.
+#
+# El reintento entra al grupo de concurrencia de `check` (`cancel-in-progress`): si la rama ya tiene un run más nuevo,
+# relanzar este lo cancelaría. Por eso, con un run más nuevo de la misma rama, no se reintenta.
+on:
+  workflow_run:
+    workflows: [check]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  rerun:
+    # Como mucho 3 intentos por run: el original y dos reintentos
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+      WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+      # Nombre de rama: lo elige quien abre el PR. Solo viaja como variable y como parámetro de la consulta
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      EVENT: ${{ github.event.workflow_run.event }}
+    steps:
+      # Sin checkout: no corre código del repo ni del PR, solo consulta los jobs del run y lo relanza
+      - name: reintentar los jobs que no consiguieron runner
+        run: |
+          jobs="$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")
+                  | [(if (.runner_id // 0) == 0 and ((.steps // []) | length) == 0 then "sin-runner" else "corrio" end), .conclusion, .name]
+                  | @tsv')"
+          printf '%s\n' "$jobs"
+          if [ -z "$jobs" ]; then
+            echo "Ningún job caído: nada que reintentar."
+            exit 0
+          fi
+          if printf '%s\n' "$jobs" | grep -q '^corrio'; then
+            echo "Hay jobs que corrieron y fallaron: es una falla de verdad, no se reintenta."
+            exit 0
+          fi
+          # Un minuto para que la cola de runners afloje y el run termine de cerrarse
+          sleep 60
+          newer="$(gh api -X GET "repos/$GH_REPO/actions/workflows/$WORKFLOW_ID/runs" \
+            -f branch="$HEAD_BRANCH" -f event="$EVENT" -F per_page=50 \
+            --jq "[.workflow_runs[] | select(.run_number > $RUN_NUMBER)] | length")"
+          if [ "$newer" != "0" ]; then
+            echo "La rama ya tiene un run más nuevo de check ($newer): relanzar este lo cancelaría, no se reintenta."
+            exit 0
+          fi
+          echo "Todos los jobs caídos se quedaron sin runner: reintento (intento $RUN_ATTEMPT de 3)."
+          gh run rerun "$RUN_ID" --failed
