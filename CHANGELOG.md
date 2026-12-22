@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.0.5
+
+- `develop-back` §11.6, `develop-front` §15.14 y `develop-game` (cierre de `06`): qué hacer cuando Claude frena un
+  trabajo de seguridad autorizado. No se esquiva el bloqueo: se sigue con la revisión de código, se avisa y el área
+  queda como "bloqueada por el modelo" en la cobertura. La salida es el Cyber Verification Program de Anthropic, que
+  pide el usuario: sus tres niveles (Defense, Red Team y Specialized Access), quién puede pedir cada uno, lo que hay
+  que avisar antes de recomendarlo (retención de datos, solo uso interno por defecto, controles exigidos y el cambio
+  del 28/02/2027) y lo que ningún nivel habilita. Fuente: el artículo del centro de ayuda de Claude, versión del
+  06/10/2026; fila nueva en `FUENTES.md`.
+
 ## 5.0.4
 
 - `develop-back` §22.15 y `checklists.md`, y `develop-front` §15.10 y `checklists.md`: el piso de `ws` sube de 8.23.0
