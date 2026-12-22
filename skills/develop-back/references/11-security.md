@@ -53,6 +53,7 @@ Preguntarse como atacante, para cada endpoint o cambio:
 - HSTS nuevo en un dominio: `max-age` corto primero (300 s) y subir a 365 días al confirmar que todo responde por HTTPS. Un valor largo mal puesto deja el sitio inaccesible hasta que vence.
 - Si la API emite una cookie de sesión o de refresh: `HttpOnly; Secure; SameSite=Lax` (o `Strict`) y nombre con prefijo `__Host-` (el navegador solo la acepta con `Secure`, `Path=/` y sin `Domain`: un subdominio no puede pisarla). Con subdominios compartidos, `__Secure-`.
 - Logout: además de invalidar la sesión en el servidor, la respuesta lleva `Clear-Site-Data: "cookies", "storage", "cache"`, que borra en el navegador lo que el front pudo dejar.
+- .NET 11 trae un middleware automático de CSRF (`Sec-Fetch-Site` / `Origin`, activo con `WebApplication.CreateBuilder`): **no cubre una API JSON**. Solo evalúa endpoints con `IAntiforgeryMetadata` y `RequiresValidation = true` (binding de formulario en Minimal API, `[RequireAntiforgeryToken]`), y el rechazo lo hace quien lee el formulario: un endpoint que bindea JSON corre igual con un pedido de otro sitio (doc *anti-request-forgery*, aclarada el 17/12/2026). Un endpoint que se autentica solo con cookie y cambia estado sigue con `SameSite` y la validación de `Origin` de §11.7; no se da por protegido por estar en .NET 11. Un endpoint con bearer que recibe formularios de otro origen se excluye con `[IgnoreAntiforgeryToken]` (o `DisableAntiforgery()`), no apagando el middleware entero.
 - `Cross-Origin-Resource-Policy: same-origin` en las respuestas de la API: no afecta a los `fetch` con CORS del front y evita que otro sitio las embeba con `<img>` o `<script>`.
 - Si el front reporta violaciones de CSP (`report-to`): un endpoint que las recibe, con rate limiting y sin guardar query strings ni datos personales. La cabecera `Reporting-Endpoints` la manda el servidor que sirve el front.
 - Aprobaciones (maker-checker): quien crea un registro no lo aprueba. Comparar el usuario del token con el creador en el handler y lanzar la excepción 403 del repo (`ClaimException` o `ForbiddenException`).
@@ -771,7 +772,7 @@ builder.Services.AddAuthorizationBuilder()
 
 ### 11.8 Avisos de seguridad vigentes (mínimos con parche)
 
-Repasado el 2026-12-19 (`FUENTES.md`). Es una foto mantenida a mano: un piso, no la lista completa. Manda la auditoría
+Repasado el 2026-12-22 (`FUENTES.md`). Es una foto mantenida a mano: un piso, no la lista completa. Manda la auditoría
 de §11.4 y, en un pedido de seguridad, la consulta de CVE en vivo de §11.4, que se hace antes de citar esta tabla; de
 acá se toma qué hacer con cada aviso, no si hay avisos nuevos. Una versión por
 debajo de un mínimo que aplica al repo es hallazgo `High` (bloquea la entrega). Actualizar el servidor no alcanza para

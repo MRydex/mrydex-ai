@@ -187,7 +187,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Compromiso confirmado del servidor: además del parche, lista de secretos a rotar (Data Protection, firma de JWT, connection strings, client secrets, `machineKey` de apps legacy). Sin compromiso confirmado, sin rotación en masa. (§11.3)
 - [ ] Sin desactivar ni excluir del antivirus, sin túneles ni acceso remoto sin pedido, una identidad por app y ambiente, recursos críticos sin acceso público. (§11.9)
 - [ ] Parser o endpoint que recibe entrada externa: tests negativos con entradas hostiles. (§10.2)
-- [ ] (si la API emite cookies) ¿Cookie de sesión con prefijo `__Host-`, `HttpOnly`, `Secure` y `SameSite`? ¿El logout responde `Clear-Site-Data`? (§11.2)
+- [ ] (si la API emite cookies) ¿Cookie de sesión con prefijo `__Host-`, `HttpOnly`, `Secure` y `SameSite`? ¿El logout responde `Clear-Site-Data`? En .NET 11, ¿ningún endpoint JSON autenticado solo con cookie se da por cubierto por el middleware automático de CSRF (valida `Origin`)? (§11.2, §11.7)
 - [ ] ¿`Cross-Origin-Resource-Policy` en las respuestas? ¿HSTS nuevo con `max-age` corto antes de subirlo a 365 días? (§11.2)
 
 ### Contrato, SPs, migración, NuGet/CI y auth (solo si aplica)
@@ -230,7 +230,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Módulo nuevo importado en `AppModule`; sin módulos ni services vacíos; specs de la plantilla borrados; tests del service y e2e de los casos de error. (§22.1, §22.11)
 - [ ] Mayor de Nest, de TypeORM, formato de módulos (CommonJS / ESM) y adaptador HTTP (Express / `NodeAdapter`) sin cambiar de paso. (§22.0)
 - [ ] Repo que no cumple: el feature nuevo valida y protege sus rutas sin romper las viejas (pipe en el controller si los DTOs viejos no tienen decoradores); pendientes reportados; lint sin fallas nuevas y con el fin de línea del repo. (§22.13)
-- [ ] Ningún `where` con `null` / `undefined`; paquetes en la versión mínima con parche (`@nestjs/core`, `typeorm`, `mysql2` ≥ 3.26.5, `tedious` ≥ 20.4.1 si la base es SQL Server, `multer`; `engine.io` si hay gateways de Socket.IO; `ws` ≥ 8.23.0 si hay gateways WebSocket; `undici` ≥ 6.29.2 / 7.30.4 / 8.14.1 si está; Node en 22.24.0 / 24.24.0 / 26.15.1 o más) o `npm audit` sin altos nuevos; rutas con un nombre externo comparadas con `path.relative`, no con `startsWith`. (§22.6, §22.15)
+- [ ] Ningún `where` con `null` / `undefined`; paquetes en la versión mínima con parche (`@nestjs/core`, `typeorm`, `mysql2` ≥ 3.26.5, `tedious` ≥ 20.4.1 si la base es SQL Server, `multer`; `engine.io` si hay gateways de Socket.IO; `ws` ≥ 8.23.4 si hay gateways WebSocket; `undici` ≥ 6.29.2 / 7.30.4 / 8.14.1 si está; Node en 22.24.0 / 24.24.0 / 26.15.1 o más) o `npm audit` sin altos nuevos; rutas con un nombre externo comparadas con `path.relative`, no con `startsWith`. (§22.6, §22.15)
 
 ### Proceso del agente ([13](./13-workflow-orchestration.md), [14](./14-agent-efficiency.md))
 
