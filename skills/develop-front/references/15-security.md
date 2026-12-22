@@ -117,12 +117,13 @@ Esa protección se pierde cuando se esquiva el framework.
 - **App híbrida Angular / AngularJS: el HTML saneado no pasa por un template que AngularJS compila.** El HTML de
   usuario se muestra desde un componente Angular con `[innerHTML]`, fuera de todo template de AngularJS. No alcanza
   con que la salida "no tenga `{{`": la expresión se rearma cuando el navegador vuelve a parsear el string. Si el
-  repo ya usa DOMPurify con `SAFE_FOR_TEMPLATES`, piso 3.5.0 (CVE-2026-144292; 3.4.18 corrige CVE-2026-140391).
+  repo ya usa DOMPurify con `SAFE_FOR_TEMPLATES`, piso 3.5.2 (3.5.0 corrige CVE-2026-144292 y 3.4.18, CVE-2026-140391;
+  3.5.2, del 20/12/2026, cierra sin aviso otro reensamblado: texto que el parser junta al reubicar partes de tabla).
   Una SPA Angular pura no compila el DOM y no está expuesta.
 
   ```ts
   // DON'T: el string saneado termina dentro de un template que AngularJS compila
-  element.innerHTML = DOMPurify.sanitize(html, { SAFE_FOR_TEMPLATES: true }); // < 3.5.0: {{…}} se rearma
+  element.innerHTML = DOMPurify.sanitize(html, { SAFE_FOR_TEMPLATES: true }); // < 3.5.2: {{…}} se rearma
   $compile(element)(scope);
   ```
 
@@ -130,6 +131,16 @@ Esa protección se pierde cuando se esquiva el framework.
   <!-- DO: componente Angular, sin pasar por $compile -->
   <div class="comentario__cuerpo" [innerHTML]="html()"></div>
   ```
+
+- **App híbrida: AngularJS ya no recibe parches** y sus CVE nuevos quedan abiertos (tres del 21/12/2026, publicados
+  por HeroDevs como CNA). En un template de AngularJS:
+  - Una URL de usuario no se bindea al `href` de un `<area>` (interpolación, `ng-href` o `ng-attr-href`): no pasa por
+    el sanitizador y un `javascript:` corre al hacer clic (CVE-2026-155758, 7.6, desde 1.1.3). El mapa de imagen con
+    enlaces de usuario se mueve a un componente Angular.
+  - `$sceDelegateProvider.trustedResourceUrlList()` sin `*` en el host ni en el puerto: `https://app-*.ejemplo.com/**`
+    también acepta `https://app-x@evil.ejemplo.com/`, porque `*` cruza el userinfo (CVE-2026-155759, 6.4). Van hosts
+    exactos, o una `RegExp` anclada que no admita `@`. Con más de un `*` en un matcher, una URL armada cuelga la
+    pestaña (CVE-2026-133441, 4.3, ReDoS).
 
 - Pipes que devuelven HTML (ej. resaltar búsqueda) **escapan primero** el texto y la búsqueda:
 
@@ -1049,7 +1060,7 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
 
 #### Versiones mínimas con parche: `@angular/*` y Node
 
-Repasado el 19/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
+Repasado el 22/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
 consulta de CVE en vivo ("Auditoría de dependencias"), que se hacen antes de citarla; de acá se toma qué hacer con cada
 aviso, no si hay avisos nuevos. Antes de citarlo en un reporte, mirar además si hay avisos más nuevos en
 `github.com/angular/angular/security/advisories` y en `github.com/angular/angular-cli/security/advisories`
@@ -1151,12 +1162,12 @@ runtime del navegador: cada fila aplica solo con su condición. `npm ls <paquete
 | :--- | :--- | :--- |
 | `cross-spawn` | 7.1.1 (6.0.8 en 6.x) · CVE-2026-137199, CVE-2026-137198, CVE-2026-137197 | Windows, y un script pasa texto no confiable como argumento a un `.cmd` / `.bat`. En 7.1.0 el arreglo anterior se saltea si el comando no es un nombre o ruta simple (comillas, espacio, `,`, `;`, `=`, o un `PATHEXT` distinto) |
 | `minimatch` | 11.0.10 · CVE-2026-140006 / 140007 / 140008, CVE-2026-141514 | Solo la línea 11.x (7.4.0 a 11.0.7 para `escape()`), con patrones que arma un tercero; 11.0.6 a 11.0.9 si un tercero controla el objeto de opciones (`__proto__` cambia el matcher cacheado) |
-| `glob` | 14.0.6 · CVE-2026-137196 | Solo 13.0.5 a 14.0.5 |
-| `ws` | 8.23.0, 7.5.14, 6.2.7 o 5.2.8 · CVE-2026-140009 | Proceso Node que acepta o abre WebSockets (SSR, dev server) |
-| `tar` | 8.0.2 (en 7.x, 7.5.24 corrige solo uno de los avisos) · CVE-2026-140230 a 140252 | El repo extrae archivos `.tar` que no controla. El `tar` que npm trae adentro (`^7.5.22`) no se sube con `overrides`: se espera el npm que traiga `tar` 8 |
+| `glob` | 14.0.6 · CVE-2026-137196, CVE-2026-144291 | Solo 13.0.5 a 14.0.5. CVE-2026-144291 (14.0.0 a 14.0.5): un `ignore` absoluto deja de excluir si la ruta de `root` / `cwd` trae llaves; importa si esa ruta sale de un dato externo |
+| `ws` | 8.23.4, 7.5.16, 6.2.9 o 5.2.10 · CVE-2026-140009 (8.23.0) y cuatro DoS del 09 y 18/12/2026 que figuran en su `SECURITY.md`, sin CVE ni GHSA al 22/12/2026 (`npm audit` todavía no los marca) | Proceso Node que acepta o abre WebSockets (SSR, dev server). `webpack-dev-server` 6.4.1 pide `^8.23.1` y `engine.io` `^8.23.0`: `npm update ws`; `@microsoft/signalr` 11.0.0 pide `^7.5.10` |
+| `tar` | 8.1.9 (en 7.x, 7.5.24 corrige solo uno de los avisos) · CVE-2026-140230 a 140252 (8.0.2); GHSA-4fq2-59rh-c7cw (8.1.9, 15/12/2026: en POSIX un symlink con destino `.\.` seguido de `..` sale de la carpeta de extracción; leído en el commit del arreglo, aviso sin publicar al 22/12/2026) | El repo extrae archivos `.tar` que no controla. El `tar` que npm trae adentro (`^7.5.22`) no se sube con `overrides`: se espera el npm que traiga `tar` 8 |
 | `terser` | 5.51.3 · CVE-2026-140012 | Builder legacy de webpack con source map de entrada |
 | `http-proxy-middleware` | 4.2.2, 3.0.11 o 2.0.12 · CVE-2026-140102 | Dev server de webpack con `ws: true` |
-| `dompurify` | 3.5.0 · CVE-2026-144292 | App híbrida que usa `SAFE_FOR_TEMPLATES` (§15.3) |
+| `dompurify` | 3.5.2 · CVE-2026-144292 (3.5.0); 3.5.2 (20/12/2026) cierra otro reensamblado, sin aviso | App híbrida que usa `SAFE_FOR_TEMPLATES` (§15.3) |
 | `websocket-driver` | 0.8.3 · CVE-2026-140000 a 140005, CVE-2026-144302, CVE-2026-144303 | v21 o menor con builder de webpack y `webSocketServer: 'sockjs'` en el dev server (por defecto usa `ws` y no lo ejecuta). `sockjs` lo fija en `^0.7.4`: `overrides`. En v22 no llega |
 | `node-forge` | 1.4.4 · CVE-2026-85393, CVE-2026-140099 | El repo lo usa directo para verificar firmas RSA, certificados o PKCS#7 (con WebCrypto no hace falta, §15.5.2) |
 | `undici` | 6.29.2, 7.30.4 u 8.14.1 · 14 CVE del 04/12/2026, entre ellos CVE-2026-141997 | SSR o un script de Node que hace HTTP contra un servidor que no controla. CVE-2026-141997 alcanza a `fetch()`: una respuesta HTTP/1.1 armada tira el proceso; el resto pide un interceptor o `ProxyAgent`. El `fetch` global usa el `undici` de Node (`node -p process.versions.undici`): sube con el parche de Node, no con npm |

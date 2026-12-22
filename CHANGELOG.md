@@ -1,5 +1,55 @@
 # Changelog
 
+## 5.0.4
+
+- `develop-back` §22.15 y `checklists.md`, y `develop-front` §15.10 y `checklists.md`: el piso de `ws` sube de 8.23.0
+  a 8.23.4 (7.5.16, 6.2.9 y 5.2.10 en sus líneas). El `SECURITY.md` de `websockets/ws` suma cuatro DoS: buffers
+  retenidos y `TypeError` sin atrapar al parsear frames (8.23.2, 09/12/2026), y event loop bloqueado al parsear frames
+  y descompresión que sigue después de pasar `maxPayload` (8.23.4, 18/12/2026). Sin CVE ni GHSA al 22/12: `npm audit`
+  no los marca. Corrección de un dato: el piso 8.23.0 de la 4.2.x ya no alcanzaba desde el 09/12, y el `overrides` de
+  ejemplo para `@nestjs/platform-ws` pasa a 8.23.4 (12.7.4 sigue fijando 8.23.0). Fuente: `SECURITY.md`, commits
+  `[security]` y tags del repo, leídos por git.
+- `develop-back` §22.15: la fila de `mysql2` suma CVE-2026-139877 (GHSA-f763-mv98-7rv9, 21/12/2026; CVSS 3.1 7.4
+  `AV:N/AC:H/PR:N/UI:N/C:H/I:H/A:N` y 4.0 9.1, asignados por VulnCheck; CWE-89): SQL injection por `query()` con `?`
+  cuando el servidor tiene `NO_BACKSLASH_ESCAPES`, hasta 3.24.6; `execute()` no está afectado. El piso 3.26.5 ya lo
+  cubría. Fuente: GitHub Advisory Database y registro del CVE en `cvelistV5`.
+- `develop-back` §11.2 y `checklists.md`: el middleware automático de CSRF de .NET 11 no cubre una API JSON: solo
+  evalúa endpoints con `IAntiforgeryMetadata` y `RequiresValidation = true`, y rechaza quien lee el formulario. Un
+  endpoint con cookie que cambia estado sigue con `SameSite` y la validación de `Origin`. Fuente:
+  `aspnetcore/security/anti-request-forgery.md` de `dotnet/AspNetCore.Docs`, commit `38a8d68` del 17/12/2026.
+- `develop-front` §15.3 y `checklists.md` (app híbrida): tres CVE de AngularJS del 21/12/2026, sin parche por fin de
+  vida (CNA: HeroDevs). CVE-2026-155758 (7.6, `AV:N/AC:L/PR:N/UI:R`, CWE-184): el `href` de un `<area>` no se sanea;
+  CVE-2026-155759 (6.4, CWE-184): el `*` de `trustedResourceUrlList` cruza el userinfo; CVE-2026-133441 (4.3,
+  CWE-1333): ReDoS con más de un `*`. Regla: sin URL de usuario en `<area>` y sin `*` en host ni puerto. Fuente:
+  registros de `cvelistV5`.
+- `develop-front` §15.3, §15.10 y `checklists.md`: el piso de DOMPurify con `SAFE_FOR_TEMPLATES` sube de 3.5.0 a 3.5.2
+  (20/12/2026): el commit `ebaf408` cierra otro reensamblado de `{{…}}` cuando el parser reubica partes de tabla. Sin
+  aviso publicado; se vuelca como piso, igual que los arreglos sin CVE de `mysql2`.
+- `develop-front` §15.10 y `checklists.md`: el piso de `tar` sube de 8.0.2 a 8.1.9 (15/12/2026): el commit `c1fde64`
+  corrige GHSA-4fq2-59rh-c7cw, un symlink que sale de la carpeta de extracción en POSIX. El aviso no está publicado al
+  22/12: severidad sin asignar. La fila de `glob` suma CVE-2026-144291 (GHSA-c6wh-w8c3-cv3g, moderado, modificado el
+  21/12), con el mismo piso 14.0.6.
+- Fecha "Repasado el" de §11.8 (back) y de §15.10 (front) al 22/12/2026.
+- `FUENTES.md`: 32 filas al 2026-12-22 y seis nuevas (`websockets/ws` en las dos tablas, arreglos sin aviso de
+  `node-tar` y DOMPurify, CVE de AngularJS de HeroDevs, la doc de CSRF de ASP.NET Core y `claude.com/es/resources`).
+  Fuera de la skill: Windows HTTP.sys CVE-2026-145705 (en KEV, el plazo venció el 19/12): el registro de Microsoft ya
+  da los builds corregidos, Windows Server 2019 10.0.17763.9623, 2022 10.0.20348.6016 y 2025 10.0.26100.34029: DevOps
+  compara el build de cada servidor IIS; Cursor CVE-2026-156671 (8.8, hasta 3.35.11, clic en un hover de blame que
+  ejecuta un `command:` puesto en el autor de un commit): actualizar Cursor, y VS Code a 1.106 o más; KEV sin altas
+  desde el 18/12.
+- No se volcó, con motivo: `outputDir` del archivo de configuración de `dotnet ef` (pide `dotnet ef` 12.0, sin release
+  estable); Angular 22.4.0-next.2 (solo `-next`); `typescript` 7.1.2 (la regla del equipo es 6.0.x); `YamlDotNet`
+  18.1.2, `cron-parser` y `probe-image-size` (la skill no los nombra); curl CVE-2026-124332 (no es del stack); los dos
+  artículos de `claude.com/es/resources` (lo que traen ya está en la skill).
+- Pendiente: KB por versión de Windows y workaround de CVE-2026-145705 (MSRC fuera de la red de la sesión); CVE o GHSA
+  de los arreglos de `ws`, `tar` 8.1.9 y DOMPurify 3.5.2, para sumar identificador y severidad; versión corregida de
+  Cursor para CVE-2026-156671; instalador, lo decide una persona: `skills` 1.12.1 (`skillsCLI` sigue en 1.10.1), 10 de
+  los 11 repos de `pinned` con HEAD más adelante, fijar `caveman` y `agent-browser`, y evaluar `"onFailure": "block"`
+  (Claude Code 2.1.295 o superior) en el hook `guard-secrets`, que hoy sale con 0 si falla por dentro; notas de pnpm
+  12.30.1, `mysql2` 3.27.0, `tedious` 20.6.0 y `@nestjs/core` 12.7.4 sin leer; NVD, MSRC, OSV, `postgresql.org`,
+  Chrome Releases, blogs de .NET, Angular, TypeScript y Azure DevOps, y `claude.dev` sin revisar (hosts fuera de la
+  red de la sesión).
+
 ## 5.0.3
 
 - **Comando global roto tras `install` por npx** (`Error: Cannot find module ...\node_modules\mrydex-ai\bin\mrydex-ai.js`).
