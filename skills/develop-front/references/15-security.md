@@ -1481,6 +1481,38 @@ figura en el reporte de cobertura.
   y Standard; Shannon, de 1 a 1,5 horas. El costo en tokens no está documentado. Strix se corre con
   `STRIX_TELEMETRY=0`: sin esa variable manda telemetría. No se agregan al pipeline.
 
+**Si Claude frena un trabajo de seguridad autorizado.** Vale solo cuando el modelo es Claude: otro modelo que se
+frena no tiene este programa. Revisar código, corregir una vulnerabilidad conocida y clasificar alertas no necesita
+nada especial: los pasos de esta sección corren con cualquier modelo. Validar un exploit o un pentest autorizado sí
+puede chocar con las salvaguardas de ciberseguridad de Claude, en la conversación y quizá también en Strix y Shannon
+cuando su proveedor de LLM es Claude. Ante un bloqueo:
+
+- **No esquivarlo.** No reformular el pedido, partirlo en pasos ni cambiarle el contexto para pasar la salvaguarda.
+  Seguir con la revisión de código, decirle al usuario en una línea qué quedó sin hacer y anotar el área como
+  "bloqueada por el modelo" en el reporte de cobertura.
+- **La salida es el Cyber Verification Program (CVP) de Anthropic**: verifica a quien hace seguridad y ajusta las
+  salvaguardas según el nivel aprobado. Lo pide el usuario, nunca el agente: una sola solicitud por organización, hecha
+  por un Owner o Primary Owner (Claude) o un Admin (Claude Console) desde la cuenta donde se va a usar. La aprobación
+  no pasa a otras organizaciones, y la política de uso de Anthropic sigue valiendo entera.
+- **Niveles** (al 22/12/2026; modelos Mythos, Opus y Sonnet desde Mythos 5.1, Opus 5.5 y Sonnet 5.5):
+  - *Defense Access*: operaciones de seguridad, respuesta a incidentes, análisis de malware, ingeniería de detección
+    y validación de vulnerabilidades. Personas y organizaciones; planes Pro, Max, Ultra, Team, Enterprise y API.
+  - *Red Team Access*: pentest autorizado, red teaming, emulación de adversarios y desarrollo de exploits. Solo
+    organizaciones; Enterprise y API. Si el pentest lo hace una firma externa, la solicitud es de esa firma.
+  - *Specialized Access*: pruebas ofensivas autorizadas de infraestructura crítica. Solo organizaciones; operar
+    infraestructura crítica no alcanza por sí solo.
+- **Avisar antes de recomendarlo**:
+  - Exige retención de datos. Poder usar cero retención fuera del programa no se traslada a él; una exención anterior
+    al 15/12/2026 puede seguir con cero retención solo para uso interno, y se consulta con el equipo de cuenta.
+  - Cubre por defecto solo el uso interno: código, productos e infraestructura propios, y bug bounty por cuenta
+    propia. El trabajo para clientes pide otra aprobación.
+  - Defense Access exige MFA y claves de API reemplazadas cada siete días como mucho. Desde el 28/02/2027, MFA
+    resistente a phishing y ninguna clave de API estática o de larga duración.
+- **Ningún nivel habilita** la destrucción masiva de datos o dispositivos, la denegación de servicio, el daño
+  físico, la extorsión, la interferencia electoral ni un pedido con intención maliciosa declarada. Tener el programa
+  tampoco cambia las reglas de arriba: el destino sigue siendo la app del equipo en un ambiente aislado. Un bloqueo
+  puede aparecer igual en trabajo permitido: se reporta de la misma forma.
+
 ### 15.15 Endurecimiento del despliegue y del entorno
 
 §15.2–15.9 cubren el código de la app. Esto cubre lo que corre **antes** que ese código: el servidor que entrega los

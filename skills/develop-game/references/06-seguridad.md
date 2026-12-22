@@ -49,3 +49,14 @@ Guardados compartidos, mods, niveles de la comunidad y configuración son entrad
 
 Una auditoría recorre §6.1 a §6.5 y marca cada una OK, hallazgo o no aplica, con `archivo:línea`. Con solo lectura, no
 edita.
+
+Si Claude frena un trabajo de seguridad autorizado (validar un exploit contra el servidor del juego, una prueba de
+trampas sobre el cliente propio): no reformular el pedido ni partirlo en pasos para pasar la salvaguarda. Seguir con la
+revisión de código, decirle al usuario en una línea qué quedó sin hacer y anotarlo en el reporte. Vale solo cuando el
+modelo es Claude. La salida es el Cyber Verification Program de Anthropic, que pide el usuario y no el agente:
+Defense Access (personas y organizaciones) cubre análisis de malware y validación de vulnerabilidades; Red Team
+Access (solo organizaciones, Enterprise y API), pentest autorizado y desarrollo de exploits. Avisar antes de
+recomendarlo: exige retención de datos, cubre por defecto solo lo propio, y Defense Access exige MFA y claves de API
+reemplazadas cada siete días como mucho. Ningún nivel habilita denegación de servicio ni destrucción masiva de datos,
+y sin otra aprobación no cubre sistemas de terceros. El destino de una prueba sigue siendo el juego y el servidor
+propios, en un ambiente de prueba.
