@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.0.6
+
+- `develop-front` §9.6.4: el ejemplo de `PreloadingStrategy` selectiva no precarga con ahorro de datos (`saveData`) ni
+  con red `2g` o `slow-2g`. `navigator.connection` solo existe en Chromium: en Safari y Firefox precarga normal.
+
 ## 5.0.5
 
 - `develop-back` §11.6, `develop-front` §15.14 y `develop-game` (cierre de `06`): qué hacer cuando Claude frena un
