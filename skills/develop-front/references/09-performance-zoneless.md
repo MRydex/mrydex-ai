@@ -537,13 +537,18 @@ provideRouter(routes, withComponentInputBinding(), withErrorBoundaries({ default
 
 - `withPreloading(PreloadAllModules)`: descarga los chunks lazy en segundo plano después del
   arranque. Con muchas features pesadas, una `PreloadingStrategy` propia que precargue solo las
-  rutas marcadas (`data: { precargar: true }`):
+  rutas marcadas (`data: { precargar: true }`) y no gaste datos con ahorro de datos o red lenta:
 
 ```ts
+type Conexion = { saveData?: boolean; effectiveType?: string };
+
 @Injectable({ providedIn: 'root' })
 export class PrecargaSelectiva implements PreloadingStrategy {
   preload(ruta: Route, cargar: () => Observable<unknown>): Observable<unknown> {
-    return ruta.data?.['precargar'] ? cargar() : of(null);
+    // Solo Chromium; en Safari y Firefox es undefined y precarga normal
+    const red = (navigator as Navigator & { connection?: Conexion }).connection;
+    const redLimitada = red?.saveData || red?.effectiveType?.includes('2g'); // '2g' y 'slow-2g'
+    return ruta.data?.['precargar'] && !redLimitada ? cargar() : of(null);
   }
 }
 // app.config.ts: withPreloading(PrecargaSelectiva)
