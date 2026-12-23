@@ -1060,7 +1060,7 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
 
 #### Versiones mínimas con parche: `@angular/*` y Node
 
-Repasado el 22/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
+Repasado el 23/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
 consulta de CVE en vivo ("Auditoría de dependencias"), que se hacen antes de citarla; de acá se toma qué hacer con cada
 aviso, no si hay avisos nuevos. Antes de citarlo en un reporte, mirar además si hay avisos más nuevos en
 `github.com/angular/angular/security/advisories` y en `github.com/angular/angular-cli/security/advisories`
@@ -1074,16 +1074,20 @@ aviso, no si hay avisos nuevos. Antes de citarlo en un reporte, mirar además si
 - **Con HTML de terceros en `[innerHTML]`, piso de `@angular/core`: 22.3.2** (01/12/2026; el sanitizador cierra
   `window.opener`, §15.3). Es un endurecimiento sin aviso de seguridad; no está confirmado un backport a 21.x.
   La 22.3.1 no existe en npm: antes de citar el piso, `npm view @angular/core dist-tags.latest`.
-- **Con SSR, piso de `@angular/platform-server`: 22.3.3, y de `@angular/ssr`: 22.3.2** (22.3.1 del 09/12/2026, 22.3.2 del 16/12/2026). La primera sube
-  `domino` "to prevent CSS property injection" y admite puertos en `allowedHosts`; la segunda endurece el parseo y la
+- **Con SSR, piso de `@angular/platform-server`: 22.3.4 / 21.2.28, por dos XSS de `domino`** (avisos del 18/12/2026,
+  tabla de abajo): GHSA-c5gg-3qwv-2g5v (alto; en 22.x la 22.3.3 sigue afectada) y GHSA-8w5q-8rmj-hq8m. **20.x no
+  tiene parche.** Hasta actualizar: sin texto de usuario dentro de `<noscript>`, `<iframe>`, `<noembed>` ni
+  `<noframes>`, ni en un `<style>` u otro elemento de texto crudo dentro de `<svg>` o `<math>`; y CSP sin
+  `'unsafe-inline'` (§15.4).
+- **Con SSR, piso de `@angular/ssr`: 22.3.2** (22.3.1 del 09/12/2026, 22.3.2 del 16/12/2026). La 22.3.1 endurece el parseo y la
   validación de las cabeceras de proxy y de host; la 22.3.2 suma, según el changelog de `angular-cli`, que `@angular/ssr`
   rechaza barras invertidas y segmentos de punto (`.`, `..`) en la ruta del pedido, compara el subtag de idioma completo al elegir el
-  locale y admite puertos en `allowedHosts`. Es un endurecimiento sin aviso de seguridad, igual que 22.3.2; una
-  SPA servida como estáticos no lo necesita. `ng update @angular/core@22.3.3 @angular/cli@22.3.2` y
+  locale y admite puertos en `allowedHosts`. Es un endurecimiento sin aviso de seguridad; una
+  SPA servida como estáticos no lo necesita. `ng update @angular/core@22.3.4 @angular/cli@22.3.2` y
   `npm ls @angular/ssr @angular/platform-server`. En v21 con SSR, el mismo endurecimiento de cabeceras llega en
-  `@angular/ssr` 21.2.33 (10/12/2026): `ng update @angular/cli@21.2.33 @angular/ssr@21.2.33`. Según los changelogs, el 17/12/2026
-  salieron `@angular/ssr` 21.2.34 (rechaza barras invertidas y segmentos de punto en la ruta, como la 22.3.2) y
-  `@angular/platform-server` 21.2.28 (`domino` actualizado); sin aviso de seguridad.
+  `@angular/ssr` 21.2.33 (10/12/2026): `ng update @angular/core@21.2.28 @angular/cli@21.2.33 @angular/ssr@21.2.33`. Según el
+  changelog, el 17/12/2026 salió `@angular/ssr` 21.2.34 (rechaza barras invertidas y segmentos de punto en la ruta,
+  como la 22.3.2), sin aviso de seguridad.
 - **Piso del CLI (`@angular/build` y `@angular/cli`), aparte del de `@angular/core`: 22.x ≥ 22.3.0,
   21.x ≥ 21.2.31.** Son las primeras que traen Vite con el parche del dev server (8.3.8 y 7.3.8). 20.x no
   tiene release con parche (20.3.43, la última, trae `vite` 7.3.7): hasta migrar,
@@ -1123,6 +1127,8 @@ aviso, no si hay avisos nuevos. Antes de citarlo en un reporte, mirar además si
 | 57xq-rjx2-v5xh · CVE-2026-111751 | DoS: `RouterLink` retiene `UrlTree` con query merge / preserve | SSR | 22.2.1 | 21.2.25 | no afectada |
 | 62vg-58rm-qff7 · CVE-2026-111752 | DoS: outlets vacíos no configurados | SSR | 22.2.1 | 21.2.25 | 20.3.33 |
 | ffj9-42qx-f38h · sin CVE | XSS: `downgradeComponent()` de `@angular/upgrade` compila dos veces el contenido con AngularJS | Híbridas Angular / AngularJS | 22.2.4 | 21.2.26 | 20.3.35 |
+| 8w5q-8rmj-hq8m · sin CVE | XSS: `domino` no escapa el texto de `<style>`, `<script>` y otros elementos de texto crudo dentro de `<svg>` o `<math>` (gráficos SVG con CSS dinámico) | SSR | 22.3.2 | 21.2.28 | sin parche |
+| c5gg-3qwv-2g5v · sin CVE (alto) | XSS: nodos de texto contiguos (`{{ a }}{{ b }}`, `@for`) o un `<!--` sin cerrar dentro de `<noscript>`, `<iframe>`, `<noembed>` o `<noframes>` | SSR | 22.3.4 | 21.2.28 | sin parche |
 
 El piso de 20.x es 20.3.34 por el aviso de XSRF de §15.6 (GHSA-jfgx-762w-99vr). Una app híbrida que usa
 `downgradeComponent()` sube el piso a 22.3.2 / 21.2.27 / 20.3.36: el aviso se corrige en 22.2.4 / 21.2.26 /
