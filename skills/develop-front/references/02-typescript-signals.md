@@ -400,6 +400,9 @@ protected readonly empleadosEmpresa = computed(() => {
   leerlo con `untracked()`. Si no, cada nueva referencia del objeto recalcula de más.
 - Un `computed()` propio que llama código que puede tirar: atrapar adentro y devolver un valor por
   defecto (el template no tiene `try`/`catch`). No usarlo para esconder un bug: corregir la causa.
+- `equal` en un `computed()`: solo si compara todo lo que lee quien lo consume. Con `a?.id === b?.id && a?.name ===
+  b?.name`, un cambio de `email` no se propaga y la vista queda vieja. Para reaccionar a menos campos, un
+  `computed()` por campo primitivo: uno que arma un objeto crea una referencia nueva y notifica igual.
 
 ### 2.6 Orden de declaraciones (y de imports)
 
