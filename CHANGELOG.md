@@ -6,6 +6,9 @@
   dos XSS de `domino` del 18/12/2026: GHSA-c5gg-3qwv-2g5v (alto) y GHSA-8w5q-8rmj-hq8m. 20.x no tiene parche.
   Corrección de un dato: el piso anterior, 22.3.3, sigue afectado por el primero, y 21.2.28 figuraba sin aviso de
   seguridad. Fuente: avisos de `angular/angular`.
+- `develop-front` §15.10 y `checklists.md`: `zone.js` 0.16.4 como piso con SSR y Zone (CVE-2026-155331, mezcla de
+  contexto entre pedidos), y GHSA-xv7p-c2jx-4fj7 de `@angular/upgrade` en la tabla: el texto decía que ese arreglo no
+  tenía aviso publicado. Los pisos de las apps híbridas no cambian. GHSA-ffj9-42qx-f38h ya es CVE-2026-155343.
 - `develop-front` §2.5: un `equal` en `computed()` que compara solo algunos campos deja la vista vieja cuando cambia
   otro.
 
