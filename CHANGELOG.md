@@ -1,5 +1,41 @@
 # Changelog
 
+## 5.0.8
+
+- `develop-back` y `develop-front` §14.3.5: el advisor nativo de Claude Code está deprecado y se apaga el 05/01/2027
+  (20/01/2027 en Enterprise por AWS Marketplace, Claude Platform on AWS y Google Cloud): no se configura en nada nuevo.
+  Se suma Sonnet 5.6 a los pareos. Corrección de un dato: la skill lo daba como experimental. Fuente:
+  `code.claude.com/docs/en/advisor`, leída el 24/12.
+- `develop-back` §11.2 y `checklists.md`: la vida máxima de una cookie de `AddCookie` pide `AllowRefresh = false` o
+  `SlidingExpiration = false`; `ExpiresUtc` solo no alcanza. Fuente: `dotnet/AspNetCore.Docs`, commit `a275283` del
+  23/12/2026.
+- `develop-front` §10.8 y `checklists.md`: cinco typosquats maliciosos de `chrome-devtools-mcp` (MAL-2026-22257,
+  22259, 22260, 22261 y 22263, 22/12/2026); el nombre de un paquete de `npx -y` se copia y se compara.
+- `develop-back` y `develop-front` §14.9 y `checklists.md`: las dependencias empaquetadas en una skill son código sin
+  revisar, y la revisión termina antes de que un agente la cargue (OWASP *AI Agent Security Cheat Sheet*, 24/12/2026);
+  `claudeeyes` (PyPI, MAL-2026-22305) se suma a los paquetes que roban credenciales.
+- `develop-front` §15.10 y `checklists.md`: fila nueva `domutils` 4.1.0 (seis avisos de DoS del 22/12/2026; llega por
+  `beasties`). El piso de `tar` sube de 8.1.9 a 8.1.12 por GHSA-chm8-5wf2-8h5g (sin publicar; el repaso anterior lo dio
+  por robustez: era un error).
+- `develop-back` §22.15: `@nestjs/platform-ws` 12.7.6 y 11.2.15 ya fijan `ws` 8.23.4: se sube el padre y el
+  `overrides` queda para quien no pueda.
+- Fecha "Repasado el" de §11.8 (back) y de §15.10 (front) al 24/12/2026.
+- `FUENTES.md`: filas revisadas al 2026-12-24. Fuera de la skill: IIS CVE-2026-105519 (en KEV, plazo vencido el
+  13/12): el registro de Microsoft del 22/12 da los builds 2019 10.0.17763.9625, 2022 10.0.20348.6019 y 2025
+  10.0.26100.34034; OpenSSL CVE-2026-120664 (baja), arreglo sin publicar; KEV del 22 y 23/12 sin nada del stack.
+- No se volcó, con motivo: `axios` CVE-2026-139876 y CVE-2026-144616 (la skill no lo usa como dependencia);
+  `chrome-devtools-axi` GHSA-x439-jhfh-v9x2 (la skill no lo nombra); `@fastify/jwt` CVE-2026-157213 (la skill usa
+  `@nestjs/jwt`); cambio del cheat sheet de JWT sobre sesiones sin estado (no choca con §11.7); Vite 8.4.6 (sin
+  seguridad).
+- Pendiente: KB por versión de Windows y workaround de CVE-2026-145705 (MSRC fuera de la red); CVE o GHSA de los
+  arreglos de `ws`, `tar` (8.1.9 y 8.1.12) y DOMPurify 3.5.2; commits de `ws` (22 y 23/12) y de DOMPurify (`1ae7e52`,
+  24/12) todavía sin release; versión corregida de Cursor para CVE-2026-156671; informe de JFrog sobre
+  LeaderboardCoup; instalador, lo decide una persona: retirar `--advisor` y `configureAdvisor` antes del 05/01/2027,
+  `skills` 1.12.2, 10 de los 11 repos de `pinned` con HEAD más adelante, fijar `caveman` y `agent-browser`, y evaluar
+  `"onFailure": "block"` en `guard-secrets`; notas de pnpm 12.30.1, `tedious` 20.6.0 y `@nestjs/core` 12.7.6 sin leer;
+  NVD, MSRC, OSV, `postgresql.org`, Chrome Releases, blogs de .NET, Angular, TypeScript y Azure DevOps, y `claude.dev`
+  sin revisar (hosts fuera de la red de la sesión).
+
 ## 5.0.7
 
 - `develop-front` §15.10 y `checklists.md`: con SSR, el piso de `@angular/platform-server` sube a 22.3.4 / 21.2.28 por
