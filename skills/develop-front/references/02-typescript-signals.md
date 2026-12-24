@@ -495,7 +495,9 @@ itemsResource = httpResource<Item[]>(() => {
 sincronizar con algo externo **no reactivo y sin alternativa declarativa**:
 
 - Alimentar una librería imperativa de un tercero (gráficos, mapas).
-- Persistir un signal en `localStorage`, `sessionStorage` o una cookie cuando cambia.
+- Persistir un signal en `localStorage`, `sessionStorage` o una cookie cuando cambia. **Con SSR no**: el effect
+  también corre en el servidor, y en el navegador corre antes que `afterNextRender()`, así que guarda el default
+  encima de la preferencia que §2.8 todavía no leyó. Ahí se escribe en el método que cambia el signal.
 - Logging o analytics de cambios de estado.
 
 En esos casos el effect va **como propiedad de clase, con nombre descriptivo**, nunca anónimo
@@ -512,12 +514,37 @@ dentro del constructor, y nunca escribe signals que él mismo lee.
 - `ngOnInit` está **casi obsoleto** con signals. Reglas:
   - Asignación de variables / configuración inicial → al **inicializador** del campo (`= signal(0)`).
   - Lectura de `localStorage`, setup inicial que no depende de inputs → **constructor**.
+    **Con SSR** el constructor también corre en el servidor, donde `localStorage` no existe y la ruta falla (`404`):
+    el signal arranca con el default y el método que llama el constructor lee adentro de `afterNextRender()`
+    (ejemplo abajo, [09](./09-performance-zoneless.md) §9.7).
   - Lógica que necesita inputs ya resueltos → un `computed`/`resource` que los lea (los inputs son
     signals); **no** un `effect`.
   - Manipulación del DOM tras el primer render → `afterNextRender()` / `afterRenderEffect()`.
 - **El constructor solo llama métodos privados con nombre** (`this._leerPreferencias()`,
   `this._escucharOtrasPestanas()`): nunca lógica inline ni callbacks (`onmessage`, `afterNextRender`)
   escritos ahí. El nombre dice qué hace el arranque sin leer el cuerpo.
+
+```ts
+// Con SSR: el servidor renderiza el default y el navegador aplica la preferencia después del primer render
+protected readonly tema = signal<'claro' | 'oscuro'>('claro');
+
+constructor() {
+  this._leerPreferencias();
+}
+
+private _leerPreferencias(): void {
+  afterNextRender(() => {
+    if (localStorage.getItem('tema') === 'oscuro') this.tema.set('oscuro');
+  });
+}
+
+// Se guarda acá, no en un effect (§2.7): el effect pisaría la preferencia antes de leerla
+protected cambiarTema(tema: 'claro' | 'oscuro'): void {
+  this.tema.set(tema);
+  localStorage.setItem('tema', tema);
+}
+```
+
 - `afterNextRender()` / `afterRenderEffect()` aceptan fases que Angular corre en este orden:
   `earlyRead` → `write` → `mixedReadWrite` → `read`. Sin fase, todo corre en `mixedReadWrite`, que
   mezcla lecturas y escrituras de layout y puede forzar reflows. Separar: leer en `earlyRead` o
@@ -1070,8 +1097,9 @@ export class AvisoVersion {
 - **Una pestaña que se abre después no recibe el estado actual**: `BroadcastChannel` no repite mensajes
   viejos, solo entrega los que se mandan con la pestaña ya abierta, y arranca con `inicial`. Si el valor
   tiene que valer también para pestañas nuevas (el aviso descartado), guardarlo además en
-  `localStorage` (con `try/catch`) y leerlo como `inicial`; si no importa (un filtro de UI), dejar
-  `inicial`. Para sesión y logout la fuente es la de [15](./15-security.md) §15.5, no este signal.
+  `localStorage` (con `try/catch`) y leerlo como `inicial` (con SSR, `inicial` es el
+  default y lo guardado entra con `.set()` adentro de `afterNextRender()`, §2.8); si no importa (un filtro de UI),
+  dejar `inicial`. Para sesión y logout la fuente es la de [15](./15-security.md) §15.5, no este signal.
 
 > **Seguridad**: nunca tokens, datos del usuario ni nada sensible por el canal; solo eventos o valores
 > de UI. El nombre del canal es visible a cualquier script del mismo origen (extensiones, terceros

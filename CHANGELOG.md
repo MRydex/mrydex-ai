@@ -1,5 +1,17 @@
 # Changelog
 
+## 5.0.10
+
+- `develop-front` §2.8 y §2.13.1: con SSR, `localStorage` no se lee directo en el constructor (también corre en el
+  servidor): el método que llama el constructor lo lee adentro de `afterNextRender()`. Antes la regla chocaba con §9.7.
+- `develop-front` §2.7: con SSR, un signal que se lee del storage al arrancar no se persiste con un `effect`: corre
+  antes de la lectura y pisa la preferencia guardada.
+- `develop-front` §9.7 y `checklists.md`: el `grep` de globales suma `screen`, `history`, `devicePixelRatio`,
+  `indexedDB` y otros, y busca también en `projects/`, `apps/` y `libs/`. Un global que falta en el
+  servidor da `404` o un `200` incompleto, nunca `500`: hay que mirar el log;
+  `inject(DOCUMENT).cookie` lanza `NotYetImplemented`; `HTMLElement` y `Event` sí existen ahí. Medido con una app
+  Angular 22.3 con SSR en Node 24, una ruta por global.
+
 ## 5.0.9
 
 - `develop-front` §9.7 y `checklists.md`: pasar una app existente a SSR. Búsqueda de los globales del navegador y con
