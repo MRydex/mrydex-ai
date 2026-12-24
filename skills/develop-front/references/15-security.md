@@ -1060,7 +1060,7 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
 
 #### Versiones mínimas con parche: `@angular/*` y Node
 
-Repasado el 23/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
+Repasado el 24/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
 consulta de CVE en vivo ("Auditoría de dependencias"), que se hacen antes de citarla; de acá se toma qué hacer con cada
 aviso, no si hay avisos nuevos. Antes de citarlo en un reporte, mirar además si hay avisos más nuevos en
 `github.com/angular/angular/security/advisories` y en `github.com/angular/angular-cli/security/advisories`
@@ -1169,7 +1169,7 @@ app.use((req, res, next) =>
   /^[/\\]{2}/.test(req.originalUrl) ? res.status(400).end() : next());
 ```
 
-**Pisos de transitivas de tooling** (avisos de npm del 01 al 07/12/2026). Casi todo es build y desarrollo, no
+**Pisos de transitivas de tooling** (avisos de npm del 01 al 22/12/2026). Casi todo es build y desarrollo, no
 runtime del navegador: cada fila aplica solo con su condición. `npm ls <paquete>` dice si está y quién lo trae.
 
 | Paquete | Mínimo | Aplica si |
@@ -1178,7 +1178,7 @@ runtime del navegador: cada fila aplica solo con su condición. `npm ls <paquete
 | `minimatch` | 11.0.10 · CVE-2026-140006 / 140007 / 140008, CVE-2026-141514 | Solo la línea 11.x (7.4.0 a 11.0.7 para `escape()`), con patrones que arma un tercero; 11.0.6 a 11.0.9 si un tercero controla el objeto de opciones (`__proto__` cambia el matcher cacheado) |
 | `glob` | 14.0.6 · CVE-2026-137196, CVE-2026-144291 | Solo 13.0.5 a 14.0.5. CVE-2026-144291 (14.0.0 a 14.0.5): un `ignore` absoluto deja de excluir si la ruta de `root` / `cwd` trae llaves; importa si esa ruta sale de un dato externo |
 | `ws` | 8.23.4, 7.5.16, 6.2.9 o 5.2.10 · CVE-2026-140009 (8.23.0) y cuatro DoS del 09 y 18/12/2026 que figuran en su `SECURITY.md`, sin CVE ni GHSA al 22/12/2026 (`npm audit` todavía no los marca) | Proceso Node que acepta o abre WebSockets (SSR, dev server). `webpack-dev-server` 6.4.1 pide `^8.23.1` y `engine.io` `^8.23.0`: `npm update ws`; `@microsoft/signalr` 11.0.0 pide `^7.5.10` |
-| `tar` | 8.1.9 (en 7.x, 7.5.24 corrige solo uno de los avisos) · CVE-2026-140230 a 140252 (8.0.2); GHSA-4fq2-59rh-c7cw (8.1.9, 15/12/2026: en POSIX un symlink con destino `.\.` seguido de `..` sale de la carpeta de extracción; leído en el commit del arreglo, aviso sin publicar al 22/12/2026) | El repo extrae archivos `.tar` que no controla. El `tar` que npm trae adentro (`^7.5.22`) no se sube con `overrides`: se espera el npm que traiga `tar` 8 |
+| `tar` | 8.1.12 (en 7.x, 7.5.24 corrige solo uno de los avisos) · CVE-2026-140230 a 140252 (8.0.2); GHSA-4fq2-59rh-c7cw (8.1.9, 15/12/2026: en POSIX un symlink con destino `.\.` seguido de `..` sale de la carpeta de extracción; leído en el commit del arreglo); GHSA-chm8-5wf2-8h5g (20/12/2026: tras una escritura corta, por ejemplo al tocar el límite de tamaño de archivo del proceso en Linux, el archivo extraído quedaba incompleto sin error; el arreglo es de 8.1.11, que no está en npm: la primera publicada es 8.1.12). Los dos avisos sin publicar al 24/12/2026 | El repo extrae archivos `.tar` que no controla. El `tar` que npm trae adentro (`^7.5.22`) no se sube con `overrides`: se espera el npm que traiga `tar` 8 |
 | `terser` | 5.51.3 · CVE-2026-140012 | Builder legacy de webpack con source map de entrada |
 | `http-proxy-middleware` | 4.2.2, 3.0.11 o 2.0.12 · CVE-2026-140102 | Dev server de webpack con `ws: true` |
 | `dompurify` | 3.5.2 · CVE-2026-144292 (3.5.0); 3.5.2 (20/12/2026) cierra otro reensamblado, sin aviso | App híbrida que usa `SAFE_FOR_TEMPLATES` (§15.3) |
@@ -1187,6 +1187,7 @@ runtime del navegador: cada fila aplica solo con su condición. `npm ls <paquete
 | `undici` | 6.29.2, 7.30.4 u 8.14.1 · 14 CVE del 04/12/2026, entre ellos CVE-2026-141997 | SSR o un script de Node que hace HTTP contra un servidor que no controla. CVE-2026-141997 alcanza a `fetch()`: una respuesta HTTP/1.1 armada tira el proceso; el resto pide un interceptor o `ProxyAgent`. El `fetch` global usa el `undici` de Node (`node -p process.versions.undici`): sube con el parche de Node, no con npm |
 | `unzipper` | 0.12.5 · CVE-2026-59972 | Código propio de Node llama `unzipper.Extract()` u `Open.*.extract()` con un ZIP que no controla: escribe en la carpeta hermana (`out` acepta `out-evil`). 0.12.4 sigue afectada (el aviso se corrigió el 11/12/2026). Llega por `exceljs` 4.4.0, que pide `^0.10.11` y solo usa `unzipper.Parse`, que no escribe a disco: `npm audit` lo marca `high` igual. Se reporta con ese alcance; el `overrides` a 0.12 salta de minor en 0.x (cambio que puede romper): se pregunta antes y se prueba la lectura de `.xlsx` si el repo la usa (§19.4) |
 | `css-what` | 8.1.0 · CVE-2026-141399, CVE-2026-141400, CVE-2026-141401 | Código que parsea selectores CSS de un tercero (desborde de pila con selectores muy anidados; `stringify()` reemite delimitadores de regla). Llega por `@angular/build` y `@angular/ssr` 22.3.1 → `beasties` 0.5.5, que pide `^8.0.0` y lo usa con el CSS propio de la app: `npm audit` lo marca `moderate` igual. Con CSS de terceros inyectado en SSR, el alcance sube |
+| `domutils` | 4.1.0 · CVE-2026-145165, CVE-2026-145164 (altos), CVE-2026-145158, 145166, 145167, 145168 (moderados), 22/12/2026 | Código que parsea HTML o XML de un tercero: con documentos muy anidados, CPU cuadrática o desborde de pila. Llega por `@angular/build` y `@angular/ssr` 22.3.2 → `beasties` 0.5.5 → `htmlparser2` 12 y `css-select` 7, que piden `^4.0.2`: `npm update domutils`. `beasties` parsea el HTML que genera la app: con SSR que inserta HTML de terceros (`[innerHTML]`) el alcance sube (inferido del código de `beasties`, no lo dice el aviso) |
 
 - La transitiva se sube dentro del rango que ya pide el padre (`npm update <paquete>`); `overrides` solo si el padre
   la fija exacta. Si el mínimo queda fuera del rango del padre (`tar` 8 con un padre en `^7`), se reporta y se

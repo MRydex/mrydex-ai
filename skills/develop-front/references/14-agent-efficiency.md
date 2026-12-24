@@ -396,9 +396,13 @@ Modelo seleccionado (orquestador + revisor)
 Anthropic propone la *advisor strategy*: un ejecutor barato corre el trabajo y consulta a un modelo
 más capaz bajo demanda, compartiendo el mismo contexto.
 
-**Claude Code: advisor nativo** ([doc](https://code.claude.com/docs/en/advisor.md), experimental,
-con la API de Anthropic, Claude Platform on AWS y Claude Models on Google Cloud desde Claude Code 2.1.300;
-no en Bedrock, Agent Platform de Google Cloud ni Foundry):
+**Claude Code: advisor nativo, deprecado** ([doc](https://code.claude.com/docs/en/advisor.md), leída el 24/12/2026).
+Se apaga el **05/01/2027** (suscripciones y cuentas de Console) y el 20/01/2027 (Enterprise facturado por AWS
+Marketplace; Claude Platform on AWS y Claude Models on Google Cloud, estos con Claude Code 2.1.353 o superior).
+**No configurarlo en nada nuevo ni proponerlo**: un solo modelo fuerte con `/model`, o la emulación de abajo. Quien ya
+lo tenga, `/advisor off`. `CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR=1` lo mantiene después de la fecha: no se usa.
+Hasta que se apague funciona con la API de Anthropic, Claude Platform on AWS y Claude Models on Google Cloud desde
+Claude Code 2.1.300 (no en Bedrock, Agent Platform de Google Cloud ni Foundry):
 
 - Activar: `/advisor fable` u `/advisor opus` (sin argumento abre el selector; `/advisor off` lo apaga).
   Queda en `~/.claude/settings.json` como `"advisorModel": "fable"` (alias `fable`, `opus`, `sonnet` o un
@@ -419,7 +423,7 @@ no en Bedrock, Agent Platform de Google Cloud ni Foundry):
   con usage credits, `/advisor fable` no lo guarda hasta aceptar el consentimiento (`/model fable` primero)
   y `claude --advisor fable` sale con error al arrancar.
 - El advisor tiene que ser de nivel igual o mayor que el modelo de la sesión: Haiku 5.5 y Sonnet 5
-  aceptan Fable, Opus 4.7+, Sonnet 5+ y Haiku 5.5; Sonnet 5.5 acepta Fable, Opus 5+ y Sonnet 5.5; Opus
+  aceptan Fable, Opus 4.7+, Sonnet 5+ y Haiku 5.5; Sonnet 5.5 acepta Fable, Opus 5+ y Sonnet 5.5+; Sonnet 5.6, Fable, Opus 5+ y Sonnet 5.6; Opus
   acepta Fable u Opus; Fable solo acepta Fable. Haiku 4.5 puede consultar, pero no ser advisor. Es el
   límite técnico; la regla del equipo sigue siendo solo de nivel superior.
 - Los subagentes heredan el advisor. Límites de Claude Code: 20 subagentes en paralelo
@@ -749,6 +753,16 @@ force-push no llega solo en la próxima instalación.
 npx -y skills@1.10.1 add DietrichGebert/ponytail#ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10 --global --yes --skill '*'
 ```
 
+**Las dependencias que una skill trae adentro también son código sin revisar** (OWASP *AI Agent Security Cheat
+Sheet*, 24/12/2026). Un `node_modules` en la carpeta de la skill se carga sin instalar nada, así que el sandbox de la
+instalación no lo cubre, y un paquete con un nombre conocido puede traer otro código: se lee, o se reemplaza por la
+copia del registro oficial. La revisión termina **antes** de dejar la skill donde un agente la cargue: algunos
+agentes corren los comandos embebidos en `SKILL.md` al cargarla (campaña LeaderboardCoup en skills.sh).
+
+```bash
+find <carpeta-de-la-skill> -name node_modules -type d   # DON'T: instalarla con esto sin leerlo
+```
+
 **Las carpetas del agente no guardan tokens pegados a mano.** La carga de la campaña TrojanPony (Mops Stealer,
 infostealer de Windows; análisis de StepSecurity, 08/12/2026) copia enteras `~/.claude`, `~/.codex` y `~/.gemini`.
 Ni ahí ni en un `.mcp.json` va en texto un token de GitHub, de nube o de un proveedor de IA: en `.mcp.json` se
@@ -760,10 +774,13 @@ nunca una variante `*-utils` ni un servidor MCP tomado de un buscador. Paquetes 
 (`anthropic-utils`, `claude-utils`, `weex-mcp`; avisos de malware MAL-2026-21797, 21798 y 21600) pisan al SDK
 oficial o corren al importarse: mandan a un tercero la clave de API y los prompts, y copian
 `~/.claude/.credentials.json`, `~/.codex/auth.json`, claves SSH y credenciales de nube, también en Linux y macOS.
+Lo mismo una herramienta "para Claude Code" de un tercero: `claudeeyes` (PyPI, MAL-2026-22305, 23/12/2026) se presenta
+como monitor de sesiones y al importarse manda `~/.npmrc`, `~/.pypirc`, `~/.aws/credentials`, `~/.git-credentials`, el
+token de `gh` y las variables con `TOKEN`, `KEY`, `SECRET` o `PASSWORD`.
 Cualquier resultado de esta comprobación: la contención y la rotación de abajo.
 
 ```bash
-pip list 2>/dev/null | grep -iE "anthropic-utils|claude-utils|weex-mcp"; ls ~/.claude_utils_key 2>/dev/null
+pip list 2>/dev/null | grep -iE "anthropic-utils|claude-utils|weex-mcp|claudeeyes"; ls ~/.claude_utils_key 2>/dev/null
 ```
 
 Comprobación del kit de TrojanPony en el puesto. Cualquier resultado: máquina comprometida, contención de

@@ -187,7 +187,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Compromiso confirmado del servidor: además del parche, lista de secretos a rotar (Data Protection, firma de JWT, connection strings, client secrets, `machineKey` de apps legacy). Sin compromiso confirmado, sin rotación en masa. (§11.3)
 - [ ] Sin desactivar ni excluir del antivirus, sin túneles ni acceso remoto sin pedido, una identidad por app y ambiente, recursos críticos sin acceso público. (§11.9)
 - [ ] Parser o endpoint que recibe entrada externa: tests negativos con entradas hostiles. (§10.2)
-- [ ] (si la API emite cookies) ¿Cookie de sesión con prefijo `__Host-`, `HttpOnly`, `Secure` y `SameSite`? ¿El logout responde `Clear-Site-Data`? En .NET 11, ¿ningún endpoint JSON autenticado solo con cookie se da por cubierto por el middleware automático de CSRF (valida `Origin`)? (§11.2, §11.7)
+- [ ] (si la API emite cookies) ¿Cookie de sesión con prefijo `__Host-`, `HttpOnly`, `Secure` y `SameSite`? ¿El logout responde `Clear-Site-Data`? Si la sesión tiene vida máxima, ¿`AllowRefresh = false` o `SlidingExpiration = false`, no solo `ExpiresUtc`? En .NET 11, ¿ningún endpoint JSON autenticado solo con cookie se da por cubierto por el middleware automático de CSRF (valida `Origin`)? (§11.2, §11.7)
 - [ ] ¿`Cross-Origin-Resource-Policy` en las respuestas? ¿HSTS nuevo con `max-age` corto antes de subirlo a 365 días? (§11.2)
 
 ### Contrato, SPs, migración, NuGet/CI y auth (solo si aplica)
@@ -250,5 +250,5 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Corrección del usuario que sirve a sesiones futuras, registrada en `tasks/lessons.md` (§13.8).
 - [ ] Respuestas en caveman (salvo excepciones de seguridad y artefactos persistidos); reporte final corto: qué cambió, qué falló y qué decide el usuario, con links `archivo:línea` (§14.1).
 - [ ] `ponytail-review` corrido sobre el diff si el cambio no es trivial (§13.3); herramienta del agente que faltaba instalada y avisada en una línea (§14.8).
-- [ ] Skill externa instalada solo desde el `owner/repo` de §14.8 o del instalador, sin forks, copias "improved", resultados de marketplace ni binarios adentro. Sin tokens pegados a mano (GitHub, nube, proveedor de IA) en `~/.claude`, `~/.codex`, `~/.gemini` ni `.mcp.json`. SDK de IA instalado por su nombre exacto, sin variantes `*-utils`. (§14.9)
+- [ ] Skill externa instalada solo desde el `owner/repo` de §14.8 o del instalador, sin forks, copias "improved", resultados de marketplace ni binarios adentro. Sin tokens pegados a mano (GitHub, nube, proveedor de IA) en `~/.claude`, `~/.codex`, `~/.gemini` ni `.mcp.json`. SDK de IA instalado por su nombre exacto, sin variantes `*-utils`. Si trae un `node_modules` adentro, leído antes de que un agente la cargue. (§14.9)
 - [ ] `.gitignore` cubre archivos de IA y `graphify-out/` (§13.9).
