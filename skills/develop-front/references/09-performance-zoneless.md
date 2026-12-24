@@ -725,14 +725,23 @@ export const appConfig: ApplicationConfig = {
   que se usan sin `window.` adelante:
 
   ```bash
-  grep -rnE "\b(window|document|navigator|location|localStorage|sessionStorage|matchMedia|getComputedStyle|requestAnimationFrame|(inner|outer)(Width|Height)|scroll(X|Y|To|By)|(Intersection|Resize|Mutation)Observer)\b" src --include=*.ts
+  grep -rnE "\b(window|document|navigator|location|history|screen|self|(local|session)Storage|indexedDB|caches|matchMedia|getComputedStyle|getSelection|(request|cancel)AnimationFrame|requestIdleCallback|devicePixelRatio|visualViewport|(inner|outer)(Width|Height)|scroll(X|Y|To|By)|addEventListener|(Intersection|Resize|Mutation)Observer|customElements|DOMParser|FileReader|XMLHttpRequest|Notification|CSS\.|new (Image|Audio|Worker))\b" $(ls -d src projects apps libs 2>/dev/null) --include=*.ts --exclude-dir=node_modules --exclude-dir=dist
   ```
 
-  - `document` → `inject(DOCUMENT)`, importado de `@angular/core`. Angular no trae un token para `window` ni para
-    `navigator`.
+  - La lista no es exhaustiva y no mira las dependencias: después, con el build de SSR levantado, pedir cada ruta y
+    **mirar el log del servidor**, que es el único lugar donde sale el `ReferenceError`. El código de estado no alcanza:
+    si falla al construir el componente la ruta responde `404` (`Cannot GET`); si falla en `ngOnInit`, en el template,
+    en un `computed` o en un `effect`, responde `200`, a veces con la página incompleta. `alert()` y `confirm()` también fallan; no están en el patrón porque traen los `confirm` de los modales.
+  - No hace falta tocar `HTMLElement`, `Element`, `Event` ni `CustomEvent`: Angular los define en el servidor.
+  - `document` → `inject(DOCUMENT)`, importado de `@angular/core`, menos `document.cookie`: en el servidor leerla lanza
+    `NotYetImplemented`. Angular no trae un token para `window` ni para `navigator`.
   - El resto → `afterNextRender()`, un handler de evento (ninguno corre en el servidor) o un provider por plataforma.
-  - Una ruta que necesita el valor antes de renderizar (un guard que lee la sesión de `localStorage`) →
-    `RenderMode.Client` (§9.7.1): en el servidor no hay storage y mandaría al login a un usuario con sesión.
+    Una preferencia guardada: [02](./02-typescript-signals.md) §2.8.
+  - Una ruta que necesita el valor antes de renderizar (un guard que lee la sesión de `localStorage` o
+    de `document.cookie`) → `RenderMode.Client` (§9.7.1). En el servidor no la lee de ahí: manda al login a un usuario
+    con sesión, o la ruta responde `404`. Para mantener SSR en esa ruta, la cookie del request llega por
+    `inject(REQUEST)`; el guard corre de nuevo en el navegador, donde `REQUEST` es `null`: si solo mira
+    `REQUEST`, ahí manda al login.
   - `inject(DOCUMENT).defaultView` no los reemplaza: en el servidor ese `window` existe, pero sin `localStorage`,
     `matchMedia`, `innerWidth`, `scrollTo` ni `IntersectionObserver` (probado con `@angular/platform-server` 22.3.4).
   - `typeof navigator !== 'undefined'` no detecta el navegador: Node 24 también lo define.
