@@ -721,6 +721,21 @@ export const appConfig: ApplicationConfig = {
   distinto y rompe la hydration. Código solo de navegador va en `afterNextRender()`; para acceder al
   documento, `inject(DOCUMENT)`, nunca `document` global. Antes que chequeos en runtime, preferir un
   provider distinto por plataforma (en `app.config.server.ts`).
+- **Pasar una app existente a SSR**: antes de activarlo, buscar los globales del navegador y revisar cada uno, también los
+  que se usan sin `window.` adelante:
+
+  ```bash
+  grep -rnE "\b(window|document|navigator|location|localStorage|sessionStorage|matchMedia|getComputedStyle|requestAnimationFrame|(inner|outer)(Width|Height)|scroll(X|Y|To|By)|(Intersection|Resize|Mutation)Observer)\b" src --include=*.ts
+  ```
+
+  - `document` → `inject(DOCUMENT)`, importado de `@angular/core`. Angular no trae un token para `window` ni para
+    `navigator`.
+  - El resto → `afterNextRender()`, un handler de evento (ninguno corre en el servidor) o un provider por plataforma.
+  - Una ruta que necesita el valor antes de renderizar (un guard que lee la sesión de `localStorage`) →
+    `RenderMode.Client` (§9.7.1): en el servidor no hay storage y mandaría al login a un usuario con sesión.
+  - `inject(DOCUMENT).defaultView` no los reemplaza: en el servidor ese `window` existe, pero sin `localStorage`,
+    `matchMedia`, `innerWidth`, `scrollTo` ni `IntersectionObserver` (probado con `@angular/platform-server` 22.3.4).
+  - `typeof navigator !== 'undefined'` no detecta el navegador: Node 24 también lo define.
 
 #### 9.7.1 SSR: modo de render por ruta, tareas pendientes y transfer cache
 
@@ -792,6 +807,12 @@ provideClientHydration(
 
 Por request: `http.get(url, { transferCache: false })`. Nunca `includeRequestsWithAuthHeaders: true`
 con datos por usuario: la respuesta queda serializada en el HTML.
+
+**Se serializa la respuesta entera**, aunque el template muestre un solo campo: lo que sobra se lee en el código
+fuente de la página. El recorte va en el `Response` del back, no en el template: quedan los campos que el front usa
+(también `id` o `rowVersion`, aunque no se muestren). Si otra pantalla u otra app consume ese `Response`, el endpoint
+lleva uno propio. Si el back no se puede cambiar, `transferCache: false` la saca del HTML, pero el navegador la vuelve
+a pedir y se ve completa en la pestaña Network.
 
 **Datos del servidor que no vienen por HTTP** (`TransferState`): el transfer cache solo cubre lo que pasa por
 `HttpClient`. Un valor que el servidor lee de su proceso (un feature flag de `process.env`, un dato del request)

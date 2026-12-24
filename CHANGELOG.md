@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.0.9
+
+- `develop-front` §9.7 y `checklists.md`: pasar una app existente a SSR. Búsqueda de los globales del navegador y con
+  qué se reemplaza cada uno; `inject(DOCUMENT).defaultView` y `typeof navigator` no sirven para eso (probado con
+  `@angular/platform-server` 22.3.4 y Node 24).
+- `develop-front` §9.7.1 y `checklists.md`: el transfer cache deja en el HTML la respuesta entera, no solo lo que
+  muestra el template; el recorte va en el `Response` del back.
+
 ## 5.0.8
 
 - `develop-back` y `develop-front` §14.3.5: el advisor nativo de Claude Code está deprecado y se apaga el 05/01/2027
