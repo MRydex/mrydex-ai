@@ -1,5 +1,38 @@
 # Changelog
 
+## 5.0.11
+
+- `develop-front` §15.10 y `checklists.md`: cuatro avisos de `@angular/ssr` del 11 al 18/12/2026 que faltaban
+  (GHSA-6f35-j6gv-mcmq, 38mp-g2hm-37rg, wvhj-7v3h-7wf6 y c9cv-2jpm-q459). En v21 el piso pasa de 21.2.33 a 21.2.34;
+  20.x no tiene parche. Regla nueva: el `HttpClient` de `provideAppInitializer` atrapa su error. Corrección de un
+  dato: la skill decía que 22.3.1, 22.3.2 y 21.2.34 eran endurecimiento sin aviso, y el `checklists.md` daba por
+  bueno `@angular/ssr` 22.1.7. `npm audit` no los marca. Fuente: avisos de `angular/angular-cli`.
+- `develop-front` §15.10, §18.7 y `checklists.md`: el piso de pnpm sube de 12.28.0 a 12.31.0 (arreglos de seguridad
+  de 12.30.0 y 12.31.0 sin CVE) y se suman GHSA-288g-9q44-phgg (secretos del entorno, alto) y GHSA-r8h2-fw6m-qq88.
+- `develop-front` §15.10 y `checklists.md`: el piso de `tar` sube de 8.1.12 a 8.2.1 (GHSA-q375-c72j-q2hj,
+  25/12/2026). Corrección de un dato: GHSA-4fq2-59rh-c7cw ya está publicado.
+- `develop-back` §22.15 y `checklists.md`: el piso de `tedious` sube de 20.4.1 a 20.6.0 (GHSA-wwm4-gmj2-446j,
+  16/12/2026, alto) y se suma GHSA-wj7m-ffj3-574h (credenciales en claro). Corrección de un dato: 20.6.0 figuraba
+  como sin aviso.
+- `develop-back` §22.15 y `develop-front` §15.10: los cuatro DoS de diciembre de `ws` ya tienen GHSA; el piso no cambia.
+- `develop-back` §10.1 y `checklists.md`: datos sensibles, `traceparent` / `baggage` de afuera, endpoints de métricas y
+  cardinalidad en la telemetría (OWASP *Observability and Telemetry Pipeline Security Cheat Sheet*, 25/12/2026).
+- Fecha "Repasado el" de §11.8 (back) y de §15.10 (front) al 26/12/2026.
+- `FUENTES.md`: filas revisadas al 2026-12-26 y fila nueva para los avisos publicados solo en el repo del paquete.
+  Fuera de la skill: psqlODBC 18.00.0010 (CVE-2026-159032 a 159039, 24/12) donde haya ODBC contra PostgreSQL, por
+  ejemplo un linked server (DBA); KEV sin altas desde el 23/12; OpenSSL CVE-2026-120664 sigue sin arreglo publicado.
+- No se volcó, con motivo: `@nestjs/microservices` GHSA-q5wq-qfpc-x3pf (la skill no trata microservicios);
+  `@vitejs/plugin-legacy` GHSA-5wmx-27cc-3x7g (la skill no lo usa); `adalflow` de PyPI comprometida (no se usa); los
+  cambios del 24 al 26/12 en los cheat sheets de OAuth2 (PKCE y redirect URI exacta ya están), agentes de IA, MCP,
+  XSS y WebSocket (sin regla nueva); `angular/angular` `70ea353` y `nestjs/nest` del 24/12 (sin release).
+- Pendiente: KB por versión de Windows y workaround de CVE-2026-145705 (MSRC fuera de la red); versión 12.x
+  corregida de GHSA-288g-9q44-phgg; CVE o GHSA de DOMPurify 3.5.2; commits de `ws` (`facb62f`) y de DOMPurify
+  (`1ae7e52`) sin release; versión corregida de Cursor para CVE-2026-156671 (afectado hasta 3.35.11); "Getting the
+  most out of Opus 5.6" (`claude.dev`); instalador, lo decide una persona: retirar `--advisor` y `configureAdvisor`
+  antes del 05/01/2027, `skills` 1.12.2, 10 de los 11 repos de `pinned` con HEAD más adelante, fijar `caveman` y
+  `agent-browser`, y evaluar `"onFailure": "block"` en `guard-secrets`; NVD, MSRC, OSV, `postgresql.org`, Chrome
+  Releases, blogs de .NET, Angular, TypeScript y Azure DevOps, y `claude.dev` sin revisar (hosts fuera de la red).
+
 ## 5.0.10
 
 - `develop-front` §2.8 y §2.13.1: con SSR, `localStorage` no se lee directo en el constructor (también corre en el
