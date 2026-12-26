@@ -838,10 +838,19 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
   código distinto de 0. Para un parche urgente: `npm install <paquete>@<versión> --min-release-age=0`,
   después del `npm view` de arriba. Ese flujo se deja escrito en `tasks/lessons.md` o en el `CLAUDE.md` del
   repo.
-- **Piso de pnpm: 12.28.0** (07/12/2026; solo repos que ya usan pnpm). Corrige un stack overflow que un JSON
+- **Piso de pnpm: 12.31.0** (25/12/2026; solo repos que ya usan pnpm). Sus notas y las de 12.30.0 traen arreglos de
+  seguridad sin CVE ni GHSA, que `npm audit` no marca: los shims de PowerShell no expanden `$`, comillas ni backticks
+  de una ruta; fuera de un workspace no se busca Python en carpetas del proyecto; las credenciales de la URL de un
+  registry no salen por HTTP plano; un shebang con sintaxis de shell no se copia al shim; y `minimumReleaseAge` se
+  aplica también cuando el registry omite fechas de otras versiones. Con un cooldown de 3 días, 12.31.0 entra desde el
+  28/12 o con excepción de versión exacta. Además, GHSA-288g-9q44-phgg (22/12/2026, alto, CVSS 7.4): el
+  `pnpm-workspace.yaml` de un repo ajeno saca secretos del entorno por `userAgent` en un `pnpm install`, aun con
+  `--ignore-scripts`; corregido en 11.28.0 y 10.34.10, y el aviso no lista una 12.x corregida (sitúa el problema
+  hasta 12.2.1). GHSA-r8h2-fw6m-qq88 (moderado, 22/12/2026): `pnpm licenses` imprime secuencias de escape de una
+  dependencia; 11.28.5 y 10.34.10. Desde 12.28.0 ya no está el stack overflow que un JSON
   armado, por ejemplo la respuesta de un registry malicioso, disparaba salteando el tope de anidamiento
-  (RUSTSEC-2026-0650), y quita los caracteres de control de la ruta del proyecto que imprime el reporter. Se fija
-  en `"packageManager": "pnpm@12.28.0"` de `package.json`. Al subir: un rango `>*` ya no resuelve ninguna versión
+  (RUSTSEC-2026-0650). Se fija
+  en `"packageManager": "pnpm@12.31.0"` de `package.json`. Al subir: un rango `>*` ya no resuelve ninguna versión
   (`^*`, `=*` y `~*` aceptan cualquiera), y pnpm avisa de las claves de `pnpm-workspace.yaml` que pnpm 13 no va a
   leer (en 12 siguen funcionando): se anotan en el reporte, no se migran sin pedido.
   Un repo que sigue en **pnpm 11** va en 11.28.5 o superior: de 11.5.3 a 11.28.4, un `pnpm-lock.yaml` armado (por
@@ -1060,7 +1069,7 @@ Sumar al `web.config` de §10.2, dentro de `<system.webServer>`:
 
 #### Versiones mínimas con parche: `@angular/*` y Node
 
-Repasado el 24/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
+Repasado el 26/12/2026 (`FUENTES.md`). Es una foto mantenida a mano: en un pedido de seguridad mandan `npm audit` y la
 consulta de CVE en vivo ("Auditoría de dependencias"), que se hacen antes de citarla; de acá se toma qué hacer con cada
 aviso, no si hay avisos nuevos. Antes de citarlo en un reporte, mirar además si hay avisos más nuevos en
 `github.com/angular/angular/security/advisories` y en `github.com/angular/angular-cli/security/advisories`
@@ -1079,15 +1088,24 @@ aviso, no si hay avisos nuevos. Antes de citarlo en un reporte, mirar además si
   tiene parche.** Hasta actualizar: sin texto de usuario dentro de `<noscript>`, `<iframe>`, `<noembed>` ni
   `<noframes>`, ni en un `<style>` u otro elemento de texto crudo dentro de `<svg>` o `<math>`; y CSP sin
   `'unsafe-inline'` (§15.4).
-- **Con SSR, piso de `@angular/ssr`: 22.3.2** (22.3.1 del 09/12/2026, 22.3.2 del 16/12/2026). La 22.3.1 endurece el parseo y la
-  validación de las cabeceras de proxy y de host; la 22.3.2 suma, según el changelog de `angular-cli`, que `@angular/ssr`
-  rechaza barras invertidas y segmentos de punto (`.`, `..`) en la ruta del pedido, compara el subtag de idioma completo al elegir el
-  locale y admite puertos en `allowedHosts`. Es un endurecimiento sin aviso de seguridad; una
-  SPA servida como estáticos no lo necesita. `ng update @angular/core@22.3.4 @angular/cli@22.3.2` y
-  `npm ls @angular/ssr @angular/platform-server`. En v21 con SSR, el mismo endurecimiento de cabeceras llega en
-  `@angular/ssr` 21.2.33 (10/12/2026): `ng update @angular/core@21.2.28 @angular/cli@21.2.33 @angular/ssr@21.2.33`. Según el
-  changelog, el 17/12/2026 salió `@angular/ssr` 21.2.34 (rechaza barras invertidas y segmentos de punto en la ruta,
-  como la 22.3.2), sin aviso de seguridad.
+- **Con SSR, piso de `@angular/ssr`: 22.3.2 / 21.2.34, por cuatro avisos del 11 al 18/12/2026** (tabla de avisos de
+  `angular-cli`, abajo): una ruta que el proxy y Angular leen distinto, cabeceras de proxy, y dos caídas del proceso.
+  **20.x no tiene parche** (afectado hasta 20.3.43): con SSR, ese plan de migración es urgente. `npm audit` no los
+  marcaba el 26/12/2026. `ng update @angular/core@22.3.4 @angular/cli@22.3.2`, o en v21
+  `ng update @angular/core@21.2.28 @angular/cli@21.2.34`, y después `npm ls @angular/ssr @angular/platform-server`.
+  Una SPA servida como estáticos no carga `@angular/ssr` en el servidor y no le aplica.
+- **Con SSR, un error de `HttpClient` en el arranque se atrapa** (GHSA-wvhj-7v3h-7wf6, 18/12/2026): sin atraparlo,
+  un 4xx o 5xx de la API que un tercero puede provocar tira el proceso de Express o, en Fastify, le devuelve al
+  cliente la URL interna y el cuerpo del error.
+
+  ```ts
+  // DON'T: el rechazo llega al servidor SSR sin envolver
+  provideAppInitializer(() => inject(ConfigService).load());
+
+  // DO: el arranque sigue con un valor por defecto (defaultConfig: el del repo)
+  provideAppInitializer(() => inject(ConfigService).load().pipe(catchError(() => of(defaultConfig))));
+  ```
+
 - **Con SSR y `zone.js` cargado, piso de `zone.js`: 0.16.4** (CVE-2026-155331, GHSA-2frp-8q8f-mmw7, 16/12/2026, medio).
   Con pedidos simultáneos, una promesa de un pedido puede correr con el `AsyncLocalStorage` de otro: si ahí viaja el
   token, la sesión o el tenant (`nestjs-cls`, `express-http-context`, OpenTelemetry, Sentry), se mezclan datos entre
@@ -1145,7 +1163,8 @@ va en un hijo, o el valor entra por un input.
 La app es híbrida si `npm ls @angular/upgrade` lista el paquete; el resto no lo carga y no le aplica.
 
 Avisos de `angular/angular-cli` (`@angular/build`, `@angular/ssr`). Aplican solo con SSR o prerender; una
-SPA sobre IIS no los usa. En 22.x y 21.x el piso del CLI de arriba ya los cubre.
+SPA sobre IIS no los usa. En 22.x y 21.x el piso del CLI de arriba cubre los anteriores a diciembre; los cuatro de
+diciembre piden el piso de `@angular/ssr` (22.3.2 / 21.2.34).
 
 | Aviso (`GHSA-…` · CVE) | Paquete | Tema | Aplica | 22.x | 21.x | 20.x |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -1157,6 +1176,10 @@ SPA sobre IIS no los usa. En 22.x y 21.x el piso del CLI de arriba ya los cubre.
 | 7g7c-h8rr-7p6q · sin CVE | `@angular/ssr` | Path traversal a carpetas hermanas en `CommonEngine` (solo Windows, `dist\app` junto a `dist\app-admin`) | SSR con `CommonEngine` en Windows | 22.1.7 | 21.2.23 | 20.3.36 |
 | w34w-96hf-98hj · sin CVE (alto) | `@angular/build` | Inyección de código en `angular-app-manifest.mjs`: un parámetro de `getPrerenderParams()` o de `routesFile` con `'`, `\` o salto de línea termina como JS que corre en el servidor SSR | `outputMode: "server"` + prerender de rutas con parámetros | 22.2.5 | 21.2.29 | 20.3.42 |
 | jp2q-rh7r-4vjf · sin CVE (bajo) | `@angular/build` | XSS guardado en las páginas de redirección prerenderizadas (`meta refresh` y link de fallback sin escapar) | Prerender con redirecciones | 22.2.5 | 21.2.29 | 20.3.42 |
+| 6f35-j6gv-mcmq · sin CVE (11/12/2026) | `@angular/ssr` | La app y el proxy leen distinto `Forwarded`, un `X-Forwarded-Host` vacío o un `Host` con coma | SSR en Node con `trustProxyHeaders` (`Forwarded` desde 22.1.0) o `allowedHosts` con comodín. Hasta subir: el proxy descarta o pisa esas cabeceras y `trustProxyHeaders` lista solo las que él escribe, nunca `true` | 22.3.1 | 21.2.33 | sin parche |
+| 38mp-g2hm-37rg · sin CVE (16/12/2026) | `@angular/ssr` | DoS: un cliente que corta el pedido en pleno render tira el proceso | SSR con `AngularAppEngine`, o `AngularNodeAppEngine` con un handler que sale ante `uncaughtException`. Solo 22.2.6 a 22.3.0; pide además `core` / `common` / `platform-server` 22.3.2 | 22.3.1 | no afectada | no listada |
+| wvhj-7v3h-7wf6 · sin CVE (18/12/2026) | `@angular/ssr` | Caída del proceso o fuga de la URL y el cuerpo del error de la API | SSR con un `HttpClient` sin atrapar en el arranque (regla de arriba) | 22.3.1 | 21.2.32 | sin parche |
+| c9cv-2jpm-q459 · sin CVE (18/12/2026) | `@angular/ssr` | El proxy o middleware que controla acceso o cache por ruta ve una ruta y Angular renderiza otra (barras invertidas, segmentos de punto, `#`) | SSR detrás de proxy, CDN o middleware que decide por ruta (incluye IIS como proxy inverso). Hasta subir: el proxy rechaza esos pedidos | 22.3.2 | 21.2.34 | sin parche |
 
 "No listada": el aviso no nombra 22.x (el parche salió antes de 22.0.0 final); con una app SSR en
 producción se confirma contra el aviso. 19.x y anteriores no tienen parche para los dos de
@@ -1169,7 +1192,7 @@ app.use((req, res, next) =>
   /^[/\\]{2}/.test(req.originalUrl) ? res.status(400).end() : next());
 ```
 
-**Pisos de transitivas de tooling** (avisos de npm del 01 al 22/12/2026). Casi todo es build y desarrollo, no
+**Pisos de transitivas de tooling** (avisos del 01 al 25/12/2026). Casi todo es build y desarrollo, no
 runtime del navegador: cada fila aplica solo con su condición. `npm ls <paquete>` dice si está y quién lo trae.
 
 | Paquete | Mínimo | Aplica si |
@@ -1177,8 +1200,8 @@ runtime del navegador: cada fila aplica solo con su condición. `npm ls <paquete
 | `cross-spawn` | 7.1.1 (6.0.8 en 6.x) · CVE-2026-137199, CVE-2026-137198, CVE-2026-137197 | Windows, y un script pasa texto no confiable como argumento a un `.cmd` / `.bat`. En 7.1.0 el arreglo anterior se saltea si el comando no es un nombre o ruta simple (comillas, espacio, `,`, `;`, `=`, o un `PATHEXT` distinto) |
 | `minimatch` | 11.0.10 · CVE-2026-140006 / 140007 / 140008, CVE-2026-141514 | Solo la línea 11.x (7.4.0 a 11.0.7 para `escape()`), con patrones que arma un tercero; 11.0.6 a 11.0.9 si un tercero controla el objeto de opciones (`__proto__` cambia el matcher cacheado) |
 | `glob` | 14.0.6 · CVE-2026-137196, CVE-2026-144291 | Solo 13.0.5 a 14.0.5. CVE-2026-144291 (14.0.0 a 14.0.5): un `ignore` absoluto deja de excluir si la ruta de `root` / `cwd` trae llaves; importa si esa ruta sale de un dato externo |
-| `ws` | 8.23.4, 7.5.16, 6.2.9 o 5.2.10 · CVE-2026-140009 (8.23.0) y cuatro DoS del 09 y 18/12/2026 que figuran en su `SECURITY.md`, sin CVE ni GHSA al 22/12/2026 (`npm audit` todavía no los marca) | Proceso Node que acepta o abre WebSockets (SSR, dev server). `webpack-dev-server` 6.4.1 pide `^8.23.1` y `engine.io` `^8.23.0`: `npm update ws`; `@microsoft/signalr` 11.0.0 pide `^7.5.10` |
-| `tar` | 8.1.12 (en 7.x, 7.5.24 corrige solo uno de los avisos) · CVE-2026-140230 a 140252 (8.0.2); GHSA-4fq2-59rh-c7cw (8.1.9, 15/12/2026: en POSIX un symlink con destino `.\.` seguido de `..` sale de la carpeta de extracción; leído en el commit del arreglo); GHSA-chm8-5wf2-8h5g (20/12/2026: tras una escritura corta, por ejemplo al tocar el límite de tamaño de archivo del proceso en Linux, el archivo extraído quedaba incompleto sin error; el arreglo es de 8.1.11, que no está en npm: la primera publicada es 8.1.12). Los dos avisos sin publicar al 24/12/2026 | El repo extrae archivos `.tar` que no controla. El `tar` que npm trae adentro (`^7.5.22`) no se sube con `overrides`: se espera el npm que traiga `tar` 8 |
+| `ws` | 8.23.4, 7.5.16, 6.2.9 o 5.2.10 · CVE-2026-140009 (8.23.0) y cuatro DoS altos sin CVE: GHSA-w7p6-25gg-jppr y GHSA-rx28-c24h-x234 (09/12/2026), GHSA-8862-65x6-997w y GHSA-25qv-j4h4-x525 (18/12/2026); `npm audit` no los marcaba el 26/12/2026 | Proceso Node que acepta o abre WebSockets (SSR, dev server). `webpack-dev-server` 6.4.1 pide `^8.23.1` y `engine.io` `^8.23.0`: `npm update ws`; `@microsoft/signalr` 11.0.0 pide `^7.5.10` |
+| `tar` | 8.2.1 (en 7.x, 7.5.24 corrige solo uno de los avisos) · CVE-2026-140230 a 140252 (8.0.2); GHSA-4fq2-59rh-c7cw (8.1.9, 15/12/2026: en POSIX un symlink con destino `.\.` seguido de `..` sale de la carpeta de extracción; leído en el commit del arreglo); GHSA-chm8-5wf2-8h5g (20/12/2026: tras una escritura corta, por ejemplo al tocar el límite de tamaño de archivo del proceso en Linux, el archivo extraído quedaba incompleto sin error; el arreglo es de 8.1.11, que no está en npm: la primera publicada es 8.1.12; este sin publicar al 26/12/2026); GHSA-q375-c72j-q2hj (25/12/2026, bajo, hasta 8.2.0: en Windows, al **armar** el `.tar`, un nombre de archivo preparado deja la letra de unidad en la entrada) | El repo extrae archivos `.tar` que no controla, o en Windows arma uno con archivos de nombre ajeno. El `tar` que npm trae adentro (`^7.5.22`) no se sube con `overrides`: se espera el npm que traiga `tar` 8 |
 | `terser` | 5.51.3 · CVE-2026-140012 | Builder legacy de webpack con source map de entrada |
 | `http-proxy-middleware` | 4.2.2, 3.0.11 o 2.0.12 · CVE-2026-140102 | Dev server de webpack con `ws: true` |
 | `dompurify` | 3.5.2 · CVE-2026-144292 (3.5.0); 3.5.2 (20/12/2026) cierra otro reensamblado, sin aviso | App híbrida que usa `SAFE_FOR_TEMPLATES` (§15.3) |
