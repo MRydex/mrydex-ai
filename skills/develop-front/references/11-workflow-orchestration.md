@@ -123,6 +123,10 @@ Rama: <rama de trabajo>
 
 - Nunca marcar una tarea como terminada sin probar que funciona: `ng build` y lint sin errores y, salvo en riesgo
   trivial (§11.3), prueba manual del flujo en la app (ver [08-sin-tests.md](./08-sin-tests.md) §8.3). Sin archivos de test, pero siempre probado.
+- Releer el propio código no es verificar. El fallo más repetido en las trazas de un agente de código
+  ([LangChain, feb 2026](https://www.langchain.com/blog/improving-deep-agents-with-harness-engineering)): escribe la solución,
+  la relee, le parece bien y corta. Antes de reportar se corre el chequeo contra lo pedido (el pedido literal y
+  las specs de §11.2), no contra lo que se escribió.
 - Si el bug o la feature tiene un caso reproducible (error en consola, log de producción, pasos en la
   UI), demostrar que ahora desaparece — no alcanza con "debería andar".
 - **Regresión: lo que ya andaba sigue andando.** Probar el caso nuevo no alcanza. Antes de editar se anota
@@ -155,7 +159,8 @@ Rama: <rama de trabajo>
   para dejar uno nuevo.
 - Tope de reintentos: si el mismo error de build o lint sigue después de **3 intentos** de corrección, parar,
   anotarlo como `Bloqueo` en el `Log` (§11.2; sin documento, en el reporte) con el error exacto y lo probado, y reportarlo. No seguir probando
-  variantes a ciegas.
+  variantes a ciegas. Girar en círculo corta igual, aunque el error cambie: el mismo archivo editado varias
+  veces sin que ningún chequeo avance pide releer el pedido y el plan y cambiar de enfoque, no otra variante.
 - Ante un arreglo que se siente parche: preguntarse si resuelve la causa raíz (§11.7) o solo tapa el
   síntoma.
 - **Un arreglo cubre todas las entradas al estado que arregla.** Antes de escribirlo, listar por dónde
@@ -360,6 +365,24 @@ el límite en una línea. El usuario decide si vale la complejidad extra.
   otros agentes, leerlo a mano.
 - Iterar sobre las lecciones ya escritas: si una regla no bajó la tasa de errores, reformularla en vez
   de acumular reglas redundantes o contradictorias.
+- Falla que se repite: antes de escribir la regla, ubicar en la conversación qué le faltó al agente. Otra
+  instrucción solo arregla la última fila; las demás se arreglan fuera del texto de las reglas. "El modelo
+  falló" no es un diagnóstico.
+
+  | Lo que se ve | Qué faltó | Dónde se arregla |
+  | :--- | :--- | :--- |
+  | Explica cómo se hace y no lo hace | La herramienta, el comando o el permiso | Dárselo; no otra instrucción |
+  | Se olvida de lo que ya hizo o decidió | Estado fuera del contexto | `odd/tasks/<feature>.md` y memoria (§11.2, §14.4) |
+  | Dice "listo" y no anda | Un chequeo que no dependa de su opinión | §11.3: comando definido antes de empezar, hook de `Stop` |
+  | Prueba variantes y no avanza | Un tope | §11.3: 3 intentos y reportar |
+  | Edita el archivo equivocado o ignora una convención | El dato no estaba a la vista, o quedó tapado por contexto de más | Mapa del proyecto en `CLAUDE.md` / `AGENTS.md`, regla en `tasks/lessons.md` |
+
+- Lección que vuelve aunque ya está escrita: proponer al usuario pasarla a un chequeo que falle
+  (regla de lint o paso del CI), con el arreglo escrito en el mensaje de error: el agente lo lee justo
+  cuando la rompe
+  ([OpenAI, feb 2026](https://openai.com/index/harness-engineering/)). El archivo de instrucciones queda como
+  mapa corto de dónde está cada cosa (el de ese equipo: unas 100 líneas): uno que acumula todo tapa la tarea y
+  envejece sin que nadie lo note.
 
 ---
 

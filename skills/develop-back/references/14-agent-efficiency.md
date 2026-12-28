@@ -147,6 +147,12 @@ Gemini *thinking budget*) se ajusta **primero el effort y recién después el ni
   quedan en el orquestador (§14.3.4). Claude Code: el subagente `Explore` de fábrica corre con el modelo
   de la sesión (tope Opus) y `general-purpose` hereda el de la sesión; el instalador crea un `Explore` propio en
   `haiku` y fija `CLAUDE_CODE_SUBAGENT_MODEL=sonnet` (medición en §14.3.4).
+- El effort máximo en todo no rinde más
+  ([LangChain, feb 2026](https://www.langchain.com/blog/improving-deep-agents-with-harness-engineering)):
+  con `gpt-5.2-codex` en Terminal Bench 2.0 (89 tareas): 53,9% con todo en `xhigh` contra 63,6% en `high`, por
+  timeouts; más razonamiento puede gastar más del doble de tokens y de tiempo. Como heurística, el post dio más
+  razonamiento a planificar y a verificar que a implementar. Acá no se sube el effort de toda la sesión para
+  compensar: vale el orden de arriba.
 - Cambiar de modelo solo en un corte natural, con `/compact` antes (§14.4): la caché y el razonamiento
   no se heredan hacia abajo.
 
@@ -338,7 +344,22 @@ archivo que el pedido nombra, 2 corridas por fila; acierto contra una lista de r
 - El que juzga no es el que hizo el trabajo: un agente evalúa su propio resultado con sesgo a favor
   ([Anthropic, mar 2026](https://www.anthropic.com/research/harness-design-long-running-apps)). El verificador
   aparte paga cuando la tarea está en el borde de lo que el modelo resuelve solo: riesgo alto, o un diff de 3+
-  archivos contra el checklist. En el resto es costo.
+  archivos contra el checklist. En el resto es costo. En esa medición (Opus 4.5, una app: un editor de juegos
+  2D), planificador + generador + evaluador tardó 6 h y costó $200 contra 20 min y $9 del agente solo: 18 veces
+  el tiempo y 22 veces el costo. El agente solo entregó un juego que no respondía a la entrada; el de tres, uno
+  jugable con fallas. El post no dice cuántas corridas hubo de cada una.
+- El harness pesa tanto como el modelo: con el modelo fijo, cambiar solo el harness (el prompt del sistema y los
+  controles que rodean al modelo) llevó a un agente de 52,8% a 66,5% en Terminal Bench 2.0
+  ([LangChain, feb 2026](https://www.langchain.com/blog/improving-deep-agents-with-harness-engineering)).
+  Entre los cambios: obligarlo a verificar contra el pedido antes de terminar (§13.3) y leer las trazas de cada
+  corrida para encontrar la falla que se repite. El post dice que esos dos ayudaron mucho, sin medir el efecto
+  de cada cambio por separado.
+- Cada refuerzo (regla, hook, revisor, paso obligatorio) asume algo que el modelo no hace solo, y ese supuesto
+  vence cuando el modelo mejora
+  ([Anthropic, mar 2026](https://www.anthropic.com/research/harness-design-long-running-apps)).
+  Al cambiar de modelo: quitar **un** refuerzo, repetir la tarea y comparar; el recorte grande de una vez no
+  igualó el resultado. Así no se quitan las reglas `deny` ni los chequeos de lo que no se deshace (§13.3): no
+  compensan al modelo, limitan el daño.
 - Un subagente de exploración devuelve un resumen de 1.000 a 2.000 tokens, no lo que leyó
   ([Anthropic, sep 2025](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents)).
 - No usar un modelo más barato como agente principal con un advisor del mismo nivel: amplía el alcance y
