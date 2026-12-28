@@ -1,5 +1,29 @@
 # Changelog
 
+## 5.0.12
+
+- `develop-back` §13.3, `develop-front` §11.3 y `develop-game` §10.3: releer el propio código no es verificar (el
+  fallo más repetido en las trazas que leyó LangChain), y girar en círculo corta igual que el mismo error tres veces:
+  el mismo archivo editado sin que un chequeo avance pide cambiar de enfoque.
+- `develop-back` §13.8 y `develop-front` §11.8: tabla para una falla que se repite (qué se ve, qué le faltó al agente,
+  dónde se arregla), antes de sumar otra regla. Una lección que vuelve aunque ya está escrita se propone pasar a un
+  chequeo con el arreglo en el mensaje de error, y el archivo de instrucciones queda como mapa corto (OpenAI, *Harness
+  engineering: leveraging Codex in an agent-first world*, 11/02/2026, leído el 28/12/2026).
+- `develop-back` y `develop-front` §14.3.1: el effort máximo en todo no rinde más (53,9% en `xhigh` contra 63,6% en
+  `high`, por timeouts).
+- `develop-back` y `develop-front` §14.3.4: costo del harness de tres agentes (6 h y $200 contra 20 min y $9: 18 veces
+  el tiempo y 22 el costo), peso del harness con el modelo fijo (52,8% a 66,5%) y quitar refuerzos de a uno al cambiar
+  de modelo, nunca las reglas `deny`. Fuentes: LangChain, *Improving Deep Agents with harness engineering*
+  (17/02/2026) y Anthropic, *Harness design for long-running application development* (24/03/2026), leídas el
+  27/12/2026.
+- `FUENTES.md`: fila nueva para harness engineering fuera de Anthropic (LangChain y OpenAI), en las tres tablas.
+- No se volcó, con motivo: migrar a Bun para test, lint y formato (la skill usa el runner que el repo ya tiene y
+  Angular va sin archivos de test; los tiempos son de proyectos chicos de un tercero); las nueve piezas de un harness
+  como glosario (la skill ya las aplica: subagentes, tope de intentos, reglas `deny`, memoria, revisión con
+  evidencia); LangChain, *The Anatomy of an Agent Harness* (10/03/2026, leído el 28/12/2026): definiciones, sin cifras
+  ni regla nueva; del post de OpenAI, las capas de arquitectura con linters propios, los agentes de limpieza y el
+  merge con pocos bloqueos (los autores avisan que depende de su repo y de su volumen).
+
 ## 5.0.11
 
 - `develop-front` §15.10 y `checklists.md`: cuatro avisos de `@angular/ssr` del 11 al 18/12/2026 que faltaban

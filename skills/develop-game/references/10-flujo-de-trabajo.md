@@ -27,7 +27,9 @@
 
 - Definir antes de empezar la comprobación que dice "terminado".
 - Reporte: qué se probó, qué no, y qué tiene que mirar una persona jugando.
-- Después de 3 intentos fallidos con el mismo error: parar y reportarlo exacto.
+- Releer el propio código no es verificar: se corre la comprobación contra lo pedido.
+- Después de 3 intentos fallidos con el mismo error: parar y reportarlo exacto. Lo mismo si el error cambia pero se
+  edita el mismo archivo sin que ninguna comprobación avance: releer el pedido y cambiar de enfoque.
 - Una corrección del usuario que sirve para otra sesión va a `tasks/lessons.md`.
 - Sesión larga o en la nube (Claude Code): lo que no se deshace (descartar cambios sin commitear, borrar assets, mergear,
   publicar un build) va a una regla `deny` o a un chequeo del CI, no solo a `CLAUDE.md`. Un hook de `Stop` que corre los
