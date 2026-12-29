@@ -1,6 +1,6 @@
 package installer
 
-// doctor: chequeo de solo lectura de lo instalado.
+// doctor: read-only check of what is installed.
 
 import (
 	"os"
@@ -15,7 +15,7 @@ type doctorCheck struct {
 	ok    bool
 }
 
-// hookCommandsOf son todos los comandos de los hooks de settings.json.
+// hookCommandsOf are all the commands of the settings.json hooks.
 func hookCommandsOf(settings *jsonx.Object) []string {
 	var all []string
 	hooks := settings.Object("hooks")
@@ -28,7 +28,7 @@ func hookCommandsOf(settings *jsonx.Object) []string {
 	return all
 }
 
-// hasOwnHook dice si settings.json corre ese subcomando de este binario.
+// hasOwnHook says whether settings.json runs that subcommand of this binary.
 func hasOwnHook(hookCommands []string, subcommand string) bool {
 	for _, each := range hookCommands {
 		if ownBinaryHook.MatchString(each) && strings.HasSuffix(each, " "+subcommand) {
@@ -43,26 +43,26 @@ func fileContains(file, text string) bool {
 	return err == nil && strings.Contains(string(content), text)
 }
 
-// Skills y restos de un stack. Las carpetas son las mismas que escribe install para esos agentes
+// Skills and leftovers of a stack. The folders are the same ones install writes for those agents
 func stackChecks(key string, agents agentSet, hookCommands []string) []doctorCheck {
 	st := stacks[key]
 	home := homeDir()
 	var checks []doctorCheck
 	for _, target := range skillDirs(agents) {
-		checks = append(checks, doctorCheck{st.skill + " en " + target.label, existsIn(target.dir, st.skill, "SKILL.md")})
+		checks = append(checks, doctorCheck{st.skill + " in " + target.label, existsIn(target.dir, st.skill, "SKILL.md")})
 	}
 	if agents.has("claude") {
 		all := true
 		for _, agent := range st.doctorAgents {
 			all = all && existsIn(home, ".claude", "agents", agent+".md")
 		}
-		checks = append(checks, doctorCheck{"subagentes de " + key + " en Claude Code", all})
+		checks = append(checks, doctorCheck{key + " subagents in Claude Code", all})
 	}
 	if st.oldSkill != "" {
-		checks = append(checks, doctorCheck{"sin carpeta con el nombre anterior (" + st.oldSkill + ")",
+		checks = append(checks, doctorCheck{"no folder with the old name (" + st.oldSkill + ")",
 			!existsIn(home, ".claude", "skills", st.oldSkill) && !existsIn(home, ".agents", "skills", st.oldSkill)})
 	}
-	// Paquete anterior todavía registrado: install lo migra
+	// Previous package still registered: install migrates it
 	if marker := st.legacyMarker; marker != "" {
 		clean := true
 		for _, each := range hookCommands {
@@ -71,7 +71,7 @@ func stackChecks(key string, agents agentSet, hookCommands []string) []doctorChe
 		for _, file := range delegationPaths() {
 			clean = clean && !fileContains(file, "<!-- "+marker+":start -->")
 		}
-		checks = append(checks, doctorCheck{"sin restos de " + marker + " (bloque global o hooks)", clean})
+		checks = append(checks, doctorCheck{"no leftovers of " + marker + " (global block or hooks)", clean})
 	}
 	for _, name := range st.npmGlobal {
 		checks = append(checks, doctorCheck{"CLI " + name, runShell(name+" --version", home).ok})
@@ -79,20 +79,20 @@ func stackChecks(key string, agents agentSet, hookCommands []string) []doctorChe
 	return checks
 }
 
-// CLI de Claude Code roto o ausente: el MCP de usuario se lee de ~/.claude.json
+// Claude Code CLI broken or missing: the user MCP is read from ~/.claude.json
 func claudeHasMcp(name string) bool {
 	return runShell("claude mcp get "+name, homeDir()).ok ||
 		truthy(readJSONObject(filepath.Join(homeDir(), ".claude.json")).Object("mcpServers").Value(name))
 }
 
-// Lo que install configura en Claude Code. Sin ~/.claude no hay nada que chequear
+// What install configures in Claude Code. Without ~/.claude there is nothing to check
 func claudeChecks(keys []string, agents agentSet, settings *jsonx.Object, hookCommands []string) []doctorCheck {
 	if !exists(rootOf("claude")) {
 		return nil
 	}
 	var checks []doctorCheck
 	if agents.has("claude") {
-		checks = append(checks, doctorCheck{"bloque global en ~/.claude/CLAUDE.md", fileContains(filepath.Join(rootOf("claude"), "CLAUDE.md"), blockStart)})
+		checks = append(checks, doctorCheck{"global block in ~/.claude/CLAUDE.md", fileContains(filepath.Join(rootOf("claude"), "CLAUDE.md"), blockStart)})
 	}
 	editHooks := true
 	for _, each := range hooksFor(keys) {
@@ -105,13 +105,13 @@ func claudeChecks(keys []string, agents agentSet, settings *jsonx.Object, hookCo
 	}
 	return append(checks,
 		doctorCheck{"hook SessionStart", hasOwnHook(hookCommands, "hook session-start")},
-		doctorCheck{"hooks de edición", editHooks},
-		doctorCheck{"permissions.deny de secretos", allDeny},
+		doctorCheck{"edit hooks", editHooks},
+		doctorCheck{"permissions.deny for secrets", allDeny},
 		doctorCheck{"MCP context7", claudeHasMcp("context7")},
 	)
 }
 
-// Binario y registro del MCP en los agentes que están en la máquina
+// Binary and MCP registration in the agents present on the machine
 func memoryChecks(prev *installState) []doctorCheck {
 	if prev == nil {
 		return nil
@@ -120,62 +120,62 @@ func memoryChecks(prev *installState) []doctorCheck {
 		if prev.memoryOff {
 			return nil
 		}
-		return []doctorCheck{{"memoria: instalada (correr install)", false}}
+		return []doctorCheck{{"memory: installed (run install)", false}}
 	}
-	checks := []doctorCheck{{"memoria: binario engram", findEngram() != ""}}
+	checks := []doctorCheck{{"memory: engram binary", findEngram() != ""}}
 	if exists(rootOf("claude")) {
-		checks = append(checks, doctorCheck{"memoria: MCP engram en Claude Code", claudeHasMcp("engram")})
+		checks = append(checks, doctorCheck{"memory: engram MCP in Claude Code", claudeHasMcp("engram")})
 	}
-	// Agentes instalados que guardan el MCP en un JSON
+	// Installed agents that keep the MCP in a JSON
 	for _, target := range mcpJSONTargets {
 		if existsIn(homeDir(), target.requires) {
-			checks = append(checks, doctorCheck{"memoria: MCP engram en " + target.label,
+			checks = append(checks, doctorCheck{"memory: engram MCP in " + target.label,
 				truthy(readJSONObject(target.path()).Object("mcpServers").Value("engram"))})
 		}
 	}
 	return checks
 }
 
-// Chequeo de solo lectura: qué quedó instalado y qué falta, según los agentes elegidos y los que están
-// en la máquina. No escribe nada. Devuelve 1 si falta algo: un script o un pipeline lo detecta sin leer la salida.
+// Read-only check: what was left installed and what is missing, according to the chosen agents and the ones on
+// the machine. It writes nothing. Returns 1 if anything is missing: a script or a pipeline detects it without reading the output.
 func doctor() int {
 	prev := readState()
 	repoRoot := getRepoRoot(must(os.Getwd()))
-	// Sin settings.json válido: los chequeos de Claude Code salen en falta
+	// Without a valid settings.json: the Claude Code checks come out as missing
 	settings := readJSONObject(claudeSettingsPath())
 	hookCommands := hookCommandsOf(settings)
 	keys := stackKeys
-	// Estado sin agentes (versión anterior): se chequean los de siempre, no ninguno
+	// State without agents (previous version): the usual ones are checked, not none
 	agents := agentSet{all: true}
-	installedNote := "sin estado guardado: se chequean todos los stacks"
+	installedNote := "no saved state: all stacks are checked"
 	if prev != nil {
 		keys = prev.stacks
 		if len(prev.agents.list) > 0 {
 			agents = prev.agents
 		}
-		installedNote = "instalado: v" + prev.version + ", stacks " + strings.Join(prev.stacks, ", ")
+		installedNote = "installed: v" + prev.version + ", stacks " + strings.Join(prev.stacks, ", ")
 	}
 	banner()
 	say("\n%s%s v%s%s %s%s%s", bold, pkgName, pkgVersion, reset, dim, installedNote, reset)
 
-	checks := []doctorCheck{{"estado en " + stateDir(), prev != nil}}
+	checks := []doctorCheck{{"state in " + stateDir(), prev != nil}}
 	if prev != nil {
-		checks = append(checks, doctorCheck{"instalado en la versión de este paquete (v" + pkgVersion + ")", prev.version == pkgVersion})
+		checks = append(checks, doctorCheck{"installed at this package's version (v" + pkgVersion + ")", prev.version == pkgVersion})
 	}
 	for _, key := range keys {
 		checks = append(checks, stackChecks(key, agents, hookCommands)...)
 	}
 	checks = append(checks,
 		doctorCheck{"graphify", runCommand("graphify", "--help").ok},
-		doctorCheck{"binario de los hooks y de la revisión con evidencia (" + binPath() + ")", exists(binPath())},
+		doctorCheck{"binary for the hooks and the review with evidence (" + binPath() + ")", exists(binPath())},
 	)
 	checks = append(checks, claudeChecks(keys, agents, settings, hookCommands)...)
 	checks = append(checks, memoryChecks(prev)...)
 	if prev != nil && prev.settings.Bool("usageMod") {
-		checks = append(checks, doctorCheck{"uso del plan (mod en CLAUDE_CODE_PLUGIN_DIRS)", usageModEnabled(settings)})
+		checks = append(checks, doctorCheck{"plan usage (mod in CLAUDE_CODE_PLUGIN_DIRS)", usageModEnabled(settings)})
 	}
 	if repoRoot != "" {
-		checks = append(checks, doctorCheck{"grafo del repo", existsIn(repoRoot, "graphify-out", "graph.json")})
+		checks = append(checks, doctorCheck{"repo graph", existsIn(repoRoot, "graphify-out", "graph.json")})
 	}
 	failed := false
 	for _, each := range checks {
@@ -185,11 +185,11 @@ func doctor() int {
 	snapshots := listSnapshots()
 	lastSnapshot := ""
 	if len(snapshots) > 0 {
-		lastSnapshot = " (último " + snapshots[0].id + ")"
+		lastSnapshot = " (latest " + snapshots[0].id + ")"
 	}
 	logDim("Snapshots: %d%s", len(snapshots), lastSnapshot)
 	if failed {
-		logDim("Para completar: %s install", installCmd)
+		logDim("To complete: %s install", installCmd)
 		return 1
 	}
 	return 0

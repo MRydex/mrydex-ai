@@ -1,40 +1,41 @@
-# 3. Economía y balance
+# 3. Economy and balance
 
-Leer solo si el juego tiene monedas, mejoras, progreso o ganancias con el tiempo.
+Read only if the game has currencies, upgrades, progress or earnings over time.
 
-## 3.1 Fórmulas
+## 3.1 Formulas
 
-| Qué | Fórmula | Nota |
+| What | Formula | Note |
 | --- | --- | --- |
-| Costo de la unidad `n` | `base * r^n` | `r` entre 1,07 y 1,15 es lo habitual en incrementales |
-| Comprar `k` de una vez | `base * r^n * (r^k - 1) / (r - 1)` | Con `r = 1`: `base * k`. Sin bucles |
-| Máximo comprable | `floor(log(oro * (r - 1) / (base * r^n) + 1) / log(r))` | Con `r = 1`: `floor(oro / base)`. Comprobar el costo después: el redondeo puede pasarse por 1 |
-| Moneda de prestigio | `floor(raiz(progreso / umbral) + 1e-9)` | Raíz cuadrada o cúbica: frena el crecimiento. El `1e-9` evita perder una unidad justo en el umbral |
+| Cost of unit `n` | `base * r^n` | `r` between 1.07 and 1.15 is usual in incrementals |
+| Buy `k` at once | `base * r^n * (r^k - 1) / (r - 1)` | With `r = 1`: `base * k`. No loops |
+| Max affordable | `floor(log(oro * (r - 1) / (base * r^n) + 1) / log(r))` | With `r = 1`: `floor(oro / base)`. Check the cost afterwards: rounding can overshoot by 1 |
+| Prestige currency | `floor(raiz(progreso / umbral) + 1e-9)` | Square or cube root: slows growth. The `1e-9` avoids losing one unit right at the threshold |
 
-- Cada fórmula en **una** función del sistema. La UI muestra el resultado de esa función; no la reescribe.
-- Orden de los multiplicadores escrito y fijo: `(base + planos) * porcentajes * prestigio * ambiente`.
-- Sumar los porcentajes del mismo tipo y multiplicar entre tipos. Multiplicar todo con todo explota sin aviso.
-- Un bonus temporal no se guarda como si fuera permanente.
+- Each formula in **one** function of the system. The UI shows the result of that function; it does not rewrite it.
+- Order of multipliers written down and fixed: `(base + planos) * porcentajes * prestigio * ambiente`.
+- Add percentages of the same type and multiply across types. Multiplying everything with everything blows up without
+  warning.
+- A temporary bonus is not saved as if it were permanent.
 
-## 3.2 Números grandes
+## 3.2 Big numbers
 
-- `double` llega a 1,8e308 con 15 a 17 dígitos. Alcanza para casi todo con un tope explícito antes de `INF`.
-- Una librería de números grandes solo si el diseño supera ese tope.
-- Plata de otro jugador, de un servidor o dinero real: enteros, nunca flotantes.
-- Formato en un solo lugar: `999,5K` no debe verse como `1000K`; sufijos y después notación científica.
+- `double` reaches 1.8e308 with 15 to 17 digits. Enough for almost everything with an explicit cap before `INF`.
+- A big-number library only if the design exceeds that cap.
+- Another player's money, a server's money or real money: integers, never floats.
+- Formatting in one place only: `999,5K` must not look like `1000K`; suffixes first, then scientific notation.
 
-## 3.3 Ganancias sin jugar
+## 3.3 Earnings while away
 
-- `tiempo = limitar(ahora - guardado, 0, tope)`. El mínimo 0 cubre un reloj atrasado; el tope (8 h, por ejemplo), uno
-  adelantado.
-- Sin fecha guardada no hay ganancia. Debajo de un mínimo (60 s) no se muestra el mensaje.
-- Calcular con la fórmula cerrada, no simulando cada tick.
-- El reloj local se puede cambiar: si la ganancia tiene valor entre jugadores, la hora la pone el servidor (§6.2).
+- `time = clamp(now - saved, 0, cap)`. The minimum 0 covers a clock set back; the cap (8 h, for example),
+  one set forward.
+- No saved date, no earnings. Below a minimum (60 s) the message is not shown.
+- Compute with the closed formula, not by simulating each tick.
+- The local clock can be changed: if the earnings have value between players, the server sets the time (§6.2).
 
-## 3.4 Balancear con datos
+## 3.4 Balance with data
 
-- Un script chico simula la curva sin abrir el juego: minutos hasta cada hito, con un jugador activo y uno pasivo. Se
-  corre antes y después de tocar un número, y los dos resultados van en el reporte.
-- Cambiar un grupo de números por vez.
-- Un rebalanceo con partidas existentes pide migración (§2.3).
-- El agente propone números; si se siente bien lo decide quien juega. Decirlo en el reporte.
+- A small script simulates the curve without opening the game: minutes to each milestone, with an active player and a
+  passive one. Run it before and after touching a number, and put both results in the report.
+- Change one group of numbers at a time.
+- A rebalance with existing saves needs a migration (§2.3).
+- The agent proposes numbers; whether it feels good is decided by whoever plays. Say so in the report.

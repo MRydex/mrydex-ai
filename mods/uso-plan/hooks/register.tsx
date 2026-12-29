@@ -7,7 +7,7 @@ const plan = atom({ plugin: 'uso-plan', key: 'plan' } as const, {})
 
 const REFRESH_MS = 5 * 60_000
 
-// "/usage" se resuelve local, sin llamar al modelo. Sin settings ni MCP arranca en ~2 s.
+// "/usage" is resolved locally, without calling the model. With no settings or MCP it starts in ~2 s.
 const USAGE_ARGS = [
   '-p',
   '/usage',
@@ -43,7 +43,7 @@ async function refresh($: EngineInterface) {
   if (isStopped || now - checkedAt < REFRESH_MS) return
   checkedAt = now
 
-  // La sesión que abre la consulta no vuelve a consultar.
+  // The session that opens the query does not query again.
   if (await $.env.get('USO_PLAN_CHILD')) {
     isStopped = true
     return
@@ -53,7 +53,7 @@ async function refresh($: EngineInterface) {
     const exe = await $.env.get('CLAUDE_CODE_EXECPATH')
     const isWindows = (await $.env.get('OS')) === 'Windows_NT'
     const command = exe ? [exe] : isWindows ? ['cmd.exe', '/c', 'claude'] : ['claude']
-    // Desde el home: cmd.exe busca primero en la carpeta actual y un repo podría traer su propio claude.cmd
+    // From the home: cmd.exe searches the current folder first and a repo could bring its own claude.cmd
     const home = (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME'))
     if (!home) return
     const { stdout } = await $.process.run([...command, ...USAGE_ARGS], {
@@ -63,7 +63,7 @@ async function refresh($: EngineInterface) {
     })
     const answer = JSON.parse(stdout.slice(stdout.indexOf('{')))
 
-    // Si dejara de ser un comando local, sería un pedido al modelo: no se repite.
+    // If it stopped being a local command, it would be a request to the model: it is not repeated.
     if (answer.local_command !== 'usage') {
       isStopped = true
       $.ui.toast('/usage ya no responde local; dejo de consultar.')

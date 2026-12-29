@@ -1,52 +1,52 @@
-# 10. Flujo de trabajo
+# 10. Workflow
 
-## 10.1 Antes de editar
+## 10.1 Before editing
 
-1. Motor, versión y proyecto activo (§7, §8 o §9). Leer solo la referencia de ese motor.
-2. Buscar cómo el repo ya resuelve algo parecido y seguir ese patrón.
-3. Leer el documento de diseño del sistema, si existe (§1.8), y `tasks/lessons.md`.
-4. Preguntar de una vez lo que cambia el resultado: plataforma, mando, jugadores en red, idiomas, partidas publicadas
-   que hay que respetar. Con una opción recomendada. No preguntar lo que está en el repo.
+1. Engine, version and active project (§7, §8 or §9). Read only the reference of that engine.
+2. Look for how the repo already solves something similar and follow that pattern.
+3. Read the system's design document, if it exists (§1.8), and `tasks/lessons.md`.
+4. Ask all at once what changes the result: platform, controller, networked players, languages, published saves
+   that must be respected. With a recommended option. Do not ask what is in the repo.
 
-## 10.2 Tamaño de la tarea
+## 10.2 Task size
 
-- **Chica** (se retoma con el pedido y `git diff`): directo.
-- **Grande**: `odd/tasks/<feature>.md` con L1 (pedido literal), Specs, Tasks con riesgo y Log; una tarea por vez; copia
-  en Engram con `topic_key: odd/<feature>/tasks`. Commits de ~400 líneas sin contar assets.
-- **Mecánica nueva**: primero jugable con formas simples y sin arte. Si no divierte, se tiró poco trabajo. El arte, el
-  audio y el menú van después.
-- No ampliar el alcance: una mecánica, un efecto o un sistema que nadie pidió se propone en una línea.
+- **Small** (can be resumed with the request and `git diff`): go straight in.
+- **Large**: `odd/tasks/<feature>.md` with L1 (literal request), Specs, Tasks with risk and Log; one task at a time; copy
+  in Engram with `topic_key: odd/<feature>/tasks`. Commits of ~400 lines, not counting assets.
+- **New mechanic**: playable first with simple shapes and no art. If it is not fun, little work was thrown away. Art,
+  audio and menu come after.
+- Do not widen the scope: a mechanic, an effect or a system nobody asked for is proposed in one line.
 
-## 10.3 Verificación según riesgo
+## 10.3 Verification by risk
 
-| Riesgo | Ejemplos | Qué correr |
+| Risk | Examples | What to run |
 | --- | --- | --- |
-| Trivial | Texto, color, un número de un efecto | Importar y mirar el diff |
-| Medio | Mecánica, panel, contenido nuevo | Lo anterior, tests, prueba en pantalla y `ponytail-review` |
-| Alto | Guardado, migración, economía de un juego publicado, red, compras, versión del motor, borrar assets | Lo anterior, revisor independiente y copia o commit previo |
+| Trivial | Text, color, a number of an effect | Import and look at the diff |
+| Medium | Mechanic, panel, new content | The above, tests, on-screen test and `ponytail-review` |
+| High | Saves, migration, economy of a published game, networking, purchases, engine version, deleting assets | The above, independent reviewer and a prior copy or commit |
 
-- Definir antes de empezar la comprobación que dice "terminado".
-- Reporte: qué se probó, qué no, y qué tiene que mirar una persona jugando.
-- Releer el propio código no es verificar: se corre la comprobación contra lo pedido.
-- Después de 3 intentos fallidos con el mismo error: parar y reportarlo exacto. Lo mismo si el error cambia pero se
-  edita el mismo archivo sin que ninguna comprobación avance: releer el pedido y cambiar de enfoque.
-- Una corrección del usuario que sirve para otra sesión va a `tasks/lessons.md`.
-- Sesión larga o en la nube (Claude Code): lo que no se deshace (descartar cambios sin commitear, borrar assets, mergear,
-  publicar un build) va a una regla `deny` o a un chequeo del CI, no solo a `CLAUDE.md`. Un hook de `Stop` que corre los
-  tests devuelve al agente con salida 2; con 1, Claude Code lo toma como hook roto y el agente termina igual.
+- Define before starting the check that says "done".
+- Report: what was tested, what was not, and what a person has to look at while playing.
+- Rereading your own code is not verifying: run the check against the request.
+- After 3 failed attempts with the same error: stop and report it exactly. The same if the error changes but the same
+  file keeps being edited with no check advancing: reread the request and change approach.
+- A user correction that is useful for another session goes to `tasks/lessons.md`.
+- Long or cloud session (Claude Code): what cannot be undone (discarding uncommitted changes, deleting assets, merging,
+  publishing a build) goes to a `deny` rule or a CI check, not only to `CLAUDE.md`. A `Stop` hook that runs the
+  tests sends the agent back with exit 2; with 1, Claude Code takes it as a broken hook and the agent ends anyway.
 
-## 10.4 Cuidado con el trabajo de la persona
+## 10.4 Care with the person's work
 
-- Con el editor abierto, avisar antes de tocar escenas, prefabs o assets. No cerrar su proceso.
-- Nunca borrar ni pisar la partida guardada de la persona: los tests usan la suya (§5.2).
-- Borrar un asset: buscar antes sus referencias por ruta, por nombre y por id (`uid://`, GUID). Las cargas armadas
-  con texto no aparecen en la búsqueda.
-- Código o assets generados: cambiar el generador y volver a correrlo, no el resultado.
-- Commit, push y publicación: solo a pedido.
-- Archivos de IA (`.claude/`, `CLAUDE.md`, `AGENTS.md`, `odd/tasks/`, `graphify-out/`) en `.gitignore`.
+- With the editor open, warn before touching scenes, prefabs or assets. Do not close their process.
+- Never delete or overwrite the person's saved game: tests use their own (§5.2).
+- Deleting an asset: first search its references by path, by name and by id (`uid://`, GUID). Loads built from
+  text do not show up in the search.
+- Generated code or assets: change the generator and run it again, not the result.
+- Commit, push and publishing: only on request.
+- AI files (`.claude/`, `CLAUDE.md`, `AGENTS.md`, `odd/tasks/`, `graphify-out/`) in `.gitignore`.
 
-## 10.5 Auditoría
+## 10.5 Audit
 
-"Auditá" u "optimizá": recorrer [checklists.md](./checklists.md), seguridad (§6) y rendimiento medido (§4.1). Una línea por
-hallazgo: `archivo:línea: [ALTO|MEDIO|BAJO] problema. arreglo.` Código sin uso: comprobar también escenas, prefabs,
-animaciones y Blueprints, que llaman funciones por nombre.
+"Auditá" or "optimizá": go through [checklists.md](./checklists.md), security (§6) and measured performance (§4.1). One
+line per finding: `file:line: [HIGH|MEDIUM|LOW] problem. fix.` Unused code: also check scenes, prefabs,
+animations and Blueprints, which call functions by name.

@@ -1,11 +1,11 @@
 package installer
 
-// Dónde vive la configuración global de cada agente. Un agente cuenta como instalado si su carpeta existe:
-// el instalador nunca la crea para un agente que no está.
+// Where each agent's global configuration lives. An agent counts as installed if its folder exists:
+// the installer never creates it for an agent that is not there.
 //
-// Rutas de OpenCode, Kilo Code, Qwen Code, Windsurf, Kiro y Copilot CLI revisadas en 2026-11: son las
-// que usa cada agente para skills e instrucciones globales. Al sumar un agente, confirmar su ruta en la
-// documentación del agente (fila "Docs de agentes" de FUENTES.md).
+// Paths for OpenCode, Kilo Code, Qwen Code, Windsurf, Kiro and Copilot CLI checked in 2026-11: they are the
+// ones each agent uses for global skills and instructions. When adding an agent, confirm its path in the
+// agent's documentation (row "Agent docs" of FUENTES.md).
 
 import (
 	"os"
@@ -14,7 +14,7 @@ import (
 	"strings"
 )
 
-// XDG_CONFIG_HOME solo si es absoluto, como hace OpenCode
+// XDG_CONFIG_HOME only if it is absolute, as OpenCode does
 func xdgConfig() string {
 	if dir := os.Getenv("XDG_CONFIG_HOME"); filepath.IsAbs(dir) {
 		return dir
@@ -29,16 +29,16 @@ func envOr(name, fallback string) string {
 	return fallback
 }
 
-// Claves de agentRoots, en orden
+// Keys of agentRoots, in order
 var agentKeys = []string{"claude", "codex", "copilot", "cursor", "gemini", "antigravity", "opencode", "kilo", "qwen", "windsurf", "kiro"}
 
-// rootOf es la carpeta global de un agente.
+// rootOf is an agent's global folder.
 func rootOf(key string) string {
 	home := homeDir()
 	switch key {
 	case "claude":
 		return filepath.Join(home, ".claude")
-	// Codex y Copilot CLI aceptan mover su carpeta con una variable de entorno
+	// Codex and Copilot CLI accept moving their folder with an environment variable
 	case "codex":
 		return envOr("CODEX_HOME", filepath.Join(home, ".codex"))
 	case "copilot":
@@ -60,10 +60,10 @@ func rootOf(key string) string {
 	case "kiro":
 		return filepath.Join(home, ".kiro")
 	}
-	panic("agente sin carpeta: " + key)
+	panic("agent without folder: " + key)
 }
 
-// En Windows las rutas no distinguen mayúsculas
+// On Windows paths are case-insensitive
 func samePath(a, b string) bool {
 	if runtime.GOOS == "windows" {
 		return strings.EqualFold(absPath(a), absPath(b))
@@ -71,7 +71,7 @@ func samePath(a, b string) bool {
 	return absPath(a) == absPath(b)
 }
 
-// La carpeta raíz de un agente no se borra nunca: que exista es lo que lo da por instalado
+// An agent's root folder is never deleted: its existence is what marks it as installed
 func isAgentRoot(dir string) bool {
 	for _, key := range agentKeys {
 		if samePath(rootOf(key), dir) {
@@ -83,8 +83,8 @@ func isAgentRoot(dir string) bool {
 
 type agentFile struct{ label, root, file string }
 
-// Archivo de instrucciones globales de cada agente: recibe el bloque marcado.
-// Windsurf (global_rules.md) queda afuera: su límite de caracteres es menor que el bloque.
+// Global instructions file of each agent: it receives the marked block.
+// Windsurf (global_rules.md) is left out: its character limit is smaller than the block.
 var instructionFiles = []agentFile{
 	{"Claude Code", "claude", "CLAUDE.md"},
 	{"Codex", "codex", "AGENTS.md"},
@@ -95,8 +95,8 @@ var instructionFiles = []agentFile{
 	{"Copilot CLI", "copilot", "copilot-instructions.md"},
 }
 
-// Carpetas de skills propias de cada agente, además de las tres de siempre (~/.claude/skills,
-// ~/.agents/skills y ~/.gemini/config/skills). Solo con `--agent all` y si el agente está instalado.
+// Skills folders of each agent, besides the usual three (~/.claude/skills,
+// ~/.agents/skills and ~/.gemini/config/skills). Only with `--agent all` and if the agent is installed.
 var extraSkillRoots = []agentFile{
 	{label: "OpenCode", root: "opencode"},
 	{label: "Kilo Code", root: "kilo"},
@@ -110,8 +110,8 @@ var extraSkillRoots = []agentFile{
 
 type skillDir struct{ dir, label string }
 
-// Carpetas globales de skills de los agentes que se pueden elegir con --agent. `all` (y cursor, windsurf,
-// universal, copilot) usa las tres.
+// Global skills folders of the agents that can be chosen with --agent. `all` (and cursor, windsurf,
+// universal, copilot) uses the three.
 var coreSkillAgents = []string{"antigravity", "claude", "codex"}
 
 func coreSkillDir(agent string) (skillDir, bool) {
@@ -121,14 +121,14 @@ func coreSkillDir(agent string) (skillDir, bool) {
 		return skillDir{filepath.Join(home, ".gemini", "config", "skills"), "Antigravity"}, true
 	case "claude":
 		return skillDir{filepath.Join(home, ".claude", "skills"), "Claude Code"}, true
-	// Carpeta de skills de usuario de Codex (documentada: $HOME/.agents/skills)
+	// Codex user skills folder (documented: $HOME/.agents/skills)
 	case "codex":
 		return skillDir{filepath.Join(home, ".agents", "skills"), "Codex"}, true
 	}
 	return skillDir{}, false
 }
 
-// skillDirs son las carpetas de skills globales de los agentes elegidos.
+// skillDirs are the global skills folders of the chosen agents.
 func skillDirs(agents agentSet) []skillDir {
 	var dirs []skillDir
 	core := agents.list
@@ -136,7 +136,7 @@ func skillDirs(agents agentSet) []skillDir {
 		core = coreSkillAgents
 	}
 	for _, agent := range core {
-		// Con todos los agentes, Antigravity solo si está: crear ~/.gemini haría pasar a Gemini CLI por instalado
+		// With all agents, Antigravity only if present: creating ~/.gemini would make Gemini CLI look installed
 		if agents.all && agent == "antigravity" && !exists(rootOf("gemini")) {
 			continue
 		}
@@ -147,7 +147,7 @@ func skillDirs(agents agentSet) []skillDir {
 	if !agents.all {
 		return dirs
 	}
-	// Con todos los agentes, también la carpeta de skills propia de cada agente que esté instalado
+	// With all agents, also the own skills folder of each installed agent
 	for _, extra := range extraSkillRoots {
 		if exists(rootOf(extra.root)) {
 			dirs = append(dirs, skillDir{filepath.Join(rootOf(extra.root), "skills"), extra.label})
@@ -159,12 +159,12 @@ func skillDirs(agents agentSet) []skillDir {
 type noticeTarget struct {
 	key, label, root string
 	file             []string
-	// El archivo es solo de hooks, así que vacío se borra; el de Gemini CLI es su settings.json
+	// The file is hooks-only, so it is deleted when empty; Gemini CLI's is its settings.json
 	dedicated bool
 }
 
-// Archivo donde cada agente lee sus hooks de inicio de sesión: ahí quedó el hook de aviso de versión nueva que
-// registraba una versión hasta la 4.0.37, y de ahí se quita (noticehooks.go).
+// File where each agent reads its session-start hooks: this is where the new-version notice hook that
+// a version registered up to 4.0.37 was left, and it is removed from there (noticehooks.go).
 var noticeHooks = []noticeTarget{
 	{"codex", "Codex", "codex", []string{"hooks.json"}, true},
 	{"gemini", "Gemini CLI", "gemini", []string{"settings.json"}, false},
@@ -173,7 +173,7 @@ var noticeHooks = []noticeTarget{
 	{"antigravity", "Antigravity", "antigravity", []string{"hooks.json"}, true},
 }
 
-// Carpetas que aparecieron después de calcular `known`: un agente cuya carpeta se creó a mitad de la corrida
+// Folders that appeared after computing `known`: an agent whose folder was created mid-run
 func lateSkillDirs(agents agentSet, known []skillDir) []skillDir {
 	var late []skillDir
 	for _, dir := range skillDirs(agents) {

@@ -1,6 +1,6 @@
 package installer
 
-// Pruebas de las piezas del instalador, sin correr el comando. El ciclo de vida completo está en lifecycle_test.go.
+// Tests of the installer's pieces, without running the command. The full lifecycle is in lifecycle_test.go.
 
 import (
 	"bytes"
@@ -28,7 +28,7 @@ import (
 	"github.com/MRydex/mrydex-ai/internal/jsonx"
 )
 
-// sandbox deja el instalador mirando un home temporal y devuelve lo que imprime.
+// sandbox leaves the installer looking at a temporary home and returns what it prints.
 func sandbox(t *testing.T) (dir string, out *bytes.Buffer) {
 	t.Helper()
 	dir = t.TempDir()
@@ -89,7 +89,7 @@ func equal[T any](t *testing.T, got, want T, what string) {
 	}
 }
 
-// linkDir crea un enlace a una carpeta: junction en Windows (no pide permisos), symlink en el resto.
+// linkDir creates a link to a folder: junction on Windows (it asks for no permissions), symlink elsewhere.
 func linkDir(t *testing.T, target, link string) {
 	t.Helper()
 	var err error
@@ -99,7 +99,7 @@ func linkDir(t *testing.T, target, link string) {
 		err = os.Symlink(target, link)
 	}
 	if err != nil {
-		t.Fatalf("enlace %s: %v", link, err)
+		t.Fatalf("link %s: %v", link, err)
 	}
 	t.Cleanup(func() { os.Remove(link) })
 }
@@ -137,7 +137,7 @@ func labels(dirs []skillDir) []string {
 	return names
 }
 
-// Si la copia falla, la carpeta queda como está y su hash sigue: la corrida siguiente todavía ve los cambios
+// If the copy fails, the folder is left as is and its hash stays: the next run still sees the changes
 func TestCarryFolder(t *testing.T) {
 	sandbox(t)
 	probe := t.TempDir()
@@ -146,10 +146,10 @@ func TestCarryFolder(t *testing.T) {
 	recorded := hashes[absPath(probe)]
 	useLedger(&installState{hashes: map[string]string{absPath(probe): "hash-anterior"}})
 	carryFolder(probe)
-	expect(t, recorded != "" && hashes[absPath(probe)] == "hash-anterior", "el hash anterior se arrastra: %q", hashes[absPath(probe)])
+	expect(t, recorded != "" && hashes[absPath(probe)] == "hash-anterior", "the previous hash carries over: %q", hashes[absPath(probe)])
 }
 
-// Detección de stack: una API NestJS es backend, por `nest-cli.json` o por `@nestjs/core` en package.json
+// Stack detection: a NestJS API is backend, by `nest-cli.json` or by `@nestjs/core` in package.json
 func TestStacksForRepo(t *testing.T) {
 	unity := map[string]string{"ProjectSettings/ProjectVersion.txt": "m_EditorVersion: 6000.7.0f1", "Juego.sln": "", "Assembly-CSharp.csproj": ""}
 	with := func(base map[string]string, extra map[string]string) map[string]string {
@@ -167,19 +167,19 @@ func TestStacksForRepo(t *testing.T) {
 		want  []string
 		what  string
 	}{
-		{map[string]string{"nest-cli.json": "{}", "angular.json": "{}"}, []string{"back", "front"}, "nest-cli.json en la raíz es back"},
-		{map[string]string{"api/nest-cli.json": "{}", "angular.json": "{}"}, []string{"back", "front"}, "nest-cli.json un nivel abajo es back"},
-		{map[string]string{"package.json": `{"dependencies":{"@nestjs/core":"^11.0.1"}}`}, []string{"back"}, "@nestjs/core en package.json es back y no front"},
-		{map[string]string{"package.json": `{"dependencies":{"@angular/core":"^22.0.0"}}`}, []string{"front"}, "un repo Angular no es back"},
-		// Juegos: Unity, Unreal y Godot con C# generan .sln y .csproj, y no por eso son backend
-		{unity, []string{"game"}, "Unity no es back"},
-		{map[string]string{"Juego.uproject": "{}", "Juego.sln": ""}, []string{"game"}, "Unreal no es back"},
-		{map[string]string{"dev/project.godot": "", "dev/Juego.csproj": "", "dev/Juego.sln": ""}, []string{"game"}, "Godot con C# un nivel abajo no es back"},
-		{map[string]string{"project.godot": "", "Juego.csproj": "", "Tests/Tests.csproj": ""}, []string{"game"}, "los tests de un juego no son back"},
-		{with(unity, map[string]string{"server/Program.cs": ""}), []string{"back", "game"}, "el servidor dentro de un juego sí es back"},
-		{with(unity, map[string]string{"server/Server.sln": "", "server/src/Api/Program.cs": ""}), []string{"back", "game"}, "un servidor con su solución dentro de un juego es back"},
-		{map[string]string{"dev/project.godot": "", "server/Api.csproj": ""}, []string{"back", "game"}, "juego y servidor en carpetas hermanas"},
-		{map[string]string{"Api.sln": "", "src/Api.csproj": ""}, []string{"back"}, "una API .NET no es un juego"},
+		{map[string]string{"nest-cli.json": "{}", "angular.json": "{}"}, []string{"back", "front"}, "nest-cli.json at the root is back"},
+		{map[string]string{"api/nest-cli.json": "{}", "angular.json": "{}"}, []string{"back", "front"}, "nest-cli.json one level down is back"},
+		{map[string]string{"package.json": `{"dependencies":{"@nestjs/core":"^11.0.1"}}`}, []string{"back"}, "@nestjs/core in package.json is back and not front"},
+		{map[string]string{"package.json": `{"dependencies":{"@angular/core":"^22.0.0"}}`}, []string{"front"}, "an Angular repo is not back"},
+		// Games: Unity, Unreal and Godot with C# generate .sln and .csproj, and are not backend for that
+		{unity, []string{"game"}, "Unity is not back"},
+		{map[string]string{"Juego.uproject": "{}", "Juego.sln": ""}, []string{"game"}, "Unreal is not back"},
+		{map[string]string{"dev/project.godot": "", "dev/Juego.csproj": "", "dev/Juego.sln": ""}, []string{"game"}, "Godot with C# one level down is not back"},
+		{map[string]string{"project.godot": "", "Juego.csproj": "", "Tests/Tests.csproj": ""}, []string{"game"}, "the tests of a game are not back"},
+		{with(unity, map[string]string{"server/Program.cs": ""}), []string{"back", "game"}, "the server inside a game is back"},
+		{with(unity, map[string]string{"server/Server.sln": "", "server/src/Api/Program.cs": ""}), []string{"back", "game"}, "a server with its own solution inside a game is back"},
+		{map[string]string{"dev/project.godot": "", "server/Api.csproj": ""}, []string{"back", "game"}, "game and server in sibling folders"},
+		{map[string]string{"Api.sln": "", "src/Api.csproj": ""}, []string{"back"}, "a .NET API is not a game"},
 	} {
 		root := t.TempDir()
 		for name, text := range each.files {
@@ -189,13 +189,13 @@ func TestStacksForRepo(t *testing.T) {
 	}
 }
 
-// Un juego registrado con solo back y front instalados: no recibe nada y lo dice
+// A game registered with only back and front installed: it receives nothing and says so
 func TestWorkspaceOfMissingStack(t *testing.T) {
 	_, out := sandbox(t)
 	root := t.TempDir()
 	put(t, filepath.Join(root, "project.godot"), "")
 	installWorkspace(root, []string{"back", "front"})
-	expect(t, strings.Contains(out.String(), "install --stack game") && len(dirNames(root)) == 1, "repo de un stack sin instalar: avisa y no escribe: %s", out)
+	expect(t, strings.Contains(out.String(), "install --stack game") && len(dirNames(root)) == 1, "repo of a stack that is not installed: warns and writes nothing: %s", out)
 }
 
 func TestHooksAndRolesByStack(t *testing.T) {
@@ -209,35 +209,35 @@ func TestHooksAndRolesByStack(t *testing.T) {
 	count := func(name string, keys ...string) int {
 		return len(filter(names(keys...), func(each string) bool { return each == name }))
 	}
-	equal(t, names("game"), []string{"guard-secrets", "review", "review", "format-dotnet"}, "solo juegos: sin hooks de Angular ni Prettier")
-	equal(t, count("format-dotnet", "back", "game"), 1, "format-dotnet: una vez con back y juegos")
-	equal(t, []int{count("format-prettier", "back"), count("format-prettier", "front"), count("format-prettier", "back", "front")}, []int{1, 1, 1}, "format-prettier: una vez con cualquier stack")
+	equal(t, names("game"), []string{"guard-secrets", "review", "review", "format-dotnet"}, "games only: no Angular or Prettier hooks")
+	equal(t, count("format-dotnet", "back", "game"), 1, "format-dotnet: once with back and games")
+	equal(t, []int{count("format-prettier", "back"), count("format-prettier", "front"), count("format-prettier", "back", "front")}, []int{1, 1, 1}, "format-prettier: once with any stack")
 	for _, each := range hooksFor(stackKeys) {
-		expect(t, slices.Contains(hookcmd.Names, each.name) || each.name == "review", "el hook %s no es un subcomando del binario", each.name)
+		expect(t, slices.Contains(hookcmd.Names, each.name) || each.name == "review", "the hook %s is not a subcommand of the binary", each.name)
 	}
 
-	equal(t, len(sharedRoles(nil)), 0, "sin stacks no hay roles compartidos")
+	equal(t, len(sharedRoles(nil)), 0, "with no stacks there are no shared roles")
 	for _, keys := range [][]string{{"back"}, {"front"}, {"back", "front"}} {
 		executor := sharedRoles(keys)[0]
-		expect(t, containsAll(executor.instructions, "`odd/tasks/<feature>.md`", "`## Log`", "(`S#`)"), "%s %v: lee el documento de la task y reporta sus specs", executor.name, keys)
+		expect(t, containsAll(executor.instructions, "`odd/tasks/<feature>.md`", "`## Log`", "(`S#`)"), "%s %v: reads the task document and reports its specs", executor.name, keys)
 	}
-	// Con un solo stack el texto es solo de ese stack y va seguido, sin una viñeta por repo
+	// With a single stack the text is only that stack's and goes inline, without a bullet per repo
 	onlyBack, onlyFront := sharedRoles([]string{"back"})[0].instructions, sharedRoles([]string{"front"})[0].instructions
-	expect(t, !containsAny(onlyBack, []string{"Angular", "develop-front", "\n   - En un repo"}), "ejecutor solo back: sin texto de front")
-	expect(t, !containsAny(onlyFront, []string{"dotnet", "develop-back", "\n   - En un repo"}), "ejecutor solo front: sin texto de back")
+	expect(t, !containsAny(onlyBack, []string{"Angular", "develop-front", "\n   - In a"}), "ejecutor back only: no front text")
+	expect(t, !containsAny(onlyFront, []string{"dotnet", "develop-back", "\n   - In a"}), "ejecutor front only: no back text")
 	for _, text := range []string{onlyBack, onlyFront} {
-		expect(t, strings.Contains(text, "NECESITA_ADVISOR: <error exacto>"), "migración en rojo: se frena con el error exacto")
+		expect(t, strings.Contains(text, "NEEDS_ADVISOR: <exact error>"), "migration in red: stops with the exact error")
 	}
 	var onlyGame []string
 	for _, each := range sharedRoles([]string{"game"}) {
 		onlyGame = append(onlyGame, each.instructions)
 	}
 	gameText := strings.Join(onlyGame, ",")
-	expect(t, !regexp.MustCompile(`develop-(back|front)|Angular|dotnet`).MatchString(gameText) && strings.Contains(gameText, "develop-game"), "ejecutor y revisor solo juegos: sin texto web")
+	expect(t, !regexp.MustCompile(`develop-(back|front)|Angular|dotnet`).MatchString(gameText) && strings.Contains(gameText, "develop-game"), "ejecutor and revisor games only: no web text")
 	webOnly := regexp.MustCompile(`offensive|xss|cors|ui|browser`)
 	for _, source := range stacks["game"].external {
 		for _, name := range source.skills {
-			expect(t, !webOnly.MatchString(name), "juegos no instala skills web: %s", name)
+			expect(t, !webOnly.MatchString(name), "games does not install web skills: %s", name)
 		}
 	}
 }
@@ -251,8 +251,8 @@ func containsAll(text string, parts ...string) bool {
 	return true
 }
 
-// Los subagentes, los hooks y el bloque global de cada combinación de stacks, contra lo que generaba la versión
-// en JavaScript (hasta la 4.2.9). testdata/roles.json guarda el hash de cada texto.
+// The subagents, hooks and global block of each stack combination, against what the JavaScript version generated
+// (up to 4.2.9). testdata/roles.json stores the hash of each text.
 func TestRolesGolden(t *testing.T) {
 	sandbox(t)
 	var cases []struct {
@@ -265,23 +265,23 @@ func TestRolesGolden(t *testing.T) {
 		}
 	}
 	golden(t, "roles.json", &cases)
-	equal(t, len(cases), 8, "combinaciones de stacks")
+	equal(t, len(cases), 8, "stack combinations")
 	for _, each := range cases {
 		var hooks [][]any
 		for _, own := range hooksFor(each.Keys) {
 			hooks = append(hooks, []any{own.event, own.matcher, own.name, own.args, float64(own.timeout)})
 		}
-		equal(t, hooks, each.Hooks, "hooks de "+strings.Join(each.Keys, "+"))
+		equal(t, hooks, each.Hooks, "hooks of "+strings.Join(each.Keys, "+"))
 		if len(each.Keys) > 0 {
 			for _, block := range []struct {
 				memory string
 				want   *string
 			}{{"", each.Block}, {memoryBlock, each.BlockMemory}} {
 				text := strings.ReplaceAll(delegationBlock(each.Keys, block.memory), reviewCommand(), "{{REVIEW}}")
-				expect(t, block.want != nil && shortHash(text) == *block.want, "bloque global de %v (memoria: %v) cambió", each.Keys, block.memory != "")
+				expect(t, block.want != nil && shortHash(text) == *block.want, "global block of %v (memory: %v) changed", each.Keys, block.memory != "")
 			}
 		}
-		equal(t, len(each.Targets), len(subagentTargets), "agentes con subagentes")
+		equal(t, len(each.Targets), len(subagentTargets), "agents with subagents")
 		for i, target := range subagentTargets {
 			roles := rolesFor(each.Keys)
 			if target.label == "Claude Code" {
@@ -295,13 +295,13 @@ func TestRolesGolden(t *testing.T) {
 			if want.Files == nil {
 				want.Files = [][2]string{}
 			}
-			equal(t, []string{target.label, target.root}, []string{want.Label, want.Root}, "agente")
-			equal(t, files, want.Files, "subagentes de "+strings.Join(each.Keys, "+")+" en "+target.label)
+			equal(t, []string{target.label, target.root}, []string{want.Label, want.Root}, "agent")
+			equal(t, files, want.Files, "subagents of "+strings.Join(each.Keys, "+")+" in "+target.label)
 		}
 	}
 }
 
-// Operaciones sobre el bloque marcado de los archivos de instrucciones
+// Operations on the marked block of the instructions files
 func TestBlocksGolden(t *testing.T) {
 	var cases []struct {
 		Text, Append, DropLegacy string
@@ -317,11 +317,11 @@ func TestBlocksGolden(t *testing.T) {
 		return &text
 	}
 	for _, each := range cases {
-		equal(t, pointer(withBlock(each.Text, next)), each.Put, "poner el bloque en "+jsonx.Quote(each.Text))
-		equal(t, pointer(withBlock(each.Text, "")), each.Drop, "quitar el bloque de "+jsonx.Quote(each.Text))
-		equal(t, appendBlock(each.Text, next), each.Append, "agregar el bloque a "+jsonx.Quote(each.Text))
-		equal(t, dropBlock(each.Text, "skills-backend-mrydex"), each.DropLegacy, "quitar el bloque anterior de "+jsonx.Quote(each.Text))
-		equal(t, append([]string{}, markedBlocks(each.Text)...), each.Marked, "bloques marcados de "+jsonx.Quote(each.Text))
+		equal(t, pointer(withBlock(each.Text, next)), each.Put, "put the block in "+jsonx.Quote(each.Text))
+		equal(t, pointer(withBlock(each.Text, "")), each.Drop, "remove the block from "+jsonx.Quote(each.Text))
+		equal(t, appendBlock(each.Text, next), each.Append, "append the block to "+jsonx.Quote(each.Text))
+		equal(t, dropBlock(each.Text, "skills-backend-mrydex"), each.DropLegacy, "remove the old block from "+jsonx.Quote(each.Text))
+		equal(t, append([]string{}, markedBlocks(each.Text)...), each.Marked, "marked blocks of "+jsonx.Quote(each.Text))
 	}
 }
 
@@ -374,10 +374,10 @@ func TestMiscGolden(t *testing.T) {
 		}
 		equal(t, parseStacks(each[0].(string)), want, "parseStacks "+jsonx.Compact(each[0]))
 	}
-	equal(t, len(cases.NeedsDownload)+len(cases.GlobalVersionOf)+len(cases.HighestTag)+len(cases.IsNewer)+len(cases.PatchGraphify)+len(stackCases), 75+9+6+144+11+14, "casos leídos")
+	equal(t, len(cases.NeedsDownload)+len(cases.GlobalVersionOf)+len(cases.HighestTag)+len(cases.IsNewer)+len(cases.PatchGraphify)+len(stackCases), 75+9+6+144+11+14, "cases read")
 }
 
-// El SKILL.md que escribe `graphify install` queda con la regla del bloque global: grep antes que el grafo
+// The SKILL.md that `graphify install` writes is left with the global block's rule: grep before the graph
 func TestPatchGraphifySkill(t *testing.T) {
 	upstream := strings.Join([]string{
 		"---", "name: graphify",
@@ -385,26 +385,26 @@ func TestPatchGraphifySkill(t *testing.T) {
 		"---", "", "**MANDATORY: You MUST use the Agent tool here. Reading files yourself one-by-one is forbidden. If you do not use the Agent tool you are doing this wrong.**", "",
 	}, "\r\n")
 	patched := patchGraphifySkill(upstream)
-	expect(t, !regexp.MustCompile(`before any raw file search|MANDATORY`).MatchString(patched) && containsAll(patched, "plain text search first", "Use the Agent tool here:"), "parche de la skill de graphify: %s", patched)
-	expect(t, strings.HasPrefix(patched, "---\r\nname: graphify\r\ndescription: \"Turns any input") && strings.HasSuffix(patched, "slower.\r\n"), "el parche no toca el resto ni los saltos de línea")
-	equal(t, patchGraphifySkill(patched), patched, "parchear dos veces no cambia nada")
-	equal(t, patchGraphifySkill("otro texto"), "otro texto", "sin el texto esperado, queda como vino")
+	expect(t, !regexp.MustCompile(`before any raw file search|MANDATORY`).MatchString(patched) && containsAll(patched, "plain text search first", "Use the Agent tool here:"), "graphify skill patch: %s", patched)
+	expect(t, strings.HasPrefix(patched, "---\r\nname: graphify\r\ndescription: \"Turns any input") && strings.HasSuffix(patched, "slower.\r\n"), "the patch leaves the rest and the line breaks alone")
+	equal(t, patchGraphifySkill(patched), patched, "patching twice changes nothing")
+	equal(t, patchGraphifySkill("otro texto"), "otro texto", "without the expected text, it stays as it came")
 }
 
 func TestPublishedVersionHelpers(t *testing.T) {
-	expect(t, isNewer("2.1.10", "2.1.9") && !isNewer("2.1.9", "2.1.9") && !isNewer("2.0.9", "2.1.0"), "comparación de versiones")
-	// El tag más alto se elige por número, no por orden de texto ni de llegada
+	expect(t, isNewer("2.1.10", "2.1.9") && !isNewer("2.1.9", "2.1.9") && !isNewer("2.0.9", "2.1.0"), "version comparison")
+	// The highest tag is chosen by number, not by text order or arrival order
 	var lines []string
 	for _, tag := range []string{"v2.1.13", "v2.1.14", "v1.0.0", "v1.0.2", "v1.0.10"} {
 		lines = append(lines, "abc\trefs/tags/"+tag)
 	}
-	equal(t, highestTag(strings.Join(lines, "\n")), "2.1.14", "el tag más alto")
-	equal(t, highestTag(strings.Join(lines[2:], "\r\n")), "1.0.10", "compara por número, también con CRLF")
-	equal(t, highestTag(""), "", "sin tags no hay versión")
+	equal(t, highestTag(strings.Join(lines, "\n")), "2.1.14", "the highest tag")
+	equal(t, highestTag(strings.Join(lines[2:], "\r\n")), "1.0.10", "compares by number, also with CRLF")
+	equal(t, highestTag(""), "", "with no tags there is no version")
 }
 
-// El resto de las combinaciones del modo de permisos: [modo en el estado, opción, modo actual] -> [modo, estado, aviso]
-// Las descargas leen de la red o de una carpeta (`file://`)
+// The rest of the permission mode combinations: [mode in the state, option, current mode] -> [mode, state, notice]
+// Downloads read from the network or from a folder (`file://`)
 func TestFetchTo(t *testing.T) {
 	dir, _ := sandbox(t)
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
@@ -416,8 +416,8 @@ func TestFetchTo(t *testing.T) {
 	}))
 	defer server.Close()
 	out := filepath.Join(dir, "bajado")
-	expect(t, fetchTo(server.URL+"/archivo", out) == nil && slurp(t, out) == "de la red", "baja por HTTP")
-	expect(t, fetchTo(server.URL+"/otro", filepath.Join(dir, "nada")) != nil && !exists(filepath.Join(dir, "nada")), "un 404 no deja archivo")
+	expect(t, fetchTo(server.URL+"/archivo", out) == nil && slurp(t, out) == "de la red", "downloads over HTTP")
+	expect(t, fetchTo(server.URL+"/otro", filepath.Join(dir, "nada")) != nil && !exists(filepath.Join(dir, "nada")), "a 404 leaves no file")
 
 	local := filepath.Join(dir, "con espacio", "archivo")
 	put(t, local, "de la carpeta")
@@ -426,22 +426,22 @@ func TestFetchTo(t *testing.T) {
 		location = "/" + location
 	}
 	address := (&url.URL{Scheme: "file", Path: location}).String()
-	equal(t, localPath(address), local, "ruta de una URL file://")
-	equal(t, []string{localPath("https://example.com/x"), localPath("C:/x"), localPath("%zz")}, []string{"", "", ""}, "lo que no es file:// no es una ruta local")
-	expect(t, fetchTo(address, out) == nil && slurp(t, out) == "de la carpeta", "lee de una carpeta")
-	expect(t, !download(address+"-que-no-esta", filepath.Join(dir, "nada")) && !exists(filepath.Join(dir, "nada")), "un archivo que no está no se baja")
+	equal(t, localPath(address), local, "path of a file:// URL")
+	equal(t, []string{localPath("https://example.com/x"), localPath("C:/x"), localPath("%zz")}, []string{"", "", ""}, "what is not file:// is not a local path")
+	expect(t, fetchTo(address, out) == nil && slurp(t, out) == "de la carpeta", "reads from a folder")
+	expect(t, !download(address+"-que-no-esta", filepath.Join(dir, "nada")) && !exists(filepath.Join(dir, "nada")), "a file that is not there is not downloaded")
 }
 
-// La nota del bloque de revisión dice cómo correr en PowerShell un comando con la ruta entre comillas
+// The review block's note says how to run in PowerShell a command with the path in quotes
 func TestPowershellNote(t *testing.T) {
-	equal(t, powershellNote("C:/Users/ana/.mrydex-ai/bin/mrydex-ai.exe review"), "", "ruta simple: sin nota")
+	equal(t, powershellNote("C:/Users/ana/.mrydex-ai/bin/mrydex-ai.exe review"), "", "simple path: no note")
 	spaced := powershellNote("'C:/Users/ana maria/.mrydex-ai/bin/mrydex-ai.exe' review")
-	expect(t, strings.Contains(spaced, "`& `") && !strings.Contains(spaced, "''"), "ruta con espacios: %s", spaced)
+	expect(t, strings.Contains(spaced, "`& `") && !strings.Contains(spaced, "''"), "path with spaces: %s", spaced)
 	quoted := powershellNote(`'C:/Users/o'\''neil x/.mrydex-ai/bin/mrydex-ai.exe' review`)
-	expect(t, strings.Contains(quoted, "`& `") && strings.Contains(quoted, "as `''`"), "ruta con apóstrofe: %s", quoted)
+	expect(t, strings.Contains(quoted, "`& `") && strings.Contains(quoted, "as `''`"), "path with apostrophe: %s", quoted)
 }
 
-// La línea del hook corre en sh, en Git Bash y en PowerShell
+// The hook line runs in sh, in Git Bash and in PowerShell
 func TestHookLine(t *testing.T) {
 	for _, each := range []struct {
 		binary           string
@@ -460,13 +460,13 @@ func TestHookLine(t *testing.T) {
 	} {
 		command, shell := hookLine(each.binary, "hook x", each.windows, each.gitBash)
 		equal(t, []string{command, shell}, []string{each.command, each.shell}, each.binary)
-		expect(t, ownBinaryHook.MatchString(command) && hasOwnHook([]string{command}, "hook x"), "se reconoce como propio: %s", command)
+		expect(t, ownBinaryHook.MatchString(command) && hasOwnHook([]string{command}, "hook x"), "recognized as own: %s", command)
 	}
 }
 
 func TestPermissionMode(t *testing.T) {
 	sandbox(t)
-	const moved, kept = "pasó de bypassPermissions a auto", "ya tenías elegido el modo"
+	const moved, kept = "changed from bypassPermissions to auto", "you had already chosen the"
 	type row struct{ state, option, current, wantMode, wantState, wantNote any }
 	for _, each := range []row{
 		{nil, nil, nil, "auto", "auto", ""},
@@ -502,7 +502,7 @@ func TestPermissionMode(t *testing.T) {
 			}
 		}
 		equal(t, []any{permissions.Value("defaultMode"), state.Value("mode"), note}, []any{each.wantMode, each.wantState, each.wantNote},
-			"modo de permisos: estado "+jsonx.Compact(each.state)+", opción "+jsonx.Compact(each.option)+", actual "+jsonx.Compact(each.current))
+			"permission mode: state "+jsonx.Compact(each.state)+", option "+jsonx.Compact(each.option)+", current "+jsonx.Compact(each.current))
 	}
 }
 
@@ -510,7 +510,7 @@ const oldNoticeScript = "C:/Users/x/.mrydex-ai/update-notice.js"
 
 func noticeCommandOf(key string) string { return `node "` + oldNoticeScript + `" --agent ` + key }
 
-// Forma de la entrada vieja del aviso de versión en cada agente
+// Shape of the old version-notice entry in each agent
 func oldNoticeEntry(key string) (event string, entry *jsonx.Object) {
 	command := noticeCommandOf(key)
 	switch key {
@@ -528,16 +528,16 @@ func parsed(t *testing.T, text string) *jsonx.Object {
 	t.Helper()
 	object, err := jsonx.ParseObject(text)
 	if err != nil {
-		t.Fatalf("%v en %s", err, text)
+		t.Fatalf("%v in %s", err, text)
 	}
 	return object
 }
 
-// Forma de la entrada vieja en cada agente: se quita sola, sin tocar los hooks de la persona
+// Shape of the old entry in each agent: it is removed on its own, without touching the person's hooks
 func TestWithoutNotice(t *testing.T) {
 	without := func(key string, config *jsonx.Object) string {
 		t.Helper()
-		// Ida y vuelta por texto: lo que se lee de un archivo
+		// Round trip through text: what is read from a file
 		config = parsed(t, jsonx.Compact(config))
 		if err := withoutNotice(key, config); err != nil {
 			t.Fatalf("%s: %v", key, err)
@@ -548,21 +548,21 @@ func TestWithoutNotice(t *testing.T) {
 	for _, key := range []string{"codex", "gemini", "cursor", "copilot"} {
 		event, entry := oldNoticeEntry(key)
 		equal(t, without(key, jsonx.Obj("hooks", jsonx.Obj(event, []any{mine, entry}, "Stop", []any{mine}))),
-			jsonx.Compact(jsonx.Obj("hooks", jsonx.Obj(event, []any{mine}, "Stop", []any{mine}))), key+": al quitar queda lo de la persona")
-		equal(t, without(key, jsonx.Obj("version", jsonx.Number("1"), "hooks", jsonx.Obj(event, []any{entry}))), `{"version":1}`, key+": sin hooks de la persona no queda nada")
+			jsonx.Compact(jsonx.Obj("hooks", jsonx.Obj(event, []any{mine}, "Stop", []any{mine}))), key+": on removal the person's stays")
+		equal(t, without(key, jsonx.Obj("version", jsonx.Number("1"), "hooks", jsonx.Obj(event, []any{entry}))), `{"version":1}`, key+": with no hooks of the person nothing is left")
 	}
 	antigravity := jsonx.Obj("otro", jsonx.Obj("SessionStart", []any{mine}),
 		"mrydex-ai-update-notice", jsonx.Obj("SessionStart", []any{jsonx.Obj("type", "command", "command", noticeCommandOf("antigravity"), "timeout", jsonx.Number("30"))}))
-	equal(t, without("antigravity", antigravity), `{"otro":{"SessionStart":[{"command":"./mio.sh"}]}}`, "Antigravity: clave propia")
+	equal(t, without("antigravity", antigravity), `{"otro":{"SessionStart":[{"command":"./mio.sh"}]}}`, "Antigravity: own key")
 
-	// Un hook de la persona que solo se llama parecido no es el propio, y una forma rara de `hooks` no se pisa
+	// A person's hook that is only named similarly is not the own one, and an odd shape of `hooks` is not overwritten
 	lookalike := `{"hooks":{"SessionStart":[{"command":"node ~/bin/update-notice.js"}]}}`
-	equal(t, without("codex", parsed(t, lookalike)), lookalike, "un script ajeno con el mismo nombre se conserva")
-	expect(t, withoutNotice("cursor", parsed(t, `{"hooks":{"sessionStart":{"command":"x"}}}`)) != nil, "evento que no es una lista")
-	expect(t, withoutNotice("gemini", parsed(t, `{"hooks":"no"}`)) != nil, "hooks que no es un objeto")
+	equal(t, without("codex", parsed(t, lookalike)), lookalike, "a third-party script with the same name is kept")
+	expect(t, withoutNotice("cursor", parsed(t, `{"hooks":{"sessionStart":{"command":"x"}}}`)) != nil, "event that is not a list")
+	expect(t, withoutNotice("gemini", parsed(t, `{"hooks":"no"}`)) != nil, "hooks that is not an object")
 }
 
-// En disco, con los cinco agentes presentes: quitar, repetir, y lo que queda vacío
+// On disk, with the five agents present: remove, repeat, and what is left empty
 func TestUninstallNoticeHooks(t *testing.T) {
 	dir, _ := sandbox(t)
 	at := func(parts ...string) string { return filepath.Join(append([]string{dir}, parts...)...) }
@@ -583,33 +583,33 @@ func TestUninstallNoticeHooks(t *testing.T) {
 
 	opts.dryRun = true
 	changed, _ := uninstallNoticeHooks()
-	equal(t, len(changed), 4, "dry-run: cuenta lo que cambiaría (Cursor no: su JSON está roto)")
-	expect(t, exists(at(".codex", "hooks.json")), "dry-run no escribe")
+	equal(t, len(changed), 4, "dry-run: counts what would change (not Cursor: its JSON is broken)")
+	expect(t, exists(at(".codex", "hooks.json")), "dry-run does not write")
 	opts.dryRun = false
 	changed, stuck := uninstallNoticeHooks()
-	equal(t, changed, []string{"Codex", "Gemini CLI", "Copilot CLI", "Antigravity"}, "un JSON roto sin la entrada propia no se toca ni cuenta")
-	equal(t, len(stuck), 0, "sin entradas colgadas")
-	equal(t, slurp(t, at(".cursor", "hooks.json")), "{ roto", "el JSON roto de Cursor queda como estaba")
-	equal(t, jsonx.Compact(readJSONObject(at(".gemini", "settings.json"))), `{"theme":"dark"}`, "el settings.json de Gemini CLI queda como estaba")
+	equal(t, changed, []string{"Codex", "Gemini CLI", "Copilot CLI", "Antigravity"}, "a broken JSON without the own entry is not touched or counted")
+	equal(t, len(stuck), 0, "no dangling entries")
+	equal(t, slurp(t, at(".cursor", "hooks.json")), "{ roto", "Cursor's broken JSON stays as it was")
+	equal(t, jsonx.Compact(readJSONObject(at(".gemini", "settings.json"))), `{"theme":"dark"}`, "Gemini CLI's settings.json stays as it was")
 	for _, gone := range [][]string{{".codex", "hooks.json"}, {".copilot", "hooks", "mrydex-ai.json"}, {".gemini", "config", "hooks.json"}} {
-		expect(t, !exists(at(gone...)), "%s: archivo solo de hooks, vacío se borra", strings.Join(gone, "/"))
+		expect(t, !exists(at(gone...)), "%s: hooks-only file, empty, is deleted", strings.Join(gone, "/"))
 	}
 	changed, _ = uninstallNoticeHooks()
-	equal(t, len(changed), 0, "quitar dos veces no reescribe nada")
-	expect(t, !exists(at(".copilot", "hooks")) && exists(at(".copilot")) && exists(at(".codex")), "la carpeta que quedó vacía se va; la raíz del agente queda")
+	equal(t, len(changed), 0, "removing twice rewrites nothing")
+	expect(t, !exists(at(".copilot", "hooks")) && exists(at(".copilot")) && exists(at(".codex")), "the folder left empty goes; the agent's root stays")
 
-	// Una carpeta que es un enlace (dotfiles) no se borra aunque quede vacía
+	// A folder that is a link (dotfiles) is not deleted even if left empty
 	if err := os.Mkdir(at("dotfiles"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	linkDir(t, at("dotfiles"), at(".codex", "agents"))
 	removeEmptyParent(at(".codex", "agents", "propio.md"))
-	expect(t, isSymlink(at(".codex", "agents")), "el enlace de la persona queda")
+	expect(t, isSymlink(at(".codex", "agents")), "the person's link stays")
 }
 
 func TestReplaceBinary(t *testing.T) {
 	dir, _ := sandbox(t)
-	// Una carpeta con corchetes: la ruta no se lee como patrón
+	// A folder with brackets: the path is not read as a pattern
 	bin := filepath.Join(dir, "a[1]", "engram-bin")
 	writes := func(text string) func(string) error {
 		return func(file string) error { return os.WriteFile(file, []byte(text), 0o755) }
@@ -629,24 +629,24 @@ func TestReplaceBinary(t *testing.T) {
 		return found
 	}
 	put(t, bin, "viejo")
-	expect(t, replaceBinary(bin, writes("nuevo"), nil) && slurp(t, bin) == "nuevo" && !exists(bin+".old") && len(leftovers()) == 0, "reemplaza con un rename, sin dejar restos")
+	expect(t, replaceBinary(bin, writes("nuevo"), nil) && slurp(t, bin) == "nuevo" && !exists(bin+".old") && len(leftovers()) == 0, "replaces with a rename, leaving no leftovers")
 	var seen string
 	looks := func(file string) bool { seen = slurp(t, bin); return true }
-	expect(t, replaceBinary(bin, writes("otro"), looks) && seen == "nuevo" && slurp(t, bin) == "otro", "mientras se comprueba el nuevo, en su lugar sigue el anterior")
+	expect(t, replaceBinary(bin, writes("otro"), looks) && seen == "nuevo" && slurp(t, bin) == "otro", "while the new one is checked, the old one stays in place")
 	put(t, bin, "nuevo")
-	expect(t, !replaceBinary(bin, func(string) error { return errors.New("en uso") }, nil) && slurp(t, bin) == "nuevo", "si falla, queda el que estaba")
-	expect(t, !replaceBinary(bin, half, nil) && slurp(t, bin) == "nuevo" && len(leftovers()) == 0, "escritura a medias: sigue el anterior")
-	expect(t, !replaceBinary(bin, writes("roto"), func(string) bool { return false }) && slurp(t, bin) == "nuevo", "el nuevo no corre: sigue el anterior")
+	expect(t, !replaceBinary(bin, func(string) error { return errors.New("en uso") }, nil) && slurp(t, bin) == "nuevo", "if it fails, the one that was there stays")
+	expect(t, !replaceBinary(bin, half, nil) && slurp(t, bin) == "nuevo" && len(leftovers()) == 0, "half-written: the old one stays")
+	expect(t, !replaceBinary(bin, writes("roto"), func(string) bool { return false }) && slurp(t, bin) == "nuevo", "the new one does not run: the old one stays")
 
-	// Un resto viejo de otra corrida se va; uno reciente, que puede estar en uso, queda
+	// An old leftover from another run goes away; a recent one, which may be in use, stays
 	stale, recent := bin+".new1.exe", bin+".new2.exe"
 	put(t, stale, "x")
 	put(t, recent, "x")
 	os.Chtimes(stale, time.Now().Add(-time.Hour), time.Now().Add(-time.Hour))
-	expect(t, replaceBinary(bin, writes("nuevo"), nil) && !exists(stale) && exists(recent), "borra los restos viejos y deja los recientes")
+	expect(t, replaceBinary(bin, writes("nuevo"), nil) && !exists(stale) && exists(recent), "deletes the old leftovers and keeps the recent ones")
 	os.Remove(recent)
 
-	// El binario en uso en Windows no se puede pisar pero sí renombrar: el anterior queda como .old
+	// The binary in use on Windows cannot be overwritten but can be renamed: the previous one is left as .old
 	defer func() { renameFile = os.Rename }()
 	inUse := func(failures int) {
 		renameFile = func(from, to string) error {
@@ -658,46 +658,46 @@ func TestReplaceBinary(t *testing.T) {
 		}
 	}
 	inUse(1)
-	expect(t, replaceBinary(bin, writes("tercero"), nil) && slurp(t, bin) == "tercero" && slurp(t, bin+".old") == "nuevo" && len(leftovers()) == 0, "en uso: el anterior queda como .old y entra el nuevo")
+	expect(t, replaceBinary(bin, writes("tercero"), nil) && slurp(t, bin) == "tercero" && slurp(t, bin+".old") == "nuevo" && len(leftovers()) == 0, "in use: the old one becomes .old and the new one goes in")
 	inUse(2)
-	expect(t, !replaceBinary(bin, writes("cuarto"), nil) && slurp(t, bin) == "tercero" && !exists(bin+".old") && len(leftovers()) == 0, "en uso y sin poder entrar: vuelve el anterior")
+	expect(t, !replaceBinary(bin, writes("cuarto"), nil) && slurp(t, bin) == "tercero" && !exists(bin+".old") && len(leftovers()) == 0, "in use and unable to go in: the old one comes back")
 	renameFile = func(from, to string) error {
 		return &os.LinkError{Op: "rename", Old: from, New: to, Err: errors.New("tomado")}
 	}
-	expect(t, !replaceBinary(bin, writes("quinto"), nil) && slurp(t, bin) == "tercero" && len(leftovers()) == 0, "ni pisar ni renombrar: sigue el anterior")
+	expect(t, !replaceBinary(bin, writes("quinto"), nil) && slurp(t, bin) == "tercero" && len(leftovers()) == 0, "neither overwrite nor rename: the old one stays")
 	renameFile = os.Rename
 	os.Remove(bin)
 	os.Remove(bin + ".old")
-	expect(t, !replaceBinary(bin, half, nil) && !exists(bin) && len(leftovers()) == 0, "instalación nueva que queda a medias: no deja el archivo roto")
+	expect(t, !replaceBinary(bin, half, nil) && !exists(bin) && len(leftovers()) == 0, "new install left half-done: does not leave the broken file")
 }
 
-// Engram ya instalado: se baja el release solo si el binario es más viejo o no dice su versión
+// Engram already installed: the release is downloaded only if the binary is older or does not state its version
 func TestNeedsDownload(t *testing.T) {
-	expect(t, needsDownload("Update available: 2.0.0 -> 3.7.2\nengram 2.0.0", "3.7.2") && needsDownload("engram 3.7.2", "3.10.0") && needsDownload("", "3.7.2"), "más viejo o sin versión: se baja")
-	expect(t, !needsDownload("engram 3.7.2", "3.7.2") && !needsDownload("engram 3.8.0", "3.7.2"), "al día o más nuevo: no se baja")
-	expect(t, needsDownload("engram 2.0.0\nUpdate available: 2.0.0 -> 3.7.2", "3.7.2") && !needsDownload("go1.22.1 engram v3.7.2", "3.7.2"), "ni el aviso ni la versión de Go cuentan")
+	expect(t, needsDownload("Update available: 2.0.0 -> 3.7.2\nengram 2.0.0", "3.7.2") && needsDownload("engram 3.7.2", "3.10.0") && needsDownload("", "3.7.2"), "older or with no version: downloaded")
+	expect(t, !needsDownload("engram 3.7.2", "3.7.2") && !needsDownload("engram 3.8.0", "3.7.2"), "up to date or newer: not downloaded")
+	expect(t, needsDownload("engram 2.0.0\nUpdate available: 2.0.0 -> 3.7.2", "3.7.2") && !needsDownload("go1.22.1 engram v3.7.2", "3.7.2"), "neither the notice nor Go's version count")
 }
 
-// MCP de memoria en un JSON: al quitarlo no queda un mcp.json sin servidores, y el settings.json de Gemini CLI sigue
+// MCP of memory in a JSON: removing it leaves no mcp.json without servers, and Gemini CLI's settings.json stays
 func TestSetJSONTarget(t *testing.T) {
 	dir, _ := sandbox(t)
 	cursor, gemini := mcpJSONTargets[0], mcpJSONTargets[1]
 	cursorFile, geminiFile := filepath.Join(dir, ".cursor", "mcp.json"), filepath.Join(dir, ".gemini", "settings.json")
 	put(t, cursorFile, "{}")
 	put(t, geminiFile, `{"theme":"dark"}`)
-	expect(t, setJSONTarget(cursor, "engram") && setJSONTarget(gemini, "engram") && readJSONObject(cursorFile).Object("mcpServers").Has("engram"), "MCP puesto en Cursor y Gemini CLI")
-	expect(t, setJSONTarget(cursor, "") && !exists(cursorFile), "mcp.json de Cursor sin servidores: se borra")
-	expect(t, setJSONTarget(gemini, "") && jsonx.Compact(readJSONObject(geminiFile)) == `{"theme":"dark"}`, "el settings.json de Gemini CLI sigue: %s", slurp(t, geminiFile))
-	expect(t, !setJSONTarget(gemini, ""), "quitar dos veces no reescribe")
+	expect(t, setJSONTarget(cursor, "engram") && setJSONTarget(gemini, "engram") && readJSONObject(cursorFile).Object("mcpServers").Has("engram"), "MCP set in Cursor and Gemini CLI")
+	expect(t, setJSONTarget(cursor, "") && !exists(cursorFile), "Cursor's mcp.json with no servers: deleted")
+	expect(t, setJSONTarget(gemini, "") && jsonx.Compact(readJSONObject(geminiFile)) == `{"theme":"dark"}`, "Gemini CLI's settings.json stays: %s", slurp(t, geminiFile))
+	expect(t, !setJSONTarget(gemini, ""), "removing twice does not rewrite")
 	put(t, cursorFile, `{"mcpServers":"x"}`)
-	expect(t, !setJSONTarget(cursor, ""), "mcpServers con otra forma: no se toca ni corta")
+	expect(t, !setJSONTarget(cursor, ""), "mcpServers with another shape: not touched or cut")
 	put(t, cursorFile, `{"mcpServers":{"otro":{"command":"x"},"engram":{"command":"engram"}}}`)
-	expect(t, setJSONTarget(cursor, "") && readJSONObject(cursorFile).Object("mcpServers").Has("otro"), "los servidores de la persona quedan")
+	expect(t, setJSONTarget(cursor, "") && readJSONObject(cursorFile).Object("mcpServers").Has("otro"), "the person's servers stay")
 	put(t, cursorFile, "\ufeff"+`{"mcpServers":{"engram":{}}}`)
-	expect(t, setJSONTarget(cursor, "") && !exists(cursorFile), "un JSON con BOM se lee")
+	expect(t, setJSONTarget(cursor, "") && !exists(cursorFile), "a JSON with a BOM is read")
 }
 
-// Las copias viejas se podan, salvo la primera: tiene los archivos como estaban antes de instalar
+// Old copies are pruned, except the first: it has the files as they were before installing
 func TestSnapshotPruning(t *testing.T) {
 	dir, _ := sandbox(t)
 	first := ""
@@ -709,10 +709,10 @@ func TestSnapshotPruning(t *testing.T) {
 		}
 	}
 	all := listSnapshots()
-	expect(t, len(all) == snapshotsKeep+1 && all[len(all)-1].id == first && first != "", "quedan las 10 últimas copias y la primera: %d", len(all))
+	expect(t, len(all) == snapshotsKeep+1 && all[len(all)-1].id == first && first != "", "the last 10 copies and the first remain: %d", len(all))
 }
 
-// Una skill de terceros se copia sin sus enlaces
+// A third-party skill is copied without its links
 func TestCopyWithoutLinks(t *testing.T) {
 	dir := t.TempDir()
 	put(t, filepath.Join(dir, "propio", "tasks", "lessons.md"), "x")
@@ -726,11 +726,11 @@ func TestCopyWithoutLinks(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	expect(t, !exists(filepath.Join(dir, "copia-enlazado", "tasks")) && exists(filepath.Join(dir, "copia-propio", "tasks", "lessons.md")), "copia sin enlaces")
+	expect(t, !exists(filepath.Join(dir, "copia-enlazado", "tasks")) && exists(filepath.Join(dir, "copia-propio", "tasks", "lessons.md")), "copy without links")
 }
 
-// Windows: el rename falla mientras otro proceso tiene abierto el destino (visto con VS Code sobre
-// ~/.copilot/agents). Se reintenta; si sigue tomado se escribe encima; otro error se propaga sin dejar el temporal.
+// Windows: the rename fails while another process has the destination open (seen with VS Code over
+// ~/.copilot/agents). It is retried; if it is still held it is written over; another error propagates without leaving the temporary.
 func TestWriteFileSafeRetriesRename(t *testing.T) {
 	dir, _ := sandbox(t)
 	locked := filepath.Join(dir, "locked.md")
@@ -752,10 +752,10 @@ func TestWriteFileSafeRetriesRename(t *testing.T) {
 	}
 	put(t, locked, "viejo")
 	failing(fs.ErrPermission, 2)
-	expect(t, writeTextSafe(locked, "reintento") && slurp(t, locked) == "reintento", "el rename se reintenta")
-	equal(t, calls, 3, "dos fallos y el rename que entra")
+	expect(t, writeTextSafe(locked, "reintento") && slurp(t, locked) == "reintento", "the rename is retried")
+	equal(t, calls, 3, "two failures and the rename that goes through")
 	failing(busy, 1<<30)
-	expect(t, writeTextSafe(locked, "encima") && slurp(t, locked) == "encima", "destino tomado: se escribe encima")
+	expect(t, writeTextSafe(locked, "encima") && slurp(t, locked) == "encima", "destination taken: written over")
 	failing(syscall.ENOSPC, 1<<30)
 	failure := func() (failure any) {
 		defer func() { failure = recover() }()
@@ -763,54 +763,54 @@ func TestWriteFileSafeRetriesRename(t *testing.T) {
 		return nil
 	}()
 	cause, isRunError := failure.(runError)
-	expect(t, isRunError && errors.Is(cause.err, syscall.ENOSPC), "otro error se propaga: %v", failure)
-	equal(t, slurp(t, locked), "encima", "otro error no toca el archivo")
-	expect(t, len(filter(dirNames(dir), func(name string) bool { return strings.HasSuffix(name, ".tmp") })) == 0, "sin temporales sueltos")
+	expect(t, isRunError && errors.Is(cause.err, syscall.ENOSPC), "another error propagates: %v", failure)
+	equal(t, slurp(t, locked), "encima", "another error does not touch the file")
+	expect(t, len(filter(dirNames(dir), func(name string) bool { return strings.HasSuffix(name, ".tmp") })) == 0, "no stray temporaries")
 }
 
-// El repo de mrydex-ai se reconoce por su go.mod, también en un checkout con CRLF: install no pisa su skills/
+// The mrydex-ai repo is recognized by its go.mod, also in a checkout with CRLF: install does not overwrite its skills/
 func TestIsSourceRepo(t *testing.T) {
 	for name, ending := range map[string]string{"LF": "\n", "CRLF": "\r\n"} {
 		dir := t.TempDir()
 		put(t, filepath.Join(dir, "go.mod"), "module github.com/MRydex/mrydex-ai"+ending+ending+"go 1.24"+ending)
-		expect(t, isSourceRepo(filepath.Join(dir, "skills")), "repo fuente con go.mod en %s", name)
-		expect(t, !isSourceRepo(filepath.Join(dir, "otra")), "otra carpeta del repo no es la de skills")
+		expect(t, isSourceRepo(filepath.Join(dir, "skills")), "source repo with go.mod in %s", name)
+		expect(t, !isSourceRepo(filepath.Join(dir, "otra")), "another folder of the repo is not the skills one")
 	}
 	dir := t.TempDir()
-	expect(t, !isSourceRepo(filepath.Join(dir, "skills")), "sin go.mod no es el repo fuente")
+	expect(t, !isSourceRepo(filepath.Join(dir, "skills")), "without go.mod it is not the source repo")
 	put(t, filepath.Join(dir, "go.mod"), "module github.com/MRydex/mrydex-ai-fork\n")
-	expect(t, !isSourceRepo(filepath.Join(dir, "skills")), "el go.mod de otro módulo no es el repo fuente")
+	expect(t, !isSourceRepo(filepath.Join(dir, "skills")), "another module's go.mod is not the source repo")
 }
 
-// Un agente cuya carpeta aparece a mitad de install (la crea una herramienta de terceros, visto con ~/.gemini)
-// recibe sus skills en esa misma corrida: install vuelve a mirar las carpetas después de esas herramientas
+// An agent whose folder appears mid-install (created by a third-party tool, seen with ~/.gemini)
+// receives its skills in that same run: install looks at the folders again after those tools
 func TestLateSkillDirs(t *testing.T) {
 	dir, _ := sandbox(t)
 	all := agentSet{all: true}
 	known := skillDirs(all)
-	equal(t, labels(known), []string{"Claude Code", "Codex"}, "carpetas de skills sin agentes de más")
+	equal(t, labels(known), []string{"Claude Code", "Codex"}, "skills folders without extra agents")
 	if err := os.Mkdir(filepath.Join(dir, ".gemini"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	equal(t, labels(lateSkillDirs(all, known)), []string{"Antigravity", "Gemini CLI"}, "carpetas que aparecieron después")
+	equal(t, labels(lateSkillDirs(all, known)), []string{"Antigravity", "Gemini CLI"}, "folders that appeared later")
 	onlyClaude := agentSet{list: []string{"claude"}}
-	equal(t, labels(lateSkillDirs(onlyClaude, skillDirs(onlyClaude))), []string{}, "un agente elegido a mano no suma carpetas")
+	equal(t, labels(lateSkillDirs(onlyClaude, skillDirs(onlyClaude))), []string{}, "a hand-picked agent adds no folders")
 
-	source := strings.ReplaceAll(slurp(t, "cli.go"), "\r\n", "\n") // un checkout con core.autocrlf trae CRLF
+	source := strings.ReplaceAll(slurp(t, "cli.go"), "\r\n", "\n") // a checkout with core.autocrlf brings CRLF
 	externalAt, lateAt := strings.Index(source, "installExternalTools(keys, repos)\n"), strings.Index(source, "lateSkillDirs(agents, firstDirs)")
-	expect(t, externalAt > 0 && lateAt > externalAt && lateAt < strings.Index(source, "installSubagents(keys, agents"), "install instala las skills de las carpetas nuevas después de las herramientas de terceros")
+	expect(t, externalAt > 0 && lateAt > externalAt && lateAt < strings.Index(source, "installSubagents(keys, agents"), "install installs the skills of the new folders after the third-party tools")
 }
 
-// Comando global tras un install por npx: npm se inyecta, así la prueba no instala nada ni usa la red
+// Global command after an npx install: npm is injected, so the test installs nothing and uses no network
 func TestInstallGlobalCommand(t *testing.T) {
 	sandbox(t)
-	equal(t, globalVersionOf("C:\\npm\n`-- mrydex-ai@2.1.4\n"), "2.1.4", "versión global")
-	equal(t, globalVersionOf("+-- mrydex-ai@2.1.4-beta.1 (git+https://github.com/MRydex/mrydex-ai.git#abc)"), "2.1.4-beta.1", "versión global con sufijo")
-	equal(t, globalVersionOf("+-- mrydex-ai@2.1.4 -> ./repo"), "2.1.4", "versión global enlazada")
-	// Salida real de npm 12.2.0 con npm_config_color=always
-	equal(t, globalVersionOf("\x1b[0mC:\\npm\x1b[0m\n\x1b[0m`-- \x1b[33mmrydex-ai@2.1.4\x1b[39m\x1b[0m\n\x1b[0m\x1b[0m\n"), "2.1.4", "versión global con color")
-	equal(t, globalVersionOf("C:\\npm\n`-- (empty)\n"), "", "sin paquete global")
-	equal(t, globalVersionOf("npm error could not resolve mrydex-ai@2.1.4"), "", "una línea de error no cuenta como instalado")
+	equal(t, globalVersionOf("C:\\npm\n`-- mrydex-ai@2.1.4\n"), "2.1.4", "global version")
+	equal(t, globalVersionOf("+-- mrydex-ai@2.1.4-beta.1 (git+https://github.com/MRydex/mrydex-ai.git#abc)"), "2.1.4-beta.1", "global version with suffix")
+	equal(t, globalVersionOf("+-- mrydex-ai@2.1.4 -> ./repo"), "2.1.4", "linked global version")
+	// Real output of npm 12.2.0 with npm_config_color=always
+	equal(t, globalVersionOf("\x1b[0mC:\\npm\x1b[0m\n\x1b[0m`-- \x1b[33mmrydex-ai@2.1.4\x1b[39m\x1b[0m\n\x1b[0m\x1b[0m\n"), "2.1.4", "global version with color")
+	equal(t, globalVersionOf("C:\\npm\n`-- (empty)\n"), "", "no global package")
+	equal(t, globalVersionOf("npm error could not resolve mrydex-ai@2.1.4"), "", "an error line does not count as installed")
 
 	type answer = result
 	fake := func(answers ...answer) (calls *[]string, run func(args ...string) result) {
@@ -818,7 +818,7 @@ func TestInstallGlobalCommand(t *testing.T) {
 		return calls, func(args ...string) result {
 			*calls = append(*calls, strings.Join(args, " "))
 			if len(answers) == 0 {
-				t.Fatalf("npm llamado de más: %v", *calls)
+				t.Fatalf("npm called too many times: %v", *calls)
 			}
 			next := answers[0]
 			answers = answers[1:]
@@ -836,37 +836,37 @@ func TestInstallGlobalCommand(t *testing.T) {
 		return []any{status, version}
 	}
 	never := func(args ...string) result {
-		t.Fatalf("npm no tenía que correr: %v", args)
+		t.Fatalf("npm was not supposed to run: %v", args)
 		return result{}
 	}
 	t.Setenv("CI", "")
 	t.Setenv("npm_command", "")
-	equal(t, global(never), []any{globalNotNeeded, ""}, "sin npx no corre npm")
+	equal(t, global(never), []any{globalNotNeeded, ""}, "without npx, npm does not run")
 	t.Setenv("npm_command", "exec")
 	calls, run := fake(listed(pkgVersion))
-	equal(t, global(run), []any{globalInstalled, pkgVersion}, "ya instalado en esta versión")
-	equal(t, len(*calls), 1, "ya instalado en esta versión: no reinstala")
+	equal(t, global(run), []any{globalInstalled, pkgVersion}, "already installed at this version")
+	equal(t, len(*calls), 1, "already installed at this version: does not reinstall")
 	calls, run = fake(listed(""), answer{ok: true}, listed(pkgVersion))
-	equal(t, global(run), []any{globalInstalled, pkgVersion}, "instalación nueva")
-	expect(t, strings.HasSuffix((*calls)[1], "github:MRydex/mrydex-ai#v"+pkgVersion), "instala el tag de la versión en ejecución: %s", (*calls)[1])
+	equal(t, global(run), []any{globalInstalled, pkgVersion}, "new install")
+	expect(t, strings.HasSuffix((*calls)[1], "github:MRydex/mrydex-ai#v"+pkgVersion), "installs the tag of the running version: %s", (*calls)[1])
 	calls, run = fake(listed("0.0.1"), answer{output: "sin tag"}, answer{ok: true}, listed("9.9.9"))
-	equal(t, global(run), []any{globalInstalled, "9.9.9"}, "sin tag instala la rama principal y devuelve la versión real")
-	expect(t, strings.HasSuffix((*calls)[2], "github:MRydex/mrydex-ai"), "rama principal: %s", (*calls)[2])
+	equal(t, global(run), []any{globalInstalled, "9.9.9"}, "with no tag it installs the main branch and returns the real version")
+	expect(t, strings.HasSuffix((*calls)[2], "github:MRydex/mrydex-ai"), "main branch: %s", (*calls)[2])
 	_, run = fake(listed(""), answer{output: "EACCES"}, answer{output: "EACCES"})
-	equal(t, global(run), []any{globalMissing, ""}, "si npm falla no se da por instalado")
-	// npm sale con 0 y deja un enlace a un clon temporal ya borrado: `npm ls` lo muestra sin versión
+	equal(t, global(run), []any{globalMissing, ""}, "if npm fails it is not taken as installed")
+	// npm exits with 0 and leaves a link to a temporary clone already deleted: `npm ls` shows it without a version
 	broken := answer{ok: true, output: "C:\\npm\n`-- mrydex-ai@ -> .\\..\\..\\Local\\npm-cache\\_cacache\\tmp\\git-cloneWZVzUM\n"}
-	equal(t, globalVersionOf(broken.output), "", "paquete global roto: sin versión")
+	equal(t, globalVersionOf(broken.output), "", "broken global package: no version")
 	_, run = fake(listed(""), answer{ok: true}, broken)
-	equal(t, global(run), []any{globalMissing, ""}, "npm sale bien pero el paquete quedó roto: no se da por instalado")
+	equal(t, global(run), []any{globalMissing, ""}, "npm exits fine but the package is broken: not taken as installed")
 	opts.noExternal = true
-	equal(t, global(never), []any{globalMissing, ""}, "con --no-external no corre npm")
+	equal(t, global(never), []any{globalMissing, ""}, "with --no-external npm does not run")
 	opts.noExternal = false
 	t.Setenv("CI", "true")
-	equal(t, global(never), []any{globalMissing, ""}, "en CI no corre npm")
+	equal(t, global(never), []any{globalMissing, ""}, "in CI npm does not run")
 }
 
-// Un ejecutable de la carpeta actual no se toma por una herramienta del PATH (Windows lo buscaría ahí primero)
+// An executable in the current folder is not taken for a PATH tool (Windows would look for it there first)
 func TestLookExeIgnoresCurrentDir(t *testing.T) {
 	dir := t.TempDir()
 	name := "mrydex-ai-prueba-local"
@@ -874,39 +874,39 @@ func TestLookExeIgnoresCurrentDir(t *testing.T) {
 	os.Chmod(filepath.Join(dir, name+exeSuffix), 0o755)
 	t.Chdir(dir)
 	if found, err := lookExe(name); err == nil {
-		t.Errorf("lookExe encontró %s en la carpeta actual", found)
+		t.Errorf("lookExe found %s in the current folder", found)
 	}
 }
 
-// Las plantillas y las skills dicen lo mismo que el instalador
+// Templates and skills say the same as the installer
 func TestTemplatesAndSkills(t *testing.T) {
-	estado := regexp.MustCompile(`\bEstado\b`)
+	statusSection := regexp.MustCompile(`\bEstado\b`)
 	for _, key := range []string{"back", "front"} {
 		for _, name := range []string{"AGENTS.md", "CLAUDE.md", ".cursorrules"} {
 			file := "templates/" + key + "/" + name
 			text := asset(t, file)
-			expect(t, strings.Contains(text, `A read-only audit ("only report") runs it too, without editing`), "%s: la auditoría de solo lectura también corre", file)
-			expect(t, strings.Contains(text, "in a read-only request do not install it, only say so"), "%s: en solo lectura no instala", file)
-			expect(t, strings.Contains(text, "odd/tasks/<feature>.md") && !strings.Contains(text, "tasks/todo.md") && !estado.MatchString(text), "%s: documento ODD, sin el formato anterior ni la sección Estado", file)
+			expect(t, strings.Contains(text, `A read-only audit ("only report") runs it too, without editing`), "%s: the read-only audit runs too", file)
+			expect(t, strings.Contains(text, "in a read-only request do not install it, only say so"), "%s: in read-only it does not install", file)
+			expect(t, strings.Contains(text, "odd/tasks/<feature>.md") && !strings.Contains(text, "tasks/todo.md") && !statusSection.MatchString(text), "%s: ODD document, without the old format or the Status section", file)
 		}
-		expect(t, strings.Contains(asset(t, "skills/develop-"+key+"/references/14-agent-efficiency.md"), "su copia en Engram"), "develop-%s §14.4: la copia en Engram antes de compactar", key)
+		expect(t, strings.Contains(asset(t, "skills/develop-"+key+"/references/14-agent-efficiency.md"), "its copy in Engram"), "develop-%s §14.4: the copy in Engram before compacting", key)
 	}
-	// Las listas de .gitignore de las skills (§13.9, §10.9) dicen lo mismo que el instalador
+	// The .gitignore lists of the skills (§13.9, §10.9) say the same as the installer
 	for _, file := range []string{"skills/develop-back/references/13-workflow-orchestration.md", "skills/develop-front/references/10-environment-tooling.md"} {
 		lines := splitLines(asset(t, file))
 		for _, entry := range []string{"odd/tasks/", "tasks/todo.md", "tasks/lessons.md", "tasks/brief-*.md"} {
-			expect(t, slices.Contains(lines, entry) && slices.Contains(aiGitignoreEntries, entry), "%s: lista de .gitignore igual a la del instalador (%s)", file, entry)
+			expect(t, slices.Contains(lines, entry) && slices.Contains(aiGitignoreEntries, entry), "%s: .gitignore list equal to the installer's (%s)", file, entry)
 		}
 	}
 	for _, file := range []string{"skills/develop-back/references/13-workflow-orchestration.md", "skills/develop-front/references/11-workflow-orchestration.md"} {
-		expect(t, containsAll(asset(t, file), "**Copia en Engram**", "`topic_key: odd/<feature>/tasks`", "`odd/tasks/<feature>.md`", "Estado: CERRADA", "`[CERRADA]`", "`[omitido]`", "**Registrar antes de escribir**", "**Delegar una task**", "- <fecha> Bloqueo:"),
-			"%s: documento por feature y su copia en Engram con la misma clave que el bloque global", file)
+		expect(t, containsAll(asset(t, file), "**Copy in Engram**", "`topic_key: odd/<feature>/tasks`", "`odd/tasks/<feature>.md`", "Status: CLOSED", "`[CLOSED]`", "`[omitted]`", "**Record before writing**", "**Delegate a task**", "- <date> Blocker:"),
+			"%s: document per feature and its copy in Engram with the same key as the global block", file)
 	}
 	frontFlow := asset(t, "skills/develop-front/references/11-workflow-orchestration.md")
-	expect(t, strings.Contains(frontFlow, "**Probar primero, sin archivos de test**") && !strings.Contains(frontFlow, "solo si el usuario pidió tests"), "front: sin archivos de test, pero probando primero (§8)")
-	// Cada skill externa se instala desde su commit fijado
-	expect(t, strings.HasPrefix(skillsCLI, "skills@"), "CLI de skills con versión fija")
+	expect(t, strings.Contains(frontFlow, "**Test first, without test files**") && !strings.Contains(frontFlow, "only if the user asked for tests"), "front: no test files, but testing first (§8)")
+	// Each external skill is installed from its pinned commit
+	expect(t, strings.HasPrefix(skillsCLI, "skills@"), "skills CLI with a pinned version")
 	for _, source := range externalFor(stackKeys) {
-		expect(t, regexp.MustCompile(`^[0-9a-f]{40}$`).MatchString(source.ref), "%s sin commit fijado", source.repo)
+		expect(t, regexp.MustCompile(`^[0-9a-f]{40}$`).MatchString(source.ref), "%s without a pinned commit", source.repo)
 	}
 }

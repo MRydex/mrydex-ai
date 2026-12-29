@@ -1,7 +1,7 @@
 {
   "name": "mrydex-ai",
-  "version": "5.0.12",
-  "description": "Instalador único de las skills del equipo (.NET 10 backend, Angular 22+ frontend y juegos con Godot, Unity o Unreal) para agentes de IA: Claude Code, Codex, Cursor, Windsurf, Copilot, Antigravity y Gemini CLI",
+  "version": "5.0.13",
+  "description": "Single installer of the team skills (.NET 10 backend, Angular 22+ frontend and games with Godot, Unity or Unreal) for AI agents: Claude Code, Codex, Cursor, Windsurf, Copilot, Antigravity and Gemini CLI",
   "main": "bin/mrydex-ai.js",
   "bin": {
     "mrydex-ai": "./bin/mrydex-ai.js"

@@ -1,75 +1,75 @@
-## 2. TypeScript — Convenciones
+## 2. TypeScript — Conventions
 
-**Índice**: [2.1](#21-strict-typing) Strict typing · [2.2](#22-componentes--reglas-generales)
-Componentes ([2.2.1](#221-componentización-estricta-y-extracción-de-lógica-regla-anti-monolitos)
-Anti-monolitos) · [2.3](#23-visibilidad-y-naming) Visibilidad y naming ·
-[2.4](#24-inyección-de-dependencias) Inyección de dependencias ·
-[2.5](#25-estado--signals-como-única-fuente-de-verdad) Signals como estado ·
-[2.6](#26-orden-de-declaraciones-y-de-imports) Orden de declaraciones e imports ·
-[2.7](#27-effects--prohibidos) Effects prohibidos · [2.8](#28-constructor-vs-ngoninit-vs-afternextrender)
-Constructor vs `ngOnInit` vs `afterNextRender` · [2.9](#29-rxjs--fuera-del-código-de-aplicación) RxJS
-fuera de la app · [2.10](#210-servicios) Servicios · [2.11](#211-null-safety-contrato-con-el-backend-y-mapeo)
-Null safety, contrato con el back y mapeo · [2.12](#212-comunicación-entre-componentes-hermanos--servicio-con-signals)
-Comunicación entre hermanos · [2.13](#213-apis-del-navegador-en-servicios-ejemplo-notifications)
-APIs del navegador en servicios (y `BroadcastChannel`, §2.13.1) · [2.14](#214-servicios-lazy-con-injectasync) Servicios lazy con
-`injectAsync` · [2.15](#215-lenguaje-y-plataforma-satisfies-set-intl) Lenguaje y plataforma ·
-[2.16](#216-ngrx-solo-si-el-repo-ya-lo-usa) NgRx (solo si el repo ya lo usa) ·
-[2.17](#217-constantes-de-dominio-permisos-y-rutas) Constantes de dominio, permisos y rutas.
+**Index**: [2.1](#21-strict-typing) Strict typing · [2.2](#22-components--general-rules)
+Components ([2.2.1](#221-strict-componentization-and-logic-extraction-anti-monolith-rule)
+Anti-monoliths) · [2.3](#23-visibility-and-naming) Visibility and naming ·
+[2.4](#24-dependency-injection) Dependency injection ·
+[2.5](#25-state--signals-as-the-single-source-of-truth) Signals as state ·
+[2.6](#26-order-of-declarations-and-of-imports) Order of declarations and imports ·
+[2.7](#27-effects--forbidden) Effects forbidden · [2.8](#28-constructor-vs-ngoninit-vs-afternextrender)
+Constructor vs `ngOnInit` vs `afterNextRender` · [2.9](#29-rxjs--outside-the-application-code) RxJS
+outside the app · [2.10](#210-services) Services · [2.11](#211-null-safety-contract-with-the-backend-and-mapping)
+Null safety, contract with the back end and mapping · [2.12](#212-communication-between-sibling-components--service-with-signals)
+Communication between siblings · [2.13](#213-browser-apis-in-services-example-notifications)
+Browser APIs in services (and `BroadcastChannel`, §2.13.1) · [2.14](#214-lazy-services-with-injectasync) Lazy services with
+`injectAsync` · [2.15](#215-language-and-platform-satisfies-set-intl) Language and platform ·
+[2.16](#216-ngrx-only-if-the-repo-already-uses-it) NgRx (only if the repo already uses it) ·
+[2.17](#217-domain-constants-permissions-and-routes) Domain constants, permissions and routes.
 
 ### 2.1 Strict typing
 
-- `strict: true`, `noImplicitAny: true`, `strictTemplates: true` siempre activos. `strict` ya incluye
-  `strictNullChecks`, `strictFunctionTypes`, `strictPropertyInitialization` y `noImplicitThis`: no hace
-  falta listarlos; nunca ponerlos en `false` para silenciar errores (ni en `tsconfig.app.json`). Si el
-  proyecto tiene `strict: false`, no se cambia sin pedido; activarlo es parte de la migración
-  ([20](./20-migracion-angular.md) §20.3, Paso 1).
-- **v22.3+**, en `angularCompilerOptions`: `strictUnknownElements: true` (marca `NG8001` en un componente sin
-  importar que hoy pasa porque una directiva de atributo coincide, ej. `<app-selector formControlName="x">`) y
-  `strictNgTemplateTypes: true` (marca `NG8002` en un binding desconocido de `<ng-template>`, ej. un typo en
-  `ngTemplateOutlet`). Por defecto están en `false`; está previsto que pasen a `true` en v23. Se activan en un
-  proyecto nuevo o al migrar; en uno existente, no sin pedido.
-- Si el proyecto compila con el compilador nuevo `ngp` (v22.3, parte en Rust), los templates no pasan por el
-  type checker de TypeScript: no avisa un signal o una función sin llamar (`{{ total }}` en vez de
-  `{{ total() }}`). Revisarlo a mano en cada template tocado.
-- **TypeScript queda en 6.0.x** (`"typescript": "~6.0.3"`) hasta que Angular publique soporte para TS 7.1.
-  TS 7.0 (jul 2026, compilador nativo en Go) no trae API programática: Angular y typescript-eslint no pueden
-  usarlo, y un `^7` da `ERESOLVE` o rompe el build. TS 7.1 la restaura, pero al 25/11/2026 solo hay beta. El
-  peer de `@angular/compiler-cli` 22.3.0 es `typescript >=6.0 <6.1`. Para probar `tsc` 7 en CI sin tocar
-  el compilador de Angular: alias `@typescript/typescript6` (el 6 queda como `typescript`, el 7 como
-  `@typescript/native`); no reemplaza el type-check de templates de `ngc`.
-- Preferir **inferencia** cuando el tipo es obvio (no anotar `: string` si la asignación lo dice).
-- **Nunca usar `any`**. Si el tipo es incierto, usar `unknown` y angostar con type guards. Tampoco `$any()` en el template: el valor de un `<input>` se lee con una variable de template (`#buscador` → `buscador.value`).
-- Toda variable que **no** se puede inferir lleva tipo explícito.
-- Los genéricos de signals/resources se declaran siempre: `signal<number>(0)`, `httpResource<User[]>`.
+- `strict: true`, `noImplicitAny: true`, `strictTemplates: true` always on. `strict` already includes
+  `strictNullChecks`, `strictFunctionTypes`, `strictPropertyInitialization` and `noImplicitThis`: no need
+  to list them; never set them to `false` to silence errors (not even in `tsconfig.app.json`). If the
+  project has `strict: false`, do not change it without a request; turning it on is part of the migration
+  ([20](./20-migracion-angular.md) §20.3, Step 1).
+- **v22.3+**, in `angularCompilerOptions`: `strictUnknownElements: true` (flags `NG8001` on a component that is not
+  imported but passes today because an attribute directive matches, e.g. `<app-selector formControlName="x">`) and
+  `strictNgTemplateTypes: true` (flags `NG8002` on an unknown `<ng-template>` binding, e.g. a typo in
+  `ngTemplateOutlet`). Both default to `false`; they are expected to become `true` in v23. Turn them on in a
+  new project or when migrating; in an existing one, not without a request.
+- If the project builds with the new `ngp` compiler (v22.3, written in Rust), templates do not go through the
+  TypeScript type checker: it does not warn about a signal or a function left uncalled (`{{ total }}` instead of
+  `{{ total() }}`). Check it by hand in every template you touch.
+- **TypeScript stays on 6.0.x** (`"typescript": "~6.0.3"`) until Angular publishes support for TS 7.1.
+  TS 7.0 (Jul 2026, native compiler in Go) ships no programmatic API: Angular and typescript-eslint cannot
+  use it, and a `^7` gives `ERESOLVE` or breaks the build. TS 7.1 restores it, but as of 25/11/2026 there is only a beta. The
+  peer of `@angular/compiler-cli` 22.3.0 is `typescript >=6.0 <6.1`. To try `tsc` 7 in CI without touching
+  the Angular compiler: alias `@typescript/typescript6` (6 stays as `typescript`, 7 as
+  `@typescript/native`); it does not replace the template type-check of `ngc`.
+- Prefer **inference** when the type is obvious (do not annotate `: string` if the assignment says it).
+- **Never use `any`**. If the type is uncertain, use `unknown` and narrow with type guards. Not `$any()` in the template either: the value of an `<input>` is read with a template variable (`#searchInput` → `searchInput.value`).
+- Every variable that **cannot** be inferred gets an explicit type.
+- Generics of signals/resources are always declared: `signal<number>(0)`, `httpResource<User[]>`.
 
 ```ts
-// ❌ MAL
-filterSelectIsOpen: boolean = false;  // anotación redundante
+// ❌ BAD
+filterSelectIsOpen: boolean = false;  // redundant annotation
 let data: any;
 
-// ✅ BIEN
-filterSelectIsOpen = false;           // inferido
-let data: unknown;                    // tipo incierto
+// ✅ GOOD
+filterSelectIsOpen = false;           // inferred
+let data: unknown;                    // uncertain type
 ```
 
-### 2.2 Componentes — reglas generales
+### 2.2 Components — general rules
 
-- **Standalone siempre**. **No usar NgModules**.
-- **`standalone` y `changeDetection` dependen de la versión de Angular del proyecto.** Antes de crear
-  o revisar un componente, leer la versión de `@angular/core` en `package.json` (major = primer
-  número de la versión, sin `^` / `~`):
+- **Standalone always**. **Do not use NgModules**.
+- **`standalone` and `changeDetection` depend on the project's Angular version.** Before creating
+  or reviewing a component, read the version of `@angular/core` in `package.json` (major = first
+  number of the version, without `^` / `~`):
 
-  | Versión de `@angular/core` | `standalone` | `changeDetection` |
+  | `@angular/core` version | `standalone` | `changeDetection` |
   | :--- | :--- | :--- |
-  | **22 o mayor** | No declarar (default desde v19) | **No declarar**: `OnPush` es el default |
-  | **19 a 21** | No declarar (default desde v19) | **Siempre** `ChangeDetectionStrategy.OnPush` |
-  | **18 o menor** | **Siempre** `standalone: true` | **Siempre** `ChangeDetectionStrategy.OnPush` |
+  | **22 or higher** | Do not declare (default since v19) | **Do not declare**: `OnPush` is the default |
+  | **19 to 21** | Do not declare (default since v19) | **Always** `ChangeDetectionStrategy.OnPush` |
+  | **18 or lower** | **Always** `standalone: true` | **Always** `ChangeDetectionStrategy.OnPush` |
 
-  Por qué: la skill exige OnPush en todo componente. En v22 ya lo es por defecto; antes de v22 el
-  default era chequear todo el árbol en cada ciclo, así que hay que forzarlo.
+  Why: the skill requires OnPush on every component. In v22 it already is the default; before v22 the
+  default was to check the whole tree on every cycle, so it has to be forced.
 
   ```typescript
-  // Angular 19-21: forzar OnPush
+  // Angular 19-21: force OnPush
   @Component({
     selector: 'app-user-card',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -78,179 +78,179 @@ let data: unknown;                    // tipo incierto
   export class UserCard {}
   ```
 
-- En v22+, solo se declara `ChangeDetectionStrategy.Eager` en componentes legacy que todavía dependen
-  del chequeo completo del árbol, y con un comentario que lo justifique.
-- Al actualizar un proyecto a v22, quitar los `changeDetection: ChangeDetectionStrategy.OnPush`
-  que ya sobran.
-- `input()` / `input.required()` / `model()` / `output()` en lugar de `@Input` / `@Output`.
-- **Marcar `readonly`** todas las propiedades que inicializa Angular: `input()`, `model()`,
+- In v22+, declare `ChangeDetectionStrategy.Eager` only on legacy components that still depend
+  on full-tree checking, and with a comment that justifies it.
+- When updating a project to v22, remove the `changeDetection: ChangeDetectionStrategy.OnPush`
+  that are now redundant.
+- `input()` / `input.required()` / `model()` / `output()` instead of `@Input` / `@Output`.
+- **Mark `readonly`** every property that Angular initializes: `input()`, `model()`,
   `output()`, `viewChild()`, `contentChild()`.
-- **Marcar `protected`** los miembros que solo consume el template (no son API pública del
-  componente).
-- **Nunca** `@HostBinding` ni `@HostListener` → usar la propiedad `host: {}` en `@Component` /
+- **Mark `protected`** the members that only the template consumes (they are not public API of the
+  component).
+- **Never** `@HostBinding` or `@HostListener` → use the `host: {}` property in `@Component` /
   `@Directive`.
-  - Atajos de teclado con los pseudo-eventos de Angular (`keydown.enter`, `keydown.escape`,
-    `keydown.control.s`), no comparando `event.key` a mano. Fuera del componente, con prefijo:
-    `(document:keydown.control.s)`, `(window:resize)`. Un atajo "de sistema" (guardar, buscar) cubre
-    Ctrl y Cmd (`keydown.control.s` + `keydown.meta.s`) y llama a `event.preventDefault()` para
-    que el navegador no abra su propio diálogo.
-- Usar `NgOptimizedImage` para todas las imágenes estáticas (no aplica a base64 inline).
-- Templates y estilos **externos** (`templateUrl` / `styleUrl`) con rutas relativas al `.ts`. Inline
-  solo para componentes triviales (< 5 líneas de template).
-- Componente raíz del template: siempre un `<section>` (o el landmark adecuado) con clase BEM del
-  bloque (ver §3).
-- Componentes chicos y con una sola responsabilidad; la lógica que no es de UI se factoriza afuera.
+  - Keyboard shortcuts with Angular's pseudo-events (`keydown.enter`, `keydown.escape`,
+    `keydown.control.s`), not by comparing `event.key` by hand. Outside the component, with a prefix:
+    `(document:keydown.control.s)`, `(window:resize)`. A "system" shortcut (save, search) covers
+    Ctrl and Cmd (`keydown.control.s` + `keydown.meta.s`) and calls `event.preventDefault()` so
+    the browser does not open its own dialog.
+- Use `NgOptimizedImage` for all static images (does not apply to inline base64).
+- **External** templates and styles (`templateUrl` / `styleUrl`) with paths relative to the `.ts`. Inline
+  only for trivial components (< 5 lines of template).
+- Root element of the template: always a `<section>` (or the right landmark) with the BEM class of the
+  block (see §3).
+- Small components with a single responsibility; logic that is not UI is factored out.
 
 ```ts
-// ✅ BIEN — Angular 22
+// ✅ GOOD — Angular 22
 @Component({
   selector: 'app-users',
   templateUrl: './users.html',
   styleUrl: './users.scss',
-  // sin changeDetection: OnPush ya es el default en v22+ (en v19-21, declararlo)
+  // no changeDetection: OnPush is already the default in v22+ (in v19-21, declare it)
   host: {
     '[class.users--loading]': 'isLoading()',
     '(document:keydown.escape)': 'onEscape()',
   },
-  imports: [NgOptimizedImage, /* otros standalone */],
+  imports: [NgOptimizedImage, /* other standalone */],
 })
 export class Users {
-  readonly userId = input.required<number>();      // input requerido tipado
-  readonly showAvatar = input<boolean>(true);      // input opcional con default
-  readonly searchTerm = model<string>('');         // two-way binding moderno
-  readonly userSelected = output<User>();          // output como función
+  readonly userId = input.required<number>();      // typed required input
+  readonly showAvatar = input<boolean>(true);      // optional input with default
+  readonly searchTerm = model<string>('');         // modern two-way binding
+  readonly userSelected = output<User>();          // output as a function
 
 }
 ```
 
-#### 2.2.1 Componentización estricta y extracción de lógica (Regla Anti-Monolitos)
+#### 2.2.1 Strict componentization and logic extraction (Anti-Monolith Rule)
 
-> Un componente `.ts` debe centrarse exclusivamente en enlazar el estado con la vista. Si sobrepasa
-> el límite de 200 líneas, se repite o tiene lógica propia (ver "Cuándo dividir" en
-> [01-project-structure.md](./01-project-structure.md) §1.4), se divide. Si no, **queda como está**:
-> no componentizar lo simple.
+> A component `.ts` must focus exclusively on binding state to the view. If it exceeds
+> the 200-line limit, repeats, or has logic of its own (see "When to split" in
+> [01-project-structure.md](./01-project-structure.md) §1.4), it is split. If not, it **stays as is**:
+> do not componentize what is simple.
 
-1. **Extraer Subcomponentes Dumb (Presentacionales) Anidados Directamente**:
-   - Si el template **supera el límite** y tiene bloques secundarios (filtros, tabla, modales, pestañas), los bloques grandes se extraen a un subcomponente hijo anidado **directamente** dentro de la carpeta del componente que lo contiene (ej: `detalle/subdetalle/subdetalle-cabecera/`). **Nunca dentro de una carpeta `components/`** (esa carpeta solo existe en `shared/components/`, ver [01-project-structure.md](./01-project-structure.md) §1.2).
-   - El subcomponente hijo recibe datos con `input()` / `input.required()`, no inyecta servicios de negocio, y notifica eventos con `output()`.
-2. **Extraer Formularios de Modales**:
-   - Si la pantalla abre un modal para crear/editar registros, **no meter el formulario dentro del componente principal**.
-   - Crear un subcomponente dedicado anidado (ej. `detalle/form-modal/`), con su propio Signal Form (ver [06-signal-forms.md](./06-signal-forms.md)). El padre solo controla su visibilidad (`isOpen()`) y recibe el evento `onSave`.
-3. **Extraer Transformaciones y Cálculos a Funciones Puras**:
-   - Mapeos de arrays, filtros complejos, cálculos contables o formateos de strings **nunca van en métodos del componente**.
-   - Se extraen a un archivo de utilidades/mappers de la feature (`[feature]-mappers.ts`) como funciones puras sin estado.
-4. **Extraer Orquestación a un Servicio de Feature**:
-   - Si el componente empieza a acumular 4 o más signals de estado, múltiples resources y coordinación de APIs, mover esa lógica a un servicio local (`[feature].ts`). El componente solo consume los signals expuestos por el servicio.
+1. **Extract Dumb (Presentational) Subcomponents Nested Directly**:
+   - If the template **exceeds the limit** and has secondary blocks (filters, table, modals, tabs), the large blocks are extracted into a child subcomponent nested **directly** inside the folder of the component that contains it (e.g. `detail/subdetail/subdetail-header/`). **Never inside a `components/` folder** (that folder exists only in `shared/components/`, see [01-project-structure.md](./01-project-structure.md) §1.2).
+   - The child subcomponent receives data with `input()` / `input.required()`, does not inject business services, and notifies events with `output()`.
+2. **Extract Modal Forms**:
+   - If the screen opens a modal to create/edit records, **do not put the form inside the main component**.
+   - Create a dedicated nested subcomponent (e.g. `detail/form-modal/`), with its own Signal Form (see [06-signal-forms.md](./06-signal-forms.md)). The parent only controls its visibility (`isOpen()`) and receives the `onSave` event.
+3. **Extract Transformations and Calculations to Pure Functions**:
+   - Array mappings, complex filters, accounting calculations or string formatting **never go in component methods**.
+   - They are extracted to a utilities/mappers file of the feature (`[feature]-mappers.ts`) as stateless pure functions.
+4. **Extract Orchestration to a Feature Service**:
+   - If the component starts accumulating 4 or more state signals, multiple resources and API coordination, move that logic to a local service (`[feature].ts`). The component only consumes the signals the service exposes.
 
 ---
 
-### 2.3 Visibilidad y naming
+### 2.3 Visibility and naming
 
-- **No declarar `public`** explícito (es el default y genera ruido).
-- Declarar siempre `private` o `protected` cuando corresponda.
-- Las propiedades `private` llevan **prefijo `_`**.
-- Usar `protected` para lo que solo lee el template; `private _` para lo interno. Si el template
-  lo lee, es `protected` (desde v22.2 compila también con `private`, sin aviso del compilador: la regla
-  es de legibilidad y el hook `guard-rules` avisa un `_x` leído en un `.html`).
-- **Encapsulación de estado escribible** (regla de oro del equipo): lo que deba estar protegido se
-  guarda en un `private _signal` **escribible**, se expone una **`readonly` derivada**
-  (`asReadonly()` / `computed`), y para mutarlo se ofrece un **método público** (`setX()` /
-  `updateX()` / `addX()`). Nunca exponer el writable directamente.
+- **Do not declare `public`** explicitly (it is the default and adds noise).
+- Always declare `private` or `protected` when it applies.
+- `private` properties take the **prefix `_`**.
+- Use `protected` for what only the template reads; `private _` for what is internal. If the template
+  reads it, it is `protected` (since v22.2 it also compiles with `private`, with no compiler warning: the rule
+  is about readability and the `guard-rules` hook warns about an `_x` read in an `.html`).
+- **Encapsulation of writable state** (the team's golden rule): what must be protected is
+  kept in a **writable** `private _signal`, a derived **`readonly`** is exposed
+  (`asReadonly()` / `computed`), and a **public method** is offered to mutate it (`setX()` /
+  `updateX()` / `addX()`). Never expose the writable directly.
 
 ```ts
-// ❌ MAL
+// ❌ BAD
 public displayedColumns = Object.values(matColumnDef);
 private getLocalStorageItemsPerPage() { ... }
 
-// ✅ BIEN
+// ✅ GOOD
 displayedColumns = Object.values(matColumnDef);
 private _getLocalStorageItemsPerPage() { ... }
 
-// ✅ BIEN — encapsulación de estado escribible
+// ✅ GOOD — writable state encapsulation
 private _count = signal<number>(0);
-readonly count = this._count.asReadonly();   // lectura pública
+readonly count = this._count.asReadonly();   // public read
 
-increment(): void {                          // única vía de mutación
+increment(): void {                          // only way to mutate
   this._count.update(v => v + 1);
 }
 ```
 
-#### Prefijos de naming ya existentes en el proyecto
+#### Naming prefixes that already exist in the project
 
-Si el proyecto **ya usa** una convención de prefijos consistente para signals o miembros privados
-(por ejemplo `$$items` para signals, `_service` para servicios inyectados), **seguila en el código
-nuevo** aunque difiera de este archivo. **No la introduzcas** en proyectos que no la usan y **no
-renombres** código existente: renombrar ensucia el diff y no es el pedido. Si conviven dos
-convenciones en el mismo archivo, reportarlo; no unificar por tu cuenta.
+If the project **already uses** a consistent prefix convention for signals or private members
+(for example `$$items` for signals, `_service` for injected services), **follow it in new code**
+even if it differs from this file. **Do not introduce it** in projects that do not use it and **do not
+rename** existing code: renaming pollutes the diff and is not the request. If two
+conventions coexist in the same file, report it; do not unify on your own.
 
-#### Naming de handlers de eventos: prefijo `on`
+#### Naming of event handlers: `on` prefix
 
-Toda función (pública o privada) **atada a un evento del usuario** comienza con `on`, para que sea
-identificable de un vistazo como manejador de evento y no como método de negocio. Cuando aporta
-claridad, incluir también el **tipo de evento**.
+Every function (public or private) **bound to a user event** starts with `on`, so it is
+identifiable at a glance as an event handler and not as a business method. When it adds
+clarity, also include the **event type**.
 
-| Evento (template)      | Nombre de la función      |
+| Event (template)       | Function name             |
 |------------------------|---------------------------|
 | `(click)`              | `onAddElement()`          |
 | `(change)`             | `onChangeElement()`       |
-| `(click)` guardar      | `onClickGuardar()`        |
-| `(keyup)` buscar       | `onKeyupBuscar()`         |
-| `(submit)`             | `onSubmitFormulario()`    |
+| `(click)` save         | `onClickSave()`        |
+| `(keyup)` search       | `onKeyupSearch()`         |
+| `(submit)`             | `onSubmitForm()`    |
 
 ```html
-<!-- ✅ BIEN — el nombre revela que es un handler del usuario -->
-<button class="lista__add" (click)="onAddElement()">Agregar</button>
-<input class="lista__search" (keyup)="onKeyupBuscar($event)" />
+<!-- ✅ GOOD — the name shows it is a user handler -->
+<button class="list__add" (click)="onAddElement()">Agregar</button>
+<input class="list__search" (keyup)="onKeyupSearch($event)" />
 ```
 
 ```ts
-// ✅ BIEN — handler de usuario, separado de la lógica privada
+// ✅ GOOD — user handler, separate from the private logic
 onAddElement(): void {
-  this._agregarElemento();   // delega a la lógica privada
+  this._addElement();        // delegates to the private logic
 }
 
-private _agregarElemento(): void { /* ... */ }
+private _addElement(): void { /* ... */ }
 ```
 
-> **Divergencia consciente con el style guide oficial**: angular.dev sugiere nombrar el handler por
-> lo que hace (`saveUserData()`) y no por el evento. El equipo prioriza poder distinguir de un
-> vistazo qué métodos son entrada del usuario. **El sufijo descriptivo sigue siendo obligatorio**:
-> `onClickGuardarItem()`, no `onClick()`.
+> **Conscious divergence from the official style guide**: angular.dev suggests naming the handler for
+> what it does (`saveUserData()`) and not for the event. The team prioritizes being able to tell at a
+> glance which methods are user entry points. **The descriptive suffix is still mandatory**:
+> `onClickSaveItem()`, not `onClick()`.
 
-### 2.4 Inyección de dependencias
+### 2.4 Dependency injection
 
-- **Siempre** `inject()`. **Nunca** inyectar por constructor.
-- Configuración con un default razonable (tamaño de página, timeouts): `InjectionToken` con `factory`
-  (`new InjectionToken<number>('TAMANIO_PAGINA', { factory: () => 20 })`). Funciona sin registrar
-  nada, y una ruta o un componente lo pisa con `providers: [{ provide: TAMANIO_PAGINA, useValue: 100 }]`.
-  Config obligatoria, sin default: token sin `factory`, así un provider olvidado falla al arrancar.
-- Servicios singleton nuevos: decorador **`@Service()`** (v22+), que equivale a
-  `@Injectable({ providedIn: 'root' })` pero sin la configuración repetida.
-  - `@Service({ autoProvided: false })` si el servicio se va a proveer a mano (en `app.config.ts`,
-    en un componente o en una ruta).
-  - `@Injectable()` sigue siendo válido y necesario cuando hace falta otra configuración de
-    provider. No hace falta migrar servicios existentes de golpe.
-- `useClass: X` crea una instancia nueva de `X` para ese token; `useExisting: X` apunta el token a la
-  instancia que ya existe. Un servicio auto-provided no va además en un `useClass`: si alguien lo inyecta
-  directo quedan dos instancias con estado distinto, sin error. Contratos de librería y qué hacer con código
-  que ya existe: [18](./18-librerias-angular.md) §18.5.1.
-- Carga perezosa de servicios pesados: **`injectAsync()`** (+ `prefetch: onIdle` cuando conviene
-  precargar el bundle en un hueco de inactividad del navegador). El servicio inyectado así debe ser
-  auto-provided (`@Service()` o `providedIn: 'root'`). Cuándo sí y cuándo no, loaders y prefetch:
+- **Always** `inject()`. **Never** inject through the constructor.
+- Configuration with a reasonable default (page size, timeouts): `InjectionToken` with `factory`
+  (`new InjectionToken<number>('PAGE_SIZE', { factory: () => 20 })`). It works without registering
+  anything, and a route or a component overrides it with `providers: [{ provide: PAGE_SIZE, useValue: 100 }]`.
+  Mandatory config, with no default: token without `factory`, so a forgotten provider fails at startup.
+- New singleton services: **`@Service()`** decorator (v22+), which is equivalent to
+  `@Injectable({ providedIn: 'root' })` but without the repeated configuration.
+  - `@Service({ autoProvided: false })` if the service is going to be provided by hand (in `app.config.ts`,
+    in a component or in a route).
+  - `@Injectable()` is still valid and necessary when other provider configuration
+    is needed. There is no need to migrate existing services all at once.
+- `useClass: X` creates a new instance of `X` for that token; `useExisting: X` points the token at the
+  instance that already exists. An auto-provided service must not also go in a `useClass`: if someone injects it
+  directly there are two instances with different state, with no error. Library contracts and what to do with code
+  that already exists: [18](./18-librerias-angular.md) §18.5.1.
+- Lazy loading of heavy services: **`injectAsync()`** (+ `prefetch: onIdle` when it is worth
+  prefetching the bundle in an idle gap of the browser). A service injected this way must be
+  auto-provided (`@Service()` or `providedIn: 'root'`). When yes and when no, loaders and prefetch:
   §2.14.
 
 ```ts
-// ❌ MAL
+// ❌ BAD
 constructor(private itemsService: ItemsService, private router: Router) {}
 
-// ✅ BIEN
+// ✅ GOOD
 private readonly _items = inject(Items);
 private readonly _router = inject(Router);
-protected readonly mainSidebar = inject(MainSidebar);  // el template la usa
+protected readonly mainSidebar = inject(MainSidebar);  // the template uses it
 ```
 
 ```ts
-// ✅ BIEN — servicio singleton v22
+// ✅ GOOD — v22 singleton service
 import { Service } from '@angular/core';
 
 @Service()
@@ -258,95 +258,95 @@ export class ItemsHttp { /* ... */ }
 ```
 
 ```ts
-// ✅ BIEN — dependencia pesada, cargada solo cuando se usa
-private readonly _exportadorPdf = injectAsync(
-  () => import('./exportador-pdf').then(m => m.ExportadorPdf),
+// ✅ GOOD — heavy dependency, loaded only when used
+private readonly _pdfExporter = injectAsync(
+  () => import('./pdf-exporter').then(m => m.PdfExporter),
   { prefetch: onIdle },
 );
 
-async onClickExportar(): Promise<void> {
-  const exportador = await this._exportadorPdf();
-  exportador.exportar(this.items());
+async onClickExport(): Promise<void> {
+  const exporter = await this._pdfExporter();
+  exporter.export(this.items());
 }
 ```
 
-#### Compartir el estado de los providers con un modal creado desde TS
+#### Sharing the providers' state with a modal created from TS
 
-Cuando se abre un modal **programáticamente** (por ejemplo `NzModalService.create()`), el componente
-del modal se instancia **fuera** del árbol de inyección del componente que lo abre, así que **no ve
-sus providers** (servicios provistos a nivel de componente o de ruta, tokens, etc.). Para que los
-comparta, se le pasa el `ViewContainerRef` del componente que lo crea:
+When a modal is opened **programmatically** (for example `NzModalService.create()`), the modal's component
+is instantiated **outside** the injection tree of the component that opens it, so it **does not see
+its providers** (services provided at component or route level, tokens, etc.). For it to
+share them, pass it the `ViewContainerRef` of the component that creates it:
 
 ```ts
-// en el componente que abre el modal
+// in the component that opens the modal
 private readonly _viewContainerRef = inject(ViewContainerRef);
 
-onClickAbrirModal(): void {
+onClickOpenModal(): void {
   this._modalService.create({
     nzTitle: 'Editar item',
-    nzContent: EditarItem,
-    nzViewContainerRef: this._viewContainerRef,   // ← comparte el injector / los providers
+    nzContent: EditItem,
+    nzViewContainerRef: this._viewContainerRef,   // ← shares the injector / the providers
     nzData: { idItem: this.idItem() },
   });
 }
 ```
 
-- Sin `nzViewContainerRef`, cualquier servicio provisto a nivel de componente/ruta se resuelve
-  contra el injector raíz y el modal recibe **otra instancia** (o falla con `NullInjectorError`).
-- Los servicios `@Service()` / `providedIn: 'root'` no necesitan esto: ya son singletons globales.
-- El equivalente en Angular Material es la opción `viewContainerRef` de `MatDialog.open()`.
+- Without `nzViewContainerRef`, any service provided at component/route level is resolved
+  against the root injector and the modal gets **another instance** (or fails with `NullInjectorError`).
+- `@Service()` / `providedIn: 'root'` services do not need this: they are already global singletons.
+- The Angular Material equivalent is the `viewContainerRef` option of `MatDialog.open()`.
 
-#### Datos y cierre del modal (NG-ZORRO)
+#### Modal data and closing (NG-ZORRO)
 
 ```ts
-// en el componente del modal
-private readonly _data = inject<EditarItemData>(NZ_MODAL_DATA);
+// in the modal component
+private readonly _data = inject<EditItemData>(NZ_MODAL_DATA);
 private readonly _modalRef = inject(NzModalRef);
 
-onClickGuardar(): void {
-  this._modalRef.close(true);   // el que abrió recibe el valor en afterClose
+onClickSave(): void {
+  this._modalRef.close(true);   // the opener receives the value in afterClose
 }
 ```
 
-- `nzData` se lee con `inject(NZ_MODAL_DATA)`, tipado. No se pasa por `@Input`.
-- `nzOnOk` puede devolver una `Promise`: el modal muestra loading en el botón y se cierra cuando se
-  resuelve; si resuelve `false`, queda abierto (útil para validar antes de cerrar).
-- Desde NG-ZORRO 22, `nzOnOk` / `nzOnCancel` ya no son inputs de `<nz-modal>`: en el template se
-  escuchan como outputs (`(nzOnOk)`), y la función con `Promise` va en `NzModalService.create()`.
-- **Un modal no arrastra estado entre aperturas.** La página, los resultados de búsqueda o la
-  selección viven en el componente del modal (nace y muere con él), no en el que lo abre. Si algo
-  tiene que quedar afuera, se vuelve al valor inicial en `afterClose`; si no, la segunda apertura
-  muestra los datos de la primera.
+- `nzData` is read with `inject(NZ_MODAL_DATA)`, typed. It is not passed through `@Input`.
+- `nzOnOk` can return a `Promise`: the modal shows loading on the button and closes when it
+  resolves; if it resolves `false`, it stays open (useful to validate before closing).
+- Since NG-ZORRO 22, `nzOnOk` / `nzOnCancel` are no longer inputs of `<nz-modal>`: in the template they are
+  listened to as outputs (`(nzOnOk)`), and the function with a `Promise` goes in `NzModalService.create()`.
+- **A modal does not carry state between openings.** The page, search results or selection
+  live in the modal's component (it is born and dies with it), not in the one that opens it. If something
+  has to stay outside, it is reset to its initial value in `afterClose`; otherwise the second opening
+  shows the data of the first.
 
-#### Accesibilidad de `MatDialog`
+#### `MatDialog` accessibility
 
-- Pasar `ariaLabelledBy` (id del título) o `ariaLabel`, y `ariaDescribedBy` si hay texto
-  explicativo.
-- `role: 'alertdialog'` para confirmaciones que interrumpen (borrar, descartar cambios).
-- `autoFocus` acepta `'first-tabbable'` (default), `'first-heading'`, `'dialog'` o un selector: en
-  confirmaciones destructivas, enfocar el título o el botón de cancelar, no el de confirmar.
-- Al cerrar, el foco vuelve al elemento que abrió el diálogo. Si ese elemento ya no existe (diálogo
-  abierto desde un menú), mover el foco a mano en `afterClosed()`.
+- Pass `ariaLabelledBy` (id of the title) or `ariaLabel`, and `ariaDescribedBy` if there is explanatory
+  text.
+- `role: 'alertdialog'` for confirmations that interrupt (delete, discard changes).
+- `autoFocus` accepts `'first-tabbable'` (default), `'first-heading'`, `'dialog'` or a selector: in
+  destructive confirmations, focus the title or the cancel button, not the confirm one.
+- On close, focus returns to the element that opened the dialog. If that element no longer exists (dialog
+  opened from a menu), move focus by hand in `afterClosed()`.
 
-### 2.5 Estado — Signals como única fuente de verdad
+### 2.5 State — Signals as the single source of truth
 
-- Antes de crear un signal o un servicio: si el dato tiene que sobrevivir a una recarga, al botón atrás o a un
-  link compartido (filtros, página, pestaña), va en la URL ([03](./03-html-templates.md) §3.6).
-- Estado local del componente: **signals**.
-- Estado derivado: `computed()`.
-- Estado derivado de **varias** fuentes reactivas que además debe seguir siendo escribible:
+- Before creating a signal or a service: if the data has to survive a reload, the back button or a shared
+  link (filters, page, tab), it goes in the URL ([03](./03-html-templates.md) §3.6).
+- Local component state: **signals**.
+- Derived state: `computed()`.
+- State derived from **several** reactive sources that must also stay writable:
   `linkedSignal()`.
-- Escritura: `set()` o `update()`.
-- **Nunca** mutar el contenido de un signal (comparan por **referencia**). Para arrays y objetos,
-  **siempre devolver una nueva referencia**.
-- Estado derivado de async: `resource()` / `httpResource()` / `rxResource()` (ver §4).
-- Debouncing sobre signals: `debounced(signal, ms)` (`@angular/core`, **experimental** desde v22) —
-  devuelve un `Resource`; su `status()` indica si el valor todavía está dentro de la ventana de
-  espera. Nada de `debounceTime` a mano. Ejemplo combinado con `httpResource` en §2.9. En v21 o menor,
-  la alternativa de §20.8.
+- Writing: `set()` or `update()`.
+- **Never** mutate the contents of a signal (they compare by **reference**). For arrays and objects,
+  **always return a new reference**.
+- Async-derived state: `resource()` / `httpResource()` / `rxResource()` (see §4).
+- Debouncing on signals: `debounced(signal, ms)` (`@angular/core`, **experimental** since v22) —
+  it returns a `Resource`; its `status()` tells whether the value is still inside the wait
+  window. No hand-written `debounceTime`. Example combined with `httpResource` in §2.9. In v21 or lower,
+  the alternative in §20.8.
 
 ```ts
-// ✅ BIEN — encapsulación de estado escribible (§2.3): privado escribible + readonly derivado
+// ✅ GOOD — writable state encapsulation (§2.3): private writable + derived readonly
 private readonly _count = signal<number>(0);
 readonly count = this._count.asReadonly();
 readonly double = computed(() => this._count() * 2);
@@ -355,74 +355,73 @@ increment(): void {
   this._count.update(v => v + 1);
 }
 
-// ❌ MAL — mutación in-place
+// ❌ BAD — in-place mutation
 addItem(item: Item): void {
-  this.items().push(item);                   // ❌ no dispara reactividad
-  this.items.mutate(arr => arr.push(item));  // ❌ mutate() ya no existe
+  this.items().push(item);                   // ❌ does not trigger reactivity
+  this.items.mutate(arr => arr.push(item));  // ❌ mutate() no longer exists
 }
 
-// ✅ BIEN — nueva referencia, y misma encapsulación que arriba
+// ✅ GOOD — new reference, and same encapsulation as above
 private readonly _items = signal<readonly Item[]>([]);
 readonly items = this._items.asReadonly();
 addItem(item: Item): void {
   this._items.update(arr => [...arr, item]);
 }
 
-// ✅ BIEN — linkedSignal: valor por defecto reactivo pero editable por el usuario
-protected readonly idSeleccionado = linkedSignal(() => this.opciones()[0]?.id);
-// v22.1+: `set` custom de linkedSignal para escribir también en la fuente (ej. otras pestañas), sin effect: §2.13.1
+// ✅ GOOD — linkedSignal: reactive default value but editable by the user
+protected readonly selectedId = linkedSignal(() => this.options()[0]?.id);
+// v22.1+: custom `set` on linkedSignal to also write to the source (e.g. other tabs), without effect: §2.13.1
 
-// ✅ BIEN — tabs por proyección: contentChildren() + linkedSignal, sin @ContentChildren ni QueryList
+// ✅ GOOD — tabs by projection: contentChildren() + linkedSignal, no @ContentChildren or QueryList
 // <app-tabs> <app-tab label="Perfil">...</app-tab> <app-tab label="Ajustes">...</app-tab> </app-tabs>
 protected readonly tabs = contentChildren(Tab);
-protected readonly activa = linkedSignal<readonly Tab[], Tab | undefined>({
+protected readonly active = linkedSignal<readonly Tab[], Tab | undefined>({
   source: this.tabs,
-  // Si la tab activa sigue proyectada se conserva; si desapareció, vuelve a la primera
-  computation: (tabs, previa) => (previa?.value && tabs.includes(previa.value) ? previa.value : tabs[0]),
+  // If the active tab is still projected it is kept; if it disappeared, back to the first
+  computation: (tabs, previous) => (previous?.value && tabs.includes(previous.value) ? previous.value : tabs[0]),
 });
-// Varias filas elegidas (Set de ids) que sobreviven a un refresco: 03 §3.6
-// Template: @for (tab of tabs(); track tab) { <button type="button" (click)="activa.set(tab)">{{ tab.label() }}</button> }
-// `track tab` vale acá: son instancias de componente, referencia estable y sin id.
+// Several selected rows (Set of ids) that survive a refresh: 03 §3.6
+// Template: @for (tab of tabs(); track tab) { <button type="button" (click)="active.set(tab)">{{ tab.label() }}</button> }
+// `track tab` is fine here: they are component instances, stable reference and no id.
 
-// ✅ BIEN — debouncing sin RxJS
-protected readonly filtro = signal<string>('');
-protected readonly filtroDebounced = debounced(this.filtro, 300);
+// ✅ GOOD — debouncing without RxJS
+protected readonly filter = signal<string>('');
+protected readonly filterDebounced = debounced(this.filter, 300);
 
-// ✅ BIEN — untracked: leer un signal sin volverlo dependencia del computed
-// Editar la descripción de la empresa no recalcula el filtro: solo importa su id
-protected readonly empleadosEmpresa = computed(() => {
-  const empresaId = untracked(this.empresa).id;
-  return this.empleados().filter((e) => e.empresaId === empresaId);
+// ✅ GOOD — untracked: read a signal without making it a dependency of the computed
+// Editing the company description does not recompute the filter: only its id matters
+protected readonly companyEmployees = computed(() => {
+  const companyId = untracked(this.company).id;
+  return this.employees().filter((e) => e.companyId === companyId);
 });
 ```
 
-- Revisar cada lectura dentro de un `computed()`: si un cambio de ese signal no debe recalcular,
-  leerlo con `untracked()`. Si no, cada nueva referencia del objeto recalcula de más.
-- Un `computed()` propio que llama código que puede tirar: atrapar adentro y devolver un valor por
-  defecto (el template no tiene `try`/`catch`). No usarlo para esconder un bug: corregir la causa.
-- `equal` en un `computed()`: solo si compara todo lo que lee quien lo consume. Con `a?.id === b?.id && a?.name ===
-  b?.name`, un cambio de `email` no se propaga y la vista queda vieja. Para reaccionar a menos campos, un
-  `computed()` por campo primitivo: uno que arma un objeto crea una referencia nueva y notifica igual.
+- Review every read inside a `computed()`: if a change of that signal must not recompute,
+  read it with `untracked()`. Otherwise every new reference of the object recomputes needlessly.
+- A `computed()` of your own that calls code that can throw: catch inside and return a default
+  value (the template has no `try`/`catch`). Do not use it to hide a bug: fix the cause.
+- `equal` on a `computed()`: only if it compares everything its consumer reads. With `a?.id === b?.id && a?.name ===
+  b?.name`, a change of `email` does not propagate and the view goes stale. To react to fewer fields, one
+  `computed()` per primitive field: one that builds an object creates a new reference and notifies anyway.
+### 2.6 Order of declarations (and of imports)
 
-### 2.6 Orden de declaraciones (y de imports)
-
-**Orden obligatorio dentro de la clase:**
+**Mandatory order inside the class:**
 
 ```text
-1.  inject() de servicios
+1.  inject() of services
 2.  input() / model() / output() / viewChild() / contentChild()
-3.  Variables y constantes (incluye readonly de URLs, enums, columnas)
+3.  Variables and constants (includes readonly URLs, enums, columns)
 4.  Signals: signal() / computed() / linkedSignal() / httpResource() / rxResource() / form()
 5.  constructor()
-6.  ngOnInit() (solo si es estrictamente necesario; preferir constructor)
-7.  Otros lifecycle hooks (afterNextRender / afterRenderEffect / ngOnDestroy si hacen falta)
-8.  Funciones públicas — handlers de evento (onXxx) primero, luego el resto
-9.  Funciones privadas (con prefijo _)
+6.  ngOnInit() (only if strictly necessary; prefer the constructor)
+7.  Other lifecycle hooks (afterNextRender / afterRenderEffect / ngOnDestroy if needed)
+8.  Public functions — event handlers (onXxx) first, then the rest
+9.  Private functions (with the _ prefix)
 ```
 
-> No hay un paso de "effects": **los effects están prohibidos** (§2.7).
+> There is no "effects" step: **effects are forbidden** (§2.7).
 
-**Orden de los imports del archivo** (bloques separados por línea en blanco):
+**Order of the file's imports** (blocks separated by a blank line):
 
 ```ts
 // 1. Angular core / framework
@@ -430,329 +429,329 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { httpResource } from '@angular/common/http';
 import { form, FormField, required } from '@angular/forms/signals';
 
-// 2. Librerías de terceros (NG-ZORRO, etc.)
+// 2. Third-party libraries (NG-ZORRO, etc.)
 import { NzTableModule } from 'ng-zorro-antd/table';
 
-// 3. Código propio con alias @/ (de lo más general a lo más local): environments → shared → módulo
+// 3. Own code with @/ alias (from most general to most local): environments → shared → module
 import { environment } from '@/environments/environment';
 import { SpinnerState } from '@/app/shared/services/spinner-state';
 import { ItemsHttp } from './services/items-http';
 import { Item } from './models/item';
 ```
 
-Con `"source.organizeImports": "explicit"` en VS Code (ver §10.5) el orden alfabético dentro de cada
-bloque se mantiene solo.
+With `"source.organizeImports": "explicit"` in VS Code (see §10.5) the alphabetical order inside each
+block is kept automatically.
 
-### 2.7 Effects — PROHIBIDOS
+### 2.7 Effects — FORBIDDEN
 
-> **Regla del equipo: no se escriben `effect()`.** Si estás por escribir uno, hay una API declarativa
-> que resuelve el caso mejor. Un `effect` es código imperativo colgado del grafo reactivo: se ejecuta
-> en momentos difíciles de razonar, se re-dispara solo, y esconde dependencias.
+> **Team rule: do not write `effect()`.** If you are about to write one, there is a declarative API
+> that solves the case better. An `effect` is imperative code hanging off the reactive graph: it runs
+> at moments that are hard to reason about, re-fires on its own, and hides dependencies.
 
-| Lo que ibas a hacer con `effect`                | Lo que corresponde usar                                  |
+| What you were going to do with `effect`         | What to use instead                                      |
 |-------------------------------------------------|----------------------------------------------------------|
-| Derivar un valor de otros signals               | `computed()`                                             |
-| Derivar un valor que además debe ser editable   | `linkedSignal()`                                         |
-| Cargar datos cuando cambia un signal            | `httpResource()` / `rxResource()` (§4)                   |
-| Mapear / filtrar / ordenar el `value()` de un resource | `computed()` sobre `value()` (§4.6)                |
-| Mostrar u ocultar el spinner                    | `spinnerInterceptor` + `SpinnerState` (§5.2)           |
-| Abrir el modal de error                         | `errorInterceptor` + `ErrorNotifier` (§5.3)              |
-| Reaccionar a lo que hizo un componente hermano  | Servicio con signal + `linkedSignal` (§2.12)             |
-| Compartir un signal entre pestañas (logout)     | `broadcastSignal()` con el `set` custom de `linkedSignal` (§2.13.1, v22.1+) o el servicio de 15 §15.5: el método que escribe el signal también hace `postMessage`; `onmessage` escribe el signal |
-| Refrescar tras una mutación                     | Cambiar el signal de `params`, o `resource.reload()`     |
+| Derive a value from other signals               | `computed()`                                             |
+| Derive a value that must also be editable       | `linkedSignal()`                                         |
+| Load data when a signal changes                 | `httpResource()` / `rxResource()` (§4)                   |
+| Map / filter / sort the `value()` of a resource | `computed()` over `value()` (§4.6)                |
+| Show or hide the spinner                        | `spinnerInterceptor` + `SpinnerState` (§5.2)           |
+| Open the error modal                            | `errorInterceptor` + `ErrorNotifier` (§5.3)              |
+| React to what a sibling component did           | Service with signal + `linkedSignal` (§2.12)             |
+| Share a signal between tabs (logout)            | `broadcastSignal()` with the custom `set` of `linkedSignal` (§2.13.1, v22.1+) or the service in 15 §15.5: the method that writes the signal also does `postMessage`; `onmessage` writes the signal |
+| Refresh after a mutation                        | Change the `params` signal, or `resource.reload()`       |
 | Debouncing                                      | `debounced()` (§2.5)                                     |
-| Transformar un resource entero                  | `snapshot` + `resourceFromSnapshots()` (experimental, §4.10) |
-| Tocar el DOM después del primer render          | `afterNextRender()` / `afterRenderEffect()`              |
-| Limpiar un campo del form cuando cambia otro    | Opciones derivadas con `computed()` que solo ofrecen valores compatibles; si igual puede quedar inválido, `validate()` / `validateTree()` en el schema (06 §6.10) |
-| Mostrar/ocultar o habilitar un campo del form   | `hidden()` / `disabled()` / `readonly()` en el schema (06 §6.3) |
+| Transform a whole resource                      | `snapshot` + `resourceFromSnapshots()` (experimental, §4.10) |
+| Touch the DOM after the first render            | `afterNextRender()` / `afterRenderEffect()`              |
+| Clear a form field when another changes         | Derived options with `computed()` that only offer compatible values; if it can still end up invalid, `validate()` / `validateTree()` in the schema (06 §6.10) |
+| Show/hide or enable a form field                | `hidden()` / `disabled()` / `readonly()` in the schema (06 §6.3) |
 
 ```ts
-// ❌ MAL — effect anónimo en el constructor, derivando estado
+// ❌ BAD — anonymous effect in the constructor, deriving state
 constructor() {
   effect(() => {
-    if (this.mainSidebar.perfilSeleccionado()?.id !== 0) {
+    if (this.mainSidebar.selectedProfile()?.id !== 0) {
       this.renderDataTable();
     }
   });
 }
 
-// ❌ MAL (menos malo, pero sigue siendo un effect)
+// ❌ BAD (less bad, but still an effect)
 renderDataTableEffect = effect(() => { /* ... */ });
 
-// ✅ BIEN — derivación pura
+// ✅ GOOD — pure derivation
 filteredItems = computed(() =>
-  this._items().filter(j => j.perfilId === this.mainSidebar.perfilSeleccionado()?.id)
+  this._items().filter(j => j.profileId === this.mainSidebar.selectedProfile()?.id)
 );
 
-// ✅ BIEN — carga reactiva declarativa (se re-dispara y cancela sola)
+// ✅ GOOD — declarative reactive load (re-triggers and cancels itself)
 itemsResource = httpResource<Item[]>(() => {
-  const perfilId = this.mainSidebar.perfilSeleccionado()?.id;
-  return perfilId ? `${environment.API_URL}items/${perfilId}` : undefined;
+  const profileId = this.mainSidebar.selectedProfile()?.id;
+  return profileId ? `${environment.API_URL}items/${profileId}` : undefined;
 });
 ```
 
-**Excepciones admitidas** (documentadas en el PR), las mismas que acepta la documentación oficial:
-sincronizar con algo externo **no reactivo y sin alternativa declarativa**:
+**Accepted exceptions** (documented in the PR), the same ones the official documentation accepts:
+synchronizing with something external that is **non-reactive and has no declarative alternative**:
 
-- Alimentar una librería imperativa de un tercero (gráficos, mapas).
-- Persistir un signal en `localStorage`, `sessionStorage` o una cookie cuando cambia. **Con SSR no**: el effect
-  también corre en el servidor, y en el navegador corre antes que `afterNextRender()`, así que guarda el default
-  encima de la preferencia que §2.8 todavía no leyó. Ahí se escribe en el método que cambia el signal.
-- Logging o analytics de cambios de estado.
+- Feeding a third party's imperative library (charts, maps).
+- Persisting a signal to `localStorage`, `sessionStorage` or a cookie when it changes. **Not with SSR**: the effect
+  also runs on the server, and in the browser it runs before `afterNextRender()`, so it saves the default
+  over the preference that §2.8 has not read yet. There, write in the method that changes the signal.
+- Logging or analytics of state changes.
 
-En esos casos el effect va **como propiedad de clase, con nombre descriptivo**, nunca anónimo
-dentro del constructor, y nunca escribe signals que él mismo lee.
+In those cases the effect goes **as a class property, with a descriptive name**, never anonymous
+inside the constructor, and it never writes signals that it reads itself.
 
-- Un effect o un `computed` registra solo las lecturas sincrónicas: un signal leído después de un `await` no
-  es dependencia y su cambio no lo vuelve a correr. Se lee antes del `await` y se pasa como argumento.
-- Timer, listener o suscripción que abre el effect: se cierra con `onCleanup`, que corre antes de la
-  siguiente ejecución y al destruirse (`effect((onCleanup) => { const t = setTimeout(...);
+- An effect or a `computed` tracks only synchronous reads: a signal read after an `await` is not
+  a dependency and its change does not run it again. Read it before the `await` and pass it as an argument.
+- A timer, listener or subscription that the effect opens: close it with `onCleanup`, which runs before the
+  next execution and on destroy (`effect((onCleanup) => { const t = setTimeout(...);
   onCleanup(() => clearTimeout(t)); })`).
 
 ### 2.8 Constructor vs ngOnInit vs afterNextRender
 
-- `ngOnInit` está **casi obsoleto** con signals. Reglas:
-  - Asignación de variables / configuración inicial → al **inicializador** del campo (`= signal(0)`).
-  - Lectura de `localStorage`, setup inicial que no depende de inputs → **constructor**.
-    **Con SSR** el constructor también corre en el servidor, donde `localStorage` no existe y la ruta falla (`404`):
-    el signal arranca con el default y el método que llama el constructor lee adentro de `afterNextRender()`
-    (ejemplo abajo, [09](./09-performance-zoneless.md) §9.7).
-  - Lógica que necesita inputs ya resueltos → un `computed`/`resource` que los lea (los inputs son
-    signals); **no** un `effect`.
-  - Manipulación del DOM tras el primer render → `afterNextRender()` / `afterRenderEffect()`.
-- **El constructor solo llama métodos privados con nombre** (`this._leerPreferencias()`,
-  `this._escucharOtrasPestanas()`): nunca lógica inline ni callbacks (`onmessage`, `afterNextRender`)
-  escritos ahí. El nombre dice qué hace el arranque sin leer el cuerpo.
+- `ngOnInit` is **almost obsolete** with signals. Rules:
+  - Variable assignment / initial configuration → in the field **initializer** (`= signal(0)`).
+  - Reading `localStorage`, initial setup that does not depend on inputs → **constructor**.
+    **With SSR** the constructor also runs on the server, where `localStorage` does not exist and the route fails (`404`):
+    the signal starts with the default and the method the constructor calls reads inside `afterNextRender()`
+    (example below, [09](./09-performance-zoneless.md) §9.7).
+  - Logic that needs resolved inputs → a `computed`/`resource` that reads them (inputs are
+    signals); **not** an `effect`.
+  - DOM manipulation after the first render → `afterNextRender()` / `afterRenderEffect()`.
+- **The constructor only calls named private methods** (`this._readPreferences()`,
+  `this._listenToOtherTabs()`): never inline logic or callbacks (`onmessage`, `afterNextRender`)
+  written there. The name says what the startup does without reading the body.
 
 ```ts
-// Con SSR: el servidor renderiza el default y el navegador aplica la preferencia después del primer render
-protected readonly tema = signal<'claro' | 'oscuro'>('claro');
+// With SSR: the server renders the default and the browser applies the preference after the first render
+protected readonly theme = signal<'light' | 'dark'>('light');
 
 constructor() {
-  this._leerPreferencias();
+  this._readPreferences();
 }
 
-private _leerPreferencias(): void {
+private _readPreferences(): void {
   afterNextRender(() => {
-    if (localStorage.getItem('tema') === 'oscuro') this.tema.set('oscuro');
+    if (localStorage.getItem('theme') === 'dark') this.theme.set('dark');
   });
 }
 
-// Se guarda acá, no en un effect (§2.7): el effect pisaría la preferencia antes de leerla
-protected cambiarTema(tema: 'claro' | 'oscuro'): void {
-  this.tema.set(tema);
-  localStorage.setItem('tema', tema);
+// Saved here, not in an effect (§2.7): the effect would overwrite the preference before reading it
+protected changeTheme(theme: 'light' | 'dark'): void {
+  this.theme.set(theme);
+  localStorage.setItem('theme', theme);
 }
 ```
 
-- `afterNextRender()` / `afterRenderEffect()` aceptan fases que Angular corre en este orden:
-  `earlyRead` → `write` → `mixedReadWrite` → `read`. Sin fase, todo corre en `mixedReadWrite`, que
-  mezcla lecturas y escrituras de layout y puede forzar reflows. Separar: leer en `earlyRead` o
-  `read`, escribir en `write`. Cada fase recibe lo que devolvió la anterior como signal.
-- Chat que baja al último mensaje solo si el usuario ya estaba abajo (no le roba el scroll si está
-  leyendo mensajes viejos):
+- `afterNextRender()` / `afterRenderEffect()` accept phases that Angular runs in this order:
+  `earlyRead` → `write` → `mixedReadWrite` → `read`. Without a phase, everything runs in `mixedReadWrite`, which
+  mixes layout reads and writes and can force reflows. Separate them: read in `earlyRead` or
+  `read`, write in `write`. Each phase receives what the previous one returned as a signal.
+- A chat that scrolls to the last message only if the user was already at the bottom (it does not steal the scroll if they are
+  reading old messages):
 
   ```ts
-  // Template: <ul #lista class="chat__lista" (scroll)="alScrollear()">
-  private readonly _lista = viewChild.required<ElementRef<HTMLElement>>('lista');
-  private _pegadoAlFinal = true;
+  // Template: <ul #list class="chat__list" (scroll)="onScroll()">
+  private readonly _list = viewChild.required<ElementRef<HTMLElement>>('list');
+  private _stuckToEnd = true;
 
   constructor() {
-    this._seguirAlFinal();
+    this._scrollToEnd();
   }
 
-  private _seguirAlFinal(): void {
+  private _scrollToEnd(): void {
     afterRenderEffect({
       earlyRead: () => {
-        this.mensajes(); // dependencia: corre al llegar un mensaje
-        return this._lista().nativeElement.scrollHeight;
+        this.messages(); // dependency: runs when a message arrives
+        return this._list().nativeElement.scrollHeight;
       },
-      write: (alto) => {
-        if (this._pegadoAlFinal) this._lista().nativeElement.scrollTop = alto();
+      write: (height) => {
+        if (this._stuckToEnd) this._list().nativeElement.scrollTop = height();
       },
     });
   }
 
-  protected alScrollear(): void {
-    const el = this._lista().nativeElement;
-    this._pegadoAlFinal = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  protected onScroll(): void {
+    const el = this._list().nativeElement;
+    this._stuckToEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   }
   ```
 
-- Para reaccionar a cambios de tamaño, de contenido o de visibilidad, `ResizeObserver`,
-  `MutationObserver` o `IntersectionObserver` antes que un `afterRenderEffect` que mide en cada
+- To react to changes in size, content or visibility, use `ResizeObserver`,
+  `MutationObserver` or `IntersectionObserver` rather than an `afterRenderEffect` that measures on every
   render.
-- Si igual hace falta `ngOnInit`, mantenerlo **corto**: llamadas a métodos bien nombrados, e
+- If `ngOnInit` is still needed, keep it **short**: calls to well-named methods, and
   `implements OnInit`.
 
 ```ts
-// ❌ MAL
+// ❌ BAD
 ngOnInit() {
   this.getLocalStorageShort();
   this.getLocalStorageItemsPerPage();
 }
 
-// ✅ BIEN
+// ✅ GOOD
 constructor() {
   this._getLocalStorageShort();
   this._getLocalStorageItemsPerPage();
 }
 ```
 
-### 2.9 RxJS — fuera del código de aplicación
+### 2.9 RxJS — outside the application code
 
-> **Regla del equipo: el estado es siempre signals. Nada de `Observable`, `Subject`,
-> `BehaviorSubject`, `ReplaySubject` ni `subscribe()` para manejar estado.**
+> **Team rule: state is always signals. No `Observable`, `Subject`,
+> `BehaviorSubject`, `ReplaySubject` or `subscribe()` to manage state.**
 
-**Prohibido:**
+**Forbidden:**
 
-- `BehaviorSubject` / `Subject` / `ReplaySubject` como estado compartido o como bus de eventos entre
-  componentes → usar un servicio con signals (§2.12).
-- `subscribe()` guardado en una variable `Subscription` + `unsubscribe()` en `ngOnDestroy`.
-- `switchMap` / `debounceTime` / `combineLatest` para orquestar peticiones → eso lo hace la Resource
-  API (`params` reactivos, cancelación automática) y `debounced()`.
-- `forkJoin` para juntar pedidos → un resource por pedido y un `computed()` que los combina. Además de
-  ser orquestación con streams, falla en silencio: un pedido que da error tira todo el lote, y una
-  fuente que nunca completa (un `BehaviorSubject`, un stream de eventos) lo deja colgado sin emitir.
-- `valueChanges` / `statusChanges` de formularios → con Signal Forms el estado ya son signals (§6).
-- `toSignal()` / `toObservable()` como parche para seguir modelando el estado con streams.
+- `BehaviorSubject` / `Subject` / `ReplaySubject` as shared state or as an event bus between
+  components → use a service with signals (§2.12).
+- `subscribe()` stored in a `Subscription` variable + `unsubscribe()` in `ngOnDestroy`.
+- `switchMap` / `debounceTime` / `combineLatest` to orchestrate requests → the Resource
+  API does that (reactive `params`, automatic cancellation) and `debounced()`.
+- `forkJoin` to gather requests → one resource per request and a `computed()` that combines them. Besides
+  being orchestration with streams, it fails silently: one request that errors takes down the whole batch, and a
+  source that never completes (a `BehaviorSubject`, an event stream) leaves it hanging without emitting.
+- `valueChanges` / `statusChanges` of forms → with Signal Forms the state is already signals (§6).
+- `toSignal()` / `toObservable()` as a patch to keep modeling state with streams.
 
-**Único uso admitido de RxJS:**
+**Only accepted use of RxJS:**
 
-1. Dentro de los **interceptores funcionales** (`catchError`, `finalize`, `retry`) — §5.
-2. Como **transporte** de una llamada `HttpClient` puntual, porque `HttpClient` devuelve
-   `Observable`. Esa llamada se envuelve siempre en un `rxResource` (lecturas) o se consume una sola
-   vez para una **mutación** (§4.1).
-3. Interoperabilidad con una librería de terceros que solo expone Observables — se convierte a signal
-   con `toSignal()` **en el borde** y de ahí para adentro todo es signals.
-4. **Tiempo sobre eventos del DOM** (inactividad, "sin actividad hace X"): `fromEvent` + `merge` +
-   `switchMap` + `timer`, convertido con `toSignal()`. `switchMap` cancela el timer anterior en
-   cada evento (reemplaza el `setTimeout` / `clearTimeout` a mano) y `toSignal` se desuscribe al
-   destruir el componente. Es un signal derivado de eventos, no estado modelado con streams.
-5. **Stream de eventos sin estado que guardar** (un `fromEvent` que solo dispara una acción y no alcanza
-   con un listener de `host`): no se convierte con `toSignal()`; queda en RxJS con `takeUntilDestroyed()`.
-   Estado = signal, eventos = RxJS.
+1. Inside the **functional interceptors** (`catchError`, `finalize`, `retry`) — §5.
+2. As **transport** of a one-off `HttpClient` call, because `HttpClient` returns an
+   `Observable`. That call is always wrapped in an `rxResource` (reads) or consumed just once
+   for a **mutation** (§4.1).
+3. Interoperability with a third-party library that only exposes Observables — it is converted to a signal
+   with `toSignal()` **at the edge** and from there inward everything is signals.
+4. **Time over DOM events** (inactivity, "no activity for X"): `fromEvent` + `merge` +
+   `switchMap` + `timer`, converted with `toSignal()`. `switchMap` cancels the previous timer on
+   every event (it replaces the manual `setTimeout` / `clearTimeout`) and `toSignal` unsubscribes when
+   the component is destroyed. It is a signal derived from events, not state modeled with streams.
+5. **Event stream with no state to keep** (a `fromEvent` that only triggers an action and a `host`
+   listener is not enough): it is not converted with `toSignal()`; it stays in RxJS with `takeUntilDestroyed()`.
+   State = signal, events = RxJS.
 
 ```ts
-// ✅ BIEN — aviso de inactividad: cualquier evento reinicia la cuenta
-// pointerdown / wheel / touchstart: el usuario hizo algo. Sin pointermove (cientos por segundo) ni
-// scroll (no burbujea: el de una lista interna no llega a document).
-const EVENTOS_ACTIVIDAD = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
+// ✅ GOOD — inactivity notice: any event restarts the count
+// pointerdown / wheel / touchstart: the user did something. No pointermove (hundreds per second) nor
+// scroll (does not bubble: an inner list's scroll does not reach document).
+const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
 
 export class App {
-  private readonly _document = inject(DOCUMENT); // no `document` global: SSR y tests
-  protected readonly inactivo = toSignal(
-    merge(...EVENTOS_ACTIVIDAD.map(e => fromEvent(this._document, e, { passive: true }))).pipe(
-      startWith(null),                                   // la cuenta arranca al cargar
+  private readonly _document = inject(DOCUMENT); // not the global `document`: SSR and tests
+  protected readonly inactive = toSignal(
+    merge(...ACTIVITY_EVENTS.map(e => fromEvent(this._document, e, { passive: true }))).pipe(
+      startWith(null),                                   // the count starts on load
       switchMap(() => timer(10 * 60_000).pipe(map(() => true), startWith(false))),
-      distinctUntilChanged(),                            // no notifica `false` en cada movimiento
+      distinctUntilChanged(),                            // does not notify `false` on every movement
     ),
     { initialValue: false },
   );
 }
 ```
 
-> **Inactividad y varias pestañas**: el ejemplo mide **una pestaña**. Si el aviso termina en un logout que
-> se difunde por `BroadcastChannel` ([15](./15-security.md) §15.5), una pestaña sin uso cerraría la sesión
-> de otra que el usuario está usando. Hoy el ejemplo no hace logout, pero si se conecta: la actividad de
-> cada pestaña se publica por el canal (una marca de tiempo, a lo sumo una vez por minuto) y el temporizador
-> corre sobre la última actividad de **cualquier** pestaña.
+> **Inactivity and several tabs**: the example measures **one tab**. If the notice ends in a logout that
+> is broadcast through `BroadcastChannel` ([15](./15-security.md) §15.5), an unused tab would close the session
+> of another one the user is using. Today the example does not log out, but if it gets wired up: each
+> tab's activity is published on the channel (a timestamp, at most once per minute) and the timer
+> runs on the last activity of **any** tab.
 
 ```ts
-// ❌ MAL — estado con BehaviorSubject
-private _perfil$ = new BehaviorSubject<Perfil | null>(null);
-perfil$ = this._perfil$.asObservable();
+// ❌ BAD — state with BehaviorSubject
+private _profile$ = new BehaviorSubject<Profile | null>(null);
+profile$ = this._profile$.asObservable();
 
-// ❌ MAL — subscripción manual guardada
-public getPerfilesSub: Subscription;
-this.getPerfilesSub = this._itemsService.getPerfiles().subscribe(...);
-ngOnDestroy() { this.getPerfilesSub.unsubscribe(); }
+// ❌ BAD — manual saved subscription
+public getProfilesSub: Subscription;
+this.getProfilesSub = this._itemsService.getProfiles().subscribe(...);
+ngOnDestroy() { this.getProfilesSub.unsubscribe(); }
 
-// ❌ MAL — Subject + switchMap para buscar
-private _buscar$ = new Subject<string>();
-this._buscar$.pipe(switchMap(t => this._http.buscar(t))).subscribe(r => this.resultados = r);
+// ❌ BAD — Subject + switchMap to search
+private _search$ = new Subject<string>();
+this._search$.pipe(switchMap(t => this._http.search(t))).subscribe(r => this.results = r);
 
-// ✅ BIEN — estado con signals
-private _perfil = signal<Perfil | null>(null);
-readonly perfil = this._perfil.asReadonly();
+// ✅ GOOD — state with signals
+private _profile = signal<Profile | null>(null);
+readonly profile = this._profile.asReadonly();
 
 ```
 
-> **Búsqueda reactiva con cancelación automática** (`debounced()` + `httpResource` + fetch condicional
-> `undefined ⇒ idle`): ver el ejemplo completo en [04-resource-api.md](./04-resource-api.md) §4.13.
+> **Reactive search with automatic cancellation** (`debounced()` + `httpResource` + conditional fetch
+> `undefined ⇒ idle`): see the full example in [04-resource-api.md](./04-resource-api.md) §4.13.
 
-**Mutaciones (POST/PUT/DELETE)**: son la única llamada donde se consume el Observable directamente.
-Se hace una sola vez, sin guardar `Subscription` (el observable de `HttpClient` completa solo), y el
-resultado se vuelca a signals o se refresca el resource (nunca un resource para la mutación en sí,
-ver [04-resource-api.md](./04-resource-api.md) §4.9).
+**Mutations (POST/PUT/DELETE)**: they are the only call where the Observable is consumed directly.
+It is done just once, without storing a `Subscription` (the `HttpClient` observable completes by itself), and the
+result is poured into signals or the resource is refreshed (never a resource for the mutation itself,
+see [04-resource-api.md](./04-resource-api.md) §4.9).
 
 ```ts
-protected readonly guardando = signal(false);
+protected readonly saving = signal(false);
 
-// ✅ BIEN — mutación puntual, bloqueada mientras está en vuelo
-onClickGuardar(): void {
-  if (this.guardando()) return; // doble clic = dos requests
-  this.guardando.set(true);
+// ✅ GOOD — one-off mutation, blocked while in flight
+onClickSave(): void {
+  if (this.saving()) return; // double click = two requests
+  this.saving.set(true);
   this._itemsHttp
-    .actualizar(this.form().value())
-    .pipe(finalize(() => this.guardando.set(false))) // también si falla: el botón no queda trabado
+    .update(this.form().value())
+    .pipe(finalize(() => this.saving.set(false))) // also if it fails: the button does not stay stuck
     .subscribe({ next: () => this.itemsResource.reload() });
 }
 
-// ✅ BIEN — alternativa async/await, sin RxJS a la vista
-async onClickGuardar(): Promise<void> {
-  if (this.guardando()) return;
-  this.guardando.set(true);
+// ✅ GOOD — async/await alternative, no RxJS in the view
+async onClickSave(): Promise<void> {
+  if (this.saving()) return;
+  this.saving.set(true);
   try {
-    await firstValueFrom(this._itemsHttp.actualizar(this.form().value()));
+    await firstValueFrom(this._itemsHttp.update(this.form().value()));
     this.itemsResource.reload();
   } finally {
-    this.guardando.set(false);
+    this.saving.set(false);
   }
 }
 ```
 
-El botón lleva `[disabled]="guardando()"`. El fallo no se traga: el `errorInterceptor` ([05](./05-http-interceptors.md)
-§5.3) avisa y el `finally` / `finalize` solo libera el botón. Misma regla para toda acción de un clic que
-escribe (exportar, enviar, aprobar); por ítem de una lista: §4.12.
+The button carries `[disabled]="saving()"`. The failure is not swallowed: the `errorInterceptor` ([05](./05-http-interceptors.md)
+§5.3) notifies and the `finally` / `finalize` only releases the button. Same rule for every one-click action that
+writes (export, send, approve); per item of a list: §4.12.
 
-### 2.10 Servicios
+### 2.10 Services
 
-- Un servicio = **una responsabilidad**.
-- HTTP puro va en `*-http.ts`. Lógica/orquestación va en `*.ts`.
-- Singletons nuevos: `@Service()` (v22+; antes, `@Injectable({ providedIn: 'root' })`). Ubicación según §1.1 (alcance).
-- `inject()` también dentro de servicios, nunca constructor injection.
-- Estado compartido entre componentes → **servicio con signals** (`asReadonly()` para exponer).
-- Los servicios **no** conocen la librería de UI (modales, toasts): eso se aísla en una fachada
-  (§5.3). Los componentes sí pueden inyectar el servicio de modal o de mensajes de la librería.
+- A service = **one responsibility**.
+- Pure HTTP goes in `*-http.ts`. Logic/orchestration goes in `*.ts`.
+- New singletons: `@Service()` (v22+; before that, `@Injectable({ providedIn: 'root' })`). Location per §1.1 (scope).
+- `inject()` inside services too, never constructor injection.
+- State shared between components → **service with signals** (`asReadonly()` to expose).
+- Services **do not** know the UI library (modals, toasts): that is isolated in a facade
+  (§5.3). Components can inject the library's modal or message service.
 
 ```ts
-// users-http.ts — solo HTTP
+// users-http.ts — HTTP only
 @Service()
 export class UsersHttp {
   private readonly _http = inject(HttpClient);
   private readonly _URL = `${environment.API_URL}users`;
 
-  // con envelope: se desenvuelve acá (§2.11)
+  // with envelope: unwrapped here (§2.11)
   list(): Observable<UserResponse[]> {
     return this._http
       .get<ApiResponse<UserResponse[]>>(this._URL)
       .pipe(map((response) => response.data ?? []));
   }
 
-  // directo
+  // direct
   create(request: CreateUserRequest): Observable<UserResponse> {
     return this._http.post<UserResponse>(this._URL, request);
   }
 }
 
-// users.ts — orquestación + signals
+// users.ts — orchestration + signals
 @Service()
 export class Users {
   private readonly _selectedId = signal<number | null>(null);
   readonly selectedId = this._selectedId.asReadonly();
 
-  // Resource reactivo: re-fetch automático cuando cambia _selectedId
+  // Reactive resource: automatic re-fetch when _selectedId changes
   readonly selectedUser = httpResource<UserResponse>(() => {
     const id = this._selectedId();
     return id ? `${environment.API_URL}users/${id}` : undefined;   // undefined => idle
@@ -764,15 +763,15 @@ export class Users {
 }
 ```
 
-#### Parámetros en GET/POST/PUT/PATCH/DELETE
+#### Parameters in GET/POST/PUT/PATCH/DELETE
 
-Los parámetros de query se arman con `HttpParams` (nunca concatenando strings a mano), respetando
-**exactamente** el casing que espera el backend:
+Query parameters are built with `HttpParams` (never by concatenating strings by hand), respecting
+**exactly** the casing the backend expects:
 
 ```ts
 getItems(request: GetItemsRequest): Observable<ItemResponse[]> {
   const parameters = new HttpParams()
-    .set('Texto', request.texto)
+    .set('Text', request.text)
     .set('Page', request.page)
     .set('PageSize', request.pageSize);
 
@@ -782,234 +781,233 @@ getItems(request: GetItemsRequest): Observable<ItemResponse[]> {
 }
 ```
 
-Con `httpResource` en su forma de objeto, los params van declarativos y reactivos:
+With `httpResource` in its object form, the params are declarative and reactive:
 
 ```ts
 readonly items = httpResource<ItemResponse[]>(() => ({
   url: this._URL,
-  params: { Texto: this.texto(), Page: this.page() },
+  params: { Text: this.text(), Page: this.page() },
 }));
 ```
 
-### 2.11 Null safety, contrato con el backend y mapeo
+### 2.11 Null safety, contract with the backend and mapping
 
-- **El backend devuelve valores por defecto, nunca `null`.** Si una variable se puede elegir desde el
-  back, debe llegar con su valor por defecto (`0`, `''`, `false`, `[]`). Así el front siempre conoce
-  los valores posibles del objeto.
-- **Contrato con el back: `Request` lo que se envía, `Response` lo que vuelve**, con el mismo nombre
-  que el record de C# (skill de backend §1.2), así un mismo `grep` encuentra el tipo en los dos lados.
-  - Lo que se envía (body o params): `<Accion><Entidad>Request` → `CreateItemRequest`,
-    `UpdateItemRequest`, `DeleteItemRequest`, `GetItemsRequest` (filtros de un GET).
-  - Lo que vuelve: `<Entidad>Response` → `ItemResponse`. Si una operación devuelve otra forma, le
-    pone su acción: `CreateItemResponse`.
-  - Un tipo por operación: así cada uno dice qué campos viajan y cuáles son obligatorios.
-  - Derivar, no duplicar: cuando un tipo es subconjunto o variante de otro (alta sin `id`, edición
-    parcial, vista de solo lectura), derivarlo con `Pick` / `Omit` / `Partial` / `Required` /
-    `Readonly` en vez de copiar la interfaz (`type UpdateItemRequest = Partial<Omit<ItemResponse, 'id'>>`).
-    Una sola fuente de verdad: si cambia la base, cambian las derivadas. Mapped types propios
-    (`{ [K in keyof T]-?: T[K] }`) solo si ningún utility type alcanza. El nombre y los campos siguen
-    espejando el record de C#: si derivar no da exactamente esos campos, el tipo se escribe a mano.
-  - El genérico de `HttpClient` / `httpResource` es el contrato real del endpoint, y el `T` de ese
-    contrato es siempre el `Response`.
-- **El back responde de dos formas, y el front soporta las dos**: el `Response` directo
-  (`ItemResponse`) o envuelto en el contrato del equipo (`ApiResponse<ItemResponse>`, datos en
-  `data`). El servicio HTTP tipa lo que manda ese endpoint y, si viene envuelto, desenvuelve ahí
-  mismo: hacia afuera devuelve siempre `Observable<ItemResponse>`. Así servicios y componentes no
-  saben si hubo envelope, y si un endpoint cambia de forma se toca un solo método.
-- **Decimales que pueden ser `null`:** controlarlos en el front **antes de cualquier cálculo**. Un
-  cálculo con `null` propaga `NaN` o rompe en silencio.
+- **The backend returns default values, never `null`.** If a variable can be chosen from the
+  back end, it must arrive with its default value (`0`, `''`, `false`, `[]`). That way the front always knows
+  the possible values of the object.
+- **Contract with the back end: `Request` for what is sent, `Response` for what comes back**, with the same name
+  as the C# record (backend skill §1.2), so the same `grep` finds the type on both sides.
+  - What is sent (body or params): `<Action><Entity>Request` → `CreateItemRequest`,
+    `UpdateItemRequest`, `DeleteItemRequest`, `GetItemsRequest` (filters of a GET).
+  - What comes back: `<Entity>Response` → `ItemResponse`. If an operation returns another shape, it
+    gets its own action: `CreateItemResponse`.
+  - One type per operation: that way each one says which fields travel and which are mandatory.
+  - Derive, do not duplicate: when a type is a subset or variant of another (create without `id`, partial
+    edit, read-only view), derive it with `Pick` / `Omit` / `Partial` / `Required` /
+    `Readonly` instead of copying the interface (`type UpdateItemRequest = Partial<Omit<ItemResponse, 'id'>>`).
+    A single source of truth: if the base changes, the derived ones change. Custom mapped types
+    (`{ [K in keyof T]-?: T[K] }`) only if no utility type is enough. The name and the fields still
+    mirror the C# record: if deriving does not give exactly those fields, the type is written by hand.
+  - The generic of `HttpClient` / `httpResource` is the real contract of the endpoint, and the `T` of that
+    contract is always the `Response`.
+- **The back end responds in two ways, and the front supports both**: the `Response` direct
+  (`ItemResponse`) or wrapped in the team contract (`ApiResponse<ItemResponse>`, data in
+  `data`). The HTTP service types what that endpoint sends and, if it comes wrapped, unwraps right
+  there: outward it always returns `Observable<ItemResponse>`. That way services and components do not
+  know whether there was an envelope, and if an endpoint changes shape only one method is touched.
+- **Decimals that can be `null`:** control them in the front **before any calculation**. A
+  calculation with `null` propagates `NaN` or breaks silently.
 
 ```ts
-// models/dtos/ — contrato con el back, un tipo por operación
-export interface CreateItemRequest { nombre: string; monto: number; }
-export interface UpdateItemRequest { id: number; nombre: string; monto: number; }
+// models/dtos/ — contract with the back, one type per operation
+export interface CreateItemRequest { name: string; amount: number; }
+export interface UpdateItemRequest { id: number; name: string; amount: number; }
 export interface DeleteItemRequest { id: number; }
-export interface GetItemsRequest   { texto: string; page: number; pageSize: number; }
-export interface ItemResponse      { id: number; nombre: string; monto: number; fechaAlta: string; }
+export interface GetItemsRequest   { text: string; page: number; pageSize: number; }
+export interface ItemResponse      { id: number; name: string; amount: number; createdAt: string; }
 
-// items-http.ts — hacia afuera, siempre el Response
-// Endpoint que responde directo
+// items-http.ts — outward, always the Response
+// Endpoint that responds directly
 create(request: CreateItemRequest): Observable<ItemResponse> {
   return this._http.post<ItemResponse>(this._URL, request);
 }
 
-// Endpoint que responde con envelope: se desenvuelve acá
+// Endpoint that responds with envelope: unwrapped here
 list(): Observable<ItemResponse[]> {
   return this._http
     .get<ApiResponse<ItemResponse[]>>(this._URL)
     .pipe(map((response) => response.data ?? []));
 }
 
-// httpResource con envelope: `parse` desenvuelve
+// httpResource with envelope: `parse` unwraps
 readonly items = httpResource(() => this._URL, {
   parse: (raw) => (raw as ApiResponse<ItemResponse[]>).data ?? [],
 });
 ```
 
-#### Mapear o no: el `Response` llega a la vista solo si su forma sirve
+#### To map or not: the `Response` reaches the view only if its shape fits
 
-Si la vista puede usar el `Response` tal cual, se usa directo: un modelo idéntico al `Response` es
-código que hay que mantener sin ganar nada. Se mapea a un modelo del front cuando la vista necesita
-otra forma:
+If the view can use the `Response` as is, use it directly: a model identical to the `Response` is
+code to maintain with nothing gained. Map to a front-end model when the view needs
+another shape:
 
-- tipos que el JSON no trae (`fechaAlta: string` ISO → `Date`);
-- campos calculados o etiquetas (`saldo`, `estadoTexto`);
-- datos de varios `Response` juntos;
-- nombres del back que en el front no se entienden.
+- types the JSON does not carry (`createdAt: string` ISO → `Date`);
+- computed fields or labels (`balance`, `statusText`);
+- data from several `Response`s together;
+- back-end names that make no sense in the front.
 
-Cómo, para que un cambio del back se arregle en un solo lugar:
+How, so that a back-end change is fixed in a single place:
 
-- **Modelo del front** en `models/`, sin sufijo (§1.3): `Item`.
-- **Mapper** = función pura en `[feature]-mappers.ts`, con nombre `to<Destino>`: `toItem(response)`
-  para lo que vuelve, `toCreateItemRequest(formValue)` cuando el form no tiene la forma del request.
-- **Lo aplica el servicio de la feature** con un `computed` sobre el resource (§4.6). El componente
-  recibe el modelo ya mapeado y no conoce el `Response`.
+- **Front-end model** in `models/`, no suffix (§1.3): `Item`.
+- **Mapper** = pure function in `[feature]-mappers.ts`, named `to<Destination>`: `toItem(response)`
+  for what comes back, `toCreateItemRequest(formValue)` when the form does not have the shape of the request.
+- **The feature service applies it** with a `computed` over the resource (§4.6). The component
+  receives the already mapped model and does not know the `Response`.
 
 ```ts
-// models/item.ts — forma que necesita la vista
-export interface Item { id: number; nombre: string; monto: number; fechaAlta: Date; }
+// models/item.ts — shape the view needs
+export interface Item { id: number; name: string; amount: number; createdAt: Date; }
 
-// items-mappers.ts — funciones puras
-// Fechas con hora: new Date(iso). `DateOnly` (yyyy-MM-dd) se deja como string; si hace falta un Date,
-// new Date(y, m - 1, d): new Date('yyyy-MM-dd') es medianoche UTC (día anterior en UTC-3). Ver 05 §5.10.
+// items-mappers.ts — pure functions
+// Dates with time: new Date(iso). `DateOnly` (yyyy-MM-dd) stays a string; if a Date is needed,
+// new Date(y, m - 1, d): new Date('yyyy-MM-dd') is midnight UTC (previous day in UTC-3). See 05 §5.10.
 export const toItem = (response: ItemResponse): Item => ({
   ...response,
-  fechaAlta: new Date(response.fechaAlta),
+  createdAt: new Date(response.createdAt),
 });
 
 export const toCreateItemRequest = (form: ItemForm): CreateItemRequest => ({
-  nombre: form.nombre.trim(),
-  monto: form.monto ?? 0,
+  name: form.name.trim(),
+  amount: form.amount ?? 0,
 });
 
-// items.ts — servicio de la feature
+// items.ts — feature service
 readonly items = computed(() => this._itemsResource.value()?.map(toItem) ?? []);
 ```
 
 ```ts
-// ✅ BIEN — guarda de null antes de operar con decimales
+// ✅ GOOD — null guard before operating with decimals
 readonly total = computed(() => {
-  const monto = this._monto() ?? 0;     // null => 0 antes del cálculo
-  const tasa  = this._tasa()  ?? 0;
-  return monto * (1 + tasa / 100);
+  const amount = this._amount() ?? 0;   // null => 0 before the calculation
+  const rate  = this._rate()  ?? 0;
+  return amount * (1 + rate / 100);
 });
 ```
+### 2.12 Communication between sibling components — service with signals
 
-### 2.12 Comunicación entre componentes hermanos — servicio con signals
+When two **sibling** components (same parent, no direct `input`/`output` relation) have to
+coordinate, the solution is a **service with state in signals**, not a parent `viewChild` that
+reaches a child method and invokes it imperatively (nor a `Subject` that emits events).
 
-Cuando dos componentes **hermanos** (mismo padre, sin relación `input`/`output` directa) tienen que
-coordinarse, la solución es un **servicio con estado en signals**, no un `viewChild` del padre que
-alcance un método del hijo y lo invoque imperativamente (ni un `Subject` que emita eventos).
-
-**Por qué NO `output` + `viewChild` + método imperativo**
+**Why NOT `output` + `viewChild` + imperative method**
 
 ```ts
-// ❌ MAL — el padre orquesta imperativamente y alcanza un método del hijo
+// ❌ BAD — the parent orchestrates imperatively and reaches a child method
 export default class Admin {
   private readonly _historic = viewChild.required(AdminAreaHistoric);
 
   onAreaChanged(user: User): void {
-    this._historic().showMovimientosByUsuario(user);   // llamada imperativa al hijo
+    this._historic().showMovementsByUser(user);        // imperative call to the child
   }
 }
 
-// ❌ MAL — método imperativo en el hijo + reload() manual
-showMovimientosByUsuario(user: User): void {
-  const sameUser = this.selectedUser()?.idUsuario === user.idUsuario;
+// ❌ BAD — imperative method in the child + manual reload()
+showMovementsByUser(user: User): void {
+  const sameUser = this.selectedUser()?.userId === user.userId;
   this.selectedUser.set(user);
-  if (sameUser) this.movimientosResource.reload();     // refetch a mano
+  if (sameUser) this.movementsResource.reload();       // manual refetch
 }
 ```
 
-- **Acoplamiento vía el padre**: el padre tiene que conocer la API interna del hijo. Si aparece un
-  tercer componente que también debe reaccionar, hay que volver a tocar el padre.
-- **Imperativo, no reactivo**: va contra el modelo de signals. El refetch debería caer solo cuando
-  cambian los `params` del resource.
-- **`viewChild` para lógica de negocio**: `viewChild` es para interactuar con el DOM/UI de un hijo
-  (foco, medir, scrollear, `.showModal()`), no para pasar datos de dominio entre hermanos.
+- **Coupling through the parent**: the parent has to know the child's internal API. If a third
+  component appears that must also react, the parent has to be touched again.
+- **Imperative, not reactive**: goes against the signals model. The refetch should happen on its own
+  when the resource `params` change.
+- **`viewChild` for business logic**: `viewChild` is for interacting with a child's DOM/UI (focus,
+  measure, scroll, `.showModal()`), not for passing domain data between siblings.
 
-**Cómo SÍ — servicio con signal + `linkedSignal` en el consumidor**
+**How to do it RIGHT — service with signal + `linkedSignal` in the consumer**
 
-El **productor** escribe en un servicio (estado encapsulado: `private _signal` + `readonly` + método
-mutador). El **consumidor** deriva su estado con `linkedSignal`, así reacciona al cambio pero
-**conserva edición local**. Al cambiar el `linkedSignal`, cambian los `params` del resource y el
-refetch ocurre solo — **sin `reload()`**.
+The **producer** writes to a service (encapsulated state: `private _signal` + `readonly` + mutator
+method). The **consumer** derives its state with `linkedSignal`, so it reacts to the change but
+**keeps local editing**. When the `linkedSignal` changes, the resource `params` change and the
+refetch happens on its own — **without `reload()`**.
 
 ```ts
-// admin/services/admin-area.ts — estado compartido entre hermanos
+// admin/services/admin-area.ts — state shared between siblings
 @Service()
 export class AdminArea {
-  private readonly _usuarioCambiado = signal<User | null>(null);
-  readonly usuarioCambiado = this._usuarioCambiado.asReadonly();
+  private readonly _userChanged = signal<User | null>(null);
+  readonly userChanged = this._userChanged.asReadonly();
 
-  notificarCambioArea(user: User): void {
-    this._usuarioCambiado.set(user);
+  notifyAreaChange(user: User): void {
+    this._userChanged.set(user);
   }
 }
 
-// admin-area-change.ts (PRODUCTOR) — escribe en el servicio tras la mutación exitosa
+// admin-area-change.ts (PRODUCER) — writes to the service after the successful mutation
 private readonly _adminArea = inject(AdminArea);
 
-protected readonly guardando = signal(false);
+protected readonly saving = signal(false);
 
-private _setUsuarioIdArea(user: User, idArea: number): void {
-  if (this.guardando()) return; // doble clic = dos cambios de área
-  this.guardando.set(true);
+private _setUserIdArea(user: User, areaId: number): void {
+  if (this.saving()) return; // double click = two area changes
+  this.saving.set(true);
   this._areasHttp
-    .setUsuarioIdArea(user, idArea, user.idUsuario)
-    .pipe(finalize(() => this.guardando.set(false)))
+    .setUserIdArea(user, areaId, user.userId)
+    .pipe(finalize(() => this.saving.set(false)))
     .subscribe({
-      next: (user) => this._adminArea.notificarCambioArea(user),  // notifica; no conoce al hermano
+      next: (user) => this._adminArea.notifyAreaChange(user),     // notifies; does not know the sibling
     });
 }
 
-// admin-area-historic.ts (CONSUMIDOR) — linkedSignal: reacciona pero queda editable
+// admin-area-historic.ts (CONSUMER) — linkedSignal: reacts but stays editable
 private readonly _adminArea = inject(AdminArea);
 
-// Reacciona al usuario notificado, y el dropdown puede seguir seteándolo con .set()
-protected readonly selectedUser = linkedSignal<User | null>(() => this._adminArea.usuarioCambiado());
+// Reacts to the notified user, and the dropdown can keep setting it with .set()
+protected readonly selectedUser = linkedSignal<User | null>(() => this._adminArea.userChanged());
 
-protected readonly movimientosResource = rxResource({
+protected readonly movementsResource = rxResource({
   params: () => ({
-    idUsuario: this.selectedUser()?.idUsuario ?? 0,
-    fechaDesde: this._toApiDate(this.dateRange()?.[0]),
-    fechaHasta: this._toApiDate(this.dateRange()?.[1]),
+    userId: this.selectedUser()?.userId ?? 0,
+    dateFrom: this._toApiDate(this.dateRange()?.[0]),
+    dateTo: this._toApiDate(this.dateRange()?.[1]),
   }),
-  stream: ({ params }) => this._movimientosHttp.getMovimientos(params),
+  stream: ({ params }) => this._movementsHttp.getMovements(params),
 });
 ```
 
-El **padre queda limpio** (sin `viewChild` ni handlers): los hermanos no se conocen, solo conocen el
-servicio.
+The **parent stays clean** (no `viewChild` or handlers): the siblings do not know each other, they only
+know the service.
 
-| Punto                          | `viewChild` imperativo            | Servicio + `linkedSignal`                        |
+| Point                          | Imperative `viewChild`            | Service + `linkedSignal`                         |
 |--------------------------------|-----------------------------------|--------------------------------------------------|
-| Acoplamiento                   | Hermanos vía el padre             | Desacoplados; solo dependen del servicio         |
-| Modelo                         | Imperativo (`reload()`, método)   | Reactivo (cambian `params` ⇒ refetch automático) |
-| Escalar a N consumidores       | Tocar el padre cada vez           | Cada consumidor inyecta el servicio y deriva     |
-| Edición local del consumidor   | Se pisa a mano                    | `linkedSignal` la conserva (`.set` sigue válido) |
+| Coupling                       | Siblings via the parent           | Decoupled; they only depend on the service       |
+| Model                          | Imperative (`reload()`, method)   | Reactive (`params` change ⇒ automatic refetch)   |
+| Scaling to N consumers         | Touch the parent every time       | Each consumer injects the service and derives    |
+| Consumer's local editing       | Overwritten by hand               | `linkedSignal` keeps it (`.set` is still valid)  |
 
-**Detalle clave: el caso "mismo valor".** Con `linkedSignal` no hace falta `reload()` ni siquiera
-cuando la acción se repite sobre el mismo registro: si el backend devuelve un objeto nuevo en cada
-respuesta (lo habitual), el signal cambia de **referencia**, el `linkedSignal` recomputa, `params`
-cambia y el resource refetchea. Si tu fuente pudiera emitir la **misma referencia**, recién ahí
-agregá un disparador explícito (un signal contador `version` incluido en `params`).
+**Key detail: the "same value" case.** With `linkedSignal` there is no need for `reload()` even
+when the action repeats on the same record: if the backend returns a new object on every
+response (the usual case), the signal changes **reference**, the `linkedSignal` recomputes, `params`
+changes and the resource refetches. If your source could emit the **same reference**, only then
+add an explicit trigger (a `version` counter signal included in `params`).
 
-**Cuándo SÍ usar `viewChild`**: para interactuar con la **UI** de un hijo — dar foco, medir el DOM,
-scrollear, llamar `.showModal()` de un `<dialog>`. Para datos de dominio entre hermanos, siempre
-servicio con signals.
+**When to use `viewChild`**: to interact with a child's **UI** — give focus, measure the DOM,
+scroll, call `.showModal()` of a `<dialog>`. For domain data between siblings, always a
+service with signals.
 
-### 2.13 APIs del navegador en servicios (ejemplo: Notifications)
+### 2.13 Browser APIs in services (example: Notifications)
 
-Cuando se envuelve una API del navegador, hacerlo en un **servicio** siguiendo las convenciones:
-`inject()`, métodos públicos como handlers (`onXxx`) y lógica interna en privados con `_`. Guardas
-de disponibilidad con `globalThis` (zoneless-safe, sin asumir `window`).
+When wrapping a browser API, do it in a **service** following the conventions:
+`inject()`, public methods as handlers (`onXxx`) and internal logic in private methods with `_`.
+Availability guards with `globalThis` (zoneless-safe, without assuming `window`).
 
 ```ts
 @Service()
 export class DesktopNotifier {
-  // Disparar SIEMPRE desde un gesto del usuario: los navegadores bloquean el prompt si no.
-  onSolicitarNotificacion(): void {
+  // Trigger ALWAYS from a user gesture: browsers block the prompt otherwise.
+  onRequestNotification(): void {
     if (!('Notification' in globalThis)) {
       globalThis.alert?.('Este navegador no soporta notificaciones de escritorio.');
       return;
@@ -1017,151 +1015,151 @@ export class DesktopNotifier {
 
     switch (Notification.permission) {
       case 'granted':
-        this._crearNotificacion();
+        this._createNotification();
         break;
       case 'denied':
         console.warn('Notificaciones bloqueadas: restablecer desde el candado de la barra de URL.');
         break;
       default:
-        Notification.requestPermission().then((permiso) => {
-          if (permiso === 'granted') this._crearNotificacion();
-          else console.warn(`Permiso no otorgado (estado: ${permiso}).`);
+        Notification.requestPermission().then((permission) => {
+          if (permission === 'granted') this._createNotification();
+          else console.warn(`Permiso no otorgado (estado: ${permission}).`);
         });
     }
   }
 
-  private _crearNotificacion(): void {
+  private _createNotification(): void {
     new Notification('¡Hola!', {
       body: 'Esta es una notificación de escritorio simple.',
-      icon: 'assets/icono.png',
+      icon: 'assets/icon.png',
     });
   }
 }
 ```
 
-> Requisitos: contexto **HTTPS**, **gesto del usuario** para pedir permiso, ícono opcional en
-> `assets/`. No usar `setTimeout` para "forzar" el prompt: en zoneless no aporta nada y el navegador
-> igual exige el gesto.
+> Requirements: **HTTPS** context, **user gesture** to ask for permission, optional icon in
+> `assets/`. Do not use `setTimeout` to "force" the prompt: in zoneless it adds nothing and the browser
+> still requires the gesture.
 
-#### 2.13.1 Signal compartido entre pestañas (`BroadcastChannel`)
+#### 2.13.1 Signal shared between tabs (`BroadcastChannel`)
 
-**Cuándo**: estado que tiene que verse igual en todas las pestañas del mismo origen: logout en todas
-([15](./15-security.md) §15.5), aviso "hay una versión nueva" descartado en una pestaña
-([10](./10-environment-tooling.md) §10.14), filtros o preferencias de una lista compartidos.
-**Sin `effect()`**: el `set` custom de `linkedSignal` (**v22.1+**, estable) escribe la fuente local y
-avisa al canal; `onmessage` escribe la fuente. `set` intercepta `.set()` y `.update()`. En v21 o
-menor la opción no existe (no compila): usar el servicio de [15](./15-security.md) §15.5.
+**When**: state that must look the same in all tabs of the same origin: logout in all
+([15](./15-security.md) §15.5), a "there is a new version" notice dismissed in one tab
+([10](./10-environment-tooling.md) §10.14), filters or preferences of a shared list.
+**No `effect()`**: the custom `set` of `linkedSignal` (**v22.1+**, stable) writes the local source and
+notifies the channel; `onmessage` writes the source. `set` intercepts `.set()` and `.update()`. In v21 or
+lower the option does not exist (it does not compile): use the service from [15](./15-security.md) §15.5.
 
 ```ts
 // shared/utils/broadcast-signal.ts
 import { DestroyRef, inject, linkedSignal, signal, type WritableSignal } from '@angular/core';
 
-/** Signal escribible sincronizado entre pestañas del mismo origen. `esValido` filtra lo que llega. */
-export function broadcastSignal<T>(canal: string, inicial: T, esValido: (data: unknown) => data is T): WritableSignal<T> {
-  const channel = new BroadcastChannel(canal);
-  const entrante = signal<T>(inicial);
+/** Writable signal synced between tabs of the same origin. `isValid` filters what arrives. */
+export function broadcastSignal<T>(name: string, initial: T, isValid: (data: unknown) => data is T): WritableSignal<T> {
+  const channel = new BroadcastChannel(name);
+  const incoming = signal<T>(initial);
 
-  // Otra pestaña escribió: esta adopta el valor y el linkedSignal recomputa
+  // Another tab wrote: this one adopts the value and the linkedSignal recomputes
   channel.onmessage = (event: MessageEvent<unknown>) => {
-    if (esValido(event.data)) entrante.set(event.data);
+    if (isValid(event.data)) incoming.set(event.data);
   };
   inject(DestroyRef).onDestroy(() => channel.close());
 
-  return linkedSignal(() => entrante(), {
-    // set() y update() escriben la fuente local y avisan a las demás pestañas
-    set: (valor) => {
-      entrante.set(valor);
-      channel.postMessage(valor);
+  return linkedSignal(() => incoming(), {
+    // set() and update() write the local source and notify the other tabs
+    set: (value) => {
+      incoming.set(value);
+      channel.postMessage(value);
     },
   });
 }
 ```
 
 ```ts
-// Uso en un servicio singleton
+// Usage in a singleton service
 @Service()
-export class AvisoVersion {
-  readonly descartado = broadcastSignal('aviso-version-descartado', false, (d): d is boolean => typeof d === 'boolean');
+export class VersionNotice {
+  readonly dismissed = broadcastSignal('version-notice-dismissed', false, (d): d is boolean => typeof d === 'boolean');
 }
-// Template: <button type="button" (click)="avisoVersion.descartado.set(true)">Más tarde</button>
+// Template: <button type="button" (click)="versionNotice.dismissed.set(true)">Más tarde</button>
 ```
 
-- Solo pestañas y workers del **mismo origen** (esquema + host + puerto); no sirve entre dominios.
-- `postMessage` **no llega a la pestaña emisora**: por eso el `set` escribe `entrante` a mano.
-- El valor viaja por **structured clone**: objetos planos, arrays, `Date`, `Map`, `Set`; nunca
-  funciones, instancias de clase ni signals. Preferir un string, un booleano o un objeto chico.
-- `inject(DestroyRef)` exige **contexto de inyección**: llamar la función en un inicializador de campo
-  o en el constructor, nunca dentro de un handler. En un singleton root el canal vive lo que la app
-  (el `close()` corre al destruirla; no contradice a 15 §15.5).
-- Sin `esValido` cualquier script del mismo origen puede meter basura en el signal: validar siempre.
-- **Una pestaña que se abre después no recibe el estado actual**: `BroadcastChannel` no repite mensajes
-  viejos, solo entrega los que se mandan con la pestaña ya abierta, y arranca con `inicial`. Si el valor
-  tiene que valer también para pestañas nuevas (el aviso descartado), guardarlo además en
-  `localStorage` (con `try/catch`) y leerlo como `inicial` (con SSR, `inicial` es el
-  default y lo guardado entra con `.set()` adentro de `afterNextRender()`, §2.8); si no importa (un filtro de UI),
-  dejar `inicial`. Para sesión y logout la fuente es la de [15](./15-security.md) §15.5, no este signal.
+- Only tabs and workers of the **same origin** (scheme + host + port); it does not work across domains.
+- `postMessage` **does not reach the sending tab**: that is why `set` writes `incoming` by hand.
+- The value travels by **structured clone**: plain objects, arrays, `Date`, `Map`, `Set`; never
+  functions, class instances or signals. Prefer a string, a boolean or a small object.
+- `inject(DestroyRef)` requires an **injection context**: call the function in a field initializer
+  or in the constructor, never inside a handler. In a root singleton the channel lives as long as the app
+  (the `close()` runs when it is destroyed; it does not contradict 15 §15.5).
+- Without `isValid` any script of the same origin can push garbage into the signal: always validate.
+- **A tab opened later does not receive the current state**: `BroadcastChannel` does not replay old
+  messages, it only delivers those sent while the tab is already open, and it starts with `initial`. If the
+  value must also hold for new tabs (the dismissed notice), also store it in
+  `localStorage` (with `try/catch`) and read it as `initial` (with SSR, `initial` is the
+  default and the stored value comes in with `.set()` inside `afterNextRender()`, §2.8); if it does not matter (a UI filter),
+  leave `initial`. For session and logout the source is the one in [15](./15-security.md) §15.5, not this signal.
 
-> **Seguridad**: nunca tokens, datos del usuario ni nada sensible por el canal; solo eventos o valores
-> de UI. El nombre del canal es visible a cualquier script del mismo origen (extensiones, terceros
-> inyectados): el receptor valida el payload y nunca lo usa para autorizar.
+> **Security**: never tokens, user data or anything sensitive through the channel; only events or UI
+> values. The channel name is visible to any script of the same origin (extensions, injected third
+> parties): the receiver validates the payload and never uses it to authorize.
 
 ---
 
-### 2.14 Servicios lazy con `injectAsync`
+### 2.14 Lazy services with `injectAsync`
 
-`inject()` exige un `import` estático: el servicio y todo lo que importa viajan en el chunk del
-componente, aunque la ruta sea lazy. `injectAsync()` cambia ese import por un `import()` dinámico: el
-servicio queda en un chunk aparte que se baja la primera vez que se llama la función; las llamadas
-siguientes reutilizan la misma promesa.
+`inject()` requires a static `import`: the service and everything it imports travel in the
+component's chunk, even if the route is lazy. `injectAsync()` replaces that import with a dynamic
+`import()`: the service ends up in a separate chunk that is downloaded the first time the function is called; later
+calls reuse the same promise.
 
-| Usar `injectAsync` | Usar `inject` |
+| Use `injectAsync` | Use `inject` |
 | :--- | :--- |
-| Servicio con librería pesada (PDF, Excel, markdown, gráficos, editor) | Servicio chico usado en toda la app |
-| Acción que usa una minoría (exportar, previsualizar, imprimir) | Servicio necesario en el primer render |
-| Bajar el bundle inicial | Estado leído de forma síncrona (stores, spinner, notificador de errores) |
+| Service with a heavy library (PDF, Excel, markdown, charts, editor) | Small service used across the app |
+| Action used by a minority (export, preview, print) | Service needed in the first render |
+| Shrink the initial bundle | State read synchronously (stores, spinner, error notifier) |
 
-No aplicarlo a todo: si el servicio se necesita síncrono o en el render inicial, solo agrega un
-`await` sin ganancia.
+Do not apply it to everything: if the service is needed synchronously or in the initial render, it only adds an
+`await` with no gain.
 
-**Reglas**
+**Rules**
 
-- Devuelve una **función** `() => Promise<T>`, no el servicio: `await this._exportador()` antes de
-  usarlo. Se llama en contexto de inyección (inicializador de campo o constructor), igual que
+- It returns a **function** `() => Promise<T>`, not the service: `await this._exporter()` before
+  using it. It is called in an injection context (field initializer or constructor), just like
   `inject()`.
-- El servicio tiene que ser auto-provided: `@Service()` o `@Injectable({ providedIn: 'root' })`. Con
-  `@Service({ autoProvided: false })`, `@Injectable()` sin `providedIn` o provisto en `providers`,
-  Angular no puede construirlo después de bajar el chunk.
-- Ningún otro archivo lo importa de forma estática: un solo `import` estático lo fusiona con el
-  bundle. Si solo hace falta el tipo, `import type`.
-- La carga la dispara un handler `on*` o el `prefetch`, nunca un `effect()` (§2.7).
-- Verificar en el build que aparece el chunk separado.
+- The service must be auto-provided: `@Service()` or `@Injectable({ providedIn: 'root' })`. With
+  `@Service({ autoProvided: false })`, `@Injectable()` without `providedIn` or provided in `providers`,
+  Angular cannot build it after downloading the chunk.
+- No other file imports it statically: a single static `import` merges it into the
+  bundle. If only the type is needed, `import type`.
+- The load is triggered by an `on*` handler or by `prefetch`, never an `effect()` (§2.7).
+- Check in the build that the separate chunk appears.
 
-**Loader según el export**
+**Loader by export**
 
 | Export | Loader |
 | :--- | :--- |
-| Nombrado | `() => import('./reporte-exportador').then((m) => m.ReporteExportador)` |
-| `export default` | `() => import('./reporte-exportador')` (Angular toma `default`) |
+| Named | `() => import('./report-exporter').then((m) => m.ReportExporter)` |
+| `export default` | `() => import('./report-exporter')` (Angular takes `default`) |
 
-**Prefetch**: adelanta la descarga sin meter el servicio en el bundle inicial. `onIdle` espera a que
-el navegador quede ocioso; en páginas que nunca quedan ociosas, acotar la espera:
+**Prefetch**: brings the download forward without putting the service in the initial bundle. `onIdle` waits until
+the browser is idle; on pages that are never idle, bound the wait:
 
 ```ts
 import { injectAsync, onIdle } from '@angular/core';
 
-private readonly _exportador = injectAsync(
-  () => import('./reporte-exportador'),
+private readonly _exporter = injectAsync(
+  () => import('./report-exporter'),
   { prefetch: () => onIdle({ timeout: 1_000 }) },
 );
 ```
 
-Un trigger (`PrefetchTrigger`) es cualquier función que devuelve una `Promise`; cuando resuelve,
-Angular dispara el loader. Trigger propio, por ejemplo al pasar el puntero:
+A trigger (`PrefetchTrigger`) is any function that returns a `Promise`; when it resolves,
+Angular fires the loader. Custom trigger, for example on pointer hover:
 
 ```ts
 import { PrefetchTrigger } from '@angular/core';
 
-export function alPasarPuntero(el: HTMLElement): PrefetchTrigger {
+export function onPointerEnter(el: HTMLElement): PrefetchTrigger {
   return () =>
     new Promise<void>((resolve) => {
       el.addEventListener('pointerenter', () => resolve(), { once: true });
@@ -1169,213 +1167,212 @@ export function alPasarPuntero(el: HTMLElement): PrefetchTrigger {
 }
 ```
 
-**Qué lazy-loadear con qué**: vistas parciales → `@defer` (§9.3); servicios → `injectAsync`;
-funciones, clases o constantes sin DI → `import()` dinámico estándar.
+**What to lazy-load with what**: partial views → `@defer` (§9.3); services → `injectAsync`;
+functions, classes or constants without DI → standard dynamic `import()`.
 
 ---
 
-### 2.15 Lenguaje y plataforma (`satisfies`, `Set`, `Intl`)
+### 2.15 Language and platform (`satisfies`, `Set`, `Intl`)
 
-- **`satisfies`** para objetos de configuración, mapas de rutas o diccionarios de constantes: valida
-  la forma sin ensanchar el tipo, y se conservan los literales (autocompletado y narrowing). `: T`
-  solo cuando se quiere justamente el tipo ancho.
+- **`satisfies`** for configuration objects, route maps or constant dictionaries: it validates
+  the shape without widening the type, and the literals are kept (autocomplete and narrowing). `: T`
+  only when the wide type is precisely what you want.
 
 ```ts
-type Estado = 'activo' | 'baja';
+type Status = 'active' | 'inactive';
 
-// ❌ MAL — la anotación ensancha: ESTADOS.activo.color es string | undefined
-const ESTADOS: Record<Estado, { etiqueta: string; color?: string }> = { /* ... */ };
+// ❌ BAD — the annotation widens: STATUSES.active.color is string | undefined
+const STATUSES: Record<Status, { label: string; color?: string }> = { /* ... */ };
 
-// ✅ BIEN — valida que estén todos los estados y conserva el tipo de cada uno
-const ESTADOS = {
-  activo: { etiqueta: 'Activo', color: 'verde' },
-  baja: { etiqueta: 'De baja' },
-} satisfies Record<Estado, { etiqueta: string; color?: string }>;
+// ✅ GOOD — validates that all statuses are present and keeps each one's type
+const STATUSES = {
+  active: { label: 'Activo', color: 'green' },
+  inactive: { label: 'De baja' },
+} satisfies Record<Status, { label: string; color?: string }>;
 ```
 
-- **Lista de literales → unión → type guard**: la lista `as const` define el tipo, y un type guard
-  convierte el `string` que llega de afuera (query param, back, storage, `postMessage`) en la unión.
-  `ROLES.includes(valor)` con `valor: string` no compila (el array es de literales): ensanchar el array
-  en el chequeo, nunca castear el valor (`valor as Rol` miente). Es la validación de campo que exige
-  el parser de datos externos (§2.11).
+- **List of literals → union → type guard**: the `as const` list defines the type, and a type guard
+  turns the `string` that comes from outside (query param, back, storage, `postMessage`) into the union.
+  `ROLES.includes(value)` with `value: string` does not compile (the array is of literals): widen the array
+  in the check, never cast the value (`value as Role` lies). It is the field validation that the
+  external-data parser requires (§2.11).
 
 ```ts
-const ROLES = ['admin', 'editor', 'lector'] as const;
-type Rol = (typeof ROLES)[number];
+const ROLES = ['admin', 'editor', 'reader'] as const;
+type Role = (typeof ROLES)[number];
 
-function esRol(valor: string): valor is Rol {
-  return (ROLES as readonly string[]).includes(valor);
+function isRole(value: string): value is Role {
+  return (ROLES as readonly string[]).includes(value);
 }
 
-// en el componente, con `private readonly _route = inject(ActivatedRoute)`
-const rol = this._route.snapshot.queryParamMap.get('rol') ?? 'lector';
-if (esRol(rol)) this.abrirPanel(rol); // acá rol es Rol
+// in the component, with `private readonly _route = inject(ActivatedRoute)`
+const role = this._route.snapshot.queryParamMap.get('role') ?? 'reader';
+if (isRole(role)) this.openPanel(role); // here role is Role
 ```
 
-- **Operaciones de conjuntos** (permisos, roles, ids seleccionados): `Set` con `difference`,
-  `intersection`, `union`, `isSubsetOf`, `isSupersetOf`, `isDisjointFrom`, en vez de `filter` +
-  `includes` sobre arrays. Requieren `lib` con `ESNext` (TS 5.x: `esnext.collection`; TS 6:
-  `ES2025`) en `tsconfig.json` y navegadores Baseline 2024 (Chrome 122, Safari 17, Firefox 127). Si el
-  `lib` del repo no los incluye, sumarlo es un cambio de configuración: va con pedido o avisando.
+- **Set operations** (permissions, roles, selected ids): `Set` with `difference`,
+  `intersection`, `union`, `isSubsetOf`, `isSupersetOf`, `isDisjointFrom`, instead of `filter` +
+  `includes` over arrays. They require `lib` with `ESNext` (TS 5.x: `esnext.collection`; TS 6:
+  `ES2025`) in `tsconfig.json` and Baseline 2024 browsers (Chrome 122, Safari 17, Firefox 127). If the
+  repo's `lib` does not include them, adding it is a configuration change: it goes with a request or with a notice.
 
 ```ts
-const faltan = permisosPagina.difference(permisosUsuario);    // lo que le falta para entrar
-const puedeEntrar = permisosPagina.isSubsetOf(permisosUsuario);
+const missing = pagePermissions.difference(userPermissions);   // what it still lacks to enter
+const canEnter = pagePermissions.isSubsetOf(userPermissions);
 ```
 
-- **Fechas, números, listas y plurales con `Intl`** (`DateTimeFormat`, `RelativeTimeFormat`,
-  `NumberFormat`, `ListFormat`, `PluralRules`) y los pipes de Angular (`date`, `number`,
-  `currency`), con el `LOCALE_ID` de la app. No sumar `moment`, `dayjs` ni `date-fns` para formatear
-  (si el repo ya usa una, se sigue usando). "Hace 3 días" / "ayer": `Intl.RelativeTimeFormat` con
-  `numeric: 'auto'`, en un pipe puro. Un pipe puro no se actualiza solo con el paso del tiempo: si el
-  texto tiene que envejecer en pantalla (un chat abierto), pasarle un signal de "ahora" que avance con
-  un intervalo, no volverlo impuro.
+- **Dates, numbers, lists and plurals with `Intl`** (`DateTimeFormat`, `RelativeTimeFormat`,
+  `NumberFormat`, `ListFormat`, `PluralRules`) and the Angular pipes (`date`, `number`,
+  `currency`), with the app's `LOCALE_ID`. Do not add `moment`, `dayjs` or `date-fns` to format
+  (if the repo already uses one, keep using it). "Hace 3 días" / "ayer": `Intl.RelativeTimeFormat` with
+  `numeric: 'auto'`, in a pure pipe. A pure pipe does not update by itself as time passes: if the
+  text has to age on screen (an open chat), pass it a "now" signal that advances with
+  an interval, do not make it impure.
 
 ```ts
-@Pipe({ name: 'haceTiempo' })
-export class HaceTiempoPipe implements PipeTransform {
-  private readonly _formato = new Intl.RelativeTimeFormat(inject(LOCALE_ID), { numeric: 'auto' });
+@Pipe({ name: 'timeAgo' })
+export class TimeAgoPipe implements PipeTransform {
+  private readonly _format = new Intl.RelativeTimeFormat(inject(LOCALE_ID), { numeric: 'auto' });
 
-  transform(fecha: Date, ahora = Date.now()): string {
-    // Para algo que ya pasó: una fecha apenas futura (reloj del server adelantado) es "ahora", no "dentro de 1 minuto"
-    const segundos = Math.min(0, (fecha.getTime() - ahora) / 1000);
-    const [unidad, tamanio] = UNIDADES.find(([, t]) => Math.abs(segundos) >= t) ?? ['second', 1];
-    // trunc, no round: 59 min 40 s es "hace 59 minutos", no "hace 60 minutos"
-    return this._formato.format(Math.trunc(segundos / tamanio), unidad);
+  transform(date: Date, now = Date.now()): string {
+    // For something that already happened: a slightly future date (server clock ahead) is "now", not "in 1 minute"
+    const seconds = Math.min(0, (date.getTime() - now) / 1000);
+    const [unit, size] = UNITS.find(([, t]) => Math.abs(seconds) >= t) ?? ['second', 1];
+    // trunc, not round: 59 min 40 s is "59 minutes ago", not "60 minutes ago"
+    return this._format.format(Math.trunc(seconds / size), unit);
   }
 }
 
-const UNIDADES = [
+const UNITS = [
   ['year', 31_536_000], ['month', 2_592_000], ['day', 86_400],
   ['hour', 3_600], ['minute', 60],
 ] as const satisfies readonly (readonly [Intl.RelativeTimeFormatUnit, number])[];
 ```
 
-Moneda: en el template, el pipe `currency`; en TS (texto para un export, un `title`, un mensaje),
-`Intl.NumberFormat` con `style: 'currency'`. El separador, los decimales y el lugar del símbolo los
-pone el locale: no armarlos a mano con `toFixed` + `replace`. El formateador se crea una vez y se
-reusa, no uno por llamada.
+Currency: in the template, the `currency` pipe; in TS (text for an export, a `title`, a message),
+`Intl.NumberFormat` with `style: 'currency'`. The separator, the decimals and the symbol's position are
+set by the locale: do not build them by hand with `toFixed` + `replace`. The formatter is created once and
+reused, not one per call.
 
 ```html
 {{ total() | currency: 'ARS' }}
 ```
 
 ```ts
-private readonly _moneda = new Intl.NumberFormat(inject(LOCALE_ID), { style: 'currency', currency: 'ARS' });
+private readonly _currency = new Intl.NumberFormat(inject(LOCALE_ID), { style: 'currency', currency: 'ARS' });
 
-readonly totalTexto = computed(() => this._moneda.format(this.total())); // es-AR: "$ 1.234,50"
+readonly totalText = computed(() => this._currency.format(this.total())); // es-AR: "$ 1.234,50"
 ```
 
-**Lo que marca SonarQube en TS / JS** (además de lo de arriba; vale igual para scripts de Node del repo):
+**What SonarQube flags in TS / JS** (besides the above; it applies equally to the repo's Node scripts):
 
-- **Complejidad cognitiva ≤ 15 por función** (`S3776`). Se baja separando por tarea (una función que
-  resuelve, otra que escribe, otra que informa), nunca partiendo por cantidad de líneas ni con
-  helpers que solo existen para acortar.
-- **Sin ternarios anidados** (`S3358`): `if` / `else`, una función chica o un mapa de valores.
-- **Sin template literal dentro de otro** (`S4624`): la parte interna va a una `const` con nombre.
-- **Sin asignación dentro de una expresión** (`S1121`): `while ((m = re.exec(s)))` pasa a
-  `for (const m of s.matchAll(re))`; el resto, la asignación en su propia línea.
-- **`replaceAll('a', 'b')`** y no `replace(/a/g, 'b')` cuando se busca un texto fijo (`S7781`).
-- **`String.raw`** para texto con barras invertidas (`S7780`): ``String.raw`\"` `` y no `'\\"'`.
-- **`sort` siempre con comparador** (`S2871`): sin argumento ordena como texto (`[10, 9]` queda
-  igual). Texto para el usuario: `localeCompare` o `Intl.Collator`. Texto que tiene que ordenar igual
-  en cualquier máquina (claves, rutas): comparación por `<` / `>`.
-- **Copiar en vez de mutar.** En `update()` y `computed()`: `toSorted`, `toReversed`, `toSpliced`, `with`
-  (Baseline desde 2023). Nunca `sort`, `reverse` ni `splice` sobre el array de un signal: mutan en el lugar y
-  la vista no se entera. Copia profunda de datos planos (DTO, sin métodos): `structuredClone(x)`, nunca
-  `JSON.parse(JSON.stringify(x))` (pierde `Date`, `Map`, `undefined`); con funciones tira `DataCloneError` y una
-  instancia de clase pierde su prototipo. Agrupar: `Object.groupBy(items, fn)` (Baseline 2024), no un `reduce` a
-  mano. Requieren `lib` `ES2023` (`toSorted` y hermanos) y `ES2024` (`Object.groupBy`) en `tsconfig`: se mira
-  antes de usarlos.
+- **Cognitive complexity ≤ 15 per function** (`S3776`). Lower it by splitting by task (one function that
+  resolves, another that writes, another that reports), never by splitting by number of lines or with
+  helpers that only exist to shorten.
+- **No nested ternaries** (`S3358`): `if` / `else`, a small function or a map of values.
+- **No template literal inside another** (`S4624`): the inner part goes to a named `const`.
+- **No assignment inside an expression** (`S1121`): `while ((m = re.exec(s)))` becomes
+  `for (const m of s.matchAll(re))`; otherwise, the assignment on its own line.
+- **`replaceAll('a', 'b')`** and not `replace(/a/g, 'b')` when searching for fixed text (`S7781`).
+- **`String.raw`** for text with backslashes (`S7780`): ``String.raw`\"` `` and not `'\\"'`.
+- **`sort` always with a comparator** (`S2871`): without an argument it sorts as text (`[10, 9]` stays
+  the same). Text for the user: `localeCompare` or `Intl.Collator`. Text that has to sort the same on
+  any machine (keys, paths): comparison with `<` / `>`.
+- **Copy instead of mutate.** In `update()` and `computed()`: `toSorted`, `toReversed`, `toSpliced`, `with`
+  (Baseline since 2023). Never `sort`, `reverse` or `splice` on a signal's array: they mutate in place and
+  the view does not find out. Deep copy of plain data (DTO, no methods): `structuredClone(x)`, never
+  `JSON.parse(JSON.stringify(x))` (it loses `Date`, `Map`, `undefined`); with functions it throws `DataCloneError` and a class
+  instance loses its prototype. Grouping: `Object.groupBy(items, fn)` (Baseline 2024), not a hand-written
+  `reduce`. They require `lib` `ES2023` (`toSorted` and siblings) and `ES2024` (`Object.groupBy`) in `tsconfig`: check
+  before using them.
 
   ```ts
-  // DON'T: muta el array que está dentro del signal; computed y OnPush no lo ven
-  protected readonly ordenadas = computed(() => this.filas().sort((a, b) => a.fecha.localeCompare(b.fecha)));
-  quitar(i: number): void { this.filas().splice(i, 1); }
+  // DON'T: mutates the array inside the signal; computed and OnPush do not see it
+  protected readonly sorted = computed(() => this.rows().sort((a, b) => a.date.localeCompare(b.date)));
+  remove(i: number): void { this.rows().splice(i, 1); }
 
   // DO
-  protected readonly ordenadas = computed(() => this.filas().toSorted((a, b) => a.fecha.localeCompare(b.fecha)));
-  quitar(i: number): void { this.filas.update(filas => filas.toSpliced(i, 1)); }
-  protected readonly porEstado = computed(() => Object.groupBy(this.filas(), f => f.estado));
+  protected readonly sorted = computed(() => this.rows().toSorted((a, b) => a.date.localeCompare(b.date)));
+  remove(i: number): void { this.rows.update(rows => rows.toSpliced(i, 1)); }
+  protected readonly byStatus = computed(() => Object.groupBy(this.rows(), f => f.status));
   ```
 
-- **`Number.parseInt` / `Number.parseFloat` / `Number.isNaN`** y no los globales (`S7773`).
-- **Regex cortas** (`S5843`, complejidad ≤ 20): una alternancia larga se arma desde una lista con
-  nombre (`new RegExp(PARTES.join('|'))`) o se parte en dos chequeos. Sin cuantificadores anidados ni
-  alternativas que se pisan sobre entrada del usuario (`S8786`, backtracking: [15](./15-security.md)).
-- **Sin `===` entre decimales calculados** (`S1244`): comparar con tolerancia, o trabajar en enteros
-  (centavos).
-- **Nada de objetos en un template o concatenación** (`S6551`): sale `[object Object]`. Se nombra el
-  campo o se usa `JSON.stringify`.
-- **Promesas siempre atendidas** (`S9383`): `await`, `return` o `.catch`. Varias independientes:
-  `Promise.all`, no `await` dentro del loop (`S9382`).
-- Scripts de Node: imports con prefijo `node:` (`S7772`); en ESM, `await` de nivel superior en vez
-  de `main().catch()` (`S7785`).
-- **`// NOSONAR: <motivo>`** solo cuando la regla no aplica y el motivo entra en la línea (CommonJS no
-  admite `await` de nivel superior; el comando se busca en el `PATH` a propósito). Nunca para tapar
-  complejidad ni un hallazgo de seguridad.
+- **`Number.parseInt` / `Number.parseFloat` / `Number.isNaN`** and not the globals (`S7773`).
+- **Short regexes** (`S5843`, complexity ≤ 20): a long alternation is built from a named list
+  (`new RegExp(PARTS.join('|'))`) or split into two checks. No nested quantifiers or
+  overlapping alternatives on user input (`S8786`, backtracking: [15](./15-security.md)).
+- **No `===` between computed decimals** (`S1244`): compare with a tolerance, or work in integers
+  (cents).
+- **No objects in a template or concatenation** (`S6551`): it comes out as `[object Object]`. Name the
+  field or use `JSON.stringify`.
+- **Promises always handled** (`S9383`): `await`, `return` or `.catch`. Several independent ones:
+  `Promise.all`, not `await` inside the loop (`S9382`).
+- Node scripts: imports with the `node:` prefix (`S7772`); in ESM, top-level `await` instead
+  of `main().catch()` (`S7785`).
+- **`// NOSONAR: <reason>`** only when the rule does not apply and the reason fits on the line (CommonJS does not
+  support top-level `await`; the command is looked up in the `PATH` on purpose). Never to hide
+  complexity or a security finding.
+### 2.16 NgRx (only if the repo already uses it)
 
-### 2.16 NgRx (solo si el repo ya lo usa)
+The default shape of shared state is a service with signals (§2.12): NgRx is not added without a
+request. If the repo already has NgRx:
 
-La forma por defecto de estado compartido es un servicio con signals (§2.12): no se suma NgRx sin
-pedido. Si el repo ya tiene NgRx:
-
-- **`@ngrx/signals` (SignalStore)**: estado nuevo con `signalStore` + `withState` / `withComputed` /
-  `withMethods`; lógica repetida entre stores en `signalStoreFeature()`. Servicios inyectados y
-  constantes del store van una sola vez en `withProps(() => ({ api: inject(TodosApi), pageSize: 20 }))`
-  (v19+), antes de `withMethods`, que los lee como `store.api`; no un `inject()` repetido en cada
-  `withMethods` / `withComputed`. Si el equipo quiere el patrón
-  eventos → reducer → efectos, el events plugin (`@ngrx/signals/events`) lo cubre sin `@ngrx/store`.
-- **`@ngrx/store` clásico**: el código nuevo sigue su patrón. Migrar a SignalStore solo con pedido,
-  feature por feature, con esta equivalencia:
+- **`@ngrx/signals` (SignalStore)**: new state with `signalStore` + `withState` / `withComputed` /
+  `withMethods`; logic repeated across stores goes in `signalStoreFeature()`. Injected services and
+  store constants go once in `withProps(() => ({ api: inject(TodosApi), pageSize: 20 }))`
+  (v19+), before `withMethods`, which reads them as `store.api`; not a repeated `inject()` in each
+  `withMethods` / `withComputed`. If the team wants the
+  events → reducer → effects pattern, the events plugin (`@ngrx/signals/events`) covers it without `@ngrx/store`.
+- **Classic `@ngrx/store`**: new code follows its pattern. Migrate to SignalStore only on request,
+  feature by feature, with this equivalence:
 
 | `@ngrx/store` | SignalStore + events plugin |
 | :--- | :--- |
 | `createActionGroup()` | `eventGroup({ source, events: { cargado: type<Item[]>() } })` |
-| `createReducer()` + `on()` | `withReducer(on(evento, ({ payload }) => ({ ... })))` |
+| `createReducer()` + `on()` | `withReducer(on(event, ({ payload }) => ({ ... })))` |
 | `createEffect()` | `withEventHandlers((store, events = inject(Events)) => ({ ... }))` |
 | `createSelector()` | `withComputed()` |
-| `store.dispatch()` | `injectDispatch(eventos)` o `inject(Dispatcher).dispatch()` |
+| `store.dispatch()` | `injectDispatch(events)` or `inject(Dispatcher).dispatch()` |
 
-### 2.17 Constantes de dominio, permisos y rutas
+### 2.17 Domain constants, permissions and routes
 
-Los tres bugs que más veces vuelven en producción: un id de estado comparado contra el campo
-equivocado, un botón visible para quien no debía y una ruta que se rompió al mover una pantalla.
+The three bugs that come back most often in production: a state id compared against the wrong
+field, a button visible to someone who should not see it and a route that broke when a screen was moved.
 
-- **Ids de dominio** (estado, tipo, área, rol, caracter) **nunca sueltos** en el código:
-  ❌ `data.idEstado == 3`, `item.idTipo === 7 || item.idTipo === 8`, `usuario.idArea === 12`. Un
-  solo objeto `as const` por entidad, en `models/` del feature (o en
-  `shared/models/` si lo leen varios), con el nombre del dominio; la comparación se lee sola:
+- **Domain ids** (state, type, area, role, character) **never loose** in the code:
+  ❌ `data.statusId == 3`, `item.typeId === 7 || item.typeId === 8`, `user.areaId === 12`. A
+  single `as const` object per entity, in the feature's `models/` (or in
+  `shared/models/` if several features read it), named after the domain; the comparison reads itself:
 
   ```ts
-  // feature/pedidos/models/estado-pedido.ts
-  export const ESTADO_PEDIDO = { pendiente: 1, enviado: 2, cancelado: 3 } as const;
-  export type EstadoPedido = (typeof ESTADO_PEDIDO)[keyof typeof ESTADO_PEDIDO];
+  // feature/orders/models/order-status.ts
+  export const ORDER_STATUS = { pending: 1, sent: 2, canceled: 3 } as const;
+  export type OrderStatus = (typeof ORDER_STATUS)[keyof typeof ORDER_STATUS];
 
-  // uso
-  readonly cancelado = computed(() => this.pedido().idEstado === ESTADO_PEDIDO.cancelado);
+  // usage
+  readonly canceled = computed(() => this.order().statusId === ORDER_STATUS.canceled);
   ```
 
-  - Definida **una vez**: dos copias (`CANCELADO: 2` en un archivo, `3` en otro) se desincronizan.
-  - Al cambiar un valor, `grep` de todos los usos: un id que cambia en una pantalla y no en otra
-    deja las dos inconsistentes.
-  - Si el backend ya expone el catálogo (endpoint de paramétricas), la constante solo nombra los ids
-    que el front necesita para decidir; el resto se muestra tal cual llega.
+  - Defined **once**: two copies (`CANCELADO: 2` in one file, `3` in another) fall out of sync.
+  - When changing a value, `grep` all the usages: an id that changes on one screen and not on another
+    leaves the two inconsistent.
+  - If the backend already exposes the catalog (parametric-data endpoint), the constant only names the ids
+    that the front needs to decide; the rest is shown as it arrives.
 
-- **Permisos nunca por id de usuario ni de área hardcodeado.** ❌ En el template:
-  `user?.idUsuario == 1001 || user?.idUsuario == 1002 || ...` o `usuario.idArea === 12`. Cada
-  alta de un usuario es un deploy y la lista termina en varios commits de ida y vuelta.
-  - El backend decide y manda el permiso como **flag** (`puedeEliminar`, `puedeEditar`), en la
-    `Response` de la entidad o en el usuario autenticado. El front solo lo muestra; la validación real
-    sigue en el endpoint ([15](./15-security.md) §15.5).
-  - **Un solo `computed`** con ese permiso, en el servicio del feature o en el componente padre;
-    los hijos lo reciben por `input()` o inyectan el servicio. Nunca recalcular la condición en cada
-    pestaña o hijo (`areasHabilitadas?.some(a => a.id === usuario.idArea)` repetido en cada uno):
-    cuando cambia la regla, alguno se olvida.
-  - Si el flag todavía no existe en el contrato, se pide al back y se deja el `computed` como único
-    punto a tocar; la regla provisoria vive ahí, nunca en el template.
+- **Permissions never by hardcoded user id or area id.** ❌ In the template:
+  `user?.userId == 1001 || user?.userId == 1002 || ...` or `user.areaId === 12`. Every
+  new user is a deploy and the list ends up in several back-and-forth commits.
+  - The backend decides and sends the permission as a **flag** (`canDelete`, `canEdit`), in the
+    entity's `Response` or in the authenticated user. The front only shows it; the real validation
+    stays in the endpoint ([15](./15-security.md) §15.5).
+  - **A single `computed`** with that permission, in the feature's service or in the parent component;
+    the children receive it via `input()` or inject the service. Never recompute the condition in each
+    tab or child (`enabledAreas?.some(a => a.id === user.areaId)` repeated in each one):
+    when the rule changes, one gets forgotten.
+  - If the flag does not exist yet in the contract, ask the back for it and leave the `computed` as the only
+    point to touch; the provisional rule lives there, never in the template.
 
-- **Rutas en un solo lugar.** Los paths se escriben una vez (`app.routes.ts` y, si se navegan desde
-  código, un objeto `RUTAS` con funciones para los parámetros: `RUTAS.detallePedido(id)`);
-  `router.navigate` y `routerLink` lo usan. Al mover o renombrar una pantalla, `grep` del path viejo
-  en `.ts` y `.html`: una ruta rota no la detecta el build.
+- **Routes in a single place.** Paths are written once (`app.routes.ts` and, if they are navigated from
+  code, a `ROUTES` object with functions for the parameters: `ROUTES.orderDetail(id)`);
+  `router.navigate` and `routerLink` use it. When moving or renaming a screen, `grep` the old path
+  in `.ts` and `.html`: the build does not detect a broken route.

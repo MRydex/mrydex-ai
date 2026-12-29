@@ -6,8 +6,8 @@ import (
 	"unicode/utf8"
 )
 
-// decodeUTF8 convierte bytes en texto como lo hace Node al leer con 'utf8': cada tramo inválido pasa a ser un
-// U+FFFD (un tramo es el primer byte y las continuaciones válidas que lo siguen).
+// decodeUTF8 converts bytes to text the way Node does when reading with 'utf8': each invalid stretch becomes a
+// U+FFFD (a stretch is the first byte and the valid continuations that follow it).
 func decodeUTF8(data []byte) string {
 	if utf8.Valid(data) {
 		return string(data)
@@ -67,8 +67,8 @@ func decodeUTF8(data []byte) string {
 	return out.String()
 }
 
-// Letras con mayúscula y minúscula, y lo que se saltea al mirar alrededor de una sigma (acentos, apóstrofos,
-// puntos dentro de una palabra): es la regla de la sigma final de Unicode.
+// Letters with upper and lower case, and what is skipped when looking around a sigma (accents, apostrophes,
+// dots inside a word): it is Unicode's final sigma rule.
 func isCased(r rune) bool {
 	return unicode.IsUpper(r) || unicode.IsLower(r) || unicode.IsTitle(r)
 }
@@ -102,9 +102,9 @@ func finalSigma(runes []rune, at int) bool {
 	return true
 }
 
-// lower pasa a minúsculas como String.prototype.toLowerCase: igual que strings.ToLower salvo en la I con punto
-// (pasa a i más el punto combinable) y en la sigma al final de una palabra. La carpeta de una revisión sale
-// del hash de la ruta del repo en minúsculas: tiene que ser la misma que calculaba la versión anterior.
+// lower lowercases like String.prototype.toLowerCase: the same as strings.ToLower except for the dotted I
+// (becomes i plus the combining dot) and for the sigma at the end of a word. The folder of a review comes from
+// the hash of the repo path in lowercase: it has to be the same one the previous version computed.
 func lower(text string) string {
 	if !strings.ContainsAny(text, "\u0130\u03a3") {
 		return strings.ToLower(text)

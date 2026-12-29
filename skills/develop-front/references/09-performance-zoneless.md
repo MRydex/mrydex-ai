@@ -1,98 +1,98 @@
-## 9. Performance y Zoneless
+## 9. Performance and Zoneless
 
-**Contenido:**
+**Contents:**
 
-- [9.1 Zoneless: qué dispara change detection y qué no](#91-zoneless-qué-dispara-change-detection-y-qué-no)
-- [9.2 Errores típicos al migrar a zoneless](#92-errores-típicos-al-migrar-a-zoneless)
-- [9.3 `@defer` para código y componentes pesados](#93-defer-para-código-y-componentes-pesados)
-- [9.4 `track` en `@for`](#94-track-en-for)
+- [9.1 Zoneless: what triggers change detection and what does not](#91-zoneless-what-triggers-change-detection-and-what-does-not)
+- [9.2 Typical mistakes when migrating to zoneless](#92-typical-mistakes-when-migrating-to-zoneless)
+- [9.3 `@defer` for heavy code and components](#93-defer-for-heavy-code-and-components)
+- [9.4 `track` in `@for`](#94-track-in-for)
 - [9.5 `NgOptimizedImage`](#95-ngoptimizedimage)
-- [9.6 Lazy loading de rutas: `loadComponent` / `loadChildren`](#96-lazy-loading-de-rutas-loadcomponent--loadchildren)
-  - [9.6.1 Recrear componente y servicios al navegar a la misma ruta](#961-recrear-componente-y-servicios-al-navegar-a-la-misma-ruta)
-  - [9.6.2 Router resources: datos de la ruta sin resolvers (v22.2+)](#962-router-resources-datos-de-la-ruta-sin-resolvers-v222)
-  - [9.6.3 Navigation API del navegador (experimental)](#963-navigation-api-del-navegador-experimental)
-  - [9.6.4 Guards y configuración del router](#964-guards-y-configuración-del-router)
-  - [9.6.5 Conservar una pantalla al ir y volver (lista → detalle)](#965-conservar-una-pantalla-al-ir-y-volver-lista--detalle)
-- [9.7 Hydration incremental y event replay](#97-hydration-incremental-y-event-replay)
-  - [9.7.1 SSR: modo de render por ruta, tareas pendientes y transfer cache](#971-ssr-modo-de-render-por-ruta-tareas-pendientes-y-transfer-cache)
-- [9.8 Presupuestos de bundle y análisis](#98-presupuestos-de-bundle-y-análisis)
-- [9.9 Virtual scroll para listas largas](#99-virtual-scroll-para-listas-largas)
-  - [9.9.1 Listas que crecen en vivo (chat, logs, feeds)](#991-listas-que-crecen-en-vivo-chat-logs-feeds)
-- [9.10 `computed()` caro y funciones invocadas desde el template](#910-computed-caro-y-funciones-invocadas-desde-el-template)
-  - [9.10.1 Cálculo pesado en un Web Worker](#9101-cálculo-pesado-en-un-web-worker)
-- [9.11 Memory leaks: `DestroyRef` y `takeUntilDestroyed`](#911-memory-leaks-destroyref-y-takeuntildestroyed)
-- [9.12 Profiling: Chrome DevTools y Angular DevTools](#912-profiling-chrome-devtools-y-angular-devtools)
-- [9.13 Checklist rápida](#913-checklist-rápida)
+- [9.6 Lazy loading of routes: `loadComponent` / `loadChildren`](#96-lazy-loading-of-routes-loadcomponent--loadchildren)
+  - [9.6.1 Recreate component and services when navigating to the same route](#961-recreate-component-and-services-when-navigating-to-the-same-route)
+  - [9.6.2 Router resources: route data without resolvers (v22.2+)](#962-router-resources-route-data-without-resolvers-v222)
+  - [9.6.3 Browser Navigation API (experimental)](#963-browser-navigation-api-experimental)
+  - [9.6.4 Guards and router configuration](#964-guards-and-router-configuration)
+  - [9.6.5 Keep a screen when going back and forth (list → detail)](#965-keep-a-screen-when-going-back-and-forth-list--detail)
+- [9.7 Incremental hydration and event replay](#97-incremental-hydration-and-event-replay)
+  - [9.7.1 SSR: render mode per route, pending tasks and transfer cache](#971-ssr-render-mode-per-route-pending-tasks-and-transfer-cache)
+- [9.8 Bundle budgets and analysis](#98-bundle-budgets-and-analysis)
+- [9.9 Virtual scroll for long lists](#99-virtual-scroll-for-long-lists)
+  - [9.9.1 Lists that grow live (chat, logs, feeds)](#991-lists-that-grow-live-chat-logs-feeds)
+- [9.10 Expensive `computed()` and functions called from the template](#910-expensive-computed-and-functions-called-from-the-template)
+  - [9.10.1 Heavy computation in a Web Worker](#9101-heavy-computation-in-a-web-worker)
+- [9.11 Memory leaks: `DestroyRef` and `takeUntilDestroyed`](#911-memory-leaks-destroyref-and-takeuntildestroyed)
+- [9.12 Profiling: Chrome DevTools and Angular DevTools](#912-profiling-chrome-devtools-and-angular-devtools)
+- [9.13 Quick checklist](#913-quick-checklist)
 
-### 9.1 Zoneless: qué dispara change detection y qué no
+### 9.1 Zoneless: what triggers change detection and what does not
 
-Sin Zone.js, Angular ya no "sabe" que algo cambió por parchear `setTimeout`/`Promise`/eventos del DOM:
-solo re-renderiza cuando recibe una **notificación explícita**. Conocer la lista exacta es la base de
-todo lo demás en este archivo.
+Without Zone.js, Angular no longer "knows" that something changed by patching `setTimeout`/`Promise`/DOM events:
+it only re-renders when it receives an **explicit notification**. Knowing the exact list is the basis of
+everything else in this file.
 
-**Sí dispara CD:**
+**Does trigger CD:**
 
-| Disparador                                      | Ejemplo                                                 |
+| Trigger                                         | Example                                                 |
 |--------------------------------------------------|----------------------------------------------------------|
-| Un **signal** leído en el template cambia         | `count.set(count() + 1)` con `{{ count() }}` en el HTML  |
-| Un **evento de template/host** se ejecuta         | `(click)="onAddElement()"`, `host: { '(click)': '...' }` |
-| `AsyncPipe` recibe un nuevo valor del Observable  | `{{ dato$ \| async }}`                                    |
-| `ComponentRef.setInput()` (componentes creados desde TS) | `ref.setInput('user', u)` |
-| `ChangeDetectorRef.markForCheck()`                | Excepcional: solo al envolver una API de terceros no reactiva |
+| A **signal** read in the template changes         | `count.set(count() + 1)` with `{{ count() }}` in the HTML  |
+| A **template/host event** runs                    | `(click)="onAddElement()"`, `host: { '(click)': '...' }` |
+| `AsyncPipe` receives a new Observable value       | `{{ data$ \| async }}`                                    |
+| `ComponentRef.setInput()` (components created from TS) | `ref.setInput('user', u)` |
+| `ChangeDetectorRef.markForCheck()`                | Exceptional: only when wrapping a non-reactive third-party API |
 
-**No dispara CD por sí solo** (y en zoneless ya no vale la pena intentarlo):
+**Does not trigger CD by itself** (and in zoneless it is no longer worth trying):
 
-- `setTimeout` / `setInterval` — con Zone.js "colaban" un chequeo global; en zoneless no hacen nada.
-- Una `Promise` resuelta fuera de un signal/resource — el `.then()` corre, pero nada le avisa a
-  Angular que hay que repintar.
-- Callbacks de librerías de terceros que tocan el DOM o mutan estado por fuera de Angular (un mapa,
-  un gráfico, un WebSocket crudo).
-- Mutar un signal **sin** llamar a `set()`/`update()` (mutación in-place — ver
-  [02-typescript-signals.md](./02-typescript-signals.md) §2.5): el signal compara por referencia, así
-  que si el objeto/array no cambia de referencia, Angular ni se entera de que "cambió".
+- `setTimeout` / `setInterval`: with Zone.js they "sneaked in" a global check; in zoneless they do nothing.
+- A `Promise` resolved outside a signal/resource: the `.then()` runs, but nothing tells
+  Angular that it has to repaint.
+- Callbacks from third-party libraries that touch the DOM or mutate state outside Angular (a map,
+  a chart, a raw WebSocket).
+- Mutating a signal **without** calling `set()`/`update()` (in-place mutation, see
+  [02-typescript-signals.md](./02-typescript-signals.md) §2.5): the signal compares by reference, so
+  if the object/array does not change reference, Angular does not even find out that it "changed".
 
-> **Por qué importa**: cada `effect()`/`setTimeout` que alguien agrega "para forzar el refresco" es una
-> señal de que falta modelar ese dato como signal, `computed()` o resource. La solución casi siempre
-> es reactiva, no imperativa (ver la tabla de reemplazos en
+> **Why it matters**: every `effect()`/`setTimeout` that someone adds "to force the refresh" is a
+> sign that the data is missing a model as a signal, `computed()` or resource. The solution is almost always
+> reactive, not imperative (see the replacements table in
 > [02-typescript-signals.md](./02-typescript-signals.md) §2.7).
 
-### 9.2 Errores típicos al migrar a zoneless
+### 9.2 Typical mistakes when migrating to zoneless
 
-- **Dejar `zone.js` en `polyfills` de `angular.json`** después de migrar: si sigue cargado, la app
-  vuelve a comportarse (y a pesar) como zone-based, y esconde bugs de reactividad que después
-  explotan en producción si alguien lo saca.
-- **Usar `setTimeout`/`setInterval` esperando que "total, algo va a refrescar"**: en zoneless no pasa
-  nada. Reemplazo: signal + `computed()`, o `debounced()` para temporización (§2.5).
-- **Depender de `NgZone.onMicrotaskEmpty` / `onUnstable` / `onStable`**: estos observables **nunca
-  emiten** en una aplicación zoneless. Si hay código legado que escucha alguno, hay que migrarlo a
-  `afterNextRender()` / `afterRenderEffect()` o a la señal de dominio correspondiente.
-- **Formularios que escriben estado por fuera de signals** (`setValue`/`patchValue` de Reactive
-  Forms) no disparan CD por sí solos en zoneless. No aplica si el equipo ya usa exclusivamente Signal
-  Forms (§6), pero es el motivo técnico por el que Reactive Forms está prohibido en código nuevo.
-  Cualquier código legado en Reactive Forms que conviva con la migración necesita conectarse
-  manualmente a una notificación de cambio.
-- **`ChangeDetectorRef.detectChanges()`/`markForCheck()` esparcidos "por las dudas"**: si hace falta
-  llamarlos seguido, el estado no está bien modelado en signals. Es la misma señal de alarma que un
-  `effect()` de sincronización (§2.7).
-- **Mutar in-place un array u objeto que se pasa como input a un componente de librería**: desde
-  NG-ZORRO 22 todos sus componentes son `OnPush` (igual que los de Angular Material), así que
-  `this.filas.push(x)` no repinta un `nz-table`. Actualizar siempre de forma inmutable:
-  `filas.update(f => [...f, x])`.
-- **Para detectar bindings que cambian sin notificar** (el bug típico tras migrar), en desarrollo:
-  `provideCheckNoChangesConfig({ exhaustive: true, interval: 1000 })` (developer preview). Revisa
-  periódicamente todo el árbol y lanza `ExpressionChangedAfterItHasBeenCheckedError` donde un valor
-  cambió sin signal. Solo en el `app.config` de desarrollo, nunca en producción.
+- **Leaving `zone.js` in `polyfills` of `angular.json`** after migrating: if it is still loaded, the app
+  goes back to behaving (and weighing) like a zone-based one, and hides reactivity bugs that later
+  blow up in production if someone removes it.
+- **Using `setTimeout`/`setInterval` expecting that "something will refresh anyway"**: in zoneless nothing
+  happens. Replacement: signal + `computed()`, or `debounced()` for timing (§2.5).
+- **Depending on `NgZone.onMicrotaskEmpty` / `onUnstable` / `onStable`**: these observables **never
+  emit** in a zoneless application. If legacy code listens to any of them, it has to be migrated to
+  `afterNextRender()` / `afterRenderEffect()` or to the corresponding domain signal.
+- **Forms that write state outside signals** (`setValue`/`patchValue` of Reactive
+  Forms) do not trigger CD by themselves in zoneless. Does not apply if the team already uses only Signal
+  Forms (§6), but it is the technical reason why Reactive Forms is forbidden in new code.
+  Any legacy Reactive Forms code that coexists with the migration needs to be connected
+  manually to a change notification.
+- **`ChangeDetectorRef.detectChanges()`/`markForCheck()` scattered "just in case"**: if they have to be
+  called often, the state is not well modeled in signals. It is the same red flag as a
+  synchronization `effect()` (§2.7).
+- **Mutating in place an array or object that is passed as input to a library component**: since
+  NG-ZORRO 22 all its components are `OnPush` (like those of Angular Material), so
+  `this.rows.push(x)` does not repaint an `nz-table`. Always update immutably:
+  `rows.update(f => [...f, x])`.
+- **To detect bindings that change without notifying** (the typical bug after migrating), in development:
+  `provideCheckNoChangesConfig({ exhaustive: true, interval: 1000 })` (developer preview). It periodically
+  checks the whole tree and throws `ExpressionChangedAfterItHasBeenCheckedError` where a value
+  changed without a signal. Only in the development `app.config`, never in production.
 
-### 9.3 `@defer` para código y componentes pesados
+### 9.3 `@defer` for heavy code and components
 
-`@defer` separa un bloque del bundle inicial y lo carga bajo demanda. Usar en componentes pesados,
-modales, gráficos, contenido below-the-fold.
+`@defer` splits a block from the initial bundle and loads it on demand. Use on heavy components,
+modals, charts, below-the-fold content.
 
 ```html
 @defer (on viewport) {
-  <app-grafico-pesado [data]="datos()" />
+  <app-heavy-chart [data]="data()" />
 } @placeholder (minimum 200ms) {
-  <div class="grafico-pesado__placeholder">Cargando…</div>
+  <div class="heavy-chart__placeholder">Cargando…</div>
 } @loading (after 100ms; minimum 500ms) {
   <app-spinner />
 } @error {
@@ -100,86 +100,86 @@ modales, gráficos, contenido below-the-fold.
 }
 ```
 
-**Triggers disponibles** (por defecto: `on idle`):
+**Available triggers** (default: `on idle`):
 
-| Trigger                     | Dispara cuando…                                             |
+| Trigger                     | Fires when…                                                 |
 |------------------------------|--------------------------------------------------------------|
-| `on idle` / `on idle(500)`   | El navegador queda inactivo (con timeout opcional en ms)     |
-| `on viewport` / `on viewport(ref)` | El bloque (o el elemento `ref`) entra en el viewport    |
-| `on viewport({ trigger: ref, rootMargin: '100px', threshold: 0.5 })` | Igual, con las opciones de `IntersectionObserver` (salvo `root`). Dentro de un contenedor con scroll propio (tabla, panel, modal) `rootMargin` no adelanta la carga: usar `scrollMargin: '100px'` (v22.3+) |
-| `on interaction` / `(ref)`   | Click/keydown sobre el bloque o sobre `ref`                   |
-| `on hover`                   | Hover sobre el bloque                                         |
-| `on timer(500ms)`            | Pasa el tiempo indicado                                       |
-| `on immediate`               | Apenas se resuelve el render inicial (sin esperar idle)       |
-| `when condicion`             | Una expresión propia se vuelve `true`                         |
+| `on idle` / `on idle(500)`   | The browser becomes idle (with optional timeout in ms)       |
+| `on viewport` / `on viewport(ref)` | The block (or the `ref` element) enters the viewport    |
+| `on viewport({ trigger: ref, rootMargin: '100px', threshold: 0.5 })` | Same, with the `IntersectionObserver` options (except `root`). Inside a container with its own scroll (table, panel, modal) `rootMargin` does not bring the load forward: use `scrollMargin: '100px'` (v22.3+) |
+| `on interaction` / `(ref)`   | Click/keydown on the block or on `ref`                        |
+| `on hover`                   | Hover on the block                                            |
+| `on timer(500ms)`            | The indicated time passes                                     |
+| `on immediate`               | As soon as the initial render resolves (without waiting for idle) |
+| `when condicion`             | A custom expression becomes `true`                            |
 
-`prefetch` descarga el código **antes** de mostrarlo, sin renderizarlo todavía — combinar triggers de
-render "lazy" con un prefetch más agresivo:
+`prefetch` downloads the code **before** showing it, without rendering it yet: combine "lazy" render
+triggers with a more aggressive prefetch:
 
 ```html
 @defer (on interaction; prefetch on idle) {
-  <app-modal-pesado />
+  <app-heavy-modal />
 }
 ```
 
-Con un botón que abre el bloque, `prefetch on hover(ref)` baja el código cuando el puntero llega al
-botón y `on interaction(ref)` lo muestra al hacer clic. En táctil no hay hover: ahí baja con el clic.
+With a button that opens the block, `prefetch on hover(ref)` downloads the code when the pointer reaches the
+button and `on interaction(ref)` shows it on click. On touch there is no hover: there it downloads on click.
 
 ```html
-<button type="button" #abrir>Ver gráfico de ventas</button>
+<button type="button" #open>Ver gráfico de ventas</button>
 
-@defer (on interaction(abrir); prefetch on hover(abrir)) {
-  <app-grafico-ventas />
+@defer (on interaction(open); prefetch on hover(open)) {
+  <app-sales-chart />
 }
 ```
 
-Para servicios pesados (no componentes), usar `injectAsync()` en vez de `@defer` (ver
+For heavy services (not components), use `injectAsync()` instead of `@defer` (see
 [02-typescript-signals.md](./02-typescript-signals.md) §2.14).
 
-**`@if` no es lazy loading**: oculta el componente, pero su código ya viajó en el bundle inicial. Para
-un bloque pesado que se muestra y se oculta (tab, panel), `@defer` adentro del `@if`: el `@if` decide
-si se ve y el `@defer` baja el chunk la primera vez. `when` solo no alcanza: dispara una vez y después
-no vuelve a ocultar.
+**`@if` is not lazy loading**: it hides the component, but its code already traveled in the initial bundle. For
+a heavy block that is shown and hidden (tab, panel), `@defer` inside the `@if`: the `@if` decides
+whether it is visible and the `@defer` downloads the chunk the first time. `when` alone is not enough: it fires once and then
+does not hide again.
 
 ```html
-@if (tabActiva() === 'graficos') {
+@if (activeTab() === 'charts') {
   @defer (on immediate) {
-    <app-analitica [data]="datos()" />
+    <app-analytics [data]="data()" />
   } @placeholder {
     <app-skeleton />
   }
 }
 ```
 
-Cuándo `@defer` **no** separa el código (el componente termina igual en el bundle inicial):
+When `@defer` does **not** split the code (the component ends up in the initial bundle anyway):
 
-- La dependencia se usa fuera del `@defer` en el mismo archivo, o en un `viewChild()`.
-- Se importa desde un barrel (`index.ts`): el bundler trata el barrel como un solo módulo. Importar
-  desde el archivo del componente.
-- Con HMR activo (`ng serve` por defecto) se descargan todos los chunks de `@defer` al inicio, sin
-  respetar triggers. Para probar triggers: `ng serve --no-hmr`.
+- The dependency is used outside the `@defer` in the same file, or in a `viewChild()`.
+- It is imported from a barrel (`index.ts`): the bundler treats the barrel as a single module. Import
+  from the component file.
+- With HMR active (`ng serve` default) all `@defer` chunks are downloaded at startup, without
+  respecting triggers. To test triggers: `ng serve --no-hmr`.
 
-### 9.4 `track` en `@for`
+### 9.4 `track` in `@for`
 
-`@for` **exige** una expresión `track`; no hay forma de omitirla. Elegirla mal anula el beneficio:
+`@for` **requires** a `track` expression; there is no way to omit it. Choosing it badly cancels the benefit:
 
 ```html
-<!-- ❌ MAL — track por índice: al insertar/eliminar en el medio, Angular re-usa las filas mal
-     y re-renderiza de más (o arrastra estado de fila equivocado, ej. un input con foco) -->
+<!-- ❌ BAD — track by index: when inserting/deleting in the middle, Angular reuses the rows wrongly
+     and re-renders more than needed (or carries over the wrong row state, e.g. a focused input) -->
 @for (item of items(); track $index) {
   <app-item-row [item]="item" />
 }
 
-<!-- ✅ BIEN — track por identidad estable: Angular reordena el DOM existente en vez de recrearlo -->
+<!-- ✅ GOOD — track by stable identity: Angular reorders the existing DOM instead of recreating it -->
 @for (item of items(); track item.id) {
   <app-item-row [item]="item" />
 }
 ```
 
-`track $index` solo es aceptable en listas **verdaderamente estáticas** (que nunca se reordenan, ni
-insertan, ni eliminan ítems intermedios). Para el resto, siempre un identificador estable del dato
-(`id`, `key`), nunca el objeto completo (cambia de referencia en cada fetch aunque el `id` sea el
-mismo, y se pierde el beneficio de reconciliación de `track`).
+`track $index` is only acceptable in **truly static** lists (that are never reordered, nor have
+intermediate items inserted or removed). For the rest, always a stable identifier of the data
+(`id`, `key`), never the whole object (it changes reference on every fetch even if the `id` is
+the same, and the reconciliation benefit of `track` is lost).
 
 ### 9.5 `NgOptimizedImage`
 
@@ -192,53 +192,53 @@ import { NgOptimizedImage } from '@angular/common';
 ```
 
 ```html
-<!-- Imagen LCP (la más grande sobre el fold): priority + dimensiones explícitas -->
+<!-- LCP image (the largest above the fold): priority + explicit dimensions -->
 <img ngSrc="hero.jpg" width="800" height="400" priority />
 
-<!-- Resto de las imágenes: lazy por defecto -->
+<!-- Rest of the images: lazy by default -->
 <img ngSrc="avatar.jpg" width="48" height="48" />
 
-<!-- Contenedor de tamaño dinámico: fill (el padre necesita position relative/absolute/fixed) -->
+<!-- Dynamic-size container: fill (the parent needs position relative/absolute/fixed) -->
 <div class="card__cover-wrapper">
   <img ngSrc="cover.jpg" fill />
 </div>
 ```
 
-- `ngSrc` reemplaza a `src` (Angular necesita controlar `loading` antes de que el navegador arranque
-  la descarga; con `src` normal ya sería tarde).
-- `priority` en la imagen LCP: fija `fetchpriority="high"`, `loading="eager"` y genera el `preload`
-  link en SSR. **Sin esto, la imagen más grande del viewport inicial compite por ancho de banda con
-  todo lo demás** y empeora el LCP.
-- `width`/`height` siempre, para reservar el espacio y evitar layout shift (CLS). Imagen responsive:
-  dimensiones intrínsecas del archivo (el tamaño en pantalla lo da el CSS). Imagen de tamaño fijo:
-  el tamaño renderizado, con la misma proporción. Con `fill` no van (el padre define el tamaño).
-- Puede haber más de una imagen `priority` por página si el LCP cambia según el tamaño de pantalla.
-- No aplica a imágenes en base64 inline.
-- Imagen creada por código (precarga antes de un cambio de `src` en un visor o carrusel): esperar
-  `await img.decode()` antes de mostrarla. La descarga terminada no alcanza: falta decodificar, y sin
-  eso se ve un parpadeo. `decode()` rechaza si la imagen falla: va en `try` / `catch`.
+- `ngSrc` replaces `src` (Angular needs to control `loading` before the browser starts
+  the download; with a normal `src` it would already be too late).
+- `priority` on the LCP image: sets `fetchpriority="high"`, `loading="eager"` and generates the `preload`
+  link in SSR. **Without this, the largest image of the initial viewport competes for bandwidth with
+  everything else** and worsens LCP.
+- `width`/`height` always, to reserve the space and avoid layout shift (CLS). Responsive image:
+  intrinsic dimensions of the file (the on-screen size comes from CSS). Fixed-size image:
+  the rendered size, with the same aspect ratio. With `fill` they are not used (the parent defines the size).
+- There can be more than one `priority` image per page if the LCP changes depending on screen size.
+- Does not apply to inline base64 images.
+- Image created in code (preload before a `src` change in a viewer or carousel): wait for
+  `await img.decode()` before showing it. A finished download is not enough: it still has to be decoded, and without
+  that a flicker is seen. `decode()` rejects if the image fails: it goes in `try` / `catch`.
 
-**Imágenes responsive y CDN:**
+**Responsive images and CDN:**
 
 ```html
-<!-- sizes es obligatorio para que genere el srcset responsive -->
+<!-- sizes is required for it to generate the responsive srcset -->
 <img ngSrc="banner.jpg" width="1600" height="600" sizes="(max-width: 48em) 100vw, 50vw" placeholder />
 ```
 
 ```ts
-// app.config.ts: loader del CDN (preconnect automático al dominio pasado como literal)
+// app.config.ts: CDN loader (automatic preconnect to the domain passed as literal)
 providers: [provideImgixLoader('https://img.example.com/')],
 ```
 
-- Con loader, `ngSrcset="100w, 200w"` o `"1x, 2x"` arma el `srcset` (sin nombres de archivo).
-- `placeholder` muestra una versión borrosa mientras carga; **necesita loader** (sin él, pasar un
-  data URL base64 de menos de 4 KB). `[placeholderConfig]="{ blur: false }"` quita el blur.
-- Loader propio: proveer una función en el token `IMAGE_LOADER`; `loaderParams` le pasa datos extra.
-  `IMAGE_CONFIG` ajusta `breakpoints` y `placeholderResolution`.
-- Si el dominio va en una variable, Angular no genera el `preconnect`: agregarlo a mano en
+- With a loader, `ngSrcset="100w, 200w"` or `"1x, 2x"` builds the `srcset` (without file names).
+- `placeholder` shows a blurred version while loading; it **needs a loader** (without one, pass a
+  base64 data URL under 4 KB). `[placeholderConfig]="{ blur: false }"` removes the blur.
+- Custom loader: provide a function in the `IMAGE_LOADER` token; `loaderParams` passes it extra data.
+  `IMAGE_CONFIG` adjusts `breakpoints` and `placeholderResolution`.
+- If the domain goes in a variable, Angular does not generate the `preconnect`: add it by hand in
   `index.html`.
 
-### 9.6 Lazy loading de rutas: `loadComponent` / `loadChildren`
+### 9.6 Lazy loading of routes: `loadComponent` / `loadChildren`
 
 ```ts
 // app.routes.ts
@@ -254,114 +254,114 @@ export const routes: Routes = [
 ];
 ```
 
-- `loadComponent` para una sola ruta/componente; `loadChildren` para un subárbol de rutas de una
-  feature completa. Ambos generan un **chunk separado** que solo se descarga al navegar ahí.
-- Cualquier ruta que no sea parte del flujo inicial (login → dashboard) es candidata a lazy loading.
-- `provideRouter(routes, withComponentInputBinding())` sigue funcionando igual con rutas lazy: los
-  parámetros de ruta llegan como `input()` al componente cargado.
+- `loadComponent` for a single route/component; `loadChildren` for a subtree of routes of a whole
+  feature. Both generate a **separate chunk** that is only downloaded when navigating there.
+- Any route that is not part of the initial flow (login → dashboard) is a candidate for lazy loading.
+- `provideRouter(routes, withComponentInputBinding())` keeps working the same with lazy routes: route
+  parameters arrive as `input()` in the loaded component.
 
-#### 9.6.1 Recrear componente y servicios al navegar a la misma ruta
+#### 9.6.1 Recreate component and services when navigating to the same route
 
-Por defecto el router **reutiliza** la instancia del componente si la configuración de ruta no
-cambia (ej. `/items/1` → `/items/2`, o un link que apunta a la ruta actual). El estado anterior
-queda vivo: signals, formularios, servicios del componente. **No limpiar ese estado a mano**
-(resets, `linkedSignal` de reinicio, flags). Forzar a Angular a destruir y recrear todo:
+By default the router **reuses** the component instance if the route configuration does not
+change (e.g. `/items/1` → `/items/2`, or a link that points to the current route). The previous state
+stays alive: signals, forms, component services. **Do not clean that state by hand**
+(resets, reset `linkedSignal`, flags). Force Angular to destroy and recreate everything:
 
 ```ts
 import { Component, DestroyRef, inject } from '@angular/core';
 import { Router } from '@angular/router';
 
 @Component({
-  selector: 'app-detalle-item',
-  templateUrl: './detalle-item.html',
-  providers: [DetalleItemStore], // se recrea junto con el componente
+  selector: 'app-detail-item',
+  templateUrl: './detail-item.html',
+  providers: [DetailItemStore], // recreated together with the component
 })
-export class DetalleItem {
+export class DetailItem {
   private readonly _router = inject(Router);
   private readonly _destroyRef = inject(DestroyRef);
 
   constructor() {
-    this._forzarRecreacion();
+    this._forceRecreate();
   }
 
-  private _forzarRecreacion(): void {
-    const estrategia = this._router.routeReuseStrategy;
-    const original = estrategia.shouldReuseRoute.bind(estrategia); // bind: una estrategia propia puede usar `this`
-    estrategia.shouldReuseRoute = () => false;
+  private _forceRecreate(): void {
+    const strategy = this._router.routeReuseStrategy;
+    const original = strategy.shouldReuseRoute.bind(strategy); // bind: a custom strategy can use `this`
+    strategy.shouldReuseRoute = () => false;
 
-    // La estrategia es global del Router: restaurarla al salir de esta ruta
+    // The strategy is global to the Router: restore it when leaving this route
     this._destroyRef.onDestroy(() => {
-      estrategia.shouldReuseRoute = original;
+      strategy.shouldReuseRoute = original;
     });
   }
 }
 ```
 
-Si el link apunta a la **misma URL exacta**, el router ignora la navegación
-(`onSameUrlNavigation: 'ignore'` por defecto) y el componente no se recrea. Habilitarlo en la
-configuración:
+If the link points to the **exact same URL**, the router ignores the navigation
+(`onSameUrlNavigation: 'ignore'` by default) and the component is not recreated. Enable it in the
+configuration:
 
 ```ts
 // app.config.ts
 provideRouter(routes, withComponentInputBinding(), withRouterConfig({ onSameUrlNavigation: 'reload' }));
 ```
 
-Qué se recrea y qué no:
+What is recreated and what is not:
 
-| Se recrea | No se recrea |
+| Recreated | Not recreated |
 | :--- | :--- |
-| El componente de la ruta y sus hijos | Servicios `providedIn: 'root'` |
-| Servicios en `providers` del `@Component` | Servicios en `providers` de la `Route` (su injector se crea una sola vez) |
+| The route component and its children | `providedIn: 'root'` services |
+| Services in the `@Component` `providers` | Services in the `Route` `providers` (its injector is created only once) |
 
-- El estado que debe reiniciarse va en un servicio declarado en `providers` del componente, nunca en
-  `root` ni en `providers` de la ruta.
-- Capturar y restaurar funciona porque en una navegación el router destruye lo saliente **antes** de crear
-  lo entrante (`deactivateChildRoutes` y después `activateChildRoutes`, `ActivateRoutes.activate`): el nuevo
-  componente captura la estrategia ya restaurada. Con dos instancias vivas a la vez (el componente en dos
-  outlets) o una estrategia que reutiliza vistas (`shouldDetach`) ese orden no vale y la estrategia puede
-  quedar en `false`: ahí, la estrategia global de abajo.
-- `shouldReuseRoute = () => false` aplica a **todo el árbol activo**, incluidos layouts padre: también
-  se recrean mientras la estrategia esté activa. Por eso se restaura en `DestroyRef.onDestroy`.
-- Si la app tiene un layout pesado (menú, header con estado) o varias rutas necesitan este
-  comportamiento, usar una estrategia global que solo recree las rutas marcadas:
+- State that must be reset goes in a service declared in the component's `providers`, never in
+  `root` nor in the route's `providers`.
+- Capturing and restoring works because in a navigation the router destroys the outgoing **before** creating
+  the incoming (`deactivateChildRoutes` and then `activateChildRoutes`, `ActivateRoutes.activate`): the new
+  component captures the already restored strategy. With two live instances at the same time (the component in two
+  outlets) or a strategy that reuses views (`shouldDetach`) that order does not hold and the strategy can
+  end up at `false`: there, the global strategy below.
+- `shouldReuseRoute = () => false` applies to the **whole active tree**, including parent layouts: they are also
+  recreated while the strategy is active. That is why it is restored in `DestroyRef.onDestroy`.
+- If the app has a heavy layout (menu, header with state) or several routes need this
+  behavior, use a global strategy that only recreates the marked routes:
 
 ```ts
-// shared/services/routing/recrear-ruta-strategy.ts
-export class RecrearRutaStrategy extends BaseRouteReuseStrategy {
-  override shouldReuseRoute(futuro: ActivatedRouteSnapshot, actual: ActivatedRouteSnapshot): boolean {
-    if (futuro.routeConfig?.data?.['recrear'] === true) return false;
-    return futuro.routeConfig === actual.routeConfig;
+// shared/services/routing/recreate-route-strategy.ts
+export class RecreateRouteStrategy extends BaseRouteReuseStrategy {
+  override shouldReuseRoute(future: ActivatedRouteSnapshot, current: ActivatedRouteSnapshot): boolean {
+    if (future.routeConfig?.data?.['recreate'] === true) return false;
+    return future.routeConfig === current.routeConfig;
   }
 }
 
 // app.config.ts
-{ provide: RouteReuseStrategy, useClass: RecrearRutaStrategy }
+{ provide: RouteReuseStrategy, useClass: RecreateRouteStrategy }
 
 // feature.routes.ts
-{ path: ':id', loadComponent: () => import('./detalle-item/detalle-item').then((m) => m.DetalleItem), data: { recrear: true } }
+{ path: ':id', loadComponent: () => import('./detail-item/detail-item').then((m) => m.DetailItem), data: { recreate: true } }
 ```
 
-#### 9.6.2 Router resources: datos de la ruta sin resolvers (v22.2+)
+#### 9.6.2 Router resources: route data without resolvers (v22.2+)
 
-**Developer preview desde v22.2.** `resources` en la `Route` reemplaza a los resolvers: el router
-arranca la carga antes de activar el componente, en **paralelo** entre rutas padre e hijas (sin
-cascada de resolvers anidados), y los params llegan como signals. Con `nonBlocking()` la página
-renderiza ya y el dato llega después.
+**Developer preview since v22.2.** `resources` on the `Route` replaces resolvers: the router
+starts the load before activating the component, in **parallel** between parent and child routes (no
+cascade of nested resolvers), and the params arrive as signals. With `nonBlocking()` the page
+renders right away and the data arrives later.
 
 ```ts
-// productos.routes.ts
+// products.routes.ts
 import { nonBlocking, Routes } from '@angular/router';
 
-export const PRODUCTOS_ROUTES: Routes = [
+export const PRODUCTS_ROUTES: Routes = [
   {
     path: ':id',
-    loadComponent: () => import('./producto-detalle/producto-detalle').then((m) => m.ProductoDetalle),
+    loadComponent: () => import('./product-detail/product-detail').then((m) => m.ProductDetail),
     resources: (ctx) => ({
-      // Bloqueante (default): la navegación espera; el componente recibe el valor
-      producto: httpResource<Producto>(() => `${environment.API_URL}productos/${ctx.params().id}`),
-      // No bloqueante: renderiza ya; el componente recibe el Resource entero
-      resenias: nonBlocking(
-        httpResource<Resenia[]>(() => `${environment.API_URL}productos/${ctx.params().id}/resenias`),
+      // Blocking (default): navigation waits; the component receives the value
+      product: httpResource<Product>(() => `${environment.API_URL}products/${ctx.params().id}`),
+      // Non-blocking: renders now; the component receives the whole Resource
+      reviews: nonBlocking(
+        httpResource<Review[]>(() => `${environment.API_URL}products/${ctx.params().id}/reviews`),
       ),
     }),
   },
@@ -369,120 +369,120 @@ export const PRODUCTOS_ROUTES: Routes = [
 ```
 
 ```ts
-// producto-detalle.ts: requiere provideRouter(routes, withRouterResources(), withComponentInputBinding()).
-// Sin withRouterResources() el router ignora `resources` sin error.
-export class ProductoDetalle {
-  readonly producto = input.required<Producto>();
-  readonly resenias = input.required<Resource<Resenia[]>>(); // isLoading() / error() / value() en el template
+// product-detail.ts: requires provideRouter(routes, withRouterResources(), withComponentInputBinding()).
+// Without withRouterResources() the router ignores `resources` without error.
+export class ProductDetail {
+  readonly product = input.required<Product>();
+  readonly reviews = input.required<Resource<Review[]>>(); // isLoading() / error() / value() in the template
 }
 ```
 
-- **`nonBlocking` primero**: la página aparece ya y el componente muestra `isLoading()` / `error()` del
-  resource. **Bloqueante** solo cuando la página no tiene nada que mostrar sin el dato (el producto) o
-  un error tiene que cancelar la navegación; lo secundario (reseñas, recomendaciones, una tarjeta
-  lateral) nunca bloquea.
-- Un error **bloqueante** cancela la navegación (ahí sí sirve `RedirectCommand`, ej. 404 → listado).
-  Un error **no bloqueante** es solo UI: la navegación ya terminó, `RedirectCommand` no hace nada;
-  manejar el `error()` en el template o redirigir con `router.navigateByUrl` desde el loader.
-- Solo lecturas. Mutaciones con `HttpClient` en el servicio (§4.12).
-- **Recargar sin renavegar**: al componente le llega solo el valor del resource bloqueante. Para
-  `reload()` o leer el estado: `inject(ActivatedRoute).resources?.['producto']`.
-- **Herencia** (v22.3): una ruta hija recibe los resources de sus ancestros, también
-  como inputs. Un resource propio con el mismo nombre tapa al heredado.
-- **Resource hijo que depende de uno del padre** (v22.3): `chain()` dentro de `params`, sin esperar
-  al padre para arrancar. Si el padre falla, el hijo falla con `ResourceDependencyError`.
+- **`nonBlocking` first**: the page appears right away and the component shows the resource's `isLoading()` / `error()`.
+  **Blocking** only when the page has nothing to show without the data (the product) or
+  an error has to cancel the navigation; secondary things (reviews, recommendations, a
+  side card) never block.
+- A **blocking** error cancels the navigation (there `RedirectCommand` is useful, e.g. 404 → listing).
+  A **non-blocking** error is UI only: the navigation already finished, `RedirectCommand` does nothing;
+  handle the `error()` in the template or redirect with `router.navigateByUrl` from the loader.
+- Reads only. Mutations with `HttpClient` in the service (§4.12).
+- **Reload without renavigating**: the component only receives the value of the blocking resource. To
+  `reload()` or read the state: `inject(ActivatedRoute).resources?.['product']`.
+- **Inheritance** (v22.3): a child route receives the resources of its ancestors, also
+  as inputs. A resource of its own with the same name hides the inherited one.
+- **Child resource that depends on one from the parent** (v22.3): `chain()` inside `params`, without waiting
+  for the parent to start. If the parent fails, the child fails with `ResourceDependencyError`.
 
 ```ts
 resources: (ctx) => ({
-  permisos: resource({
-    // ctx.resources() se lee SOLO dentro de params: en el cuerpo de `resources` lanza `NG04020` y la navegación falla
-    params: ({ chain }) => chain(ctx.resources()['usuario'] as Resource<Usuario>).rol,
-    loader: ({ params: rol }) => cargarPermisos(rol),
+  permissions: resource({
+    // ctx.resources() is read ONLY inside params: in the `resources` body it throws `NG04020` and navigation fails
+    params: ({ chain }) => chain(ctx.resources()['user'] as Resource<User>).role,
+    loader: ({ params: role }) => loadPermissions(role),
   }),
 }),
 ```
 
-- Desde v22.3 el chunk de `loadComponent` baja **en paralelo** con los `resources`. Con `ResolveFn` baja recién
-  cuando terminan los guards y los resolvers: otra razón para no usarlos.
-- Código nuevo: router resources en vez de `ResolveFn`. Resolvers existentes no se migran salvo que
-  se toque esa ruta. Es developer preview: confirmar la API en `angular.dev` antes de usar algo que
-  no esté acá.
-- Si el dato lo usa solo el componente y no hace falta adelantar la carga, un `httpResource` en el
-  componente sigue siendo lo más simple (§4.3).
+- Since v22.3 the `loadComponent` chunk downloads **in parallel** with the `resources`. With `ResolveFn` it only downloads
+  when the guards and resolvers finish: another reason not to use them.
+- New code: router resources instead of `ResolveFn`. Existing resolvers are not migrated unless
+  that route is touched. It is developer preview: confirm the API on `angular.dev` before using anything
+  not covered here.
+- If the data is used only by the component and there is no need to bring the load forward, an `httpResource` in the
+  component is still the simplest (§4.3).
 
-#### 9.6.3 Navigation API del navegador (experimental)
+#### 9.6.3 Browser Navigation API (experimental)
 
-`provideRouter(routes, withExperimentalPlatformNavigation())` (v21.1+) hace que el router intercepte
-la Navigation API del navegador: un `<a href="/usuarios/5">` plano navega como SPA sin `routerLink`,
-y el navegador restaura scroll y foco. La Navigation API es Baseline desde ene 2026; lo experimental es
-la integración del router.
+`provideRouter(routes, withExperimentalPlatformNavigation())` (v21.1+) makes the router intercept
+the browser's Navigation API: a plain `<a href="/users/5">` navigates as an SPA without `routerLink`,
+and the browser restores scroll and focus. The Navigation API is Baseline since Jan 2026; what is experimental is
+the router integration.
 
-- **No usar en producción**: la doc oficial lo marca "highly experimental". Bugs conocidos: intercepta
-  `<a download>` (el archivo no se descarga) y formularios POST nativos.
-- `window.navigation` no existe en el servidor: con SSR/prerender rompe si se habilita sin chequear.
-- Hasta que sea estable, seguir con `routerLink`.
+- **Do not use in production**: the official docs mark it "highly experimental". Known bugs: it intercepts
+  `<a download>` (the file is not downloaded) and native POST forms.
+- `window.navigation` does not exist on the server: with SSR/prerender it breaks if enabled without checking.
+- Until it is stable, keep using `routerLink`.
 
-#### 9.6.4 Guards y configuración del router
+#### 9.6.4 Guards and router configuration
 
-Guards **funcionales** (`CanActivateFn`, `CanActivateChildFn`, `CanDeactivateFn`, `CanMatchFn`),
-nunca clases. Son UX: la autorización real la hace el back (15 §15.5).
+**Functional** guards (`CanActivateFn`, `CanActivateChildFn`, `CanDeactivateFn`, `CanMatchFn`),
+never classes. They are UX: the real authorization is done by the back (15 §15.5).
 
 ```ts
 // core/guard/auth-guard.ts
 export const authGuard: CanActivateFn = (_route, state) =>
-  inject(Auth).autenticado() ||
+  inject(Auth).authenticated() ||
   inject(Router).createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
 ```
 
-`autenticado()` es síncrono: sirve con el token en memoria. Con sesión solo por cookie el front no sabe si
-hay sesión hasta preguntarle al backend: el guard es `async` y espera `restaurar()` (15 §15.5).
+`authenticated()` is synchronous: it works with the token in memory. With a cookie-only session the front does not know whether
+there is a session until it asks the backend: the guard is `async` and waits for `restore()` (15 §15.5).
 
-- Para redirigir, **devolver** un `UrlTree` o un `RedirectCommand` (este acepta opciones de
-  navegación: `new RedirectCommand(urlTree, { skipLocationChange: true })`). Para mostrar la página
-  "no encontrado" **conservando en la barra la URL pedida**:
+- To redirect, **return** a `UrlTree` or a `RedirectCommand` (this one accepts navigation
+  options: `new RedirectCommand(urlTree, { skipLocationChange: true })`). To show the
+  "not found" page **keeping the requested URL in the address bar**:
   `new RedirectCommand(router.parseUrl('/no-encontrado'), { browserUrl: router.currentNavigation()?.finalUrl })`.
-  `browserUrl` cambia solo la barra de direcciones; `params` y `data` son los de la ruta real. Desde v22.2 también se
-  puede **lanzar** el `RedirectCommand` (22.2.4+ para que respete el orden de los guards); preferir
-  devolverlo. Lanzarlo sirve desde un helper anidado, donde un `return` no llega al guard:
+  `browserUrl` changes only the address bar; `params` and `data` are those of the real route. Since v22.2 the
+  `RedirectCommand` can also be **thrown** (22.2.4+ so that it respects the order of the guards); prefer
+  returning it. Throwing it is useful from a nested helper, where a `return` does not reach the guard:
 
   ```ts
-  const exigirSesion = (url: string): never => {
+  const requireSession = (url: string): never => {
     throw new RedirectCommand(inject(Router).createUrlTree(['/login'], { queryParams: { returnUrl: url } }));
   };
   ```
 
-  - ❌ `router.navigate()` dentro del guard y `return false`.
-  - ❌ `alert()` / `confirm()` o tocar el DOM (`document.body.innerHTML = ...`) dentro del guard: se
-    devuelve un `UrlTree` a una ruta que explica (`/limite-pestanas`, `/sin-permiso`).
-  - `returnUrl` se valida al usarlo (15 §15.7).
-- `canActivateChild` corre una vez por cada ruta hija: un solo guard en el padre en vez de repetirlo.
-- `canMatch` devuelve `false` y el router **sigue probando** las rutas siguientes: sirve para que un
-  mismo `path` cargue un componente distinto según rol o feature flag, sin descargar el chunk ajeno.
-  Tercer parámetro `currentSnapshot` (obligatorio en la interfaz desde v22).
-- Varios guards en una ruta arrancan **en paralelo**; gana el resultado del primero del array que no
-  devolvió `true`. Un guard no depende de otro: la lógica compartida va en un servicio.
+  - ❌ `router.navigate()` inside the guard and `return false`.
+  - ❌ `alert()` / `confirm()` or touching the DOM (`document.body.innerHTML = ...`) inside the guard: return a
+    `UrlTree` to a route that explains (`/tab-limit`, `/no-permission`).
+  - `returnUrl` is validated when used (15 §15.7).
+- `canActivateChild` runs once for each child route: a single guard on the parent instead of repeating it.
+- `canMatch` returns `false` and the router **keeps trying** the following routes: it is useful so that the same
+  `path` loads a different component depending on role or feature flag, without downloading the other chunk.
+  Third parameter `currentSnapshot` (required in the interface since v22).
+- Several guards on a route start **in parallel**; the result of the first one in the array that did not
+  return `true` wins. A guard does not depend on another: shared logic goes in a service.
 
-**Cambios sin guardar** (`canDeactivate`), con el `dirty()` de Signal Forms:
+**Unsaved changes** (`canDeactivate`), with the `dirty()` of Signal Forms:
 
 ```ts
-// shared/guards/cambios-sin-guardar-guard.ts
-export interface ConFormulario {
+// shared/guards/unsaved-changes-guard.ts
+export interface WithForm {
   readonly form: FieldTree<unknown>;
 }
 
-export const cambiosSinGuardarGuard: CanDeactivateFn<ConFormulario> = (componente) =>
-  !componente.form().dirty() ||
-  inject(Confirmacion).preguntar('Hay cambios sin guardar. ¿Salir igual?'); // modal propio, Promise<boolean>
+export const unsavedChangesGuard: CanDeactivateFn<WithForm> = (component) =>
+  !component.form().dirty() ||
+  inject(Confirm).ask('Hay cambios sin guardar. ¿Salir igual?'); // own modal, Promise<boolean>
 ```
 
-- Después de guardar, `reset()` del form ([06](./06-signal-forms.md) §6.8) para que el guard no vuelva a preguntar.
-- No cubre cerrar la pestaña ni recargar: para eso, `beforeunload` solo mientras haya cambios
-  ([16](./16-websocket-signalr.md) §16.5). Sin `effect`: `host: { '(window:beforeunload)': 'onBeforeUnload($event)' }` y, adentro,
-  `if (this.hayCambios()) event.preventDefault();` (el navegador muestra su aviso, no se personaliza).
-- Botón atrás: `withRouterConfig({ canceledNavigationResolution: 'computed' })` en `provideRouter`, para que el historial
-  quede bien cuando el guard cancela. v20 sin Signal Forms: `dirty` es el `computed` de la alternativa de §6 (intro).
+- After saving, `reset()` of the form ([06](./06-signal-forms.md) §6.8) so that the guard does not ask again.
+- It does not cover closing the tab or reloading: for that, `beforeunload` only while there are changes
+  ([16](./16-websocket-signalr.md) §16.5). Without `effect`: `host: { '(window:beforeunload)': 'onBeforeUnload($event)' }` and, inside,
+  `if (this.hasChanges()) event.preventDefault();` (the browser shows its own warning, it is not customizable).
+- Back button: `withRouterConfig({ canceledNavigationResolution: 'computed' })` in `provideRouter`, so that the history
+  ends up right when the guard cancels. v20 without Signal Forms: `dirty` is the `computed` of the alternative in §6 (intro).
 
-**Configuración** (`app.config.ts`):
+**Configuration** (`app.config.ts`):
 
 ```ts
 provideRouter(
@@ -493,125 +493,125 @@ provideRouter(
 ),
 ```
 
-- `withComponentInputBinding()`: por defecto el router escribe `undefined` en **todo** input del
-  componente ruteado que no esté en params, query params o `data`. Un `input('lista')` pierde su
-  default y su tipo miente. Si el componente ruteado tiene inputs que no vienen del router:
-  `withComponentInputBinding({ unmatchedInputBehavior: 'undefinedIfStale' })` (v22+), que escribe
-  `undefined` solo en los inputs que el router ya había llenado (ej. un query param que se quitó).
-- `withInMemoryScrolling`: vuelve arriba al navegar y restaura el scroll con atrás / adelante. Sin
-  esto, la página nueva abre en la posición de scroll de la anterior.
-- **v22.3**: un link que solo cambia un query
-  param (tabs por `?tab=`, filtros) no debe saltar arriba: `scroll="manual"` en ese `routerLink` y
-  el resto de los links sigue con la restauración global. Usarlo solo si el `@angular/router`
-  instalado lo tiene (si no, el template falla al compilar).
+- `withComponentInputBinding()`: by default the router writes `undefined` into **every** input of the
+  routed component that is not in params, query params or `data`. An `input('list')` loses its
+  default and its type lies. If the routed component has inputs that do not come from the router:
+  `withComponentInputBinding({ unmatchedInputBehavior: 'undefinedIfStale' })` (v22+), which writes
+  `undefined` only into the inputs that the router had already filled (e.g. a query param that was removed).
+- `withInMemoryScrolling`: goes back to the top when navigating and restores scroll with back / forward. Without
+  this, the new page opens at the scroll position of the previous one.
+- **v22.3**: a link that only changes a query
+  param (tabs by `?tab=`, filters) must not jump to the top: `scroll="manual"` on that `routerLink` and
+  the rest of the links keep the global restoration. Use it only if the installed `@angular/router`
+  has it (otherwise, the template fails to compile).
 
 ```html
-<a routerLink="." [queryParams]="{ tab: 'resenas' }" scroll="manual">Reseñas</a>
+<a routerLink="." [queryParams]="{ tab: 'reviews' }" scroll="manual">Reseñas</a>
 ```
 
-- **`focusReset: 'manual'`** (`@experimental 22.3`): solo tiene efecto con
-  `withExperimentalPlatformNavigation()`. Con ese modo el navegador mueve el foco al `<body>` (o al
-  primer `autofocus`) al terminar cada navegación: un buscador que escribe el query param mientras se
-  tipea pierde el foco en cada tecla. En esa navegación:
-  `this._router.navigate([], { queryParams: { q }, focusReset: 'manual' })`. Sin Navigation API no
-  hace falta.
-- **Error boundary por ruta** (`@developerPreview 22.3`): `errorComponent`
-  en la ruta muestra un fallback dentro del `<router-outlet>` cuando el componente ruteado falla
-  (constructor, DI, `ngOnInit`, template, loader de un `resource()`); layout, menú y outlets hermanos
-  siguen vivos. Usarlo solo si el `@angular/router` instalado lo tiene.
-  - Sin `withErrorBoundaries()` en `provideRouter`, `errorComponent` **se ignora**. Ahí van también
-    `defaultErrorComponent` (rutas sin fallback propio) y `onError` (telemetría, §5.3).
-  - El fallback recibe el error por `readonly error = input<Error>()` y, con
-    `withComponentInputBinding()`, los params de la ruta. Se importa eager: no admite `loadComponent`.
-  - No atrapa guards ni resolvers (eso es `NavigationError`: `withNavigationErrorHandler`) ni un error
-    del propio fallback. Para una parte del template: `@boundary` (§3.12).
-  - No tiene `reset` como `@boundary`: del fallback se sale navegando (un link o `router.navigateByUrl`).
-  - Texto del fallback: mismas reglas que §3.12 (sin stack ni detalles internos, §15).
+- **`focusReset: 'manual'`** (`@experimental 22.3`): only has an effect with
+  `withExperimentalPlatformNavigation()`. In that mode the browser moves focus to `<body>` (or to the
+  first `autofocus`) at the end of each navigation: a search box that writes the query param while it is
+  being typed loses focus on every key. In that navigation:
+  `this._router.navigate([], { queryParams: { q }, focusReset: 'manual' })`. Without the Navigation API it is
+  not needed.
+- **Error boundary per route** (`@developerPreview 22.3`): `errorComponent`
+  on the route shows a fallback inside the `<router-outlet>` when the routed component fails
+  (constructor, DI, `ngOnInit`, template, loader of a `resource()`); layout, menu and sibling outlets
+  stay alive. Use it only if the installed `@angular/router` has it.
+  - Without `withErrorBoundaries()` in `provideRouter`, `errorComponent` **is ignored**. That is also where
+    `defaultErrorComponent` (routes without their own fallback) and `onError` (telemetry, §5.3) go.
+  - The fallback receives the error through `readonly error = input<Error>()` and, with
+    `withComponentInputBinding()`, the route params. It is imported eagerly: it does not support `loadComponent`.
+  - It does not catch guards or resolvers (that is `NavigationError`: `withNavigationErrorHandler`) or an error
+    of the fallback itself. For a part of the template: `@boundary` (§3.12).
+  - It has no `reset` like `@boundary`: you leave the fallback by navigating (a link or `router.navigateByUrl`).
+  - Fallback text: same rules as §3.12 (no stack or internal details, §15).
 
 ```ts
 // app.config.ts
-provideRouter(routes, withComponentInputBinding(), withErrorBoundaries({ defaultErrorComponent: ErrorDeRuta }));
+provideRouter(routes, withComponentInputBinding(), withErrorBoundaries({ defaultErrorComponent: RouteError }));
 // app.routes.ts
-{ path: 'inventario/:sku', component: InventarioDetalle, errorComponent: InventarioError }
+{ path: 'inventory/:sku', component: InventoryDetail, errorComponent: InventoryError }
 ```
 
-- `withPreloading(PreloadAllModules)`: descarga los chunks lazy en segundo plano después del
-  arranque. Con muchas features pesadas, una `PreloadingStrategy` propia que precargue solo las
-  rutas marcadas (`data: { precargar: true }`) y no gaste datos con ahorro de datos o red lenta:
+- `withPreloading(PreloadAllModules)`: downloads the lazy chunks in the background after
+  startup. With many heavy features, a custom `PreloadingStrategy` that preloads only the
+  marked routes (`data: { preload: true }`) and does not spend data on data saver or slow network:
 
 ```ts
-type Conexion = { saveData?: boolean; effectiveType?: string };
+type Connection = { saveData?: boolean; effectiveType?: string };
 
 @Injectable({ providedIn: 'root' })
-export class PrecargaSelectiva implements PreloadingStrategy {
-  preload(ruta: Route, cargar: () => Observable<unknown>): Observable<unknown> {
-    // Solo Chromium; en Safari y Firefox es undefined y precarga normal
-    const red = (navigator as Navigator & { connection?: Conexion }).connection;
-    const redLimitada = red?.saveData || red?.effectiveType?.includes('2g'); // '2g' y 'slow-2g'
-    return ruta.data?.['precargar'] && !redLimitada ? cargar() : of(null);
+export class SelectivePreloading implements PreloadingStrategy {
+  preload(route: Route, load: () => Observable<unknown>): Observable<unknown> {
+    // Chromium only; in Safari and Firefox it is undefined and preloads normally
+    const connection = (navigator as Navigator & { connection?: Connection }).connection;
+    const limitedNetwork = connection?.saveData || connection?.effectiveType?.includes('2g'); // '2g' and 'slow-2g'
+    return route.data?.['preload'] && !limitedNetwork ? load() : of(null);
   }
 }
-// app.config.ts: withPreloading(PrecargaSelectiva)
-// { path: 'reportes', loadComponent: () => import('./reportes/reportes'), data: { precargar: true } }
+// app.config.ts: withPreloading(SelectivePreloading)
+// { path: 'reports', loadComponent: () => import('./reports/reports'), data: { preload: true } }
 ```
 
-- **v22 (breaking)**: `paramsInheritanceStrategy` pasa a `'always'` por defecto. Una ruta hija ve
-  los params de todos sus padres. Si un hijo usa un param con el mismo nombre que el padre,
-  renombrarlo. Volver al comportamiento anterior (`withRouterConfig({ paramsInheritanceStrategy:
-  'emptyOnly' })`) solo al migrar.
+- **v22 (breaking)**: `paramsInheritanceStrategy` becomes `'always'` by default. A child route sees
+  the params of all its parents. If a child uses a param with the same name as the parent,
+  rename it. Go back to the previous behavior (`withRouterConfig({ paramsInheritanceStrategy:
+  'emptyOnly' })`) only when migrating.
 
-**Rutas**:
+**Routes**:
 
-- `redirectTo` acepta una función que recibe el snapshot parcial (`params`, `queryParams`) y
-  devuelve `string` o `UrlTree`; desde v20 también `Promise` u `Observable`. Para redirects que
-  dependen de la URL; si dependen de permisos, es un guard.
-- `matcher` en lugar de `path` cuando la URL no se expresa con segmentos fijos y `:param` (un prefijo dentro
-  del segmento como `/@usuario`, o distinguir `/:id` numérico de `/:slug`). Recibe los `UrlSegment[]` y devuelve
-  `{ consumed, posParams }` o `null` si no coincide; los `posParams` llegan como params normales (también con
-  `withComponentInputBinding()`). No se combina con `path`, y las rutas fijas van antes en el arreglo:
+- `redirectTo` accepts a function that receives the partial snapshot (`params`, `queryParams`) and
+  returns `string` or `UrlTree`; since v20 also `Promise` or `Observable`. For redirects that
+  depend on the URL; if they depend on permissions, it is a guard.
+- `matcher` instead of `path` when the URL cannot be expressed with fixed segments and `:param` (a prefix inside the
+  segment like `/@user`, or telling a numeric `/:id` from a `/:slug`). It receives the `UrlSegment[]` and returns
+  `{ consumed, posParams }` or `null` if it does not match; the `posParams` arrive as normal params (also with
+  `withComponentInputBinding()`). It is not combined with `path`, and fixed routes go first in the array:
 
   ```ts
-  // /@ana → Perfil con usuario = 'ana'
-  export const usuarioMatcher: UrlMatcher = (segmentos) => {
-    const [primero] = segmentos;
-    return segmentos.length === 1 && primero.path.startsWith('@')
-      ? { consumed: segmentos, posParams: { usuario: new UrlSegment(primero.path.slice(1), {}) } }
+  // /@ana → Profile with user = 'ana'
+  export const userMatcher: UrlMatcher = (segments) => {
+    const [first] = segments;
+    return segments.length === 1 && first.path.startsWith('@')
+      ? { consumed: segments, posParams: { user: new UrlSegment(first.path.slice(1), {}) } }
       : null;
   };
-  // { matcher: usuarioMatcher, component: Perfil }
+  // { matcher: userMatcher, component: Profile }
   ```
 
-- `loadComponent` / `loadChildren` corren en el contexto de inyección de la ruta (v20.1+): pueden
-  usar `inject()`.
-- `providers` en la `Route` para un servicio que vive con una feature lazy (se crea una vez y no se
-  recrea al volver, §9.6.1; salvo con `withAutoCleanupInjectors()`, [17](./17-microfrontends.md) §17.3). Estado que se reinicia: `providers` del componente.
-- Rutas anidadas: `children` + `<router-outlet />` en el layout padre. Outlets con nombre solo para
-  un panel que navega independiente de la página. `routerOutletData` (v19+) pasa datos del padre al
-  componente de la ruta hija, que lo lee como signal con `inject(ROUTER_OUTLET_DATA)`, sin servicio.
-- `runGuardsAndResolvers: 'paramsOrQueryParamsChange'` cuando los guards o resources tienen que
-  volver a correr al cambiar un query param (por defecto solo con cambios de params de ruta). Desde
-  v21.1, la forma función corre en contexto de inyección.
+- `loadComponent` / `loadChildren` run in the route's injection context (v20.1+): they can
+  use `inject()`.
+- `providers` on the `Route` for a service that lives with a lazy feature (created once and not
+  recreated when coming back, §9.6.1; except with `withAutoCleanupInjectors()`, [17](./17-microfrontends.md) §17.3). State that resets: component `providers`.
+- Nested routes: `children` + `<router-outlet />` in the parent layout. Named outlets only for
+  a panel that navigates independently of the page. `routerOutletData` (v19+) passes data from the parent to the
+  child route component, which reads it as a signal with `inject(ROUTER_OUTLET_DATA)`, without a service.
+- `runGuardsAndResolvers: 'paramsOrQueryParamsChange'` when guards or resources have to
+  run again when a query param changes (by default only with route param changes). Since
+  v21.1, the function form runs in an injection context.
 
-**Estado del router en signals**:
+**Router state in signals**:
 
-- `isActive(url, router, opciones?)` (v21.1+) devuelve un `Signal<boolean>`. Sirve para la clase
-  activa fuera de un link, en lugar de suscribirse a `router.events`:
-  `readonly enConfig = isActive('/config', this._router, { paths: 'exact' });`
-- `router.lastSuccessfulNavigation()` (signal desde v21) y `router.currentNavigation()` (ejemplo de uso: §10.4)
-  reemplazan filtrar `router.events` para saber dónde se está o si hay una navegación en curso. Para derivar
-  algo del árbol de rutas activo (ej. migas de pan desde el `title` de cada ruta), `computed()` que lee
-  `lastSuccessfulNavigation()` y recorre `routerState.snapshot` ([12](./12-html5-semantics-seo.md) §12.8).
-- **Botón "Volver" que no saca al usuario de la app**: `location.back()` solo si hubo una navegación previa
-  dentro de la app; si la pantalla se abrió directo (link, pestaña nueva, recarga), ir a una ruta fija. Nunca
-  `history.back()` a ciegas.
+- `isActive(url, router, options?)` (v21.1+) returns a `Signal<boolean>`. It is useful for the active
+  class outside a link, instead of subscribing to `router.events`:
+  `readonly inSettings = isActive('/config', this._router, { paths: 'exact' });`
+- `router.lastSuccessfulNavigation()` (signal since v21) and `router.currentNavigation()` (usage example: §10.4)
+  replace filtering `router.events` to know where you are or whether a navigation is in progress. To derive
+  something from the active route tree (e.g. breadcrumbs from the `title` of each route), a `computed()` that reads
+  `lastSuccessfulNavigation()` and walks `routerState.snapshot` ([12](./12-html5-semantics-seo.md) §12.8).
+- **"Back" button that does not take the user out of the app**: `location.back()` only if there was a previous navigation
+  inside the app; if the screen was opened directly (link, new tab, reload), go to a fixed route. Never
+  `history.back()` blindly.
 
 ```ts
 private readonly _router = inject(Router);
-private readonly _location = inject(Location); // de @angular/common
+private readonly _location = inject(Location); // from @angular/common
 readonly fallback = input('/');
 
-onClickVolver(): void {
-  // previousNavigation es null en la primera navegación de la app: no hay a dónde volver adentro.
+onClickBack(): void {
+  // previousNavigation is null on the app's first navigation: there is nowhere to go back to inside.
   if (this._router.lastSuccessfulNavigation()?.previousNavigation) {
     this._location.back();
   } else {
@@ -619,66 +619,65 @@ onClickVolver(): void {
   }
 }
 ```
+#### 9.6.5 Keep a screen when going back and forth (list → detail)
 
-#### 9.6.5 Conservar una pantalla al ir y volver (lista → detalle)
-
-Ir de una lista con búsqueda, filtros y scroll al detalle destruye la lista: al volver se pierde
-todo. Si la ruta lo amerita, marcarla con `data: { conservar: true }` y que la `RouteReuseStrategy`
-la guarde en vez de destruirla. Es la contracara de §9.6.1: **una sola estrategia por app**; si ya
-existe `RecrearRutaStrategy`, sumar estos métodos a esa clase.
+Going from a list with search, filters and scroll to the detail destroys the list: on return everything
+is lost. If the route warrants it, mark it with `data: { keep: true }` and have the `RouteReuseStrategy`
+store it instead of destroying it. It is the counterpart of §9.6.1: **one strategy per app**; if
+`RecreateRouteStrategy` already exists, add these methods to that class.
 
 ```ts
-// shared/services/routing/conservar-ruta-strategy.ts
-export class ConservarRutaStrategy extends BaseRouteReuseStrategy {
-  // Clave = la Route, no el path: dos rutas anidadas con el mismo path no chocan
-  private readonly _guardadas = new Map<Route, DetachedRouteHandle>();
+// shared/services/routing/keep-route-strategy.ts
+export class KeepRouteStrategy extends BaseRouteReuseStrategy {
+  // Key = the Route, not the path: two nested routes with the same path do not collide
+  private readonly _stored = new Map<Route, DetachedRouteHandle>();
 
-  override shouldDetach(ruta: ActivatedRouteSnapshot): boolean {
-    return ruta.routeConfig?.data?.['conservar'] === true;
+  override shouldDetach(route: ActivatedRouteSnapshot): boolean {
+    return route.routeConfig?.data?.['keep'] === true;
   }
 
-  override store(ruta: ActivatedRouteSnapshot, handle: DetachedRouteHandle | null): void {
-    if (!ruta.routeConfig) return;
-    if (handle) this._guardadas.set(ruta.routeConfig, handle);
-    else this._guardadas.delete(ruta.routeConfig);
+  override store(route: ActivatedRouteSnapshot, handle: DetachedRouteHandle | null): void {
+    if (!route.routeConfig) return;
+    if (handle) this._stored.set(route.routeConfig, handle);
+    else this._stored.delete(route.routeConfig);
   }
 
-  override shouldAttach(ruta: ActivatedRouteSnapshot): boolean {
-    return !!ruta.routeConfig && this._guardadas.has(ruta.routeConfig);
+  override shouldAttach(route: ActivatedRouteSnapshot): boolean {
+    return !!route.routeConfig && this._stored.has(route.routeConfig);
   }
 
-  override retrieve(ruta: ActivatedRouteSnapshot): DetachedRouteHandle | null {
-    return (ruta.routeConfig && this._guardadas.get(ruta.routeConfig)) ?? null;
+  override retrieve(route: ActivatedRouteSnapshot): DetachedRouteHandle | null {
+    return (route.routeConfig && this._stored.get(route.routeConfig)) ?? null;
   }
 
-  // Logout: inject(RouteReuseStrategy) as ConservarRutaStrategy → limpiar()
-  // v22.2+: destroyDetachedRouteHandle (@angular/router) destruye el componente guardado; sin él queda vivo
-  limpiar(): void {
-    this._guardadas.forEach((handle) => destroyDetachedRouteHandle(handle));
-    this._guardadas.clear();
+  // Logout: inject(RouteReuseStrategy) as KeepRouteStrategy → clear()
+  // v22.2+: destroyDetachedRouteHandle (@angular/router) destroys the stored component; without it it stays alive
+  clear(): void {
+    this._stored.forEach((handle) => destroyDetachedRouteHandle(handle));
+    this._stored.clear();
   }
 }
 
 // app.config.ts
-{ provide: RouteReuseStrategy, useClass: ConservarRutaStrategy }
+{ provide: RouteReuseStrategy, useClass: KeepRouteStrategy }
 
-// productos.routes.ts
-{ path: '', loadComponent: () => import('./lista-productos/lista-productos').then((m) => m.ListaProductos), data: { conservar: true } }
+// products.routes.ts
+{ path: '', loadComponent: () => import('./product-list/product-list').then((m) => m.ProductList), data: { keep: true } }
 ```
 
-- Una pantalla guardada **no se destruye**: sus `DestroyRef.onDestroy`, resources y conexiones
-  siguen vivos. Marcar solo pantallas de lista o búsqueda, nunca formularios con datos sensibles.
-- Al cerrar sesión, `limpiar()` desde el logout: si no, el próximo usuario ve la lista del
-  anterior. Navegar al login **antes** de limpiar, así la pantalla guardada ya no está montada.
-- Al volver, el componente no se recrea: no corren el constructor ni `ngOnInit`. Si el detalle
-  puede cambiar datos de la lista, al guardar sube un signal `version` del servicio de la feature y
-  la lista lo incluye en los `params` de su resource (§2.12): se recarga sola, sin `effect()`.
+- A stored screen is **not destroyed**: its `DestroyRef.onDestroy`, resources and connections
+  stay alive. Mark only list or search screens, never forms with sensitive data.
+- On logout, call `clear()` from the logout: otherwise the next user sees the previous user's list.
+  Navigate to the login **before** clearing, so the stored screen is no longer mounted.
+- On return, the component is not recreated: neither the constructor nor `ngOnInit` runs. If the detail
+  can change data of the list, on save bump a `version` signal of the feature service and
+  the list includes it in the `params` of its resource (§2.12): it reloads itself, without `effect()`.
 
-### 9.7 Hydration incremental y event replay
+### 9.7 Incremental hydration and event replay
 
-Solo si la app usa SSR. `provideClientHydration()` habilita la hydration en el cliente. **Desde v22,
-la hydration incremental viene activada por defecto** (para desactivarla:
-`withNoIncrementalHydration()`), y con ella el **event replay**.
+Only if the app uses SSR. `provideClientHydration()` enables hydration on the client. **Since v22,
+incremental hydration is enabled by default** (to disable it:
+`withNoIncrementalHydration()`), and with it **event replay**.
 
 ```ts
 // app.config.ts
@@ -686,71 +685,73 @@ import { provideClientHydration } from '@angular/platform-browser';
 
 export const appConfig: ApplicationConfig = {
   providers: [
-    provideClientHydration(), // sin withEventReplay(): ya viene incluido
+    provideClientHydration(), // without withEventReplay(): it is already included
     // ...
   ],
 };
 ```
 
-- **Event replay**: si el usuario hace click/interactúa **antes** de que termine la hydration, el
-  evento se guarda y se re-dispara apenas el componente correspondiente termina de hidratarse — evita
-  clicks "perdidos" en la carga inicial. Si el proyecto tiene `withEventReplay()` explícito, se saca
+- **Event replay**: if the user clicks/interacts **before** hydration finishes, the
+  event is stored and re-fired as soon as the corresponding component finishes hydrating — it avoids
+  "lost" clicks on the initial load. If the project has an explicit `withEventReplay()`, remove it
   ([03](./03-html-templates.md) §3.11).
-- **Hydration incremental**: un `@defer` puede declarar un trigger `hydrate` para decirle a Angular
-  "renderizá esto en el servidor, pero dejalo **deshidratado** en el cliente hasta que ocurra esto":
+- **Incremental hydration**: a `@defer` can declare a `hydrate` trigger to tell Angular
+  "render this on the server, but leave it **dehydrated** on the client until this happens":
 
 ```html
 @defer (hydrate on interaction) {
-  <app-panel-filtros />
+  <app-filters-panel />
 } @placeholder {
-  <div class="panel-filtros__placeholder"></div>
+  <div class="filters-panel__placeholder"></div>
 }
 ```
 
-  Triggers de hydrate disponibles: `hydrate on idle`, `on viewport`, `on interaction`, `on hover`,
-  `on timer(ms)`, `on immediate`, `hydrate when condición`, y `hydrate never` (el bloque queda
-  deshidratado indefinidamente — para contenido puramente decorativo o que no necesita interactividad
-  del lado del cliente).
+  Available hydrate triggers: `hydrate on idle`, `on viewport`, `on interaction`, `on hover`,
+  `on timer(ms)`, `on immediate`, `hydrate when condición`, and `hydrate never` (the block stays
+  dehydrated indefinitely — for purely decorative content or content that needs no client-side
+  interactivity).
 
-- **Requisito no negociable de hydration**: el DOM generado en servidor y cliente debe ser
-  **idéntico**. Manipulación directa del DOM (`innerHTML`, `appendChild` a mano, librerías de
-  terceros que tocan el DOM) rompe el matching y fuerza a Angular a descartar y re-renderizar ese
-  subárbol (pierde el beneficio de la hydration). Si un componente puntual no se puede arreglar,
-  `ngSkipHydration` lo excluye — pero sacrifica performance para ese árbol.
-- **Nunca `isPlatformBrowser` en un `@if` del template**: el servidor y el cliente renderizan
-  distinto y rompe la hydration. Código solo de navegador va en `afterNextRender()`; para acceder al
-  documento, `inject(DOCUMENT)`, nunca `document` global. Antes que chequeos en runtime, preferir un
-  provider distinto por plataforma (en `app.config.server.ts`).
-- **Pasar una app existente a SSR**: antes de activarlo, buscar los globales del navegador y revisar cada uno, también los
-  que se usan sin `window.` adelante:
+- **Non-negotiable hydration requirement**: the DOM generated on server and client must be
+  **identical**. Direct DOM manipulation (`innerHTML`, manual `appendChild`, third-party
+  libraries that touch the DOM) breaks the matching and forces Angular to discard and re-render that
+  subtree (it loses the benefit of hydration). If a specific component cannot be fixed,
+  `ngSkipHydration` excludes it — but it sacrifices performance for that tree.
+- **Never `isPlatformBrowser` in an `@if` of the template**: the server and the client render
+  differently and it breaks hydration. Browser-only code goes in `afterNextRender()`; to access the
+  document, `inject(DOCUMENT)`, never the global `document`. Rather than runtime checks, prefer a
+  different provider per platform (in `app.config.server.ts`).
+- **Moving an existing app to SSR**: before enabling it, search for browser globals and review each one, also the
+  ones used without a leading `window.`:
 
   ```bash
   grep -rnE "\b(window|document|navigator|location|history|screen|self|(local|session)Storage|indexedDB|caches|matchMedia|getComputedStyle|getSelection|(request|cancel)AnimationFrame|requestIdleCallback|devicePixelRatio|visualViewport|(inner|outer)(Width|Height)|scroll(X|Y|To|By)|addEventListener|(Intersection|Resize|Mutation)Observer|customElements|DOMParser|FileReader|XMLHttpRequest|Notification|CSS\.|new (Image|Audio|Worker))\b" $(ls -d src projects apps libs 2>/dev/null) --include=*.ts --exclude-dir=node_modules --exclude-dir=dist
   ```
 
-  - La lista no es exhaustiva y no mira las dependencias: después, con el build de SSR levantado, pedir cada ruta y
-    **mirar el log del servidor**, que es el único lugar donde sale el `ReferenceError`. El código de estado no alcanza:
-    si falla al construir el componente la ruta responde `404` (`Cannot GET`); si falla en `ngOnInit`, en el template,
-    en un `computed` o en un `effect`, responde `200`, a veces con la página incompleta. `alert()` y `confirm()` también fallan; no están en el patrón porque traen los `confirm` de los modales.
-  - No hace falta tocar `HTMLElement`, `Element`, `Event` ni `CustomEvent`: Angular los define en el servidor.
-  - `document` → `inject(DOCUMENT)`, importado de `@angular/core`, menos `document.cookie`: en el servidor leerla lanza
-    `NotYetImplemented`. Angular no trae un token para `window` ni para `navigator`.
-  - El resto → `afterNextRender()`, un handler de evento (ninguno corre en el servidor) o un provider por plataforma.
-    Una preferencia guardada: [02](./02-typescript-signals.md) §2.8.
-  - Una ruta que necesita el valor antes de renderizar (un guard que lee la sesión de `localStorage` o
-    de `document.cookie`) → `RenderMode.Client` (§9.7.1). En el servidor no la lee de ahí: manda al login a un usuario
-    con sesión, o la ruta responde `404`. Para mantener SSR en esa ruta, la cookie del request llega por
-    `inject(REQUEST)`; el guard corre de nuevo en el navegador, donde `REQUEST` es `null`: si solo mira
-    `REQUEST`, ahí manda al login.
-  - `inject(DOCUMENT).defaultView` no los reemplaza: en el servidor ese `window` existe, pero sin `localStorage`,
-    `matchMedia`, `innerWidth`, `scrollTo` ni `IntersectionObserver` (probado con `@angular/platform-server` 22.3.4).
-  - `typeof navigator !== 'undefined'` no detecta el navegador: Node 24 también lo define.
+  - The list is not exhaustive and does not look at dependencies: afterwards, with the SSR build running, request each
+    route and **read the server log**, which is the only place where the `ReferenceError` shows up. The status code is
+    not enough: if it fails while constructing the component the route answers `404` (`Cannot GET`); if it fails in
+    `ngOnInit`, in the template, in a `computed` or in an `effect`, it answers `200`, sometimes with an incomplete
+    page. `alert()` and `confirm()` also fail; they are not in the pattern because they bring in the `confirm` of
+    the modals.
+  - There is no need to touch `HTMLElement`, `Element`, `Event` or `CustomEvent`: Angular defines them on the server.
+  - `document` → `inject(DOCUMENT)`, imported from `@angular/core`, except `document.cookie`: reading it on the server
+    throws `NotYetImplemented`. Angular has no token for `window` or for `navigator`.
+  - The rest → `afterNextRender()`, an event handler (none runs on the server) or a provider per platform.
+    A stored preference: [02](./02-typescript-signals.md) §2.8.
+  - A route that needs the value before rendering (a guard that reads the session from `localStorage` or
+    from `document.cookie`) → `RenderMode.Client` (§9.7.1). On the server it does not read it from there: it sends a
+    user with a session to the login, or the route answers `404`. To keep SSR on that route, the request cookie arrives
+    through `inject(REQUEST)`; the guard runs again in the browser, where `REQUEST` is `null`: if it only looks at
+    `REQUEST`, there it sends the user to the login.
+  - `inject(DOCUMENT).defaultView` does not replace them: on the server that `window` exists, but without `localStorage`,
+    `matchMedia`, `innerWidth`, `scrollTo` or `IntersectionObserver` (tested with `@angular/platform-server` 22.3.4).
+  - `typeof navigator !== 'undefined'` does not detect the browser: Node 24 defines it too.
 
-#### 9.7.1 SSR: modo de render por ruta, tareas pendientes y transfer cache
+#### 9.7.1 SSR: render mode per route, pending tasks and transfer cache
 
-Solo si la app usa SSR (con hosting estático en IIS no aplica: build sin SSR).
+Only if the app uses SSR (with static hosting on IIS it does not apply: build without SSR).
 
-**Modo de render por ruta** (`@angular/ssr`): cada ruta elige servidor, cliente o prerender.
+**Render mode per route** (`@angular/ssr`): each route chooses server, client or prerender.
 
 ```ts
 // app.routes.server.ts
@@ -758,74 +759,73 @@ import { PrerenderFallback, RenderMode, ServerRoute } from '@angular/ssr';
 
 export const serverRoutes: ServerRoute[] = [
   { path: '', renderMode: RenderMode.Client },            // CSR
-  { path: 'ayuda', renderMode: RenderMode.Prerender },    // estático en el build
+  { path: 'help', renderMode: RenderMode.Prerender },     // static at build time
   {
-    path: 'expedientes/:id',
+    path: 'cases/:id',
     renderMode: RenderMode.Prerender,
-    fallback: PrerenderFallback.Server,                  // ids no generados: SSR
+    fallback: PrerenderFallback.Server,                  // non-generated ids: SSR
     async getPrerenderParams() {
-      const api = inject(ExpedientesApi);                // inject antes de cualquier await
+      const api = inject(CasesApi);                // inject before any await
       const ids = await api.ids();
-      // allowlist: el parámetro se escribe en el manifest del servidor (15 §15.4)
-      return ids.filter(id => ID_VALIDO.test(id)).map(id => ({ id }));
+      // allowlist: the parameter is written into the server manifest (15 §15.4)
+      return ids.filter(id => VALID_ID.test(id)).map(id => ({ id }));
     },
   },
-  { path: '**', renderMode: RenderMode.Server },         // datos por usuario: SSR
+  { path: '**', renderMode: RenderMode.Server },         // per-user data: SSR
 ];
 
-const ID_VALIDO = /^[a-zA-Z0-9_-]+$/;
+const VALID_ID = /^[a-zA-Z0-9_-]+$/;
 
 // app.config.server.ts
 providers: [provideServerRendering(withRoutes(serverRoutes))],
 ```
 
-- Datos del request en el servidor: tokens `REQUEST`, `RESPONSE_INIT` y `REQUEST_CONTEXT` de
-  `@angular/core`. Valen `null` en el navegador y en el build; chequear antes de usarlos.
+- Request data on the server: `REQUEST`, `RESPONSE_INIT` and `REQUEST_CONTEXT` tokens from
+  `@angular/core`. They are `null` in the browser and in the build; check before using them.
 
-**Tareas pendientes en zoneless**: sin Zone.js, Angular no sabe que hay trabajo async en curso y
-puede serializar el HTML antes de tiempo. Registrar lo que tiene que aparecer en el HTML del
-servidor:
+**Pending tasks in zoneless**: without Zone.js, Angular does not know there is async work in progress and
+can serialize the HTML too early. Register what has to appear in the server HTML:
 
 ```ts
-// servicio que inicializa una librería de terceros con callback (no HttpClient)
-private readonly _tareas = inject(PendingTasks);
+// service that initializes a third-party library with a callback (not HttpClient)
+private readonly _tasks = inject(PendingTasks);
 
-iniciar(): void {
-  const listo = this._tareas.add(); // la app queda "inestable" hasta llamar listo()
-  libreria.init(() => listo());
+start(): void {
+  const done = this._tasks.add(); // the app stays "unstable" until ready() is called
+  library.init(() => done());
 }
 ```
 
-Un flujo RxJS dentro de un servicio: `.pipe(pendingUntilEvent())` (`@angular/core/rxjs-interop`)
-lo mantiene pendiente hasta que emite, completa o falla.
+An RxJS stream inside a service: `.pipe(pendingUntilEvent())` (`@angular/core/rxjs-interop`)
+keeps it pending until it emits, completes or fails.
 
-`HttpClient` (y por lo tanto `httpResource` / `rxResource` sobre él) ya se registra solo; esto es
-para promesas o timers propios.
+`HttpClient` (and therefore `httpResource` / `rxResource` on top of it) already registers itself; this is
+for your own promises or timers.
 
-**HTTP transfer cache**: los GET hechos en el servidor se reusan en la hydration sin repetir la
-request (§4.9). Por defecto excluye POST y requests con `Authorization`. Ajustarlo con:
+**HTTP transfer cache**: GETs made on the server are reused in hydration without repeating the
+request (§4.9). By default it excludes POST and requests with `Authorization`. Adjust it with:
 
 ```ts
 provideClientHydration(
   withHttpTransferCacheOptions({
     includeHeaders: ['ETag'],
-    filter: req => !req.url.includes('/api/perfil'),
+    filter: req => !req.url.includes('/api/profile'),
   }),
 ),
 ```
 
-Por request: `http.get(url, { transferCache: false })`. Nunca `includeRequestsWithAuthHeaders: true`
-con datos por usuario: la respuesta queda serializada en el HTML.
+Per request: `http.get(url, { transferCache: false })`. Never `includeRequestsWithAuthHeaders: true`
+with per-user data: the response ends up serialized in the HTML.
 
-**Se serializa la respuesta entera**, aunque el template muestre un solo campo: lo que sobra se lee en el código
-fuente de la página. El recorte va en el `Response` del back, no en el template: quedan los campos que el front usa
-(también `id` o `rowVersion`, aunque no se muestren). Si otra pantalla u otra app consume ese `Response`, el endpoint
-lleva uno propio. Si el back no se puede cambiar, `transferCache: false` la saca del HTML, pero el navegador la vuelve
-a pedir y se ve completa en la pestaña Network.
+**The entire response is serialized**, even if the template shows a single field: what is left over can be read in the
+page source. The trimming goes in the back's `Response`, not in the template: keep the fields the front uses
+(also `id` or `rowVersion`, even if they are not shown). If another screen or another app consumes that `Response`, the
+endpoint gets its own. If the back cannot be changed, `transferCache: false` removes it from the HTML, but the browser
+requests it again and it is fully visible in the Network tab.
 
-**Datos del servidor que no vienen por HTTP** (`TransferState`): el transfer cache solo cubre lo que pasa por
-`HttpClient`. Un valor que el servidor lee de su proceso (un feature flag de `process.env`, un dato del request)
-viaja al navegador con `TransferState`: el servidor lo escribe con una clave y el navegador lo lee de ahí.
+**Server data that does not come over HTTP** (`TransferState`): the transfer cache only covers what goes through
+`HttpClient`. A value the server reads from its process (a feature flag from `process.env`, a request datum)
+travels to the browser with `TransferState`: the server writes it under a key and the browser reads it from there.
 
 ```ts
 // core/flags.ts
@@ -836,15 +836,15 @@ export interface Flags {
 }
 
 export const FLAGS_KEY = makeStateKey<Flags>('flags');
-const SIN_FLAGS: Flags = { checkoutBeta: false };
+const NO_FLAGS: Flags = { checkoutBeta: false };
 
-// Servidor y navegador leen del mismo lugar: renderizan lo mismo y la hydration no se rompe
+// Server and browser read from the same place: they render the same and hydration does not break
 export const FLAGS = new InjectionToken<Flags>('FLAGS', {
   providedIn: 'root',
-  factory: () => inject(TransferState).get(FLAGS_KEY, SIN_FLAGS),
+  factory: () => inject(TransferState).get(FLAGS_KEY, NO_FLAGS),
 });
 
-// app.config.server.ts: solo existe en el bundle del servidor, `process.env` no llega al navegador
+// app.config.server.ts: only exists in the server bundle, `process.env` does not reach the browser
 providers: [
   provideServerRendering(withRoutes(serverRoutes)),
   provideAppInitializer(() => {
@@ -852,22 +852,22 @@ providers: [
   }),
 ],
 
-// componente
+// component
 protected readonly flags = inject(FLAGS);
 ```
 
-- **Lo que se escribe queda a la vista**: va como JSON en el `<script id="ng-state">` del HTML. Solo datos públicos,
-  campo por campo. Nunca un secreto, un token ni el `process.env` entero ([15](./15-security.md) §15.8).
-- `process` no existe en el navegador: leer `process.env` en código compartido rompe ahí. Por eso se escribe en
-  `app.config.server.ts` y el resto de la app solo lee el token.
-- `FLAGS` no se inyecta desde otro initializer: si corre antes que el que escribe, el token queda con el default.
-- Sin render en el servidor no hay nada que leer y vale el default: rutas con `RenderMode.Client`. Con
-  `RenderMode.Prerender` queda el valor del build. Un flag que tiene que valer en esas rutas, o cambiar sin
-  redesplegar, viene de un endpoint.
-- Se serializa con `JSON.stringify`: sin `Date`, `Map`, `Set` ni instancias de clase.
-- Lo que viene por `HttpClient` ya viaja solo (transfer cache); un `resource` propio, con su `id` (§4.4).
+- **What is written is left in plain view**: it goes as JSON in the `<script id="ng-state">` of the HTML. Public data
+  only, field by field. Never a secret, a token or the whole `process.env` ([15](./15-security.md) §15.8).
+- `process` does not exist in the browser: reading `process.env` in shared code breaks there. That is why it is written in
+  `app.config.server.ts` and the rest of the app only reads the token.
+- `FLAGS` is not injected from another initializer: if it runs before the one that writes, the token keeps the default.
+- Without server rendering there is nothing to read and the default applies: routes with `RenderMode.Client`. With
+  `RenderMode.Prerender` the build-time value remains. A flag that has to hold in those routes, or change without
+  redeploying, comes from an endpoint.
+- It is serialized with `JSON.stringify`: no `Date`, `Map`, `Set` or class instances.
+- What comes over `HttpClient` already travels by itself (transfer cache); a custom `resource`, with its `id` (§4.4).
 
-### 9.8 Presupuestos de bundle y análisis
+### 9.8 Bundle budgets and analysis
 
 ```json
 // angular.json
@@ -877,18 +877,18 @@ protected readonly flags = inject(FLAGS);
 ]
 ```
 
-- Meta del equipo para la ruta inicial: **< 250 KB gzipped**. El budget de arriba avisa antes de
-  pasarse; ajustarlo hacia abajo, nunca subirlo para "que pase" sin antes intentar reducir el bundle
+- Team target for the initial route: **< 250 KB gzipped**. The budget above warns before going
+  over; adjust it downward, never raise it just to "make it pass" without first trying to reduce the bundle
   (lazy loading, §9.6; `@defer`, §9.3).
-- Analizar qué ocupa espacio: `ng build --stats-json` genera un `stats.json` (metafile de esbuild) en
-  `dist/<app>/`. Subirlo a <https://esbuild.github.io/analyze/> (o una herramienta equivalente) muestra
-  el árbol de dependencias y qué módulo pesa más — típicamente una librería importada sin tree-shaking
-  (import del paquete completo en vez de la función puntual) o un ícono/SVG grande sin lazy load.
+- Analyze what takes up space: `ng build --stats-json` generates a `stats.json` (esbuild metafile) in
+  `dist/<app>/`. Uploading it to <https://esbuild.github.io/analyze/> (or an equivalent tool) shows
+  the dependency tree and which module weighs the most — typically a library imported without tree-shaking
+  (import of the whole package instead of the specific function) or a large icon/SVG without lazy load.
 
-### 9.9 Virtual scroll para listas largas
+### 9.9 Virtual scroll for long lists
 
-Para listas de cientos/miles de filas, renderizar todo el DOM de una es el cuello de botella más
-común. Angular no tiene virtualización nativa en `@for`; se resuelve con CDK o con la librería de UI.
+For lists of hundreds/thousands of rows, rendering the whole DOM at once is the most common
+bottleneck. Angular has no native virtualization in `@for`; it is solved with the CDK or with the UI library.
 
 **Angular CDK** (`@angular/cdk/scrolling`):
 
@@ -899,19 +899,19 @@ import { ScrollingModule } from '@angular/cdk/scrolling';
 ```
 
 ```html
-<cdk-virtual-scroll-viewport itemSize="48" class="lista__viewport">
-  <div class="lista__item" *cdkVirtualFor="let item of items()">{{ item.nombre }}</div>
+<cdk-virtual-scroll-viewport itemSize="48" class="list__viewport">
+  <div class="list__item" *cdkVirtualFor="let item of items()">{{ item.name }}</div>
 </cdk-virtual-scroll-viewport>
 ```
 
-> `*cdkVirtualFor` y `<ng-template nz-virtual-scroll>` (abajo) son las **únicas** excepciones
-> admitidas a "control flow nativo" (§3.4 / checklists): ni la CDK ni NG-ZORRO tienen equivalente en
-> `@for`, y sin ellos no hay virtualización.
+> `*cdkVirtualFor` and `<ng-template nz-virtual-scroll>` (below) are the **only** accepted exceptions
+> to "native control flow" (§3.4 / checklists): neither the CDK nor NG-ZORRO has an equivalent in
+> `@for`, and without them there is no virtualization.
 
-**NG-ZORRO** (`nz-table`), si la tabla ya es `nz-table` (librería de UI principal del equipo):
+**NG-ZORRO** (`nz-table`), if the table is already `nz-table` (the team's main UI library):
 
 ```html
-<!-- El virtual scroll se activa con nzVirtualItemSize; no existe un input nzVirtualScroll -->
+<!-- Virtual scroll is enabled with nzVirtualItemSize; there is no nzVirtualScroll input -->
 <nz-table
   [nzData]="items()"
   [nzVirtualItemSize]="54"
@@ -925,7 +925,7 @@ import { ScrollingModule } from '@angular/cdk/scrolling';
   </thead>
   <tbody>
     <ng-template nz-virtual-scroll let-data let-index="index">
-      <tr><td>{{ data.nombre }}</td></tr>
+      <tr><td>{{ data.name }}</td></tr>
     </ng-template>
   </tbody>
 </nz-table>
@@ -935,210 +935,209 @@ import { ScrollingModule } from '@angular/cdk/scrolling';
 protected readonly trackById = (_: number, item: Item) => item.id;
 ```
 
-Para listas moderadas que no justifican virtualización completa, `content-visibility: auto` en el
-contenedor sigue siendo una mejora barata (el navegador se salta el layout/paint de lo que está fuera
-del viewport).
+For moderate lists that do not justify full virtualization, `content-visibility: auto` on the
+container is still a cheap improvement (the browser skips the layout/paint of what is outside the
+viewport).
 
-Reglas de `content-visibility` (Baseline desde sep 2025; un navegador anterior la ignora sin romper nada):
+`content-visibility` rules (Baseline since Sep 2025; an older browser ignores it without breaking anything):
 
-- `auto` solo en bloques debajo del pliegue: en lo que se ve al cargar retrasa el primer render. Siempre con
-  `contain-intrinsic-size: auto <alto estimado>`, con el alto derivado del contenido (`lh`, `rem`).
-- Vistas que se alternan y conviene conservar (pestañas, pasos): `content-visibility: hidden` en la inactiva
-  mantiene su estado de render, a diferencia de `display: none`. Lo oculto sale del árbol de accesibilidad y de
-  la búsqueda del navegador.
-- Probar con Tab que el foco cruza bien los bloques que están fuera de pantalla.
+- `auto` only on blocks below the fold: on what is visible on load it delays the first render. Always with
+  `contain-intrinsic-size: auto <estimated height>`, with the height derived from the content (`lh`, `rem`).
+- Views that alternate and are worth preserving (tabs, steps): `content-visibility: hidden` on the inactive one
+  keeps its render state, unlike `display: none`. What is hidden leaves the accessibility tree and the
+  browser's find-in-page.
+- Test with Tab that focus crosses the off-screen blocks correctly.
 
-#### 9.9.1 Listas que crecen en vivo (chat, logs, feeds)
+#### 9.9.1 Lists that grow live (chat, logs, feeds)
 
-Síntoma típico: escribir en el input se pone lento a medida que llegan ítems. Cuatro arreglos, en orden:
+Typical symptom: typing in the input gets slow as items arrive. Four fixes, in order:
 
-1. **Id estable al recibir.** Ítem sin id del server: asignar uno incremental en el servicio, y `track item.id`
-   (nunca `$index`, §9.4).
-2. **Aislar la lista en un hijo.** Un evento del template (cada tecla del input) refresca la vista del
-   componente donde ocurre. Con la lista en esa misma vista, cada tecla vuelve a revisar todos los ítems.
-   La lista va a un hijo con `input()` (OnPush según la regla 4): con el input sin cambios, Angular lo
-   saltea. Es un motivo válido para dividir aunque el padre esté dentro del límite de líneas (§1.4).
-3. **`content-visibility` por ítem**, con alto estimado para que el scroll no salte.
-4. **Ventana de N ítems** en el servicio. Cambia lo que ve el usuario: preguntar antes. Si el alto es
-   variable y hacen falta miles, virtual scroll con `autosize` de `@angular/cdk-experimental` (experimental).
+1. **Stable id on receive.** Item without a server id: assign an incremental one in the service, and `track item.id`
+   (never `$index`, §9.4).
+2. **Isolate the list in a child.** A template event (each keystroke in the input) refreshes the view of the
+   component where it happens. With the list in that same view, each keystroke rechecks all the items.
+   The list goes in a child with `input()` (OnPush per rule 4): with the input unchanged, Angular skips it.
+   It is a valid reason to split even if the parent is within the line limit (§1.4).
+3. **`content-visibility` per item**, with an estimated height so the scroll does not jump.
+4. **Window of N items** in the service. It changes what the user sees: ask first. If the height is
+   variable and thousands are needed, virtual scroll with `autosize` from `@angular/cdk-experimental` (experimental).
 
 ```ts
-// Servicio: id estable al recibir; slice solo si el usuario aceptó la ventana
-private _siguienteId = 0;
-private readonly _mensajes = signal<Mensaje[]>([]);
-readonly mensajes = this._mensajes.asReadonly();
+// Service: stable id on receive; slice only if the user accepted the window
+private _nextId = 0;
+private readonly _messages = signal<Message[]>([]);
+readonly messages = this._messages.asReadonly();
 
-agregar(recibido: MensajeRecibido): void {
-  this._mensajes.update((lista) => [...lista, { ...recibido, id: ++this._siguienteId }].slice(-MAX_MENSAJES));
+add(received: MessageReceived): void {
+  this._messages.update((list) => [...list, { ...received, id: ++this._nextId }].slice(-MAX_MESSAGES));
 }
 ```
 
-**Ráfagas** (decenas de mensajes por segundo): el `update` de arriba copia el array y dispara un render por
-mensaje. Si la medición lo muestra, acumular lo recibido en un arreglo común del servicio y volcarlo con **un**
-`update` cada ~100 ms (`setTimeout`, no `requestAnimationFrame`: con la pestaña oculta no corre). Cambia cuándo
-aparece cada mensaje: no se agrega sin medir.
+**Bursts** (dozens of messages per second): the `update` above copies the array and triggers a render per
+message. If measurement shows it, accumulate what is received in a plain array in the service and flush it with **one**
+`update` every ~100 ms (`setTimeout`, not `requestAnimationFrame`: it does not run with the tab hidden). It changes when
+each message appears: do not add it without measuring.
 
 ```html
-<!-- chat.html: el input queda en el padre; la lista, en el hijo -->
-<app-lista-mensajes [mensajes]="mensajes()" />
+<!-- chat.html: the input stays in the parent; the list, in the child -->
+<app-message-list [messages]="messages()" />
 ```
 
 ```scss
-.lista-mensajes {
+.message-list {
   &__item {
     content-visibility: auto;
-    contain-intrinsic-size: auto 4rem; // alto estimado de un ítem
+    contain-intrinsic-size: auto 4rem; // estimated item height
   }
 }
 ```
 
-**Trabajo al terminar de scrollear** (cargar más, calcular la sección visible): evento `scrollend`
-(`(scrollend)` en el template; Baseline dic 2025), no un `setTimeout` que adivina cuándo paró. En `scroll` va
-solo feedback barato. En un Safari anterior a 26.2 el evento no existe: ahí, debounce de 100 ms sobre `scroll`.
+**Work when scrolling ends** (load more, compute the visible section): `scrollend` event
+(`(scrollend)` in the template; Baseline Dec 2025), not a `setTimeout` that guesses when it stopped. In `scroll` goes
+only cheap feedback. In a Safari older than 26.2 the event does not exist: there, a 100 ms debounce on `scroll`.
 
-### 9.10 `computed()` caro y funciones invocadas desde el template
+### 9.10 Expensive `computed()` and functions called from the template
 
-- Un `computed()` **memoiza** por sus dependencias: si ninguna cambió, devuelve el valor cacheado sin
-  recalcular. Un `computed()` "caro" (ordenar/filtrar un array grande, formatear muchas fechas) sigue
-  siendo válido siempre que sus dependencias sean **finas** — si depende de un signal que cambia de
-  referencia en cada tick sin necesidad (por ejemplo, un objeto reconstruido en cada render en vez de
-  solo cuando cambia el dato real), pierde el beneficio de la memoización y recalcula de más.
-- **Nunca invocar un método del `.ts` directamente desde el template** (ver
-  [03-html-templates.md](./03-html-templates.md) §3.5): a diferencia de un `computed()`, un método
-  se re-ejecuta en **cada ciclo de detección de cambios**, sin memoización, aunque sus datos no hayan
-  cambiado.
+- A `computed()` **memoizes** by its dependencies: if none changed, it returns the cached value without
+  recomputing. An "expensive" `computed()` (sorting/filtering a large array, formatting many dates) is still
+  valid as long as its dependencies are **fine-grained** — if it depends on a signal that changes
+  reference on every tick unnecessarily (for example, an object rebuilt on every render instead of
+  only when the real data changes), it loses the memoization benefit and recomputes too much.
+- **Never call a `.ts` method directly from the template** (see
+  [03-html-templates.md](./03-html-templates.md) §3.5): unlike a `computed()`, a method
+  re-runs on **every change detection cycle**, without memoization, even if its data has not
+  changed.
 
 ```html
-<!-- ❌ MAL — formatearMonto() corre en cada CD, sin memoizar -->
-<td>{{ formatearMonto(item.monto) }}</td>
+<!-- ❌ BAD — formatAmount() runs on every CD, unmemoized -->
+<td>{{ formatAmount(item.amount) }}</td>
 
-<!-- ✅ BIEN — computed derivado, se recalcula solo si cambia la fuente -->
-<td>{{ item.montoFormateado }}</td>
-<!-- montoFormateado viene de un computed()/mapper aplicado una vez sobre el resource (§4.6) -->
+<!-- ✅ GOOD — derived computed, recomputed only if the source changes -->
+<td>{{ item.formattedAmount }}</td>
+<!-- formattedAmount comes from a computed()/mapper applied once over the resource (§4.6) -->
 ```
 
-- Cruzar dos listas: `find` / `includes` / `some` dentro de un loop o `filter` es O(n²). Armar un
-  `Set` (existencia) o `Map` (por id) una vez y consultar con `has` / `get`, O(n) total. Dentro de un
-  `computed()`, así se recalcula barato.
+- Crossing two lists: `find` / `includes` / `some` inside a loop or `filter` is O(n²). Build a
+  `Set` (existence) or `Map` (by id) once and query with `has` / `get`, O(n) total. Inside a
+  `computed()`, this way it recomputes cheaply.
 
 ```ts
-// ❌ O(n²): recorre pedidos por cada usuario
-readonly conPedidos = computed(() =>
-  this.usuarios().filter((u) => this.pedidos().some((p) => p.usuarioId === u.id)),
+// ❌ O(n²): walks orders for every user
+readonly withOrders = computed(() =>
+  this.users().filter((u) => this.orders().some((p) => p.userId === u.id)),
 );
 
-// ✅ O(n): un Set, una pasada
-readonly conPedidos = computed(() => {
-  const ids = new Set(this.pedidos().map((p) => p.usuarioId));
-  return this.usuarios().filter((u) => ids.has(u.id));
+// ✅ O(n): one Set, one pass
+readonly withOrders = computed(() => {
+  const ids = new Set(this.orders().map((p) => p.userId));
+  return this.users().filter((u) => ids.has(u.id));
 });
 ```
 
-**Tarea larga en el hilo principal** (recorrer miles de filas para armar algo): hasta 50 ms, directo; entre 50
-y 250 ms, trocear el bucle y ceder el hilo cada 50 ms; más que eso, Web Worker (§9.10.1). Se cede con
-`scheduler.yield()`, que retoma antes que las demás tareas en cola; Safari no lo tiene, así que va con
-`setTimeout` de fallback. El corte se mide con `performance.now()`, no por cantidad de vueltas:
+**Long task on the main thread** (walking thousands of rows to build something): up to 50 ms, directly; between 50
+and 250 ms, chunk the loop and yield the thread every 50 ms; more than that, Web Worker (§9.10.1). Yielding is done with
+`scheduler.yield()`, which resumes ahead of the other queued tasks; Safari does not have it, so it goes with a
+`setTimeout` fallback. The cutoff is measured with `performance.now()`, not by number of iterations:
 
 ```ts
-const programador = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
-const cederHilo = (): Promise<void> =>
-  programador?.yield ? programador.yield() : new Promise((resolve) => setTimeout(resolve));
+const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+const yieldThread = (): Promise<void> =>
+  scheduler?.yield ? scheduler.yield() : new Promise((resolve) => setTimeout(resolve));
 
-async function procesar(filas: Fila[]): Promise<void> {
-  let limite = performance.now() + 50;
-  for (const fila of filas) {
-    procesarFila(fila);
-    if (performance.now() >= limite) {
-      await cederHilo();
-      limite = performance.now() + 50;
+async function process(rows: Row[]): Promise<void> {
+  let limit = performance.now() + 50;
+  for (const row of rows) {
+    processRow(row);
+    if (performance.now() >= limit) {
+      await yieldThread();
+      limit = performance.now() + 50;
     }
   }
 }
 ```
 
-#### 9.10.1 Cálculo pesado en un Web Worker
+#### 9.10.1 Heavy computation in a Web Worker
 
-Si un cálculo bloquea la UI más de ~50 ms aun optimizado y no alcanza con trocearlo (§9.10) (parseo de un archivo grande, export,
-cálculo sobre miles de filas, búsqueda o filtrado sobre un dataset grande en memoria), va a un Web
-Worker (`ng generate web-worker <nombre>`). Para emparejar cada pedido con su respuesta, un
-**`MessageChannel` por llamada**: el worker contesta por el puerto que recibió, sin ids, sin `Map` de
-pendientes ni `Subject`:
+If a computation blocks the UI for more than ~50 ms even when optimized and chunking it is not enough (§9.10) (parsing a large
+file, export, computation over thousands of rows, search or filtering over a large in-memory dataset), it goes to a Web
+Worker (`ng generate web-worker <name>`). To pair each request with its response, one
+**`MessageChannel` per call**: the worker answers on the port it received, without ids, without a `Map` of
+pending requests or a `Subject`:
 
 ```ts
-// shared/services/busqueda/busqueda.worker.ts
-addEventListener('message', ({ data, ports }: MessageEvent<Criterio>) => {
+// shared/services/search/search.worker.ts
+addEventListener('message', ({ data, ports }: MessageEvent<Criteria>) => {
   try {
-    ports[0].postMessage({ resultado: buscarProductos(data) });
+    ports[0].postMessage({ result: searchProducts(data) });
   } catch (e) {
-    ports[0].postMessage({ error: String(e) });   // siempre contestar: una promesa sin respuesta queda colgada
+    ports[0].postMessage({ error: String(e) });   // always answer: an unanswered promise hangs
   }
 });
 ```
 
 ```ts
-// shared/services/busqueda/busqueda-worker.ts
-type Respuesta = { resultado: Producto[] } | { error: string };
+// shared/services/search/search-worker.ts
+type WorkerResponse = { result: Product[] } | { error: string };
 
 @Service()
-export class BusquedaWorker {
-  private readonly _worker = new Worker(new URL('./busqueda.worker', import.meta.url), { type: 'module' });
+export class SearchWorker {
+  private readonly _worker = new Worker(new URL('./search.worker', import.meta.url), { type: 'module' });
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this._worker.terminate());
   }
 
-  buscar(criterio: Criterio, abortSignal: AbortSignal): Promise<Producto[]> {
+  search(criteria: Criteria, abortSignal: AbortSignal): Promise<Product[]> {
     const { port1, port2 } = new MessageChannel();
     return new Promise((resolve, reject) => {
-      // búsqueda vieja: se suelta el puerto y la promesa termina; el worker no se entera
+      // stale search: the port is released and the promise ends; the worker is not told
       abortSignal.addEventListener('abort', () => {
         port1.close();
         reject(abortSignal.reason);
       }, { once: true });
-      port1.onmessage = ({ data }: MessageEvent<Respuesta>) => {
+      port1.onmessage = ({ data }: MessageEvent<WorkerResponse>) => {
         port1.close();
         if ('error' in data) {
           reject(new Error(data.error));
         } else {
-          resolve(data.resultado);
+          resolve(data.result);
         }
       };
-      this._worker.postMessage(criterio, [port2]);   // port2 se transfiere, no se copia
+      this._worker.postMessage(criteria, [port2]);   // port2 is transferred, not copied
     });
   }
 }
 ```
 
 ```ts
-// product-search.ts — el estado sigue en signals
-readonly criterio = debounced(signal(''), 300);
-readonly resultados = resource({
-  params: this.criterio,
-  loader: ({ params, abortSignal }) => this._busqueda.buscar(params, abortSignal),
+// product-search.ts — state stays in signals
+readonly criteria = debounced(signal(''), 300);
+readonly results = resource({
+  params: this.criteria,
+  loader: ({ params, abortSignal }) => this._search.search(params, abortSignal),
 });
 ```
 
-- El componente consume el servicio con `resource({ params, loader })` (§4) y un `debounced()` en el
-  `params` (§2.5): nunca `onmessage` ni promesas sueltas en el componente. `resource` descarta la
-  respuesta de un `params` viejo, así que no hace falta cancelar pedidos a mano.
-- `Worker` no existe en el servidor: con SSR, el servicio se usa solo en el navegador (`@defer`,
-  `afterNextRender`) o crea el worker recién en el primer `buscar()`.
-- Un error dentro del worker se contesta por el puerto (`try/catch` del ejemplo) y llega como
-  `error()` del `resource`. `this._worker.onerror` queda solo para un worker que murió sin contestar
-  (error al cargar el módulo): loguear y recrear el worker.
-- `abortSignal` libera la promesa y el puerto del pedido viejo, pero **no interrumpe el cálculo**: un
-  worker síncrono termina cada búsqueda aunque nadie la espere, y las que están en cola corren igual. Si
-  las búsquedas son lentas, el `debounced()` es la defensa; interrumpir de verdad es `terminate()` y
-  recrear el worker (pierde su estado), solo si la medición lo justifica.
-- Datos grandes que viajan seguido (miles de filas en cada búsqueda): mandarlos **una vez** al worker
-  (`postMessage({ tipo: 'cargar', filas })`) y después solo el criterio; o `transfer` del
-  `ArrayBuffer`. Copiar el dataset en cada llamada anula la ganancia.
+- The component consumes the service with `resource({ params, loader })` (§4) and a `debounced()` in the
+  `params` (§2.5): never `onmessage` or loose promises in the component. `resource` discards the
+  response of a stale `params`, so there is no need to cancel requests by hand.
+- `Worker` does not exist on the server: with SSR, the service is used only in the browser (`@defer`,
+  `afterNextRender`) or creates the worker only on the first `search()`.
+- An error inside the worker is answered through the port (`try/catch` of the example) and arrives as
+  `error()` of the `resource`. `this._worker.onerror` is left only for a worker that died without answering
+  (error loading the module): log and recreate the worker.
+- `abortSignal` releases the promise and the port of the stale request, but **does not interrupt the computation**: a
+  synchronous worker finishes every search even if nobody waits for it, and the queued ones run anyway. If
+  searches are slow, `debounced()` is the defense; truly interrupting means `terminate()` and
+  recreating the worker (it loses its state), only if measurement justifies it.
+- Large data that travels often (thousands of rows on every search): send it **once** to the worker
+  (`postMessage({ type: 'load', rows })`) and afterwards only the criteria; or `transfer` the
+  `ArrayBuffer`. Copying the dataset on every call cancels the gain.
+### 9.11 Memory leaks: `DestroyRef` and `takeUntilDestroyed`
 
-### 9.11 Memory leaks: `DestroyRef` y `takeUntilDestroyed`
-
-El estado del equipo es signals (§2.5/§2.9), así que la superficie para leaks de suscripciones es
-chica — pero sigue existiendo en los puntos donde se interopera con RxJS "en el borde" (una librería
-de terceros que solo expone Observables) o con listeners nativos del navegador.
+The team's state is signals (§2.5/§2.9), so the surface for subscription leaks is
+small — but it still exists at the points where you interoperate with RxJS "at the edge" (a third-party
+library that only exposes Observables) or with native browser listeners.
 
 ```ts
 import { DestroyRef, inject } from '@angular/core';
@@ -1149,93 +1148,93 @@ export class GeolocationWatcher {
   private readonly _destroyRef = inject(DestroyRef);
 
   watch(): void {
-    algunaLibreriaExterna
-      .streamDeUbicacion()
+    someExternalLibrary
+      .streamLocation()
       .pipe(takeUntilDestroyed(this._destroyRef))
-      .subscribe((pos) => this._actualizar(pos));
+      .subscribe((pos) => this._update(pos));
   }
 }
 ```
 
-- `takeUntilDestroyed(destroyRef)` reemplaza al patrón manual `Subscription` + `unsubscribe()` en
-  `ngOnDestroy` (prohibido, ver [02-typescript-signals.md](./02-typescript-signals.md) §2.9): se
-  desuscribe solo cuando se destruye el componente/servicio con scope.
-- Llamado dentro de un contexto de inyección (constructor, campo de clase, o con `inject()` como en el
-  ejemplo) no hace falta pasar `destroyRef` explícito — pero pasarlo explícito es más claro cuando el
-  `.subscribe()` ocurre dentro de un método, como en el ejemplo.
-- `DestroyRef.onDestroy(callback)` es la base de más bajo nivel: registrar cualquier cleanup (cerrar
-  un `WebSocket`, un `ResizeObserver`, remover un `addEventListener` agregado a mano) sin esperar a un
-  `ngOnDestroy` explícito.
-- Un `resource()`/`httpResource()`/`rxResource()` **no necesita nada de esto**: se limpia solo al
-  destruirse el contexto que lo creó (ver [04-resource-api.md](./04-resource-api.md) §4.8).
+- `takeUntilDestroyed(destroyRef)` replaces the manual `Subscription` + `unsubscribe()` pattern in
+  `ngOnDestroy` (forbidden, see [02-typescript-signals.md](./02-typescript-signals.md) §2.9): it
+  unsubscribes by itself when the scoped component/service is destroyed.
+- Called inside an injection context (constructor, class field, or with `inject()` as in the
+  example) there is no need to pass an explicit `destroyRef` — but passing it explicitly is clearer when the
+  `.subscribe()` happens inside a method, as in the example.
+- `DestroyRef.onDestroy(callback)` is the lowest-level base: register any cleanup (closing
+  a `WebSocket`, a `ResizeObserver`, removing a manually added `addEventListener`) without waiting for an
+  explicit `ngOnDestroy`.
+- A `resource()`/`httpResource()`/`rxResource()` **needs none of this**: it cleans itself up when the
+  context that created it is destroyed (see [04-resource-api.md](./04-resource-api.md) §4.8).
 
-### 9.12 Profiling: Chrome DevTools y Angular DevTools
+### 9.12 Profiling: Chrome DevTools and Angular DevTools
 
-- **Pista de Angular en Chrome DevTools → Performance**: `enableProfiling()` (de `@angular/core`)
-  antes de `bootstrapApplication`, o `ng.enableProfiling()` en la consola. Agrega al timeline qué
-  componentes, change detection y hydration consumieron cada tramo. Solo funciona en modo desarrollo.
+- **Angular track in Chrome DevTools → Performance**: `enableProfiling()` (from `@angular/core`)
+  before `bootstrapApplication`, or `ng.enableProfiling()` in the console. It adds to the timeline which
+  components, change detection and hydration consumed each stretch. It only works in development mode.
 
   ```ts
   // main.ts
-  if (isDevMode()) enableProfiling(); // antes del bootstrap, para capturar el arranque
+  if (isDevMode()) enableProfiling(); // before the bootstrap, to capture startup
   bootstrapApplication(App, appConfig);
   ```
 
-- **Angular DevTools → pestaña Profiler**: graba una sesión y muestra cada ciclo de detección de
-  cambios, cuánto tardó y qué componentes se re-evaluaron. Señales de alarma: ciclos muy frecuentes
-  sin interacción del usuario (algo dispara CD de más, ver §9.1) o un componente puntual que aparece
-  en **todos** los ciclos (candidato a que su `computed()` no esté memoizando bien, §9.10). La
-  extensión va en **1.21.1 o más** (Chrome: `chrome://extensions` → Update; Firefox: `about:addons` →
-  Check for Updates): las `>= 1.20.0, < 1.21.1` tienen un DoS local ([15](./15-security.md) §15.10).
-- **Chrome DevTools → Performance**: graba CPU/paint/layout real del navegador. Útil para separar
-  "Angular re-renderiza de más" (se ve en Angular DevTools) de "el navegador tarda en pintar/hacer
-  layout" (listas gigantes sin virtualizar, §9.9; imágenes sin `width`/`height`, §9.5).
-- **Lighthouse** (integrado en Chrome DevTools) para métricas de Core Web Vitals (LCP, CLS, INP) en
-  una carga real — el punto de partida para saber si `priority`/lazy loading/hydration incremental
-  están dando resultado.
-- **Medición de campo**: LCP e INP son Baseline desde dic 2025 (Safari 26.2), así que el INP real se mide en
-  los navegadores principales. Lighthouse es laboratorio; para datos de usuarios, la librería `web-vitals`,
-  solo si el proyecto ya tiene un endpoint de métricas.
-- **Soft navigations (INP, LCP y CLS por ruta)**: Chrome y Edge 151 miden cada cambio de ruta de una SPA
-  como una navegación propia (iniciada por el usuario, cambia la URL y produce un pintado); Firefox y
-  Safari no. CrUX publica las variantes `experimental_*_with_softnavs` desde oct 2026, con salida de
-  experimental prevista para mayo de 2027; los umbrales no cambian. Solo importa en una app pública con
-  datos de campo: una app interna detrás de login no aparece en CrUX.
-  - App pública que ya manda métricas: `web-vitals` 6 o más con `reportSoftNavs: true`, reportando la URL
-    de la ruta y no la de la carga inicial. `metric.navigationType === 'soft-navigation'` distingue el
-    cambio de ruta de una carga completa.
+- **Angular DevTools → Profiler tab**: records a session and shows each change detection
+  cycle, how long it took and which components were re-evaluated. Warning signs: very frequent cycles
+  without user interaction (something triggers extra CD, see §9.1) or a specific component that appears
+  in **all** cycles (candidate for its `computed()` not memoizing properly, §9.10). The
+  extension must be at **1.21.1 or later** (Chrome: `chrome://extensions` → Update; Firefox: `about:addons` →
+  Check for Updates): versions `>= 1.20.0, < 1.21.1` have a local DoS ([15](./15-security.md) §15.10).
+- **Chrome DevTools → Performance**: records real browser CPU/paint/layout. Useful to separate
+  "Angular re-renders too much" (seen in Angular DevTools) from "the browser is slow to paint/do
+  layout" (giant lists without virtualization, §9.9; images without `width`/`height`, §9.5).
+- **Lighthouse** (built into Chrome DevTools) for Core Web Vitals metrics (LCP, CLS, INP) on
+  a real load — the starting point to know whether `priority`/lazy loading/incremental hydration
+  are paying off.
+- **Field measurement**: LCP and INP are Baseline since Dec 2025 (Safari 26.2), so real INP is measured in
+  the main browsers. Lighthouse is lab data; for user data, the `web-vitals` library,
+  only if the project already has a metrics endpoint.
+- **Soft navigations (INP, LCP and CLS per route)**: Chrome and Edge 151 measure each route change of an SPA
+  as a navigation of its own (user-initiated, changes the URL and produces a paint); Firefox and
+  Safari do not. CrUX publishes the `experimental_*_with_softnavs` variants since Oct 2026, with graduation from
+  experimental planned for May 2027; the thresholds do not change. It only matters in a public app with
+  field data: an internal app behind a login does not appear in CrUX.
+  - Public app that already sends metrics: `web-vitals` 6 or later with `reportSoftNavs: true`, reporting the route
+    URL and not the initial load URL. `metric.navigationType === 'soft-navigation'` tells the route
+    change apart from a full load.
 
     ```ts
-    // ❌ solo mide la carga inicial; en una SPA casi todo queda fuera
-    onINP(enviarMetrica);
+    // ❌ only measures the initial load; in an SPA almost everything is left out
+    onINP(sendMetric);
 
-    // ✅ una medición por ruta
-    onINP(enviarMetrica, { reportSoftNavs: true });
-    onLCP(enviarMetrica, { reportSoftNavs: true });
-    onCLS(enviarMetrica, { reportSoftNavs: true });
+    // ✅ one measurement per route
+    onINP(sendMetric, { reportSoftNavs: true });
+    onLCP(sendMetric, { reportSoftNavs: true });
+    onCLS(sendMetric, { reportSoftNavs: true });
     ```
 
-  - Una vista que cambia entera sin tocar la URL no se mide como navegación: su costo cae en la ruta
-    anterior.
-  - Trabajo pesado y sincrónico en el arranque del componente ruteado (resolver, render de una tabla
-    grande) cuenta contra el INP y el LCP de esa ruta: va con `@defer` (§9.3) o paginado / virtualizado
+  - A view that changes entirely without touching the URL is not measured as a navigation: its cost falls on the
+    previous route.
+  - Heavy synchronous work at the startup of the routed component (resolver, render of a large
+    table) counts against the INP and LCP of that route: it goes with `@defer` (§9.3) or paginated / virtualized
     (§9.9).
-- **Interacción lenta (INP)**: en el panel Performance, separar las tres fases: demora de entrada (algo ya
-  ocupaba el hilo), procesamiento (el handler) y presentación (estilo, layout, pintado). Layout alto con
-  lecturas de geometría (`offsetHeight`, `getBoundingClientRect()`) intercaladas con escrituras es layout
-  thrashing: agrupar primero las lecturas y después las escrituras.
+- **Slow interaction (INP)**: in the Performance panel, separate the three phases: input delay (something already
+  occupied the thread), processing (the handler) and presentation (style, layout, paint). High layout with
+  geometry reads (`offsetHeight`, `getBoundingClientRect()`) interleaved with writes is
+  layout thrashing: group the reads first and then the writes.
 
-### 9.13 Checklist rápida
+### 9.13 Quick checklist
 
-- ¿Todo cambio de UI pasa por un signal (§2.5), nunca por `setTimeout`/mutación in-place (§9.1)?
-- ¿Las rutas no críticas están detrás de `loadComponent`/`loadChildren` (§9.6)?
-- ¿Los componentes pesados o below-the-fold están en `@defer` (§9.3)?
-- ¿Todo `@for` tiene `track` por identidad estable, no por índice ni por objeto completo (§9.4)?
-- ¿La imagen LCP tiene `NgOptimizedImage` + `priority` (§9.5)?
-- ¿Ninguna plantilla llama a un método del componente directamente; todo pasa por `computed`/`@let`
+- Does every UI change go through a signal (§2.5), never through `setTimeout`/in-place mutation (§9.1)?
+- Are non-critical routes behind `loadComponent`/`loadChildren` (§9.6)?
+- Are heavy or below-the-fold components in `@defer` (§9.3)?
+- Does every `@for` have a `track` by stable identity, not by index or by whole object (§9.4)?
+- Does the LCP image have `NgOptimizedImage` + `priority` (§9.5)?
+- Does no template call a component method directly; does everything go through `computed`/`@let`
   (§9.10, [03-html-templates.md](./03-html-templates.md) §3.5)?
-- ¿Las listas largas usan virtual scroll (CDK o `nz-table` con `nzVirtualItemSize`, §9.9)?
-- ¿Los arrays y objetos que van a componentes de librería se actualizan inmutables (§9.2)?
-- ¿El bundle inicial está dentro del budget de `angular.json` (§9.8)?
+- Do long lists use virtual scroll (CDK or `nz-table` with `nzVirtualItemSize`, §9.9)?
+- Are arrays and objects that go to library components updated immutably (§9.2)?
+- Is the initial bundle within the `angular.json` budget (§9.8)?
 
 ---

@@ -1,21 +1,21 @@
-// Package review es la revisión con evidencia de mrydex-ai. Ata una revisión al cambio exacto (hash del diff) y
-// deja un recibo: qué riesgo tenía, qué lentes (subagentes) lo miraron, qué comandos corrieron y con qué
-// resultado. Si el código cambia después de congelarlo, el recibo no sale: hay que revisar de nuevo.
+// Package review is mrydex-ai's review with evidence. It ties a review to the exact change (hash of the diff) and
+// leaves a receipt: what risk it had, which lenses (subagents) looked at it, which commands ran and with what
+// result. If the code changes after freezing it, the receipt is not issued: it has to be reviewed again.
 //
-//	assess    riesgo del cambio actual (passive | medium | high). Solo lectura
-//	start     congela el cambio y lista los lentes a correr (--fresh descarta la revisión abierta)
-//	run -- <comando>   corre build o tests y ata el resultado al cambio
-//	record --lens <nombre> --verdict ok|hallazgos [--summary "..."]
-//	approve   escribe el recibo si no falta nada
-//	status    en qué paso está
+//	assess    risk of the current change (passive | medium | high). Read-only
+//	start     freezes the change and lists the lenses to run (--fresh discards the open review)
+//	run -- <command>   runs build or tests and ties the result to the change
+//	record --lens <name> --verdict ok|findings [--summary "..."]
+//	approve   writes the receipt if nothing is missing
+//	status    which step it is at
 //	mode on|off|status
-//	hook-start | hook-stop   hooks SessionStart y Stop de Claude Code
+//	hook-start | hook-stop   Claude Code SessionStart and Stop hooks
 //
-// Opciones: --cwd <repo>, --base-ref <ref> (revisa <ref>..HEAD en vez del working tree),
-// --escalate-item <1-6> --escalate-reason "<texto>", --json.
+// Options: --cwd <repo>, --base-ref <ref> (reviews <ref>..HEAD instead of the working tree),
+// --escalate-item <1-6> --escalate-reason "<text>", --json.
 //
-// Un recibo nunca autoriza commit, push ni PR. El paquete no depende del instalador: los archivos que deja en
-// ~/.mrydex-ai/reviews tienen el mismo formato que los de la versión en JavaScript.
+// A receipt never authorizes commit, push or PR. The package does not depend on the installer: the files it leaves in
+// ~/.mrydex-ai/reviews have the same format as those of the JavaScript version.
 package review
 
 import (
@@ -35,11 +35,11 @@ import (
 	"github.com/MRydex/mrydex-ai/internal/jsre"
 )
 
-// Command es cómo se invoca este comando en los textos que lee el agente (el recordatorio del hook Stop).
-// Vacío: la ruta de este ejecutable seguida de `review`.
+// Command is how this command is invoked in the texts the agent reads (the Stop hook reminder).
+// Empty: the path of this executable followed by `review`.
 var Command string
 
-// commandNote aclara cómo se corre en PowerShell un comando con la ruta entre comillas.
+// commandNote explains how a command with a quoted path is run in PowerShell.
 func commandNote() string { return powershellNote(commandText()) }
 
 func powershellNote(command string) string {
@@ -61,17 +61,17 @@ func commandText() string {
 		return "mrydex-ai review"
 	}
 	exe = strings.ReplaceAll(exe, `\`, "/")
-	// Sin comillas si la ruta no las necesita: el comando vale igual en bash y en PowerShell
+	// No quotes if the path does not need them: the command works the same in bash and PowerShell
 	if !strings.HasPrefix(exe, "~") && strings.IndexFunc(exe, func(r rune) bool {
 		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("_./:~-", r))
 	}) < 0 {
 		return exe + " review"
 	}
-	// Comillas simples: no expanden nada. PowerShell pide `&` delante de una ruta entre comillas.
+	// Single quotes: they expand nothing. PowerShell wants `&` in front of a quoted path.
 	return "'" + strings.ReplaceAll(exe, "'", `'\''`) + "' review"
 }
 
-// Main corre `mrydex-ai review <args>` y devuelve el código de salida.
+// Main runs `mrydex-ai review <args>` and returns the exit code.
 func Main(args []string) int { return run(args, os.Stdin, os.Stdout, os.Stderr) }
 
 type options struct {
@@ -106,7 +106,7 @@ func parse(argv []string) options {
 			return nil
 		}
 		if index+1 >= len(own) {
-			refuse(flag + " necesita un valor")
+			refuse(flag + " needs a value")
 		}
 		return &own[index+1]
 	}
@@ -119,13 +119,13 @@ func parse(argv []string) options {
 	item := text(value("--escalate-item"))
 	reason := text(value("--escalate-reason"))
 	if (item != "") != (reason != "") {
-		refuse("--escalate-item y --escalate-reason van juntos")
+		refuse("--escalate-item and --escalate-reason go together")
 	}
 	if item != "" && (len(item) != 1 || item[0] < '1' || item[0] > '6') {
-		refuse("--escalate-item: del 1 al 6 (" + itemHelp() + ")")
+		refuse("--escalate-item: 1 to 6 (" + itemHelp() + ")")
 	}
 	if strings.Contains(reason, "\n") || len(reason) > 500 {
-		refuse("--escalate-reason: una línea de hasta 500 bytes")
+		refuse("--escalate-reason: one line of up to 500 bytes")
 	}
 	out := options{rest: rest}
 	if len(own) > 0 {
@@ -154,7 +154,7 @@ func parse(argv []string) options {
 
 func isSpaceIn(text string) bool { return strings.IndexFunc(text, jsre.IsSpace) >= 0 }
 
-// quoteArg vuelve a poner entre comillas un argumento que el shell partiría o interpretaría.
+// quoteArg quotes again an argument that the shell would split or interpret.
 func quoteArg(arg string) string {
 	if runtime.GOOS == "windows" {
 		if arg == "" || isSpaceIn(arg) || strings.ContainsAny(arg, `"&|<>^()%!;,=`) {
@@ -174,7 +174,7 @@ func quoteArg(arg string) string {
 
 type printer func(text string)
 
-// Transacción abierta del repo, y si sigue atada al cambio actual
+// Open transaction of the repo, and whether it is still tied to the current change
 func openTx(root string) (txPath string, tx *jsonx.Object, bound bool) {
 	txPath = filepath.Join(repoDir(root), "tx.json")
 	tx = readObject(txPath)
@@ -188,10 +188,10 @@ func openTx(root string) (txPath string, tx *jsonx.Object, bound bool) {
 func boundTx(root string) (string, *jsonx.Object) {
 	txPath, tx, bound := openTx(root)
 	if tx == nil {
-		refuse("no hay una revisión abierta: correr start")
+		refuse("no open review: run start")
 	}
 	if !bound {
-		refuse("el código cambió después de congelarlo: correr start de nuevo")
+		refuse("the code changed after freezing: run start again")
 	}
 	return txPath, tx
 }
@@ -202,11 +202,11 @@ func cmdMode(args options, print printer) int {
 	} else if args.arg != "" && args.arg != "status" {
 		refuse("mode on | off | status")
 	}
-	state := "desactivada"
+	state := "off"
 	if isEnabled() {
-		state = "activada"
+		state = "on"
 	}
-	print("revisión con evidencia: " + state)
+	print("review with evidence: " + state)
 	return 0
 }
 
@@ -223,14 +223,14 @@ func cmdAssess(args options, root string, print printer) int {
 		print(jsonx.Pretty(result.json()))
 		return 0
 	}
-	print(fmt.Sprintf("riesgo: %s (%d archivos, %d líneas)", result.risk, result.paths, result.lines))
+	print(fmt.Sprintf("risk: %s (%d files, %d lines)", result.risk, result.paths, result.lines))
 	for _, each := range result.reasons {
 		print("  - " + each.describe())
 	}
 	if result.reviewDue() {
-		print("revisión: sí (" + result.due + "); seguir con start")
+		print("review: yes (" + result.due + "); continue with start")
 	} else {
-		print("revisión: no (" + result.due + ")")
+		print("review: no (" + result.due + ")")
 	}
 	return 0
 }
@@ -244,24 +244,24 @@ func escalationOf(tx *jsonx.Object) *escalation {
 	return &escalation{item: int(item), reason: stored.String("reason")}
 }
 
-// Por qué start no abre nada ("" si hay algo que revisar)
+// Why start opens nothing ("" if there is something to review)
 func startSkipMessage(result assessment) string {
 	switch {
 	case result.candidate.id == "":
-		return "sin cambios: nada que revisar"
+		return "no changes: nothing to review"
 	case result.consumed:
-		return "este cambio ya tiene recibo (" + short(result.candidate.id) + ")"
+		return "this change already has a receipt (" + short(result.candidate.id) + ")"
 	case result.risk == "passive":
-		return "solo documentación: no necesita revisión"
+		return "documentation only: no review needed"
 	}
 	return ""
 }
 
-// El cambio es otro: todos los lentes lo miran de nuevo. Un veredicto sobre el diff anterior no dice
-// nada del código que sumó la corrección. `correction_of` deja el rastro en el recibo. `corrections`
-// cuenta las vueltas que siguieron a hallazgos confirmados: un start repetido antes de los lentes no suma.
-// Sale de la revisión que estaba abierta (`opened`), también con --fresh: descartarla no reinicia el tope.
-// Una que quedó abierta hace más de un día no cuenta: era otro trabajo.
+// The change is another one: every lens looks at it again. A verdict on the previous diff says
+// nothing about the code the correction added. `correction_of` leaves the trail in the receipt. `corrections`
+// counts the rounds that followed confirmed findings: a repeated start before the lenses does not add.
+// It comes from the review that was open (`opened`), also with --fresh: discarding it does not reset the cap.
+// One that was left open for more than a day does not count: it was other work.
 func newTx(root string, args options, result assessment, old, opened *jsonx.Object) *jsonx.Object {
 	change := result.candidate
 	count := 0
@@ -296,28 +296,28 @@ func describeStored(stored any) string {
 func printFrozen(tx *jsonx.Object, print printer) {
 	correction := ""
 	if of := tx.String("correction_of"); of != "" {
-		correction = " · corrección de " + short(of)
+		correction = " · correction of " + short(of)
 	}
 	if count := corrections(tx); count != 0 {
-		correction += fmt.Sprintf(" · correcciones %d de %d", min(count, maxCorrections), maxCorrections)
+		correction += fmt.Sprintf(" · corrections %d of %d", min(count, maxCorrections), maxCorrections)
 	}
-	print("cambio congelado " + short(tx.String("candidate")) + " · riesgo " + tx.String("risk") + correction)
+	print("frozen change " + short(tx.String("candidate")) + " · risk " + tx.String("risk") + correction)
 	reasons, _ := tx.Array("reasons")
 	for _, each := range reasons {
 		print("  - " + describeStored(each))
 	}
-	print("lentes (un subagente cada uno, en paralelo, con el diff y el pedido): " + strings.Join(tx.Strings("lenses"), ", "))
-	print("después: record por lente, run -- <build o tests>, approve")
+	print("lenses (one subagent each, in parallel, with the diff and the request): " + strings.Join(tx.Strings("lenses"), ", "))
+	print("then: record per lens, run -- <build or tests>, approve")
 }
 
 func cmdStart(args options, root string, print printer) int {
 	txPath, opened, _ := openTx(root)
-	// --fresh descarta la revisión abierta (un comando mal escrito que quedó registrado como fallo)
+	// --fresh discards the open review (a misspelled command that was recorded as a failure)
 	old := opened
 	if args.fresh {
 		old = nil
 	}
-	// Repetir start sobre el mismo cambio devuelve la misma transacción
+	// Repeating start on the same change returns the same transaction
 	change := readCandidate(root, baseRefOf(args, old.String("base")))
 	same := old != nil && change.id != "" && old.Value("candidate") == any(change.id)
 	escalated := args.escalation
@@ -366,28 +366,28 @@ func cmdStatus(args options, root string, print printer) int {
 		return 0
 	}
 	if tx == nil {
-		print("sin revisión abierta. Siguiente: assess")
+		print("no open review. Next: assess")
 		return 0
 	}
-	state := "el código cambió: correr start de nuevo"
+	state := "the code changed: run start again"
 	if bound {
-		state = "atada al cambio actual"
+		state = "bound to the current change"
 	}
-	print("revisión " + short(tx.String("candidate")) + " · riesgo " + tx.String("risk") + " · " + state)
+	print("review " + short(tx.String("candidate")) + " · risk " + tx.String("risk") + " · " + state)
 	for _, line := range pending {
 		print("  - " + line)
 	}
-	print("siguiente: " + next)
+	print("next: " + next)
 	return 0
 }
 
 func cmdRun(args options, root string, print printer) int {
 	txPath, frozen := boundTx(root)
 	if len(args.rest) == 0 {
-		refuse("run -- <comando>")
+		refuse("run -- <command>")
 	}
-	// Un solo argumento es la línea de comando entera. Varios: cada uno vuelve a ir entre comillas si
-	// el shell lo partiría o lo interpretaría (espacios, |, &, ;, <, >, vacío)
+	// A single argument is the whole command line. Several: each one is quoted again if
+	// the shell would split or interpret it (spaces, |, &, ;, <, >, empty)
 	command := args.rest[0]
 	if len(args.rest) > 1 {
 		quoted := make([]string, len(args.rest))
@@ -410,19 +410,19 @@ func cmdRun(args options, root string, print printer) int {
 		}
 	}
 	output := decodeUTF8(stdout.Bytes()) + decodeUTF8(stderr.Bytes())
-	// Solo el final: la salida completa de un build no entra en el contexto del agente
+	// Only the tail: the full output of a build does not go into the agent's context
 	lines := strings.Split(jsre.TrimRight(output), "\n")
 	print(strings.Join(lines[max(0, len(lines)-40):], "\n"))
 	change := frozen.String("candidate")
 	if readCandidate(root, frozen.String("base")).id != change {
-		refuse("el comando cambió archivos del repo: no se registró. Correr start de nuevo")
+		refuse("the command changed files in the repo: not recorded. Run start again")
 	}
 	entry := jsonx.Obj("command", redact(command), "exit", exit, "output_sha256", sha(output), "ms", time.Since(started).Milliseconds(), "at", nowISO())
 	updateTx(txPath, change, func(tx *jsonx.Object) {
 		checks, _ := tx.Array("checks")
 		tx.Set("checks", append(checks, entry))
 	})
-	print("registrado para " + short(change) + ": salida " + strconv.Itoa(exit))
+	print("recorded for " + short(change) + ": exit " + strconv.Itoa(exit))
 	return exit
 }
 
@@ -430,13 +430,14 @@ func cmdRecord(args options, root string, print printer) int {
 	txPath, frozen := boundTx(root)
 	allowed := append(frozen.Strings("lenses"), refuter)
 	if args.lens == nil || !contains(allowed, *args.lens) {
-		refuse("--lens: uno de " + strings.Join(allowed, ", "))
+		refuse("--lens: one of " + strings.Join(allowed, ", "))
 	}
-	if args.verdict != "ok" && args.verdict != "hallazgos" {
-		refuse("--verdict ok | hallazgos")
+	args.verdict = normalVerdict(args.verdict)
+	if args.verdict != "ok" && args.verdict != "findings" {
+		refuse("--verdict ok | findings")
 	}
-	if args.verdict == "hallazgos" && args.summary == "" {
-		refuse(`--summary "<una línea>" es obligatorio con hallazgos`)
+	if args.verdict == "findings" && args.summary == "" {
+		refuse(`--summary "<one line>" is required with findings`)
 	}
 	result := jsonx.Obj("verdict", args.verdict, "summary", args.summary, "at", nowISO())
 	pending := missing(updateTx(txPath, frozen.String("candidate"), func(tx *jsonx.Object) {
@@ -448,9 +449,9 @@ func cmdRecord(args options, root string, print printer) int {
 		results.Set(*args.lens, result)
 	}))
 	if len(pending) > 0 {
-		print("registrado. Falta:\n" + bullets(pending))
+		print("recorded. Missing:\n" + bullets(pending))
 	} else {
-		print("registrado. Nada pendiente: approve")
+		print("recorded. Nothing pending: approve")
 	}
 	return 0
 }
@@ -458,7 +459,7 @@ func cmdRecord(args options, root string, print printer) int {
 func cmdApprove(args options, root string, print printer) int {
 	txPath, tx := boundTx(root)
 	if pending := missing(tx); len(pending) > 0 {
-		refuse("no se puede aprobar:\n" + bullets(pending))
+		refuse("cannot approve:\n" + bullets(pending))
 	}
 	receipt := jsonx.Obj("schema", "mrydex-ai.review-receipt/v1")
 	for _, key := range tx.Keys() {
@@ -477,13 +478,13 @@ func cmdApprove(args options, root string, print printer) int {
 		return 0
 	}
 	checks, _ := tx.Array("checks")
-	print(fmt.Sprintf("recibo %s: riesgo %s, lentes %s, %d verificaciones", short(change), tx.String("risk"), strings.Join(tx.Strings("lenses"), ", "), len(checks)))
+	print(fmt.Sprintf("receipt %s: risk %s, lenses %s, %d verifications", short(change), tx.String("risk"), strings.Join(tx.Strings("lenses"), ", "), len(checks)))
 	print(receiptPath)
-	print("El recibo no autoriza commit, push ni PR: eso lo decide la persona.")
+	print("The receipt does not authorize commit, push or PR: that is for the person to decide.")
 	return 0
 }
 
-// run, record y approve exigen una revisión abierta atada al cambio actual (boundTx)
+// run, record and approve require an open review tied to the current change (boundTx)
 var commands = map[string]func(args options, root string, print printer) int{
 	"assess":  cmdAssess,
 	"start":   cmdStart,
@@ -500,15 +501,15 @@ func dispatch(argv []string, print printer) int {
 	}
 	handler, known := commands[args.command]
 	if !known {
-		refuse("Comandos: assess | start | run -- <comando> | record | approve | status | mode on|off|status")
+		refuse("Commands: assess | start | run -- <command> | record | approve | status | mode on|off|status")
 	}
 	if !isEnabled() {
-		print("revisión con evidencia desactivada (mode on la activa)")
+		print("review with evidence is off (mode on turns it on)")
 		return 0
 	}
 	root := repoRoot(args.cwd)
 	if root == "" {
-		refuse(args.cwd + " no está en un repo git")
+		refuse(args.cwd + " is not in a git repo")
 	}
 	return handler(args, root, print)
 }
@@ -528,7 +529,7 @@ func truthy(value any) bool {
 	return true
 }
 
-// Compactar o retomar vuelve a disparar SessionStart: la base es la del primer arranque
+// Compacting or resuming fires SessionStart again: the base is that of the first start
 func hookStart(root, sessionsDir, sessionPath string) {
 	if _, err := os.Stat(sessionPath); err == nil {
 		return
@@ -572,8 +573,8 @@ func hookStop(root string, input *jsonx.Object, sessionPath string, stdout io.Wr
 	if !isList || change.id == "" || session.Value("baseline") == any(change.id) || contains(jsonx.Strings(reminded), change.id) {
 		return
 	}
-	// Ya se recordó en esta sesión y todavía no hubo recibo: se trabaja de a varios turnos sobre lo mismo,
-	// y repetirlo en cada uno obligaría a una revisión por turno
+	// Already reminded in this session and there is no receipt yet: work goes on over several turns on the same thing,
+	// and repeating it in each one would force a review per turn
 	if at, ok := number(session.Value("reminded_at")); ok && at > lastReceiptTime(root) {
 		return
 	}
@@ -595,9 +596,9 @@ func hookStop(root string, input *jsonx.Object, sessionPath string, stdout io.Wr
 	)))
 }
 
-// Hooks de Claude Code. SessionStart anota el cambio con el que arranca la sesión; Stop recuerda la
-// revisión solo si el cambio lo produjo esta sesión y es de alto riesgo: una vez, y de nuevo recién
-// cuando hubo un recibo y aparece otro cambio de alto riesgo.
+// Claude Code hooks. SessionStart records the change the session starts with; Stop reminds about the
+// review only if this session produced the change and it is high risk: once, and again only
+// when there was a receipt and another high-risk change appears.
 func hook(kind string, stdin io.Reader, stdout io.Writer) {
 	data, err := io.ReadAll(stdin)
 	if err != nil {
@@ -634,7 +635,7 @@ func run(argv []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {
 		if problem == nil {
 			return
 		}
-		// Un hook nunca corta la sesión por un error propio
+		// A hook never cuts the session over an error of its own
 		if isHook {
 			code = 0
 			return

@@ -2,87 +2,88 @@ package installer
 
 import "strings"
 
-// Texto de `help`. Entre llaves van los colores ({b} negrita, {c} cian, {g} verde, {d} tenue, {/} fin), la versión y la
-// carpeta de estado.
+// Text of `help`. Between braces go the colors ({b} bold, {c} cyan, {g} green, {d} dim, {/} end), the version and the
+// state folder.
 const helpText = `
 {b}{c}mrydex-ai v{version}{/}
-{d}Skills del equipo (.NET 10 backend, Angular 22+ frontend y juegos) para agentes de IA{/}
+{d}Team skills (.NET 10 backend, Angular 22+ frontend and games) for AI agents{/}
 
-{b}USO:{/}
-  npx -y --allow-git=root github:MRydex/mrydex-ai [comando] [opciones]
-  mrydex-ai [comando] [opciones]
+{b}USAGE:{/}
+  npx -y --allow-git=root github:MRydex/mrydex-ai [command] [options]
+  mrydex-ai [command] [options]
 
-{b}COMANDOS:{/}
-  {g}install{/}                 Instala o actualiza (por defecto). Suma a lo ya instalado: no quita nada
-  {g}update{/}                  Baja la última versión con todos los stacks y actualiza este comando. Acepta las
-                          opciones de install
-  {g}sync{/}                    Reaplica lo propio (skills, subagentes, bloque global, hooks) según el estado
-                          guardado. No baja nada de terceros. Correrlo dos veces no cambia nada la segunda
-  {g}uninstall{/}               Quita lo que instaló este paquete. Con --stack, solo ese stack
-  {g}doctor{/}                  Chequea qué está instalado, sin escribir nada
-  {g}restore{/}                 Devuelve los archivos de un snapshot: --list | latest | <id>
-  {g}review{/}                  Revisión con evidencia del cambio del repo actual: assess | start |
-                          run -- <comando> | record | approve | status | mode on|off|status
-  {g}usage{/}                   Claude Code: uso del plan (sesión de 5 h, semana y semana de Fable) arriba del
-                          prompt, en todas las sesiones: on | off | status. Apagado por defecto
-  {g}version{/}                 Muestra la versión que tenés y consulta si hay una más nueva
-  {g}help{/}                    Muestra esta ayuda: todos los comandos y sus opciones
+{b}COMMANDS:{/}
+  {g}install{/}                 Installs or updates (default). Adds to what is already installed: removes nothing
+  {g}update{/}                  Downloads the latest version with all stacks and updates this command. Accepts the
+                          install options
+  {g}sync{/}                    Reapplies what is its own (skills, subagents, global block, hooks) from the saved
+                          state. Downloads nothing from third parties. Running it twice changes nothing the
+                          second time
+  {g}uninstall{/}               Removes what this package installed. With --stack, only that stack
+  {g}doctor{/}                  Checks what is installed, without writing anything
+  {g}restore{/}                 Gives back the files of a snapshot: --list | latest | <id>
+  {g}review{/}                  Review with evidence of the current repo's change: assess | start |
+                          run -- <command> | record | approve | status | mode on|off|status
+  {g}usage{/}                   Claude Code: plan usage (5 h session, week and Fable week) above the
+                          prompt, in all sessions: on | off | status. Off by default
+  {g}version{/}                 Shows the version you have and checks whether there is a newer one
+  {g}help{/}                    Shows this help: all commands and their options
 
-{b}OPCIONES DE install:{/}
-  {g}-s, --stack <nombre>{/}    {b}back{/} | {b}front{/} | {b}game{/} | {b}all{/} (default: all). Acepta back,front
-  {g}-a, --agent <nombre>{/}    Agente objetivo (default: lo ya instalado, o all). Acepta varios: claude,codex
-                          {b}all{/}         (Todos: global + repo actual si hay)
-                          {b}antigravity{/} (Antigravity, global en ~/.gemini/config/skills)
+{b}install OPTIONS:{/}
+  {g}-s, --stack <name>{/}      {b}back{/} | {b}front{/} | {b}game{/} | {b}all{/} (default: all). Accepts back,front
+  {g}-a, --agent <name>{/}      Target agent (default: what is already installed, or all). Accepts several: claude,codex
+                          {b}all{/}         (All: global + current repo if any)
+                          {b}antigravity{/} (Antigravity, global in ~/.gemini/config/skills)
                           {b}claude{/}      (Claude Code, global)
-                          {b}codex{/}       (Codex, global en ~/.agents/skills)
+                          {b}codex{/}       (Codex, global in ~/.agents/skills)
                           {b}cursor{/}      (Cursor / Windsurf; alias: windsurf)
-                          {b}universal{/}   (Codex / Copilot con AGENTS.md; alias: copilot)
-  {g}-y, --yes{/}               Sin preguntar: todos los stacks y agentes (global + repo actual si hay)
-  {g}-g, --global{/}            No suma el repo actual (los repos donde ya instalaste se actualizan igual)
-  {g}-w, --workspace{/}         También en el repo actual (raíz del repo git), con archivos puente
-  {g}-b, --bridge{/}            Igual que --workspace: skill + AGENTS.md, CLAUDE.md y .cursorrules en el repo
-  {g}-t, --target <ruta>{/}     Solo copia las skills a <ruta>/<skill>. No configura nada más
-  {g}--no-memory{/}             No instalar la memoria persistente entre sesiones, y quitarla si estaba. Por defecto
-                          se instala: baja Engram (binario local, SQLite), lo registra como MCP y suma su
-                          protocolo al bloque global de los agentes que lo reciben (Claude Code, Codex,
-                          Gemini CLI). --memory la vuelve a poner
-  {g}--no-auto{/}               Claude Code: no poner ningún modo de permisos, y sacar el que puso este instalador.
-                          Por defecto, si no elegiste un modo, se pone auto: un clasificador revisa cada
-                          acción y frena las riesgosas. --auto lo vuelve a poner
-  {g}--bypass{/}                Claude Code: modo bypassPermissions, las herramientas corren sin revisión ni
-                          aprobación (solo frenan las reglas deny). Queda hasta un --auto o un --no-auto
-  {g}--no-external{/}           No baja código de terceros: caveman, skills externas, plugins ni
-                          el CLI de Claude Code, ni la memoria, ni instala el comando mrydex-ai global.
-                          Quedan las skills, subagentes, hooks y graphify
-  {g}--advisor <modelo>{/}      Claude Code: advisor (fable | opus | sonnet | off). Sin el flag no se configura
-                          ninguno (medido: no mejora al ejecutor solo); off quita el que haya. Se cobra al
-                          precio del advisor; solo API de Anthropic.
+                          {b}universal{/}   (Codex / Copilot with AGENTS.md; alias: copilot)
+  {g}-y, --yes{/}               Without asking: all stacks and agents (global + current repo if any)
+  {g}-g, --global{/}            Does not add the current repo (repos where you already installed are updated anyway)
+  {g}-w, --workspace{/}         Also in the current repo (git repo root), with bridge files
+  {g}-b, --bridge{/}            Same as --workspace: skill + AGENTS.md, CLAUDE.md and .cursorrules in the repo
+  {g}-t, --target <path>{/}     Only copies the skills to <path>/<skill>. Configures nothing else
+  {g}--no-memory{/}             Do not install the persistent memory across sessions, and remove it if it was there.
+                          By default it is installed: downloads Engram (local binary, SQLite), registers it as
+                          an MCP and adds its protocol to the global block of the agents that receive it
+                          (Claude Code, Codex, Gemini CLI). --memory puts it back
+  {g}--no-auto{/}               Claude Code: do not set any permission mode, and remove the one this installer set.
+                          By default, if you did not choose a mode, auto is set: a classifier reviews each
+                          action and stops the risky ones. --auto puts it back
+  {g}--bypass{/}                Claude Code: bypassPermissions mode, tools run without review or
+                          approval (only deny rules stop them). Stays until an --auto or a --no-auto
+  {g}--no-external{/}           Does not download third-party code: caveman, external skills, plugins or
+                          the Claude Code CLI, nor the memory, nor does it install the global mrydex-ai command.
+                          The skills, subagents, hooks and graphify stay
+  {g}--advisor <model>{/}       Claude Code: advisor (fable | opus | sonnet | off). Without the flag none is
+                          configured (measured: it does not improve the executor alone); off removes any
+                          existing one. Billed at the advisor's price; Anthropic API only.
 
-{b}OPCIONES DE uninstall:{/}
-  {g}-s, --stack <nombre>{/}    Quita solo ese stack y deja los demás
-  {g}--all{/}                   También las skills externas, los plugins de Claude Code y el MCP context7
-  {g}-y, --yes{/}               Sin pedir confirmación
+{b}uninstall OPTIONS:{/}
+  {g}-s, --stack <name>{/}      Removes only that stack and keeps the others
+  {g}--all{/}                   Also the external skills, the Claude Code plugins and the context7 MCP
+  {g}-y, --yes{/}               Without asking for confirmation
 
-{b}OPCIONES COMUNES:{/}
-  {g}--dry-run{/}               Muestra qué haría, sin escribir cambios
-  {g}-v, --version{/}           Muestra la versión del paquete
-  {g}-h, --help{/}              Muestra esta ayuda
+{b}COMMON OPTIONS:{/}
+  {g}--dry-run{/}               Shows what it would do, without writing changes
+  {g}-v, --version{/}           Shows the package version
+  {g}-h, --help{/}              Shows this help
 
-{b}EJEMPLOS:{/}
-  # Todo, sin preguntar
+{b}EXAMPLES:{/}
+  # Everything, without asking
   {d}npx -y --allow-git=root github:MRydex/mrydex-ai --yes{/}
 
-  # Solo backend para Claude Code
+  # Backend only for Claude Code
   {d}npx -y --allow-git=root github:MRydex/mrydex-ai install --stack back --agent claude --global{/}
 
-  # Actualizar lo que ya está instalado
+  # Update what is already installed
   {d}npx -y --allow-git=root github:MRydex/mrydex-ai install{/}
 
-  # Quitar el stack de frontend y deshacer el último cambio
+  # Remove the frontend stack and undo the last change
   {d}mrydex-ai uninstall --stack front{/}
   {d}mrydex-ai restore latest{/}
 
-{d}Estado y snapshots: {state}{/}
+{d}State and snapshots: {state}{/}
 `
 
 func printHelp() {

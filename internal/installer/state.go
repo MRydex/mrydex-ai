@@ -1,13 +1,13 @@
 package installer
 
-// Estado, snapshots y escrituras seguras.
+// State, snapshots and safe writes.
 //
-// ~/.mrydex-ai/state.json guarda qué se instaló (stacks, agentes, repos, archivos propios y qué claves de
-// settings.json agregó el instalador). `sync` y `uninstall` trabajan sobre ese estado.
+// ~/.mrydex-ai/state.json records what was installed (stacks, agents, repos, own files and which settings.json
+// keys the installer added). `sync` and `uninstall` work on that state.
 //
-// Snapshots: antes de cambiar o borrar un archivo que también es del usuario (settings.json, CLAUDE.md,
-// AGENTS.md, .gitignore...) se copia como estaba a ~/.mrydex-ai/backups/<id>/. La carpeta se crea recién
-// con el primer cambio, así una corrida que no cambia nada no deja snapshot. `restore` los devuelve.
+// Snapshots: before changing or deleting a file that also belongs to the user (settings.json, CLAUDE.md,
+// AGENTS.md, .gitignore...) it is copied as it was to ~/.mrydex-ai/backups/<id>/. The folder is created only
+// with the first change, so a run that changes nothing leaves no snapshot. `restore` gives them back.
 
 import (
 	"bytes"
@@ -27,7 +27,7 @@ import (
 	"github.com/MRydex/mrydex-ai/internal/jsonx"
 )
 
-// MRYDEX_AI_HOME: otra carpeta de estado (pruebas)
+// MRYDEX_AI_HOME: another state folder (tests)
 func stateDir() string {
 	if dir := os.Getenv("MRYDEX_AI_HOME"); dir != "" {
 		return dir
@@ -39,7 +39,7 @@ func backupsDir() string { return filepath.Join(stateDir(), "backups") }
 
 const snapshotsKeep = 10
 
-// agentSet son los agentes elegidos: todos, o una lista de claves (claude, codex, antigravity).
+// agentSet are the chosen agents: all, or a list of keys (claude, codex, antigravity).
 type agentSet struct {
 	all  bool
 	list []string
@@ -54,23 +54,23 @@ func (a agentSet) json() any {
 	return jsonx.List(a.list)
 }
 
-// installState es lo que guarda state.json.
+// installState is what state.json stores.
 type installState struct {
 	stacks []string
 	agents agentSet
 	repos  []string
 	files  []string
 	hashes map[string]string
-	// Claves de ~/.claude/settings.json que agregó el instalador (settings_state.go las lee y las escribe)
+	// Keys of ~/.claude/settings.json that the installer added (settings_state.go reads and writes them)
 	settings  *jsonx.Object
 	memory    bool
 	memoryOff bool
 	version   string
-	// El archivo tal como estaba, con las claves que esta versión no conoce
+	// The file as it was, with the keys this version does not know
 	raw *jsonx.Object
 }
 
-// readState devuelve nil si no hay instalación registrada.
+// readState returns nil if there is no registered installation.
 func readState() *installState {
 	content, err := os.ReadFile(statePath())
 	if err != nil {
@@ -114,7 +114,7 @@ func readState() *installState {
 	return state
 }
 
-// truthy dice si un valor JSON cuenta como verdadero en JavaScript: el estado lo pudo editar una persona.
+// truthy says whether a JSON value counts as true in JavaScript: the state may have been edited by a person.
 func truthy(value any) bool {
 	switch v := value.(type) {
 	case nil:
@@ -130,7 +130,7 @@ func truthy(value any) bool {
 	return true
 }
 
-// writeState guarda el estado de una corrida completa.
+// writeState saves the state of a completed run.
 func writeState(state installState) {
 	hashes := jsonx.NewObject()
 	for _, key := range sortedKeys(state.hashes) {
@@ -147,14 +147,14 @@ func writeStateObject(state *jsonx.Object) {
 	}
 	content := []byte(jsonx.Pretty(state) + "\n")
 	check(os.MkdirAll(stateDir(), 0o755))
-	// Sin fecha: dos corridas iguales dejan el mismo archivo
+	// Without a date: two identical runs leave the same file
 	if current, err := os.ReadFile(statePath()); err == nil && bytes.Equal(current, content) {
 		return
 	}
 	check(os.WriteFile(statePath(), content, 0o644))
 }
 
-// Sellos de la consulta diaria de versión nueva que dejó una versión hasta la 4.0.37 (`update-check`, `update-check-<agente>`)
+// Stamps of the daily new-version check that a version up to 4.0.37 left (`update-check`, `update-check-<agent>`)
 func removeUpdateStamps() {
 	if opts.dryRun {
 		return
@@ -174,7 +174,7 @@ func removeState() {
 	removeUpdateStamps()
 }
 
-// removeIfExists borra un archivo; que no exista no es un error.
+// removeIfExists deletes a file; it not existing is not an error.
 func removeIfExists(path string) error {
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
@@ -182,12 +182,12 @@ func removeIfExists(path string) error {
 	return nil
 }
 
-// --- Snapshot de la corrida ---
+// --- Run snapshot ---
 
 type snapshotEntry struct {
 	path    string
 	existed bool
-	file    string // nombre de la copia dentro del snapshot; "" si el archivo no existía
+	file    string // name of the copy inside the snapshot; "" if the file did not exist
 }
 
 type snapshotInfo struct {
@@ -196,13 +196,13 @@ type snapshotInfo struct {
 	entries []snapshotEntry
 }
 
-// Snapshot en curso: carpeta ("" hasta el primer cambio) y sus entradas
+// Snapshot in progress: folder ("" until the first change) and its entries
 var snapshot struct {
 	dir     string
 	entries []snapshotEntry
 }
 
-// Archivos que reescriben herramientas de terceros: contenido al empezar (nil = no existía)
+// Files that third-party tools rewrite: content at the start (nil = did not exist)
 var (
 	watched      = map[string][]byte{}
 	watchedOrder []string
@@ -220,16 +220,16 @@ func manifestJSON(entries []snapshotEntry) string {
 	return jsonx.Pretty(jsonx.Obj("version", pkgVersion, "entries", list)) + "\n"
 }
 
-// addSnapshotEntry guarda en el snapshot cómo estaba el archivo (content nil = no existía).
+// addSnapshotEntry stores in the snapshot how the file was (content nil = did not exist).
 func addSnapshotEntry(filePath string, content []byte) {
 	if snapshot.dir == "" {
-		// Hora local hasta el segundo: ordena por nombre
+		// Local time to the second: sorts by name
 		id := time.Now().Format("20060102-150405")
 		dir := filepath.Join(backupsDir(), id)
 		for n := 2; exists(dir); n++ {
 			dir = filepath.Join(backupsDir(), fmt.Sprintf("%s-%d", id, n))
 		}
-		// Las copias pueden tener tokens (settings.json, mcp.json): solo para el usuario
+		// The copies may hold tokens (settings.json, mcp.json): for the user only
 		check(os.MkdirAll(dir, 0o700))
 		snapshot.dir = dir
 	}
@@ -247,7 +247,7 @@ func addSnapshotEntry(filePath string, content []byte) {
 	check(os.WriteFile(filepath.Join(snapshot.dir, "manifest.json"), []byte(manifestJSON(snapshot.entries)), 0o644))
 }
 
-// readIfExists devuelve el contenido, o nil si el archivo no existe. Un archivo vacío no es nil.
+// readIfExists returns the content, or nil if the file does not exist. An empty file is not nil.
 func readIfExists(filePath string) []byte {
 	if !exists(filePath) {
 		return nil
@@ -259,7 +259,7 @@ func readIfExists(filePath string) []byte {
 	return content
 }
 
-// Copia el archivo al snapshot antes de cambiarlo. Una vez por archivo y por corrida.
+// Copies the file to the snapshot before changing it. Once per file and per run.
 func backup(filePath string) {
 	if before, ok := watched[filePath]; ok {
 		addSnapshotEntry(filePath, before)
@@ -268,8 +268,8 @@ func backup(filePath string) {
 	addSnapshotEntry(filePath, readIfExists(filePath))
 }
 
-// `graphify install`, caveman y el CLI de Claude Code reescriben estos archivos por su cuenta: se guarda
-// cómo estaban al empezar y, al terminar, van al snapshot los que cambiaron.
+// `graphify install`, caveman and the Claude Code CLI rewrite these files on their own: how they were
+// at the start is saved and, at the end, the ones that changed go to the snapshot.
 func watch(filePaths []string) {
 	if opts.dryRun {
 		return
@@ -282,7 +282,7 @@ func watch(filePaths []string) {
 	}
 }
 
-// finishSnapshot cierra el snapshot de la corrida y devuelve su id, o "" si no cambió ningún archivo.
+// finishSnapshot closes the run's snapshot and returns its id, or "" if no file changed.
 func finishSnapshot() string {
 	for _, filePath := range watchedOrder {
 		before, after := watched[filePath], readIfExists(filePath)
@@ -296,7 +296,7 @@ func finishSnapshot() string {
 	if done == "" {
 		return ""
 	}
-	// La más vieja queda siempre: tiene los archivos como estaban antes de la primera instalación
+	// The oldest always stays: it has the files as they were before the first installation
 	if all := listSnapshots(); len(all) > snapshotsKeep+1 {
 		for _, old := range all[snapshotsKeep : len(all)-1] {
 			check(os.RemoveAll(filepath.Join(backupsDir(), old.id)))
@@ -305,7 +305,7 @@ func finishSnapshot() string {
 	return filepath.Base(done)
 }
 
-// Más nuevo primero
+// Newest first
 func listSnapshots() []snapshotInfo {
 	ids := dirNames(backupsDir())
 	sort.Sort(sort.Reverse(sort.StringSlice(ids)))
@@ -313,7 +313,7 @@ func listSnapshots() []snapshotInfo {
 	for _, id := range ids {
 		content, err := os.ReadFile(filepath.Join(backupsDir(), id, "manifest.json"))
 		if err != nil {
-			continue // carpeta a medio escribir
+			continue // half-written folder
 		}
 		manifest, err := jsonx.ParseObject(string(content))
 		if err != nil {
@@ -331,8 +331,8 @@ func listSnapshots() []snapshotInfo {
 	return list
 }
 
-// Devuelve los archivos de un snapshot. Pasa por writeFileSafe / removeFile, así el estado actual queda
-// en un snapshot nuevo y el restore se puede deshacer. Devuelve cuántos archivos cambió, o -1 si no existe.
+// Gives a snapshot's files back. It goes through writeFileSafe / removeFile, so the current state is left
+// in a new snapshot and the restore can be undone. Returns how many files it changed, or -1 if it does not exist.
 func restoreSnapshot(id string) int {
 	for _, found := range listSnapshots() {
 		if found.id != id {
@@ -342,7 +342,7 @@ func restoreSnapshot(id string) int {
 		for _, entry := range found.entries {
 			did := false
 			if entry.existed {
-				// El nombre sale del manifest: nunca una ruta hacia afuera del snapshot
+				// The name comes from the manifest: never a path out of the snapshot
 				did = writeFileSafe(entry.path, must(os.ReadFile(filepath.Join(backupsDir(), id, filepath.Base(entry.file)))))
 			} else {
 				did = removeFile(entry.path)
@@ -356,9 +356,9 @@ func restoreSnapshot(id string) int {
 	return -1
 }
 
-// --- Escrituras ---
+// --- Writes ---
 
-// resolveLink sigue un symlink hasta el archivo real.
+// resolveLink follows a symlink to the real file.
 func resolveLink(path string) string {
 	for range 40 {
 		if !isSymlink(path) {
@@ -376,11 +376,11 @@ func resolveLink(path string) string {
 	return path
 }
 
-// Escribe un archivo que también es del usuario sin riesgo de dejarlo a medias: la versión previa va al
-// snapshot y se reemplaza con rename (atómico), así un corte deja el archivo viejo o el nuevo. Única
-// excepción: el destino tomado por otro proceso (ver renameOver), donde lo recupera el snapshot.
-// Un symlink (dotfiles) se sigue hasta el archivo real: el rename no lo reemplaza por una copia.
-// Devuelve true si cambió algo.
+// Writes a file that also belongs to the user without the risk of leaving it half-written: the previous version goes to the
+// snapshot and it is replaced with rename (atomic), so a cut leaves the old file or the new one. Only
+// exception: a destination held by another process (see renameOver), where the snapshot recovers it.
+// A symlink (dotfiles) is followed to the real file: the rename does not replace it with a copy.
+// Returns true if anything changed.
 func writeFileSafe(linkPath string, content []byte) bool {
 	filePath := linkPath
 	if exists(linkPath) {
@@ -396,7 +396,7 @@ func writeFileSafe(linkPath string, content []byte) bool {
 	check(os.MkdirAll(filepath.Dir(filePath), 0o755))
 	mode := os.FileMode(0o644)
 	if info, err := os.Stat(filePath); err == nil {
-		mode = info.Mode().Perm() // un settings.json que la persona dejó en 600 sigue en 600
+		mode = info.Mode().Perm() // a settings.json the person left at 600 stays at 600
 	}
 	tmpPath := fmt.Sprintf("%s.%d.tmp", filePath, os.Getpid())
 	check(os.WriteFile(tmpPath, content, mode))
@@ -406,10 +406,10 @@ func writeFileSafe(linkPath string, content []byte) bool {
 
 func writeTextSafe(filePath, content string) bool { return writeFileSafe(filePath, []byte(content)) }
 
-// En Windows el rename falla con acceso denegado mientras otro proceso tiene abierto el destino (un editor
-// que mira la carpeta, el antivirus). Suele durar milisegundos: se reintenta, y si sigue tomado se escribe
-// sobre el archivo, que ya está en el snapshot.
-// renameFile es os.Rename; las pruebas lo cambian para simular un destino tomado.
+// On Windows the rename fails with access denied while another process has the destination open (an editor
+// watching the folder, the antivirus). It usually lasts milliseconds: it is retried, and if it is still held it is written
+// over the file, which is already in the snapshot.
+// renameFile is os.Rename; the tests change it to simulate a held destination.
 var renameFile = os.Rename
 
 func renameOver(tmpPath, filePath string, content []byte, mode os.FileMode) {
@@ -431,7 +431,7 @@ func renameOver(tmpPath, filePath string, content []byte, mode os.FileMode) {
 	check(os.WriteFile(filePath, content, mode))
 }
 
-// Borra un archivo dejándolo antes en el snapshot
+// Deletes a file leaving it first in the snapshot
 func removeFile(filePath string) bool {
 	if !exists(filePath) {
 		return false
@@ -444,33 +444,33 @@ func removeFile(filePath string) bool {
 	return true
 }
 
-// Tras quitar un archivo propio: borra su carpeta si quedó vacía (`agents`, `hooks`...). No la raíz de un agente.
+// After removing an own file: deletes its folder if left empty (`agents`, `hooks`...). Not an agent's root.
 func removeEmptyParent(filePath string) {
 	dir := filepath.Dir(filePath)
 	if opts.dryRun || isAgentRoot(dir) || absPath(dir) == absPath(homeDir()) {
 		return
 	}
-	// Un enlace (dotfiles: `~/.claude/agents` apuntando a otro lado) es de la persona: en Windows borrarlo quitaría el enlace
+	// A link (dotfiles: `~/.claude/agents` pointing elsewhere) belongs to the person: on Windows deleting it would remove the link
 	if info, err := os.Lstat(dir); err != nil || !info.IsDir() || isSymlink(dir) {
 		return
 	}
 	if len(dirNames(dir)) == 0 {
-		os.Remove(dir) // con algo adentro (o ya borrada) queda como está
+		os.Remove(dir) // with something inside (or already deleted) it stays as is
 	}
 }
 
-// --- Archivos propios (manifest) ---
+// --- Own files (manifest) ---
 
-// Archivos y carpetas que escribió esta corrida. Lo que estaba en el estado anterior y ya no se escribe
-// (un subagente que cambió de nombre, un stack desinstalado) se borra al terminar.
+// Files and folders this run wrote. What was in the previous state and is no longer written
+// (a renamed subagent, an uninstalled stack) is deleted at the end.
 var written = map[string]bool{}
 
 func track(target string) { written[absPath(target)] = true }
 
 func trackedFiles() []string { return sortedKeys(written) }
 
-// sortedKeys ordena por unidad de código UTF-16, el orden de `sort()` de JavaScript: es el del estado y el de
-// los hashes que dejaron las versiones anteriores, igual en cualquier máquina.
+// sortedKeys sorts by UTF-16 code unit, the order of JavaScript's `sort()`: it is the order of the state and of
+// the hashes that previous versions left, the same on any machine.
 func sortedKeys[V any](set map[string]V) []string {
 	keys := make([]string, 0, len(set))
 	for key := range set {
@@ -485,7 +485,7 @@ func sortCodeUnits(list []string) {
 }
 
 func lessCodeUnits(a, b string) bool {
-	// En UTF-8 el orden por bytes es el de los code points; solo difiere del de UTF-16 con caracteres de 4 bytes
+	// In UTF-8 the byte order is the code point order; it only differs from UTF-16 with 4-byte characters
 	if !hasAstral(a) && !hasAstral(b) {
 		return a < b
 	}
@@ -507,11 +507,11 @@ func hasAstral(text string) bool {
 	return false
 }
 
-// Ledger: SHA-256 de cada archivo propio tal como lo dejó el instalador. Si el archivo en disco ya no
-// coincide con su hash, lo editaste vos: no se pisa ni se borra, se avisa.
+// Ledger: SHA-256 of each own file as the installer left it. If the file on disk no longer
+// matches its hash, you edited it: it is neither overwritten nor deleted, and a notice is given.
 var (
-	ledger    = map[string]string{} // hashes de la corrida anterior
-	hashes    = map[string]string{} // hashes de esta
+	ledger    = map[string]string{} // hashes of the previous run
+	hashes    = map[string]string{} // hashes of this one
 	preserved []string
 )
 
@@ -532,9 +532,9 @@ func isUserEdited(filePath string) bool {
 	return known != "" && exists(filePath) && hashOf(must(os.ReadFile(filePath))) != known
 }
 
-// Carpetas propias (la de cada skill): el ledger guarda un hash de todo su contenido. Se reemplazan enteras, así
-// que una con cambios de la persona se copia antes a `~/.mrydex-ai/editadas/`.
-// folderFiles: archivos y enlaces de una carpeta, con `/` en cualquier sistema. Un enlace no se sigue (puede estar roto).
+// Own folders (each skill's): the ledger keeps a hash of all its content. They are replaced whole, so
+// one with the person's changes is copied first to `~/.mrydex-ai/editadas/`.
+// folderFiles: files and links of a folder, with `/` on any system. A link is not followed (it may be broken).
 func folderFiles(dir, base string) ([]string, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -568,7 +568,7 @@ func folderHash(dir string) (string, error) {
 	for _, name := range names {
 		file := filepath.Join(dir, filepath.FromSlash(name))
 		hash.Write([]byte(name + "\x00"))
-		// De un enlace cuenta a dónde apunta, no el contenido
+		// For a link what counts is where it points, not the content
 		if isSymlink(file) {
 			target, err := os.Readlink(file)
 			if err != nil {
@@ -588,7 +588,7 @@ func folderHash(dir string) (string, error) {
 
 func recordFolder(dir string) { hashes[absPath(dir)] = must(folderHash(dir)) }
 
-// La carpeta quedó como estaba (no se pudo copiar): su hash anterior sigue, así la próxima corrida ve los cambios
+// The folder was left as it was (could not be copied): its previous hash stays, so the next run sees the changes
 func carryFolder(dir string) {
 	key := absPath(dir)
 	if known := ledger[key]; known != "" {
@@ -596,8 +596,8 @@ func carryFolder(dir string) {
 	}
 }
 
-// Si la carpeta cambió desde que la dejó el instalador, la copia y devuelve dónde; si no, "". Con error no se
-// pudo copiar: quien llama deja la carpeta como está.
+// If the folder changed since the installer left it, copies it and returns where; if not, "". With an error it could not
+// be copied: the caller leaves the folder as is.
 func keepEditedFolder(dir string) (string, error) {
 	known := ledger[absPath(dir)]
 	if known == "" || !exists(dir) {
@@ -615,7 +615,7 @@ func keepEditedFolder(dir string) (string, error) {
 	if opts.dryRun {
 		return filepath.Join(parent, prefix+"…"), nil
 	}
-	// MkdirTemp: la misma skill editada en dos agentes no cae en la misma copia
+	// MkdirTemp: the same skill edited in two agents does not land in the same copy
 	if err := os.MkdirAll(parent, 0o700); err != nil {
 		return "", err
 	}
@@ -624,13 +624,13 @@ func keepEditedFolder(dir string) (string, error) {
 		return "", err
 	}
 	if err := copyTree(dir, copyDir, nil); err != nil {
-		os.RemoveAll(copyDir) // una copia a medias no sirve y se acumularía
+		os.RemoveAll(copyDir) // a half-made copy is useless and would pile up
 		return "", err
 	}
 	return copyDir, nil
 }
 
-// copyTree copia una carpeta del disco. Un enlace se copia como enlace. skip, si no es nil, saltea lo que acepta.
+// copyTree copies a folder from disk. A link is copied as a link. skip, if not nil, skips what it accepts.
 func copyTree(source, dest string, skip func(path string, entry fs.DirEntry) bool) error {
 	return filepath.WalkDir(source, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -677,7 +677,7 @@ func copyTree(source, dest string, skip func(path string, entry fs.DirEntry) boo
 	})
 }
 
-// Escribe un archivo propio. Devuelve false si se conservó la versión editada por el usuario.
+// Writes an own file. Returns false if the user-edited version was kept.
 func writeOwned(filePath, content string) bool {
 	key := absPath(filePath)
 	track(key)

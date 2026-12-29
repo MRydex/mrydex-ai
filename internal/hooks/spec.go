@@ -8,16 +8,16 @@ import (
 	"github.com/MRydex/mrydex-ai/internal/jsre"
 )
 
-// Hook PreToolUse (Write): la skill no crea archivos de test salvo pedido del usuario (§08). Antes de crear
-// `*.spec.ts` / `*.test.ts` en un repo Angular (hay `angular.json` arriba del archivo) pide confirmación al
-// usuario en vez de bloquear, así un pedido explícito de tests sigue siendo posible. En otros repos no hace
-// nada, tampoco en la carpeta de una API NestJS (`nest-cli.json`) dentro de un workspace Angular.
+// PreToolUse hook (Write): the skill does not create test files unless the user asks (§08). Before creating
+// `*.spec.ts` / `*.test.ts` in an Angular repo (there is an `angular.json` above the file) it asks the
+// user for confirmation instead of blocking, so an explicit request for tests remains possible. In other repos it does
+// nothing, nor in the folder of a NestJS API (`nest-cli.json`) inside an Angular workspace.
 
 var specFile = jsre.Compile(`\.(spec|test)\.ts$`, "i")
 
-// inAngularRepo sube desde la carpeta del archivo hasta la raíz del repo (.git) o del disco. En un monorepo con
-// una API NestJS dentro de un workspace Angular gana el marcador más cercano: en NestJS los tests son parte
-// del trabajo.
+// inAngularRepo goes up from the file's folder to the repo root (.git) or the disk root. In a monorepo with
+// a NestJS API inside an Angular workspace the closest marker wins: in NestJS tests are part
+// of the work.
 func inAngularRepo(file string) bool {
 	for dir := filepath.Dir(file); ; {
 		if exists(filepath.Join(dir, "angular.json")) {
@@ -48,15 +48,15 @@ func guardSpec(_ []string, stdin io.Reader, stdout io.Writer) int {
 		return 0
 	}
 	absolute := resolve(cwd, file)
-	// Editar un spec que ya existe no es crear uno nuevo (§08: los existentes se mantienen)
+	// Editing a spec that already exists is not creating a new one (§08: existing ones are kept)
 	if exists(absolute) || !inAngularRepo(absolute) {
 		return 0
 	}
 	io.WriteString(stdout, jsonx.Compact(jsonx.Obj("hookSpecificOutput", jsonx.Obj(
 		"hookEventName", "PreToolUse",
 		"permissionDecision", "ask",
-		"permissionDecisionReason", "guard-spec: la skill develop-front no crea archivos de test (§08). "+
-			"Aprobá solo si pediste tests explícitamente.",
+		"permissionDecisionReason", "guard-spec: the develop-front skill does not create test files (§08). "+
+			"Approve only if you explicitly asked for tests.",
 	))))
 	return 0
 }

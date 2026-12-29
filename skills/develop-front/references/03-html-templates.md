@@ -1,35 +1,35 @@
-## 3. HTML — Convenciones de Templates Angular
+## 3. HTML — Angular Template Conventions
 
-### Índice
+### Index
 
-- 3.1 Accesibilidad (obligatorio)
-- 3.2 Metodología BEM
-- 3.3 Clases y estilos dinámicos
-- 3.4 Control flow nativo (`@if` / `@for` / `@switch` / `@let`) y `@defer`
-- 3.5 Templates simples, lógica en `computed`/`@let`
-- 3.6 Tablas (nzTable / Material / nativas), selección de filas, filtros en la URL y persistidos
-- 3.7 Two-way binding moderno
-- 3.8 Tooltip solo cuando el texto está truncado (`appOverflowDetector`)
-- 3.9 `nz-select`: ancho del dropdown según el option más largo (`nzDropdownMatchSelectWidth`)
-- 3.10 Componentización de Templates HTML (evitar HTMLs kilométricos)
-- 3.11 Hidratación incremental con `@defer` (SSR)
-- 3.12 Error boundaries con `@boundary` / `@error` (v22.2+)
-- 3.13 Content projection antes que inputs de texto
-- 3.14 Eventos: `$event.stopPropagation()` en el template, sin directiva
-- 3.15 Directivas: selector, alias del input y exclusión con `:not()`
-- 3.16 Íconos de NG-ZORRO: `<nz-icon>`
+- 3.1 Accessibility (mandatory)
+- 3.2 BEM methodology
+- 3.3 Dynamic classes and styles
+- 3.4 Native control flow (`@if` / `@for` / `@switch` / `@let`) and `@defer`
+- 3.5 Simple templates, logic in `computed`/`@let`
+- 3.6 Tables (nzTable / Material / native), row selection, filters in the URL and persisted
+- 3.7 Modern two-way binding
+- 3.8 Tooltip only when the text is truncated (`appOverflowDetector`)
+- 3.9 `nz-select`: dropdown width according to the longest option (`nzDropdownMatchSelectWidth`)
+- 3.10 Componentization of HTML templates (avoid kilometric HTMLs)
+- 3.11 Incremental hydration with `@defer` (SSR)
+- 3.12 Error boundaries with `@boundary` / `@error` (v22.2+)
+- 3.13 Content projection before text inputs
+- 3.14 Events: `$event.stopPropagation()` in the template, no directive
+- 3.15 Directives: selector, input alias and exclusion with `:not()`
+- 3.16 NG-ZORRO icons: `<nz-icon>`
 
-### 3.1 Accesibilidad (obligatorio)
+### 3.1 Accessibility (mandatory)
 
-- Todo HTML **debe pasar AXE** sin errores ni warnings críticos.
-- Cumplir **WCAG AA** mínimo: contraste, foco visible, ARIA, navegación por teclado.
-- Atributos ARIA dinámicos con `[attr.aria-*]` — nunca `[aria-*]` a secas: no es un `@Input()` de
-  Angular, es un atributo HTML plano y necesita el prefijo `attr.` para que el binding lo entienda.
-- Para componentes complejos (combobox, listbox, tabs, accordion, menu, toolbar, tree, grid) usar
-  **`@angular/aria`** antes que reinventar el patrón a mano o forzar `role` sobre un `<div>` sin
-  soporte de teclado. Son **directivas headless**: resuelven navegación por teclado, gestión de foco
-  y los `aria-*` correctos; el marcado y el estilo quedan 100% en tus manos (no traen CSS). Cada
-  patrón vive en su propio subpath, no hay un import único:
+- All HTML **must pass AXE** with no errors or critical warnings.
+- Meet **WCAG AA** at minimum: contrast, visible focus, ARIA, keyboard navigation.
+- Dynamic ARIA attributes with `[attr.aria-*]` — never a bare `[aria-*]`: it is not an Angular
+  `@Input()`, it is a plain HTML attribute and needs the `attr.` prefix for the binding to understand it.
+- For complex components (combobox, listbox, tabs, accordion, menu, toolbar, tree, grid) use
+  **`@angular/aria`** before reinventing the pattern by hand or forcing a `role` onto a `<div>` without
+  keyboard support. They are **headless directives**: they solve keyboard navigation, focus management
+  and the right `aria-*`; the markup and styling stay 100% in your hands (they ship no CSS). Each
+  pattern lives in its own subpath, there is no single import:
 
   ```ts
   import { Combobox, ComboboxPopup, ComboboxWidget } from '@angular/aria/combobox';
@@ -39,156 +39,156 @@
   // + '@angular/aria/tabs', '@angular/aria/menu', '@angular/aria/tree', '@angular/aria/grid'
   ```
 
-  - `combobox` → coordina un trigger (input, botón o `div`) con un popup: es la primitiva base para
-    autocomplete, `select` y multiselect.
-  - `listbox` → lista de opciones seleccionables, con navegación por teclado y selección simple o
-    múltiple.
-  - `accordion` → paneles que se expanden de a uno para reducir el scroll en páginas densas.
-  - `toolbar`, `tabs`, `menu`, `tree`, `grid` → mismo enfoque headless para cada patrón WAI-ARIA.
-  - Exports de los otros subpaths (leídos en 22.3.0): `tabs` → `Tabs`, `TabList`, `Tab`, `TabPanel`,
+  - `combobox` → coordinates a trigger (input, button or `div`) with a popup: it is the base primitive for
+    autocomplete, `select` and multiselect.
+  - `listbox` → list of selectable options, with keyboard navigation and single or
+    multiple selection.
+  - `accordion` → panels that expand one at a time to reduce scrolling on dense pages.
+  - `toolbar`, `tabs`, `menu`, `tree`, `grid` → same headless approach for each WAI-ARIA pattern.
+  - Exports of the other subpaths (read in 22.3.0): `tabs` → `Tabs`, `TabList`, `Tab`, `TabPanel`,
     `TabContent`; `menu` → `Menu`, `MenuBar`, `MenuContent`, `MenuItem`, `MenuTrigger`; `tree` → `Tree`,
-    `TreeItem`, `TreeItemGroup`; `grid` → `Grid`, `GridRow`, `GridCell`, `GridCellWidget`; `combobox` suma
-    `ComboboxPopup` y `ComboboxWidget`. En otra versión, confirmar el nombre en
-    `angular.dev/guide/aria/<patrón>`. `@angular/aria/private` no es API pública: no se importa.
-  - Si el patrón no está cubierto por `@angular/aria`, usar **Angular CDK** (`@angular/cdk/a11y`,
-    `@angular/cdk/overlay`, `@angular/cdk/drag-drop`) antes que armar el manejo de teclado a mano.
-- **Regla de oro:** *"sin ARIA es mejor que con ARIA mal puesta"* — un botón nativo mal decorado con
-  `role` y `aria-*` redundantes es peor que un `<button>` sin ningún atributo ARIA (el navegador ya
-  le da el rol, el estado y el soporte de teclado gratis). Ver la regla completa y ejemplos en
+    `TreeItem`, `TreeItemGroup`; `grid` → `Grid`, `GridRow`, `GridCell`, `GridCellWidget`; `combobox` adds
+    `ComboboxPopup` and `ComboboxWidget`. In another version, confirm the name in
+    `angular.dev/guide/aria/<pattern>`. `@angular/aria/private` is not public API: do not import it.
+  - If the pattern is not covered by `@angular/aria`, use **Angular CDK** (`@angular/cdk/a11y`,
+    `@angular/cdk/overlay`, `@angular/cdk/drag-drop`) before building the keyboard handling by hand.
+- **Golden rule:** *"no ARIA is better than bad ARIA"* — a native button badly decorated with
+  redundant `role` and `aria-*` is worse than a `<button>` with no ARIA attribute at all (the browser already
+  gives it the role, the state and keyboard support for free). See the full rule and examples in
   [12-html5-semantics-seo.md](./12-html5-semantics-seo.md) §12.6.
-- Nunca `tabindex` positivo (rompe el orden natural de tabulación y es casi imposible de mantener
-  consistente). Manejar el foco programáticamente, no con `tabindex` ni leyendo el DOM del template:
-  - **Angular CDK a11y** (`@angular/cdk/a11y`): `LiveAnnouncer` (anuncia mensajes a lectores de
-    pantalla vía una región `aria-live`), `FocusMonitor` (detecta si un elemento se enfocó por mouse,
-    teclado, touch o programáticamente — útil para mostrar el anillo de foco solo en navegación por
-    teclado), `FocusKeyManager` (flechas para moverse entre ítems de una lista/menú) y la directiva
-    `cdkTrapFocus` (atrapa el foco dentro de un modal/drawer mientras está abierto).
-  - **Angular Material**: `matMenuTriggerFor` ya pone `aria-haspopup`, `aria-expanded` y
-    `aria-controls` en el trigger, y el panel es `role="menu"`. No agregar esos atributos a mano.
-    Para la accesibilidad de `MatDialog` ver [02](./02-typescript-signals.md) §2.4.
-  - **Signal Forms**: `campo().focusBoundControl()` mueve el foco al control del DOM enlazado a ese
-    campo — típicamente para saltar al primer campo inválido cuando falla un submit. Acepta
-    `{ preventScroll: true }` si el control ya está en pantalla y no querés que la página scrollee.
+- Never a positive `tabindex` (it breaks the natural tab order and is almost impossible to keep
+  consistent). Handle focus programmatically, not with `tabindex` or by reading the template's DOM:
+  - **Angular CDK a11y** (`@angular/cdk/a11y`): `LiveAnnouncer` (announces messages to screen
+    readers via an `aria-live` region), `FocusMonitor` (detects whether an element was focused by mouse,
+    keyboard, touch or programmatically — useful to show the focus ring only on keyboard
+    navigation), `FocusKeyManager` (arrows to move between items of a list/menu) and the
+    `cdkTrapFocus` directive (traps focus inside a modal/drawer while it is open).
+  - **Angular Material**: `matMenuTriggerFor` already sets `aria-haspopup`, `aria-expanded` and
+    `aria-controls` on the trigger, and the panel is `role="menu"`. Do not add those attributes by hand.
+    For `MatDialog` accessibility see [02](./02-typescript-signals.md) §2.4.
+  - **Signal Forms**: `field().focusBoundControl()` moves focus to the DOM control bound to that
+    field — typically to jump to the first invalid field when a submit fails. It accepts
+    `{ preventScroll: true }` if the control is already on screen and you do not want the page to scroll.
 
 ```html
-<!-- ❌ MAL — role/aria-* redundantes sobre un elemento que ya es accesible -->
+<!-- ❌ BAD — redundant role/aria-* on an element that is already accessible -->
 <button role="button" tabindex="0" aria-label="Guardar">Guardar</button>
 
-<!-- ✅ BIEN — el elemento nativo ya expone rol, foco y teclado -->
+<!-- ✅ GOOD — the native element already exposes role, focus and keyboard -->
 <button type="button">Guardar</button>
 ```
 
-### 3.2 Metodología BEM
+### 3.2 BEM methodology
 
-Toda clase CSS sigue **BEM**: `bloque__elemento--modificador`.
+Every CSS class follows **BEM**: `block__element--modifier`.
 
-- Dentro del elemento, `-` separa particiones del mismo elemento.
-- El componente raíz es siempre un `<section>` (o el landmark adecuado) con el nombre del bloque.
+- Inside the element, `-` separates partitions of the same element.
+- The root component is always a `<section>` (or the appropriate landmark) named after the block.
 
 ```html
-<!-- ✅ BIEN -->
-<section class="lista" aria-labelledby="lista-titulo">
-  <header class="lista__header">
-    <h1 id="lista-titulo" class="lista__header-title">Mis items</h1>
-    <p class="lista__header-subtitle">Listado de items</p>
+<!-- ✅ GOOD -->
+<section class="list" aria-labelledby="list-title">
+  <header class="list__header">
+    <h1 id="list-title" class="list__header-title">Mis items</h1>
+    <p class="list__header-subtitle">Listado de items</p>
   </header>
 
-  <!-- Elemento anidado con partición -->
-  <div class="lista__sub-header-input-search">...</div>
+  <!-- Nested element with partition -->
+  <div class="list__sub-header-input-search">...</div>
 
-  <!-- Modificador -->
-  <span class="lista__sub-header-text--bold">...</span>
+  <!-- Modifier -->
+  <span class="list__sub-header-text--bold">...</span>
 </section>
 ```
 
-**Estructura BEM:**
+**BEM structure:**
 
-- `lista` → bloque
-- `lista__header` → elemento
-- `lista__header-title` → partición del elemento
-- `lista__sub-header-text--bold` → elemento con modificador
+- `list` → block
+- `list__header` → element
+- `list__header-title` → element partition
+- `list__sub-header-text--bold` → element with modifier
 
-### 3.3 Clases y estilos dinámicos
+### 3.3 Dynamic classes and styles
 
-- **No usar `[ngClass]`** ni **`[ngStyle]`**: además de ser menos legibles, tienen un costo de
-  performance mayor que los bindings nativos.
-- Usar **bindings nativos** `[class]` / `[class.x]` / `[style.x]`.
+- **Do not use `[ngClass]`** or **`[ngStyle]`**: besides being less readable, they have a higher
+  performance cost than native bindings.
+- Use **native bindings** `[class]` / `[class.x]` / `[style.x]`.
 
 ```html
-<!-- ❌ MAL -->
-[ngClass]="circuloLicencia(dataPendiente, 1)"
+<!-- ❌ BAD -->
+[ngClass]="licenseCircle(dataPending, 1)"
 [ngStyle]="{ color: isActive ? 'red' : 'blue' }"
 
-<!-- ✅ BIEN — clase dinámica desde un computed -->
-[class]="iconoDestacado()"
+<!-- ✅ GOOD — dynamic class from a computed -->
+[class]="featuredIcon()"
 
-<!-- ✅ BIEN — objeto de clases -->
+<!-- ✅ GOOD — class object -->
 [class]="{ isNew: isNew(), isFeatured: isFeatured() }"
 
-<!-- ✅ BIEN — objeto con spread (v21.1+) -->
+<!-- ✅ GOOD — object with spread (v21.1+) -->
 [class]="{ ...baseClasses, active: isActive() }"
 
-<!-- ✅ BIEN — clase condicional individual -->
-[class.lista__item--active]="leftListActive() === etapa.nombreObjeto"
+<!-- ✅ GOOD — individual conditional class -->
+[class.list__item--active]="leftListActive() === stage.objectName"
 
-<!-- ✅ BIEN — estilo dinámico y con unidad -->
+<!-- ✅ GOOD — dynamic style with unit -->
 [style.color]="isActive() ? 'red' : 'blue'"
-[style.width.px]="anchoColumna()"
+[style.width.px]="columnWidth()"
 ```
 
-Se pueden encadenar múltiples `[class.x]` y `[style.x]` en el mismo elemento sin límite.
+Multiple `[class.x]` and `[style.x]` can be chained on the same element without limit.
 
-Una propiedad de longitud (`width`, `padding`, `font-size`) con un número sin unidad no aplica nada:
-`[style.width]="500"` se descarta en silencio. Va con sufijo de unidad (`[style.width.px]="500"`) o con el
-string completo (`[style.width]="ancho() + 'px'"`). Desde v22.3 el compilador lo marca (`NG8119`,
-con `strictTemplates`).
+A length property (`width`, `padding`, `font-size`) with a number without a unit applies nothing:
+`[style.width]="500"` is silently discarded. It takes a unit suffix (`[style.width.px]="500"`) or the full
+string (`[style.width]="width() + 'px'"`). Since v22.3 the compiler flags it (`NG8119`,
+with `strictTemplates`).
 
-Desde v22.3 un handler acepta `++` y `--` (`(click)="pagina++"`), solo sobre una propiedad común. Un signal
-sigue con `update()`: `(click)="pagina.update((n) => n + 1)"`.
+Since v22.3 a handler accepts `++` and `--` (`(click)="page++"`), only on a plain property. A signal
+still uses `update()`: `(click)="page.update((n) => n + 1)"`.
 
-### 3.4 Control flow nativo
+### 3.4 Native control flow
 
-- **Prohibido** `*ngIf`, `*ngFor`, `*ngSwitch`. Usar la sintaxis nativa.
-- En `@for` **siempre** declarar `track` (obligatorio en runtime; sin `track` el compilador tira
-  error). Preferir una propiedad identificadora estable (`id`, `uuid`); usar `$index` solo con
-  colecciones estáticas que nunca cambian de orden; usar el objeto entero (`track item`) es el último
-  recurso, porque Angular pasa a comparar por referencia (`===`) y no puede mapear qué dato
-  corresponde a qué nodo del DOM si la referencia cambia — es la opción con peor performance.
-- Aprovechar `@empty` para estados vacíos.
-- Variables de `@for`: `$index`, `$count`, `$first`, `$last`, `$even`, `$odd`. En un `@for` anidado,
-  `$index` es el del bucle interno: el externo se guarda con alias (`@for (fila of filas; track fila.id;
+- **Forbidden**: `*ngIf`, `*ngFor`, `*ngSwitch`. Use the native syntax.
+- In `@for` **always** declare `track` (mandatory at runtime; without `track` the compiler throws an
+  error). Prefer a stable identifying property (`id`, `uuid`); use `$index` only with
+  static collections that never change order; using the whole object (`track item`) is the last
+  resort, because Angular starts comparing by reference (`===`) and cannot map which data
+  corresponds to which DOM node if the reference changes — it is the worst-performing option.
+- Take advantage of `@empty` for empty states.
+- `@for` variables: `$index`, `$count`, `$first`, `$last`, `$even`, `$odd`. In a nested `@for`,
+  `$index` is the inner loop's: the outer one is saved with an alias (`@for (fila of filas; track fila.id;
   let i = $index)`).
-- Excepciones admitidas, solo para virtualizar listas largas: `*cdkVirtualFor` (CDK) y
-  `<ng-template nz-virtual-scroll>` (`nz-table`). Ninguna de las dos tiene equivalente con `@for`
-  (ver [09](./09-performance-zoneless.md) §9.9).
-- `@case` consecutivos comparten bloque (fall-through, v21.1+): sirve para colapsar `@case` que
-  renderizan lo mismo sin duplicar markup.
-- `@default never;` (o `@default never(expr);`) fuerza **verificación exhaustiva** de uniones en
-  tiempo de compilación: si el tipo del discriminante se extiende con un valor nuevo y ningún `@case`
-  lo cubre, el build falla con un error de TypeScript (`Type '"x"' is not assignable to type 'never'`)
-  en vez de renderizar un estado roto en producción.
-  - **Limitante importante**: la exhaustividad depende del *narrowing* de TypeScript, que solo
-    aplica a **variables**, no a llamadas a función ni a una señal invocada directamente
-    (`@switch (estado())` no dispara el chequeo). Solución: asignar primero con `@let`.
+- Allowed exceptions, only to virtualize long lists: `*cdkVirtualFor` (CDK) and
+  `<ng-template nz-virtual-scroll>` (`nz-table`). Neither has an equivalent with `@for`
+  (see [09](./09-performance-zoneless.md) §9.9).
+- Consecutive `@case` share a block (fall-through, v21.1+): useful to collapse `@case`s that
+  render the same thing without duplicating markup.
+- `@default never;` (or `@default never(expr);`) forces **exhaustive checking** of unions at
+  compile time: if the discriminant's type is extended with a new value and no `@case`
+  covers it, the build fails with a TypeScript error (`Type '"x"' is not assignable to type 'never'`)
+  instead of rendering a broken state in production.
+  - **Important limitation**: exhaustiveness depends on TypeScript's *narrowing*, which only
+    applies to **variables**, not to function calls or a directly invoked signal
+    (`@switch (status())` does not trigger the check). Solution: assign first with `@let`.
 
 ```html
-<!-- ✅ BIEN -->
-@if (mainSidebar.perfiles()?.length === 0) {
-  <p class="lista__content-left-title">No tiene perfiles disponibles.</p>
-} @else if (cargando()) {
+<!-- ✅ GOOD -->
+@if (mainSidebar.profiles()?.length === 0) {
+  <p class="list__content-left-title">No tiene perfiles disponibles.</p>
+} @else if (loading()) {
   <app-spinner />
 } @else {
-  <ul class="lista__content-list">
-    @for (perfil of mainSidebar.perfiles(); track perfil.id) {
-      <li class="lista__content-list-item">{{ perfil.nombre }}</li>
+  <ul class="list__content-list">
+    @for (profile of mainSidebar.profiles(); track profile.id) {
+      <li class="list__content-list-item">{{ profile.name }}</li>
     } @empty {
-      <li class="lista__content-list-item--empty">Sin resultados</li>
+      <li class="list__content-list-item--empty">Sin resultados</li>
     }
   </ul>
 }
 
-<!-- ✅ BIEN — switch con fall-through y exhaustividad -->
-@let currentStatus = status(); <!-- @default never necesita una variable, no status() directo -->
+<!-- ✅ GOOD — switch with fall-through and exhaustiveness -->
+@let currentStatus = status(); <!-- @default never needs a variable, not status() directly -->
 @switch (currentStatus) {
   @case ('pending')
   @case ('processing') { <app-loading /> }
@@ -197,7 +197,7 @@ sigue con `update()`: `(click)="pagina.update((n) => n + 1)"`.
 }
 ```
 
-- **`@let`** para nombrar valores derivados en el template y evitar llamadas repetidas:
+- **`@let`** to name derived values in the template and avoid repeated calls:
 
 ```html
 @let user = currentUser();
@@ -207,7 +207,7 @@ sigue con `update()`: `(click)="pagina.update((n) => n + 1)"`.
 @if (user.isAdmin) { <app-admin-badge /> }
 ```
 
-- **`@defer`** para lazy-loading de bloques pesados (`on idle` admite timeout opcional en ms):
+- **`@defer`** for lazy-loading heavy blocks (`on idle` accepts an optional timeout in ms):
 
 ```html
 @defer (on viewport) {
@@ -220,248 +220,247 @@ sigue con `update()`: `(click)="pagina.update((n) => n + 1)"`.
   <p>No se pudo cargar el gráfico.</p>
 }
 
-<!-- Con timeout: si el navegador no queda idle en 2s, carga igual (pasa a requestIdleCallback) -->
-@defer (on idle(2000)) { <app-widget-pesado /> }
+<!-- With timeout: if the browser is not idle in 2s, it loads anyway (falls back to requestIdleCallback) -->
+@defer (on idle(2000)) { <app-heavy-widget /> }
 ```
 
-  Triggers disponibles para `on`: `idle` (admite timeout, ej. `idle(500)`), `viewport`, `interaction`,
-  `hover`, `immediate` y `timer(ms)`. Se pueden combinar varios separados por `;` (dispara el primero
-  que ocurra). Para la variante de **hidratación** de estos mismos triggers en apps con SSR, ver
+  Available triggers for `on`: `idle` (accepts a timeout, e.g. `idle(500)`), `viewport`, `interaction`,
+  `hover`, `immediate` and `timer(ms)`. Several can be combined separated by `;` (the first one
+  to occur fires). For the **hydration** variant of these same triggers in SSR apps, see
   §3.11.
 
-#### Otras mejoras de template disponibles (v21.1 → v22)
+#### Other available template improvements (v21.1 → v22)
 
-- **Spread / rest en expresiones** (v21.1+): `{a: 1, ...foo}` en objetos, `[1, ...foo]` en arrays,
-  `fn(1, ...foo)` al invocar funciones. Reemplaza helpers que solo concatenaban arrays/objetos antes
-  de pasarlos al template.
-- **Arrow functions en expresiones** (v21.2+): útiles para actualizar signals sin exponer un método
-  nuevo en la clase: `(click)="count.update(n => n + 1)"`. **No sirven como manejador completo de un
-  evento** — `(click)="() => doSomething()"` no se invoca nunca y el compilador lo marca en build:
+- **Spread / rest in expressions** (v21.1+): `{a: 1, ...foo}` in objects, `[1, ...foo]` in arrays,
+  `fn(1, ...foo)` when invoking functions. It replaces helpers that only concatenated arrays/objects before
+  passing them to the template.
+- **Arrow functions in expressions** (v21.2+): useful to update signals without exposing a new
+  method on the class: `(click)="count.update(n => n + 1)"`. **They do not work as a complete event
+  handler** — `(click)="() => doSomething()"` is never invoked and the compiler flags it at build:
   *"Arrow function will not be invoked in this event listener. Did you intend to call a method?"*.
-  Para eso, llamar el método directo: `(click)="doSomething()"`.
-- **`instanceof`** en el template (v21.2+): `@if (event instanceof MouseEvent) { ... }`.
-- **`@if (expr; as alias)`** para leer una vez un valor que puede ser `null` y usarlo ya angostado:
-  `@if (guardadoEn(); as hora) { <small>Guardado {{ hora | date: 'shortTime' }}</small> }`. Evita
-  repetir la llamada y los `!` dentro del bloque.
-- **Semántica JS real de `?.`**: si la cadena se corta, el resultado es `undefined`. Además hay
-  narrowing verdadero después de un chequeo de verdad, así que el acceso posterior no necesita `?.`.
-- **Comentarios `//` y `/* … */` dentro de la lista de atributos** de un elemento, útiles para
-  documentar bindings largos.
+  For that, call the method directly: `(click)="doSomething()"`.
+- **`instanceof`** in the template (v21.2+): `@if (event instanceof MouseEvent) { ... }`.
+- **`@if (expr; as alias)`** to read once a value that may be `null` and use it already narrowed:
+  `@if (savedAt(); as time) { <small>Guardado {{ time | date: 'shortTime' }}</small> }`. It avoids
+  repeating the call and the `!` inside the block.
+- **Real JS semantics of `?.`**: if the chain short-circuits, the result is `undefined`. There is also
+  true narrowing after a truthiness check, so later access does not need `?.`.
+- **`//` and `/* … */` comments inside an element's attribute list**, useful to
+  document long bindings.
 
-### 3.5 Templates simples, lógica en `computed`/`@let`
+### 3.5 Simple templates, logic in `computed`/`@let`
 
-- Los templates **no contienen lógica compleja**: aritmética, ternarios anidados, cadenas de
-  llamadas. Si hace falta, derivarlo en un `computed()` o `@let`.
-- **Evitar funciones del `.ts` llamadas directamente desde el template**: se ejecutan en **cada**
-  ciclo de detección de cambios, lo que degrada mucho el rendimiento. Toda lógica de presentación se
-  resuelve **en el HTML** o, si es derivada, en un **`computed()`** (que se recalcula solo cuando
-  cambian sus dependencias).
-- No asumir globales como `new Date()` — derivarlos en el componente como signal.
+- Templates **do not contain complex logic**: arithmetic, nested ternaries, chains of
+  calls. If needed, derive it in a `computed()` or `@let`.
+- **Avoid `.ts` functions called directly from the template**: they run on **every**
+  change detection cycle, which badly degrades performance. All presentation logic is
+  resolved **in the HTML** or, if derived, in a **`computed()`** (which recomputes only when
+  its dependencies change).
+- Do not assume globals such as `new Date()` — derive them in the component as a signal.
 
 ```html
-<!-- ❌ MAL — método invocado en cada detección de cambios -->
-<span>{{ calcularTotal(item) }}</span>
+<!-- ❌ BAD — method invoked on every change detection -->
+<span>{{ calculateTotal(item) }}</span>
 
-<!-- ✅ BIEN — derivado con computed -->
+<!-- ✅ GOOD — derived with computed -->
 @let total = totalItem();
 <span>{{ total }}</span>
 ```
 
-### 3.6 Tablas (nzTable / Material / nativas)
+### 3.6 Tables (nzTable / Material / native)
 
-Si hay que aplicar `flex` u otros estilos de bloque a celdas `<td>`, hacerlo en un `<div>` interno,
-**nunca directamente en el `<td>`** (rompe el layout de la tabla).
+If `flex` or other block styles have to be applied to `<td>` cells, do it in an inner `<div>`,
+**never directly on the `<td>`** (it breaks the table layout).
 
 ```html
-<!-- ✅ BIEN -->
+<!-- ✅ GOOD -->
 <td>
-  <div class="lista__numero">
-    @if (data?.esReservado) {
-      <p class="lista__numero-reservado">Reservado</p>
+  <div class="list__number">
+    @if (data?.isReserved) {
+      <p class="list__number-reserved">Reservado</p>
     }
-    <!-- [innerHTML] pasa por el sanitizador de Angular (§15.3) -->
-    <p class="lista__numero-texto"
-       [innerHTML]="data?.idItem | highlightSearch : busquedatext.value">
+    <!-- [innerHTML] goes through Angular's sanitizer (§15.3) -->
+    <p class="list__number-text"
+       [innerHTML]="data?.idItem | highlightSearch : searchText.value">
     </p>
   </div>
 </td>
 ```
 
-> `highlightSearch` devuelve HTML: tiene que escapar el texto y la búsqueda antes de marcar
-> coincidencias, y nunca usar `bypassSecurityTrustHtml`. Ver [15-security.md](./15-security.md) §15.3.
+> `highlightSearch` returns HTML: it must escape the text and the search before marking
+> matches, and never use `bypassSecurityTrustHtml`. See [15-security.md](./15-security.md) §15.3.
 
-Si el back devuelve la lista completa, `nz-table` pagina sola (`nzFrontPagination` por defecto) y el
-índice de página va a un `linkedSignal` que vuelve a 1 cuando cambia la búsqueda.
+If the back returns the full list, `nz-table` paginates on its own (`nzFrontPagination` by default) and the
+page index goes in a `linkedSignal` that goes back to 1 when the search changes.
 
-#### `nz-table` con paginado, orden y filtro en el servidor
+#### `nz-table` with server-side pagination, sorting and filtering
 
-Si el back pagina, la tabla no pagina en el front: `[nzFrontPagination]="false"` y el total viene
-del back. `(nzQueryParams)` emite `NzTableQueryParams` (`pageIndex`, `pageSize`, `sort`, `filter`)
-cada vez que cambia la página, el tamaño, el orden o un filtro: se pasa al signal de `params` del
-resource ([04](./04-resource-api.md)), sin llamar al back a mano.
+If the back paginates, the table does not paginate in the front: `[nzFrontPagination]="false"` and the total comes
+from the back. `(nzQueryParams)` emits `NzTableQueryParams` (`pageIndex`, `pageSize`, `sort`, `filter`)
+every time the page, the size, the sort or a filter changes: it is passed to the resource's `params` signal
+([04](./04-resource-api.md)), without calling the back by hand.
 
 ```html
 <nz-table
-  #tabla
+  #table
   [nzData]="items()"
   [nzFrontPagination]="false"
   [nzTotal]="total()"
-  [nzPageIndex]="pagina()"
-  [nzPageSize]="tamanio()"
+  [nzPageIndex]="page()"
+  [nzPageSize]="size()"
   [nzLoading]="itemsResource.isLoading()"
   (nzQueryParams)="onQueryParams($event)">
   <thead>
     <tr>
-      <th nzColumnKey="fecha" [nzSortFn]="true">Fecha</th>
-      <th nzColumnKey="estado" [nzFilters]="filtrosEstado" [nzFilterFn]="true">Estado</th>
+      <th nzColumnKey="date" [nzSortFn]="true">Fecha</th>
+      <th nzColumnKey="status" [nzFilters]="statusFilters" [nzFilterFn]="true">Estado</th>
     </tr>
   </thead>
   <tbody>
-    @for (item of tabla.data; track item.id) {
+    @for (item of table.data; track item.id) {
       <tr>
-        <td>{{ item.fecha | date }}</td>
-        <td>{{ item.estado }}</td>
+        <td>{{ item.date | date }}</td>
+        <td>{{ item.status }}</td>
       </tr>
     }
   </tbody>
 </nz-table>
 ```
 
-- `[nzSortFn]="true"` y `[nzFilterFn]="true"` le dicen a la tabla que ordena y filtra el back; el
-  `nzColumnKey` es la clave que llega en `sort` y `filter`.
-- `[nzData]` se reemplaza por un array nuevo, nunca se muta: la tabla es OnPush ([09](./09-performance-zoneless.md) §9.2).
+- `[nzSortFn]="true"` and `[nzFilterFn]="true"` tell the table that the back sorts and filters; the
+  `nzColumnKey` is the key that arrives in `sort` and `filter`.
+- `[nzData]` is replaced with a new array, never mutated: the table is OnPush ([09](./09-performance-zoneless.md) §9.2).
 
-#### Filas seleccionadas que sobreviven a un refresco
+#### Selected rows that survive a refresh
 
-Checkboxes por fila: guardar los **ids** en un `linkedSignal` sobre las filas. Al recargar se conservan los
-que siguen en la lista y se descartan los que ya no están, sin `effect()` ni limpieza a mano:
+Checkboxes per row: store the **ids** in a `linkedSignal` over the rows. On reload the ones that are still in the
+list are kept and the ones that are gone are discarded, without `effect()` or manual cleanup:
 
 ```ts
-protected readonly seleccionados = linkedSignal<readonly Pedido[] | undefined, ReadonlySet<number>>({
-  // Sin valor (cargando o con error) llega undefined: la selección se conserva hasta tener filas nuevas
-  source: () => (this.pedidosResource.hasValue() ? this.pedidosResource.value() : undefined),
-  computation: (filas, previa) => {
-    const ids = previa?.value ?? new Set<number>();
-    return filas ? new Set(filas.map((fila) => fila.id).filter((id) => ids.has(id))) : ids;
+protected readonly selected = linkedSignal<readonly Order[] | undefined, ReadonlySet<number>>({
+  // Without a value (loading or error) undefined arrives: the selection is kept until there are new rows
+  source: () => (this.ordersResource.hasValue() ? this.ordersResource.value() : undefined),
+  computation: (rows, previous) => {
+    const ids = previous?.value ?? new Set<number>();
+    return rows ? new Set(rows.map((row) => row.id).filter((id) => ids.has(id))) : ids;
   },
 });
 
-onAlternar(id: number): void {
-  this.seleccionados.update((ids) => {
-    const siguiente = new Set(ids); // copia: mutar el mismo Set no notifica
-    if (!siguiente.delete(id)) siguiente.add(id);
-    return siguiente;
+onToggle(id: number): void {
+  this.selected.update((ids) => {
+    const next = new Set(ids); // copy: mutating the same Set does not notify
+    if (!next.delete(id)) next.add(id);
+    return next;
   });
 }
 ```
 
-- Con paginado en el servidor `filas` es solo la página actual: este patrón borra lo elegido en las otras. Si
-  la selección abarca varias páginas, un `signal` de ids que se vacía tras la acción masiva o al cambiar el
-  filtro.
+- With server-side pagination `rows` is only the current page: this pattern erases what was chosen on the others. If
+  the selection spans several pages, use a `signal` of ids that is emptied after the bulk action or when the
+  filter changes.
 
-#### Filtros, orden, página y pestaña en la URL
+#### Filters, sort, page and tab in the URL
 
-Lo que tiene que sobrevivir a una recarga, al botón atrás o a un link compartido va en **query params**, no en
-un signal ni en un servicio. La URL es la única fuente: el componente la lee por `input()` (requiere
-`withComponentInputBinding()`, [09](./09-performance-zoneless.md) §9.6.4) y, para cambiarla, navega.
+What must survive a reload, the back button or a shared link goes in **query params**, not in
+a signal or a service. The URL is the only source: the component reads it via `input()` (requires
+`withComponentInputBinding()`, [09](./09-performance-zoneless.md) §9.6.4) and, to change it, navigates.
 
 ```ts
-// /pedidos?estado=pendiente&pagina=2
-readonly estado = input(undefined, {
-  transform: (valor: string | undefined) => (valor !== undefined && esEstado(valor) ? valor : undefined),
+// /orders?status=pending&page=2
+readonly status = input(undefined, {
+  transform: (value: string | undefined) => (value !== undefined && isStatus(value) ? value : undefined),
 });
-readonly pagina = input(1, {
-  transform: (valor: string | undefined) => {
-    const numero = Number(valor);
-    return Number.isSafeInteger(numero) && numero > 0 ? numero : 1; // descarta NaN, Infinity, negativos y decimales
+readonly page = input(1, {
+  transform: (value: string | undefined) => {
+    const number = Number(value);
+    return Number.isSafeInteger(number) && number > 0 ? number : 1; // discards NaN, Infinity, negatives and decimals
   },
 });
 
-onEstado(estado: Estado | undefined): void {
-  // `null` o `undefined` quitan el param; 'merge' conserva el resto
-  this._router.navigate([], { queryParams: { estado, pagina: null }, queryParamsHandling: 'merge' });
+onStatus(status: Status | undefined): void {
+  // `null` or `undefined` remove the param; 'merge' keeps the rest
+  this._router.navigate([], { queryParams: { status, page: null }, queryParamsHandling: 'merge' });
 }
 ```
 
-- El `transform` valida (cualquiera edita la URL) con el type guard de [02](./02-typescript-signals.md) §2.15 y
-  repone el default: sin el param, el router escribe `undefined` en el input.
-- El `params` del resource lee esos inputs: cambiar la URL recarga los datos. Sin copia en otro signal.
-- Buscador que escribe la URL mientras se tipea: con el valor ya debounced y `replaceUrl: true`, para que
-  "atrás" no recorra letra por letra.
-- Nunca datos personales ni sensibles en la URL: quedan en el historial y en los logs
-  ([15](./15-security.md) §15.8). Estado efímero (modal abierto, hover, texto a medio escribir): signal local.
+- The `transform` validates (anyone can edit the URL) with the type guard from [02](./02-typescript-signals.md) §2.15 and
+  restores the default: without the param, the router writes `undefined` into the input.
+- The resource's `params` reads those inputs: changing the URL reloads the data. No copy in another signal.
+- Search box that writes the URL while typing: with the value already debounced and `replaceUrl: true`, so that
+  "back" does not walk letter by letter.
+- Never personal or sensitive data in the URL: it stays in the history and in the logs
+  ([15](./15-security.md) §15.8). Ephemeral state (open modal, hover, half-typed text): local signal.
 
-#### Filtros persistidos (storage o query params)
+#### Persisted filters (storage or query params)
 
-Por defecto, la URL (arriba). Storage solo para una preferencia de la persona que tiene que seguir en la próxima
-visita y no viaja en un link (último filtro usado, tamaño de página). En los dos casos:
+By default, the URL (above). Storage only for a person's preference that has to carry over to the next
+visit and does not travel in a link (last filter used, page size). In both cases:
 
-- **Clave natural estable**: el código que manda el back o el texto normalizado
-  (`valor.trim().toLowerCase()`). Nunca el índice de la opción ni un id que el front genera al
-  armar la lista: cambia entre cargas y el filtro guardado apunta a otra opción o a ninguna.
-- **Orden al cargar: opciones → reconciliar → filtrar.** Primero llegan las opciones; después se
-  cruza el filtro guardado contra ellas y lo que ya no existe se descarta; recién entonces se
-  filtra o se pide al back. Filtrar antes de tener opciones muestra una tabla vacía o un filtro
-  fantasma que el usuario no puede sacar.
-- Todo en signals: el filtro guardado es un `signal` si viene de storage, o el `input()` de arriba si viene
-  de la URL (sin copiarlo a otro signal); las opciones vienen del resource, y un
-  `computed` devuelve el filtro válido (intersección); el `params` del resource de datos lee ese
-  `computed`, sin `effect()`. Para forzar el repintado de la tabla tras limpiar un filtro basta
-  cambiar el array (`[nzData]`), no un `key` que remonta el componente.
-- Lo que se persiste **no incluye** datos sensibles ni PII ([15](./15-security.md) §15.8).
+- **Stable natural key**: the code the back sends or the normalized text
+  (`value.trim().toLowerCase()`). Never the option's index or an id the front generates when
+  building the list: it changes between loads and the saved filter points to another option or to none.
+- **Order on load: options → reconcile → filter.** The options arrive first; then
+  the saved filter is crossed against them and whatever no longer exists is discarded; only then is
+  the data filtered or requested from the back. Filtering before having options shows an empty table or a phantom
+  filter that the user cannot remove.
+- Everything in signals: the saved filter is a `signal` if it comes from storage, or the `input()` above if it comes
+  from the URL (without copying it to another signal); the options come from the resource, and a
+  `computed` returns the valid filter (intersection); the data resource's `params` reads that
+  `computed`, without `effect()`. To force the table to repaint after clearing a filter it is enough to
+  change the array (`[nzData]`), not a `key` that remounts the component.
+- What is persisted **does not include** sensitive data or PII ([15](./15-security.md) §15.8).
 
 #### `mat-table` (Angular Material)
 
 ```html
 <table mat-table [dataSource]="dataSource" aria-label="Items asignados">
-  <!-- columnas -->
+  <!-- columns -->
 </table>
 ```
 
-- Siempre `aria-label` o `aria-labelledby`. El rol por defecto es `table`; `role="grid"` no agrega
-  navegación por teclado, así que no usarlo sin implementarla.
-- Con `MatTableDataSource`, actualizar `dataSource.data = nuevos` cuando llegan datos nuevos. No
-  crear otro `MatTableDataSource`: se pierden el `sort` y el `paginator` conectados.
-- Con virtual scroll (`cdk-virtual-scroll-viewport`) la tabla fuerza `fixedLayout` y no admite filas
-  con `when`.
+- Always `aria-label` or `aria-labelledby`. The default role is `table`; `role="grid"` does not add
+  keyboard navigation, so do not use it without implementing it.
+- With `MatTableDataSource`, update `dataSource.data = incoming` when new data arrives. Do not
+  create another `MatTableDataSource`: the connected `sort` and `paginator` are lost.
+- With virtual scroll (`cdk-virtual-scroll-viewport`) the table forces `fixedLayout` and does not support rows
+  with `when`.
+### 3.7 Modern two-way binding
 
-### 3.7 Two-way binding moderno
-
-Usar `model()` en los componentes hijos en lugar del par `input` + `output`.
+Use `model()` in child components instead of the `input` + `output` pair.
 
 ```ts
-// hijo
+// child
 readonly value = model<string>('');
 ```
 
 ```html
-<!-- padre -->
+<!-- parent -->
 <app-search [(value)]="searchTerm" />
 ```
 
-### 3.8 Tooltip solo cuando el texto está truncado (`appOverflowDetector`)
+### 3.8 Tooltip only when the text is truncated (`appOverflowDetector`)
 
-Para textos recortados por CSS (`line-clamp`, `text-overflow: ellipsis`) que deben mostrar el
-contenido completo en un tooltip **solo si efectivamente se truncaron**, se usa la directiva
-`OverflowDetector` (`shared/directives/overflow-detector/overflow-detector.ts`).
-**Nunca** se mide el desborde en el template.
+For text clipped by CSS (`line-clamp`, `text-overflow: ellipsis`) that must show its full content in a
+tooltip **only if it was actually truncated**, use the `OverflowDetector` directive
+(`shared/directives/overflow-detector/overflow-detector.ts`).
+**Never** measure the overflow in the template.
 
 ```html
 <h4
-  class="content-instruccion__titulo"
+  class="content-instruction__title"
   appOverflowDetector
-  #titulo="appOverflowDetector"
+  #title="appOverflowDetector"
   nz-tooltip
-  [nzTooltipTitle]="informe.titulo"
+  [nzTooltipTitle]="report.title"
   nzTooltipOverlayClassName="tooltip-zorro__library"
-  [nzTooltipTrigger]="titulo.isOverflowing() ? 'hover' : null">
-  {{ informe.titulo }}
+  [nzTooltipTrigger]="title.isOverflowing() ? 'hover' : null">
+  {{ report.title }}
 </h4>
 ```
 
 ```scss
-.content-instruccion {
-  &__titulo {
+.content-instruction {
+  &__title {
     overflow: hidden;
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -475,7 +474,7 @@ contenido completo en un tooltip **solo si efectivamente se truncaron**, se usa 
 imports: [NzTooltipModule, OverflowDetector],
 ```
 
-#### La directiva
+#### The directive
 
 ```ts
 import { afterNextRender, DestroyRef, Directive, ElementRef, inject, signal } from '@angular/core';
@@ -492,10 +491,10 @@ export class OverflowDetector {
   readonly isOverflowing = this._isOverflowing.asReadonly();
 
   constructor() {
-    this._observarDesborde();
+    this._observeOverflow();
   }
 
-  private _observarDesborde(): void {
+  private _observeOverflow(): void {
     afterNextRender(() => {
       const el = this._el.nativeElement;
       const check = () => this._isOverflowing.set(el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth);
@@ -510,33 +509,33 @@ export class OverflowDetector {
 }
 ```
 
-- Mide `scrollHeight > clientHeight || scrollWidth > clientWidth` del host **fuera** de la detección
-  de cambios (`afterNextRender`), cuando el layout ya está resuelto.
-- `ResizeObserver` re-mide solo cuando el elemento cambia de tamaño (resize de ventana, cambio de
-  contenido, colapso de un panel vecino). Se desconecta en `DestroyRef.onDestroy`.
-- Expone `isOverflowing: Signal<boolean>`; con `exportAs` se lee desde el template vía
-  `#ref="appOverflowDetector"`. Sirve para cualquier binding, no solo `nzTooltipTrigger`
-  (`[class.x--truncado]`, `[attr.title]`, mostrar un botón "ver más", etc.).
-- Es zoneless-friendly sin nada extra: `signal.set()` dentro del callback de `ResizeObserver` (que
-  corre fuera de Angular) igual notifica a los consumidores del signal y agenda la actualización de
-  vista — no hace falta `NgZone.run()` ni `ApplicationRef.tick()`.
-- **No necesita `host: {}`**: no fija clases, atributos ni listeners sobre el propio host, solo
-  expone estado vía `exportAs`. Cuando una directiva sí necesita bindear algo al host (una clase, un
-  `role`, un listener de teclado), hacerlo con el bloque `host: {}` del decorador — nunca con
-  `@HostBinding`/`@HostListener` (son la API vieja; `host: {}` es plano, se ve todo junto y no agrega
-  overhead de decoradores por miembro):
+- It measures `scrollHeight > clientHeight || scrollWidth > clientWidth` of the host **outside** change
+  detection (`afterNextRender`), once the layout is resolved.
+- `ResizeObserver` re-measures only when the element changes size (window resize, content change,
+  collapse of a neighboring panel). It disconnects in `DestroyRef.onDestroy`.
+- It exposes `isOverflowing: Signal<boolean>`; with `exportAs` it is read from the template via
+  `#ref="appOverflowDetector"`. It works for any binding, not only `nzTooltipTrigger`
+  (`[class.x--truncated]`, `[attr.title]`, showing a "ver más" button, etc.).
+- It is zoneless-friendly with nothing extra: `signal.set()` inside the `ResizeObserver` callback (which
+  runs outside Angular) still notifies the signal's consumers and schedules the view update —
+  `NgZone.run()` or `ApplicationRef.tick()` is not needed.
+- **It does not need `host: {}`**: it sets no classes, attributes or listeners on the host itself, it only
+  exposes state via `exportAs`. When a directive does need to bind something to the host (a class, a
+  `role`, a keyboard listener), do it with the decorator's `host: {}` block — never with
+  `@HostBinding`/`@HostListener` (they are the old API; `host: {}` is flat, everything is seen together and
+  it adds no per-member decorator overhead):
 
 ```ts
-// ✅ BIEN — host: {} en vez de @HostBinding/@HostListener
+// ✅ GOOD — host: {} instead of @HostBinding/@HostListener
 @Directive({
-  selector: '[appAlgo]',
+  selector: '[appSomething]',
   host: {
     '[class.is-active]': 'active()',
     '[attr.aria-expanded]': 'active()',
     '(click)': 'onToggle()',
   },
 })
-export class Algo {
+export class Something {
   private readonly _active = signal(false);
   readonly active = this._active.asReadonly();
 
@@ -544,28 +543,28 @@ export class Algo {
 }
 ```
 
-#### Prohibido medir layout en el template
+#### Measuring layout in the template is forbidden
 
 ```html
-<!-- ❌ MAL — NG0100 ExpressionChangedAfterItHasBeenCheckedError -->
+<!-- ❌ BAD — NG0100 ExpressionChangedAfterItHasBeenCheckedError -->
 <h4
-  #titulo
-  [nzTooltipTrigger]="titulo.scrollHeight > titulo.clientHeight ? 'hover' : null">
+  #title
+  [nzTooltipTrigger]="title.scrollHeight > title.clientHeight ? 'hover' : null">
 ```
 
-Por qué falla: `scrollHeight` / `clientHeight` se leen **durante** el ciclo de detección de cambios,
-antes de que el navegador termine el layout. En el primer chequeo el elemento no tiene tamaño final
-(`null`); en la verificación de dev mode ya lo tiene (`'hover'`). Angular ve que la expresión cambió
-entre las dos pasadas y tira `NG0100` (el error apunta al **padre** que renderiza el componente, no al
-binding culpable). En producción no tira error, pero el tooltip queda con el valor de la primera
-pasada: nunca aparece, o aparece siempre. Además fuerza un reflow sincrónico en cada ciclo de CD por
-cada elemento medido.
+Why it fails: `scrollHeight` / `clientHeight` are read **during** the change detection cycle, before the
+browser finishes the layout. On the first check the element has no final size (`null`); in the dev mode
+verification pass it already has it (`'hover'`). Angular sees that the expression changed between the two
+passes and throws `NG0100` (the error points to the **parent** that renders the component, not to the
+guilty binding). In production it throws no error, but the tooltip keeps the value from the first pass:
+it never appears, or it always appears. It also forces a synchronous reflow in every CD cycle for each
+measured element.
 
-Mismo criterio para cualquier lectura de `offsetWidth` / `offsetHeight`, `getBoundingClientRect()`
-o `getComputedStyle()` dentro de un binding: **nunca en el template**; siempre en una directiva o en
-`afterNextRender` / `afterRenderEffect`, volcado a un signal.
+Same criterion for any read of `offsetWidth` / `offsetHeight`, `getBoundingClientRect()`
+or `getComputedStyle()` inside a binding: **never in the template**; always in a directive or in
+`afterNextRender` / `afterRenderEffect`, dumped into a signal.
 
-Para verificar que no se coló ninguno (debe devolver 0 resultados):
+To verify that none slipped in (it must return 0 results):
 
 ```bash
 grep -rn "scrollHeight\|clientHeight\|scrollWidth\|clientWidth\|offsetWidth\|offsetHeight" src/app --include=*.html
@@ -573,83 +572,83 @@ grep -rn "scrollHeight\|clientHeight\|scrollWidth\|clientWidth\|offsetWidth\|off
 
 ---
 
-### 3.9 `nz-select`: ancho del dropdown según el option más largo (`nzDropdownMatchSelectWidth`)
+### 3.9 `nz-select`: dropdown width according to the longest option (`nzDropdownMatchSelectWidth`)
 
-Por defecto NG-ZORRO fuerza el panel de opciones de `nz-select` al **ancho exacto del select**:
-un option más largo que el control se corta con ellipsis. **No se arregla con SCSS** (no hay que
-tocar `.ant-select-dropdown` ni `.ant-select-item`): es un input del componente
+By default NG-ZORRO forces the options panel of `nz-select` to the **exact width of the select**:
+an option longer than the control is cut off with an ellipsis. **It is not fixed with SCSS** (do not
+touch `.ant-select-dropdown` or `.ant-select-item`): it is an input of the component
 (`NzSelectComponent`).
 
 ```html
 <nz-select
-  [formField]="filtroForm.tipoVencimiento"
+  [formField]="filterForm.expiryType"
   nzPlaceHolder="Tipo"
   [nzDropdownMatchSelectWidth]="false">
-  @for (tipo of tipos(); track tipo.id) {
+  @for (type of types(); track type.id) {
     <nz-option
-      [nzValue]="tipo.id"
-      [nzLabel]="tipo.descripcion" />
+      [nzValue]="type.id"
+      [nzLabel]="type.description" />
   }
 </nz-select>
 ```
 
-Con `false`, el select sigue siendo el `min-width` del panel, pero el panel **crece hasta el
-option más ancho** (el overlay se dimensiona por contenido). Es la opción a usar en selects
-angostos con labels largos (tipos, prioridades, organismos), típicamente en las columnas angostas
-de una grilla de formulario.
+With `false`, the select remains the `min-width` of the panel, but the panel **grows up to the
+widest option** (the overlay is sized by content). It is the option to use in narrow selects with
+long labels (types, priorities, agencies), typically in the narrow columns of a form
+grid.
 
-- Mantener el default (`true`) cuando el select ya es ancho o las labels son cortas: un panel más
-  ancho que el control rompe la alineación visual.
-- Si el problema es el **control** (no el panel), ahí sí es CSS: `width: 100%` sobre el
-  `nz-select` (clase BEM `&__control`), no sobre clases de `.ant-*`.
+- Keep the default (`true`) when the select is already wide or the labels are short: a panel wider
+  than the control breaks the visual alignment.
+- If the problem is the **control** (not the panel), then it is CSS: `width: 100%` on the
+  `nz-select` (BEM class `&__control`), not on `.ant-*` classes.
 
-#### Búsqueda en el servidor
+#### Server-side search
 
-Con muchas opciones (personas, organismos), el select no filtra en el front: busca en el back.
+With many options (people, agencies), the select does not filter in the front: it searches in the back.
 
 ```html
 <nz-select
-  [formField]="filtroForm.organismo"
+  [formField]="filterForm.agency"
   nzShowSearch
   [nzServerSearch]="true"
-  [compareWith]="mismoId"
-  (nzOnSearch)="busqueda.set($event)">
-  @for (org of organismos(); track org.id) {
-    <nz-option [nzValue]="org" [nzLabel]="org.nombre" />
+  [compareWith]="sameId"
+  (nzOnSearch)="search.set($event)">
+  @for (org of agencies(); track org.id) {
+    <nz-option [nzValue]="org" [nzLabel]="org.name" />
   }
 </nz-select>
 ```
 
-- `[nzServerSearch]="true"` apaga el filtro local: las opciones son las que devuelve el back.
-- `(nzOnSearch)` escribe un signal; el resource lee una versión con `debounced()` ([02](./02-typescript-signals.md) §2.5), no el
-  texto crudo, para no pegarle al back en cada tecla.
-- Si el valor es un objeto, `[compareWith]` compara por id (`mismoId = (a, b) => a?.id === b?.id`);
-  sin eso, un objeto igual pero con otra referencia no queda seleccionado.
-- La lista ya es virtual. `nzOptionHeightPx` (alto de cada opción) y `nzOptionOverflowSize`
-  (opciones visibles) se ajustan solo si las opciones no miden el default.
+- `[nzServerSearch]="true"` turns off the local filter: the options are those the back returns.
+- `(nzOnSearch)` writes a signal; the resource reads a `debounced()` version ([02](./02-typescript-signals.md) §2.5), not the
+  raw text, so as not to hit the back on every keystroke.
+- If the value is an object, `[compareWith]` compares by id (`sameId = (a, b) => a?.id === b?.id`);
+  without that, an equal object with a different reference is not selected.
+- The list is already virtual. `nzOptionHeightPx` (height of each option) and `nzOptionOverflowSize`
+  (visible options) are adjusted only if the options are not the default height.
 
 ---
 
-### 3.10 Componentización de Templates HTML (Evitar HTMLs kilométricos)
+### 3.10 Componentization of HTML Templates (Avoid kilometer-long HTMLs)
 
-> **Regla de oro de templates:** Ningún archivo `.html` debe superar las 200 líneas (límite fijo, ver
-> [01-project-structure.md](./01-project-structure.md) §1.4). Si lo supera, **partirlo en subcomponentes**.
+> **Golden rule of templates:** No `.html` file may exceed 200 lines (fixed limit, see
+> [01-project-structure.md](./01-project-structure.md) §1.4). If it does, **split it into subcomponents**.
 
-#### Señales de alerta en un template que exigen partirlo
+#### Warning signs in a template that require splitting it
 
-1. **Página con formulario + tabla + modal en el mismo HTML**:
-   - ❌ Un único `.html` de 500 líneas con filtros, tabla NG-ZORRO y dos `<nz-modal>` incrustados al final.
-   - ✅ El template principal solo compone piezas: `<app-user-filters>`, `<app-user-table>` y `<app-user-modal>`.
-2. **Página o detalle con secciones complejas en el mismo HTML**:
-   - ❌ Un único `.html` de 500 líneas con cabecera, filtros, tabla y formularios de subdetalle incrustados.
-   - ✅ El template principal compone subcomponentes anidados directamente: `<app-subdetalle>` dentro de `detalle/subdetalle/` (nunca agrupados en una carpeta `components/`; ver [01-project-structure.md](./01-project-structure.md) §1 — dentro de una feature o componente, `components/` no existe, cada subcomponente vive en la carpeta del padre que lo usa).
-3. **Ramas `@if` / `@switch` extensas**:
-   - Si el template supera el límite, las ramas extensas del `@if` son las primeras candidatas a subcomponente (`<app-user-empty-state>`, `<app-user-detail-view>`).
-4. **Uso de `@defer` para subcomponentes que no se ven de inmediato**:
-   - Diálogos, drawers de detalle, paneles de auditoría o modales con estado o lógica propia (un form, datos que cargan) van en subcomponentes y se difieren con `@defer (on interaction)` o `@defer (when isOpen())`. Un modal chico de solo markup (confirmar Sí / No) se queda en el padre ([01](./01-project-structure.md) §1.4):
+1. **Page with form + table + modal in the same HTML**:
+   - ❌ A single 500-line `.html` with filters, NG-ZORRO table and two `<nz-modal>` embedded at the end.
+   - ✅ The main template only composes pieces: `<app-user-filters>`, `<app-user-table>` and `<app-user-modal>`.
+2. **Page or detail with complex sections in the same HTML**:
+   - ❌ A single 500-line `.html` with header, filters, table and sub-detail forms embedded.
+   - ✅ The main template composes nested subcomponents directly: `<app-subdetail>` inside `detail/subdetail/` (never grouped in a `components/` folder; see [01-project-structure.md](./01-project-structure.md) §1 — inside a feature or component, `components/` does not exist, each subcomponent lives in the folder of the parent that uses it).
+3. **Long `@if` / `@switch` branches**:
+   - If the template exceeds the limit, the long `@if` branches are the first candidates for a subcomponent (`<app-user-empty-state>`, `<app-user-detail-view>`).
+4. **Use of `@defer` for subcomponents that are not visible immediately**:
+   - Dialogs, detail drawers, audit panels or modals with their own state or logic (a form, data that loads) go in subcomponents and are deferred with `@defer (on interaction)` or `@defer (when isOpen())`. A small markup-only modal (confirm Yes / No) stays in the parent ([01](./01-project-structure.md) §1.4):
 
    ```html
-   <!-- ✅ Carga diferida del subcomponente pesado -->
+   <!-- ✅ Deferred load of the heavy subcomponent -->
    @if (showDetails()) {
      @defer (prefetch on idle) {
        <app-user-audit-drawer [userId]="selectedUserId()" (closed)="showDetails.set(false)" />
@@ -659,20 +658,20 @@ Con muchas opciones (personas, organismos), el select no filtra en el front: bus
    }
    ```
 
-5. **Legibilidad BEM**: Si las clases BEM empiezan a anidar 4 niveles de particiones (`bloque__elemento-sub-sub-item`), ese bloque interno pide a gritos ser su propio componente con su propio bloque BEM raíz.
+5. **BEM readability**: If BEM classes start nesting 4 levels of partitions (`block__element-sub-sub-item`), that inner block is begging to be its own component with its own root BEM block.
 
 ---
 
-### 3.11 Hidratación incremental con `@defer` (SSR)
+### 3.11 Incremental hydration with `@defer` (SSR)
 
-En apps con **SSR** (`provideClientHydration()`), Angular hidrata por defecto **todo el árbol** de la
-página: descarga y ejecuta el JS de cada componente para conectar sus event listeners, aunque el
-usuario nunca llegue a interactuar con esa parte. La **hidratación incremental** deja partes de la
-página **deshidratadas** (HTML estático, sin listeners todavía) hasta que ocurre un trigger, así el
-arranque ejecuta menos JS y llega antes a interactivo.
+In apps with **SSR** (`provideClientHydration()`), Angular hydrates the **whole tree** of the page by
+default: it downloads and runs the JS of every component to wire up its event listeners, even if the
+user never interacts with that part. **Incremental hydration** leaves parts of the page
+**dehydrated** (static HTML, no listeners yet) until a trigger fires, so startup runs less JS and
+reaches interactive sooner.
 
-- Está **habilitada por defecto** junto con `provideClientHydration()`. Habilita automáticamente
-  *event replay* (si ya tenés `withEventReplay()` explícito, se puede sacar). Para desactivarla usar
+- It is **enabled by default** together with `provideClientHydration()`. It automatically enables
+  *event replay* (if you already have an explicit `withEventReplay()`, it can be removed). To disable it use
   `withNoIncrementalHydration()`.
 
 ```ts
@@ -681,63 +680,63 @@ import { provideClientHydration, withNoIncrementalHydration } from '@angular/pla
 
 export const appConfig: ApplicationConfig = {
   providers: [
-    provideClientHydration(), // incremental hydration + event replay incluidos por defecto
-    // provideClientHydration(withNoIncrementalHydration()), // para desactivarla
+    provideClientHydration(), // incremental hydration + event replay included by default
+    // provideClientHydration(withNoIncrementalHydration()), // to disable it
   ],
 };
 ```
 
-- Se controla **por bloque** agregando triggers `hydrate` al `@defer`, separados con `;` de los
-  triggers de carga normales (`on ...`). Angular hidrata con el que ocurra primero:
+- It is controlled **per block** by adding `hydrate` triggers to the `@defer`, separated with `;` from the
+  normal loading triggers (`on ...`). Angular hydrates with whichever happens first:
 
-| Trigger | Dispara cuando |
+| Trigger | Fires when |
 |---|---|
-| `hydrate on idle` | El navegador queda idle (`requestIdleCallback`); admite timeout opcional: `hydrate on idle(500)`. |
-| `hydrate on viewport` | El contenido entra al viewport. |
-| `hydrate on interaction` | El usuario interactúa (click/keydown) con el elemento. |
-| `hydrate on hover` | El mouse pasa sobre el área. |
-| `hydrate on immediate` | Apenas termina de renderizar el contenido no diferido. |
-| `hydrate on timer(ms)` | Después de una duración fija. |
-| `hydrate when <expr>` | Se cumple una condición custom evaluada en el componente padre. |
-| `hydrate never` | El bloque queda estático en el render inicial (nunca hidrata desde SSR). |
+| `hydrate on idle` | The browser goes idle (`requestIdleCallback`); accepts an optional timeout: `hydrate on idle(500)`. |
+| `hydrate on viewport` | The content enters the viewport. |
+| `hydrate on interaction` | The user interacts (click/keydown) with the element. |
+| `hydrate on hover` | The mouse passes over the area. |
+| `hydrate on immediate` | As soon as the non-deferred content finishes rendering. |
+| `hydrate on timer(ms)` | After a fixed duration. |
+| `hydrate when <expr>` | A custom condition evaluated in the parent component is met. |
+| `hydrate never` | The block stays static in the initial render (it never hydrates from SSR). |
 
 ```html
-<!-- Carga y luego hidrata al entrar al viewport, o antes si el usuario interactúa -->
+<!-- Loads and then hydrates on entering the viewport, or earlier if the user interacts -->
 @defer (on viewport; hydrate on interaction) {
   <app-comments-panel [postId]="postId()" />
 } @placeholder {
   <div class="post__comments-placeholder">Cargando comentarios…</div>
 }
 
-<!-- Contenido decorativo: nunca necesita JS en el primer render -->
+<!-- Decorative content: never needs JS on first render -->
 @defer (on viewport; hydrate never) {
   <app-related-articles />
 }
 ```
 
-- `hydrate never` deshabilita la hidratación de **todo el subárbol** anidado bajo ese bloque: no
-  poner triggers `hydrate` en `@defer` anidados adentro, no van a dispararse.
-- `hydrate when` solo dispara si ese bloque es el **primer ancestro deshidratado**: si el padre
-  todavía está deshidratado, la expresión de la condición (definida en el padre) no es resoluble
-  todavía y el trigger no sirve ahí.
-- **Usar en**: paneles de comentarios, widgets de terceros, contenido bajo el fold que no es crítico
-  para el LCP ni para la primera interacción. **No usar** en contenido *above-the-fold* con el que el
-  usuario va a interactuar de inmediato (ahí conviene hidratar rápido, no diferir).
+- `hydrate never` disables hydration of the **whole subtree** nested under that block: do not
+  put `hydrate` triggers in `@defer` blocks nested inside, they will not fire.
+- `hydrate when` fires only if that block is the **first dehydrated ancestor**: if the parent
+  is still dehydrated, the condition expression (defined in the parent) is not resolvable
+  yet and the trigger is useless there.
+- **Use in**: comment panels, third-party widgets, below-the-fold content that is not critical
+  for the LCP or for the first interaction. **Do not use** in *above-the-fold* content the
+  user will interact with right away (there it is better to hydrate fast, not defer).
 
-### 3.12 Error boundaries con `@boundary` / `@error` (v22.2+)
+### 3.12 Error boundaries with `@boundary` / `@error` (v22.2+)
 
-**Developer preview desde v22.2.** Si un componente tira un error al renderizar (primer render o
-change detection posterior), Angular corta solo esa sección y muestra el `@error`, en vez de dejar
-la pantalla en blanco. Es el equivalente a los Error Boundaries de React.
+**Developer preview since v22.2.** If a component throws an error while rendering (first render or later
+change detection), Angular cuts off only that section and shows the `@error`, instead of leaving
+the screen blank. It is the equivalent of React's Error Boundaries.
 
 ```html
-<!-- ✅ BIEN — fallbacks por tipo de error, el último sin `when` atrapa el resto -->
+<!-- ✅ GOOD — fallbacks by error type, the last one without `when` catches the rest -->
 @boundary {
-  <app-widget-pagos />
-} @error (let err; when esErrorProveedor(err)) {
+  <app-payments-widget />
+} @error (let err; when isErrorProvider(err)) {
   <p>No se pudieron cargar los medios de pago.</p>
   <button type="button" (click)="$reset()">Reintentar</button>
-} @error (when esSesionExpirada($error)) {
+} @error (when isSessionExpired($error)) {
   <button type="button" (click)="$reset()">Renovar sesión</button>
 } @error {
   <p role="alert">{{ $error.message }}</p>
@@ -745,149 +744,149 @@ la pantalla en blanco. Es el equivalente a los Error Boundaries de React.
 }
 ```
 
-- Variables implícitas del `@error`: `$error` (lo que no es `Error` llega envuelto en
-  `ErrorBoundaryWrappedError`, así que `$error.message` siempre existe) y `$reset()`, que descarta el
-  fallback y **recrea** el bloque principal (constructor y loaders del resource corren de nuevo).
-- Alias: solo `let err` (para `$error`) y `retry = $reset`. `when` recibe una expresión: usar un
-  método o `computed` del componente, no lógica en el template (§3.5).
-- **Usar en**: widgets aislados que pueden fallar sin tumbar la página (gráficos, tarjetas de un
-  dashboard, componentes de terceros). **No envolver** toda la app ni cada componente: el error de
-  datos HTTP sigue yendo por el estado `error()` del resource y el interceptor (§4, §5); `@boundary`
-  es para errores de render. Para la pantalla ruteada entera: `errorComponent` en la ruta (§9.6).
-- **No atrapa**: errores del contenido proyectado (`<ng-content>`) ni del propio `@error` (suben al
-  boundary externo). Para componentes creados por código, `createComponent` / `ViewContainerRef`
-  aceptan un callback `onError`.
-- Nunca mostrar stack traces ni detalles internos en el fallback (§15): `$error.message` solo si el
-  mensaje es apto para el usuario; si no, un texto fijo.
-- Es developer preview: la sintaxis puede cambiar. Confirmar en `angular.dev/api/core/@boundary`
-  antes de usar algo que no esté acá.
+- Implicit variables of `@error`: `$error` (anything that is not an `Error` arrives wrapped in
+  `ErrorBoundaryWrappedError`, so `$error.message` always exists) and `$reset()`, which discards the
+  fallback and **recreates** the main block (the constructor and the resource loaders run again).
+- Aliases: only `let err` (for `$error`) and `retry = $reset`. `when` receives an expression: use a
+  method or `computed` of the component, not logic in the template (§3.5).
+- **Use in**: isolated widgets that can fail without taking the page down (charts, cards of a
+  dashboard, third-party components). **Do not wrap** the whole app or every component: the HTTP data
+  error still goes through the resource's `error()` state and the interceptor (§4, §5); `@boundary`
+  is for render errors. For the entire routed screen: `errorComponent` in the route (§9.6).
+- **It does not catch**: errors from projected content (`<ng-content>`) or from the `@error` itself (they bubble up to the
+  outer boundary). For components created by code, `createComponent` / `ViewContainerRef`
+  accept an `onError` callback.
+- Never show stack traces or internal details in the fallback (§15): `$error.message` only if the
+  message is suitable for the user; otherwise, a fixed text.
+- It is developer preview: the syntax may change. Confirm at `angular.dev/api/core/@boundary`
+  before using anything that is not here.
 
-### 3.13 Content projection antes que inputs de texto
+### 3.13 Content projection before text inputs
 
-Si cada necesidad nueva de un componente contenedor (diálogo, tarjeta, panel) es un `input()` más
-(`title`, `message`, `confirmText`, `showCancel`, `exportLinkText`…), el componente termina siendo
-un "componente Dios" (§1.5). Proyectar el contenido: el padre decide qué va adentro.
+If every new need of a container component (dialog, card, panel) is one more `input()`
+(`title`, `message`, `confirmText`, `showCancel`, `exportLinkText`…), the component ends up being
+a "God component" (§1.5). Project the content: the parent decides what goes inside.
 
 ```html
-<!-- ❌ MAL — un input por cada texto y cada variante -->
-<app-dialogo
-  titulo="¿Eliminar proyecto?"
-  mensaje="No se puede deshacer."
-  textoConfirmar="Eliminar"
-  [mostrarCancelar]="true"
-  [mostrarLinkExportar]="true"
-  (confirmar)="eliminar()" />
+<!-- ❌ BAD — one input per text and per variant -->
+<app-dialog
+  title="¿Eliminar proyecto?"
+  message="No se puede deshacer."
+  textConfirm="Eliminar"
+  [showCancel]="true"
+  [showLinkExport]="true"
+  (confirm)="delete()" />
 
-<!-- ✅ BIEN — slots con ng-content select -->
-<app-dialogo>
-  <h2 dialogoTitulo>Eliminar {{ proyecto().nombre }}</h2>
-  <p>Se pierden {{ proyecto().cantidadTareas }} tareas.</p>
-  <a dialogoAcciones routerLink="/exportar">Exportar antes</a>
-  <button dialogoAcciones type="button" (click)="eliminar()">Eliminar</button>
-</app-dialogo>
+<!-- ✅ GOOD — slots with ng-content select -->
+<app-dialog>
+  <h2 dialogTitle>Eliminar {{ project().name }}</h2>
+  <p>Se pierden {{ project().taskCount }} tareas.</p>
+  <a dialogActions routerLink="/export">Exportar antes</a>
+  <button dialogActions type="button" (click)="delete()">Eliminar</button>
+</app-dialog>
 ```
 
 ```html
-<!-- dialogo.html -->
-<section class="dialogo" role="dialog" aria-modal="true">
-  <header class="dialogo__header"><ng-content select="[dialogoTitulo]" /></header>
-  <div class="dialogo__body"><ng-content /></div>
-  <footer class="dialogo__acciones"><ng-content select="[dialogoAcciones]" /></footer>
+<!-- dialog.html -->
+<section class="dialog" role="dialog" aria-modal="true">
+  <header class="dialog__header"><ng-content select="[dialogTitle]" /></header>
+  <div class="dialog__body"><ng-content /></div>
+  <footer class="dialog__actions"><ng-content select="[dialogActions]" /></footer>
 </section>
 ```
 
-- `input()` para **datos y configuración** que el componente usa en su lógica (un id, un modo, una
-  lista). `<ng-content>` para **contenido que se muestra** (textos, links, botones, íconos).
-- Fallback de un slot vacío (v18+): contenido entre las etiquetas de `<ng-content>` se muestra
-  cuando el padre no proyecta nada.
-- Si el slot necesita datos del hijo (ej. una celda que recibe la fila), usar `TemplateRef` +
-  `ngTemplateOutlet` en vez de `<ng-content>`. Para que ese template quede tipado: §3.15.
-- Estado interno de un componente con slots (ej. abierto/cerrado de un panel): servicio en
-  `viewProviders`, no en `providers`. Así lo inyecta solo la vista propia del componente; el
-  contenido proyectado no lo ve (`NG0201`) y no puede acoplarse a ese estado.
-- Ojo con `@boundary` (§3.12): no atrapa errores del contenido proyectado.
+- `input()` for **data and configuration** the component uses in its logic (an id, a mode, a
+  list). `<ng-content>` for **content that is displayed** (texts, links, buttons, icons).
+- Fallback of an empty slot (v18+): content between the `<ng-content>` tags is shown
+  when the parent projects nothing.
+- If the slot needs data from the child (e.g. a cell that receives the row), use `TemplateRef` +
+  `ngTemplateOutlet` instead of `<ng-content>`. To keep that template typed: §3.15.
+- Internal state of a component with slots (e.g. open/closed of a panel): a service in
+  `viewProviders`, not in `providers`. That way only the component's own view injects it; the projected
+  content does not see it (`NG0201`) and cannot couple to that state.
+- Watch out for `@boundary` (§3.12): it does not catch errors from projected content.
 
-### 3.14 Eventos: `$event.stopPropagation()` en el template, sin directiva
+### 3.14 Events: `$event.stopPropagation()` in the template, no directive
 
-No crear una directiva (`appStopPropagation`) solo para cortar la propagación: es una abstracción
-para una línea, esconde el comportamiento en otro archivo y el listener del host **no** frena el
-`(click)` del mismo elemento (los handlers del elemento corren primero). Hacerlo inline:
+Do not create a directive (`appStopPropagation`) just to stop propagation: it is an abstraction
+for one line, it hides the behavior in another file and the host's listener does **not** stop the
+`(click)` of the same element (the element's handlers run first). Do it inline:
 
 ```html
-<!-- ❌ MAL -->
-<button appStopPropagation (click)="borrar(item)">Borrar</button>
+<!-- ❌ BAD -->
+<button appStopPropagation (click)="delete(item)">Borrar</button>
 
-<!-- ✅ BIEN — explícito, en el lugar donde importa -->
-<button type="button" (click)="borrar(item); $event.stopPropagation()">Borrar</button>
+<!-- ✅ GOOD — explicit, where it matters -->
+<button type="button" (click)="delete(item); $event.stopPropagation()">Borrar</button>
 ```
 
-- Antes de cortar la propagación, preguntarse si hace falta: un `(click)` en la fila más un botón
-  adentro suele resolverse mejor separando la zona clickeable, y `stopPropagation` rompe listeners
-  globales (cierre de dropdowns, analytics).
-- Si se escribe una directiva igual (comportamiento reutilizado y no trivial): seguir §3.15.
+- Before stopping propagation, ask whether it is needed: a `(click)` on the row plus a button
+  inside is usually better solved by separating the clickable zone, and `stopPropagation` breaks
+  global listeners (dropdown closing, analytics).
+- If a directive is written anyway (reused, non-trivial behavior): follow §3.15.
 
-### 3.15 Directivas: selector, alias del input y exclusión con `:not()`
+### 3.15 Directives: selector, input alias and exclusion with `:not()`
 
 ```ts
-// ✅ BIEN — se aplica sola a todo lo que ya tiene la clase; excluible con un atributo
+// ✅ GOOD — applies itself to everything that already has the class; can be excluded with an attribute
 @Directive({
-  selector: '.texto-truncado:not([sinTooltip])',
+  selector: '.truncated-text:not([noTooltip])',
   host: {
-    '[attr.title]': 'texto()',
-    '(mouseenter)': 'mostrar()',
+    '[attr.title]': 'text()',
+    '(mouseenter)': 'show()',
   },
 })
-export class TextoTruncado {
-  // Alias: en el template se escribe appTooltip="…", en la clase el nombre es descriptivo
-  readonly texto = input.required<string>({ alias: 'appTooltip' });
+export class TruncatedText {
+  // Alias: in the template it is written appTooltip="…", in the class the name is descriptive
+  readonly text = input.required<string>({ alias: 'appTooltip' });
   …
 }
 ```
 
-- **Selector sobre lo que ya existe** (`input[type=email]`, `.texto-truncado`, `a[routerLink]`)
-  antes que un atributo nuevo que hay que agregar a mano en cada template.
-- **Excluir con `:not([atributo])`**, no con un `input()` booleano que apaga la directiva: con el
-  booleano la directiva igual se aplica y cada listener nuevo tiene que acordarse del chequeo. El
-  selector se evalúa en compilación: si la condición cambia en runtime, ahí sí va un `input()`.
-- **Input con el mismo nombre del selector**: alias (`input.required({ alias: 'appX' })`) y nombre
-  descriptivo en la clase.
-- **Estilos y listeners por `host: {}`** con `computed()`, nunca `ElementRef.nativeElement.style`.
-- **Directiva sobre más de un tag** (`button[appAccion], a[appAccion]`): el tag se lee con
-  `inject(HOST_TAG_NAME)` (`@angular/core`), no con `ElementRef.nativeElement.tagName` (toca el DOM,
-  llega en mayúsculas). Sirve para lo que cambia según el elemento: `disabled` existe en `<button>`
-  pero no en `<a>`, que lleva `aria-disabled` y `preventDefault()` ([12](./12-html5-semantics-seo.md) §12.6):
+- **Selector on what already exists** (`input[type=email]`, `.truncated-text`, `a[routerLink]`)
+  rather than a new attribute that has to be added by hand in every template.
+- **Exclude with `:not([attribute])`**, not with a boolean `input()` that turns the directive off: with the
+  boolean the directive is applied anyway and every new listener has to remember the check. The
+  selector is evaluated at compile time: if the condition changes at runtime, then an `input()` is right.
+- **Input with the same name as the selector**: alias (`input.required({ alias: 'appX' })`) and a
+  descriptive name in the class.
+- **Styles and listeners via `host: {}`** with `computed()`, never `ElementRef.nativeElement.style`.
+- **Directive on more than one tag** (`button[appAction], a[appAction]`): read the tag with
+  `inject(HOST_TAG_NAME)` (`@angular/core`), not with `ElementRef.nativeElement.tagName` (it touches the DOM,
+  arrives in uppercase). It serves for what changes depending on the element: `disabled` exists on `<button>`
+  but not on `<a>`, which takes `aria-disabled` and `preventDefault()` ([12](./12-html5-semantics-seo.md) §12.6):
 
 ```ts
 @Directive({
-  selector: 'button[appAccion], a[appAccion]',
+  selector: 'button[appAction], a[appAction]',
   host: {
-    '[attr.disabled]': '!esLink && inactiva() ? "" : null',
-    '[attr.aria-disabled]': '(esLink && inactiva()) || null',
-    '(click)': 'esLink && inactiva() && $event.preventDefault()',
+    '[attr.disabled]': '!isLink && inactive() ? "" : null',
+    '[attr.aria-disabled]': '(isLink && inactive()) || null',
+    '(click)': 'isLink && inactive() && $event.preventDefault()',
   },
 })
-export class Accion {
-  protected readonly esLink = inject(HOST_TAG_NAME) === 'a';
-  readonly inactiva = input(false, { transform: booleanAttribute });
+export class Action {
+  protected readonly isLink = inject(HOST_TAG_NAME) === 'a';
+  readonly inactive = input(false, { transform: booleanAttribute });
 }
 ```
 
-- **Evento custom reutilizable** (ej. `(ctrl.click)`): un `EventManagerPlugin` registrado en
-  `EVENT_MANAGER_PLUGINS`, no una directiva con `output()` que hay que importar en cada lugar.
-- Sin `standalone: true` (default desde v19) ni `public` explícito (§2.2).
+- **Reusable custom event** (e.g. `(ctrl.click)`): an `EventManagerPlugin` registered in
+  `EVENT_MANAGER_PLUGINS`, not a directive with `output()` that has to be imported everywhere.
+- No `standalone: true` (default since v19) and no explicit `public` (§2.2).
 
-**Contexto tipado de un `<ng-template>`**: sin guard, `let-fila` es `any` y `strictTemplates` no
-controla nada adentro. Una directiva sobre el template declara el tipo con
+**Typed context of an `<ng-template>`**: without a guard, `let-row` is `any` and `strictTemplates` checks
+nothing inside. A directive on the template declares the type with
 `ngTemplateContextGuard`:
 
 ```ts
-@Directive({ selector: 'ng-template[filaTabla]' })
-export class FilaTabla<T> {
-  readonly filas = input.required<T[]>({ alias: 'filaTabla' }); // solo para inferir T
+@Directive({ selector: 'ng-template[tableRow]' })
+export class TableRow<T> {
+  readonly rows = input.required<T[]>({ alias: 'tableRow' }); // only to infer T
   readonly template = inject(TemplateRef);
 
   static ngTemplateContextGuard<T>(
-    _dir: FilaTabla<T>,
+    _dir: TableRow<T>,
     ctx: unknown,
   ): ctx is { $implicit: T; index: number } {
     return true;
@@ -896,27 +895,26 @@ export class FilaTabla<T> {
 ```
 
 ```html
-<app-tabla [items]="productos()">
-  <ng-template [filaTabla]="productos()" let-producto let-i="index">
-    {{ i + 1 }}. {{ producto.nombre }} <!-- producto: Producto, i: number -->
+<app-table [items]="products()">
+  <ng-template [tableRow]="products()" let-product let-i="index">
+    {{ i + 1 }}. {{ product.name }} <!-- product: Product, i: number -->
   </ng-template>
-</app-tabla>
+</app-table>
 ```
 
-La tabla lo toma con `readonly fila = contentChild.required(FilaTabla);` y lo renderiza con
-`<ng-container [ngTemplateOutlet]="fila().template" [ngTemplateOutletContext]="{ $implicit: item, index: $index }" />`.
+The table picks it up with `readonly row = contentChild.required(TableRow);` and renders it with
+`<ng-container [ngTemplateOutlet]="row().template" [ngTemplateOutletContext]="{ $implicit: item, index: $index }" />`.
+### 3.16 NG-ZORRO icons: `<nz-icon>`
 
-### 3.16 Íconos de NG-ZORRO: `<nz-icon>`
-
-- Usar el elemento `<nz-icon nzType="search" />` (NG-ZORRO 19+), no `<span nz-icon>` ni `<i nz-icon>`.
-- Importar `NzIconModule` en el componente que lo usa. Los íconos se registran una vez, con
-  `provideNzIcons([...])` (o `provideNzIconsPatch` en una ruta lazy): ver
+- Use the element `<nz-icon nzType="search" />` (NG-ZORRO 19+), not `<span nz-icon>` or `<i nz-icon>`.
+- Import `NzIconModule` in the component that uses it. Icons are registered once, with
+  `provideNzIcons([...])` (or `provideNzIconsPatch` in a lazy route): see
   [10](./10-environment-tooling.md) §10.10.
 
 ```html
-<!-- ❌ MAL -->
+<!-- ❌ BAD -->
 <span nz-icon nzType="search"></span>
 
-<!-- ✅ BIEN -->
+<!-- ✅ GOOD -->
 <nz-icon nzType="search" nzTheme="outline" />
 ```

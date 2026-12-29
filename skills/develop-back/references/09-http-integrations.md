@@ -1,54 +1,55 @@
-## 9. Integraciones HTTP
+## 9. HTTP integrations
 
-Typed `HttpClient`, Polly, timeouts y certificados. Leer al integrar un sistema externo.
+Typed `HttpClient`, Polly, timeouts and certificates. Read when integrating an external system.
 
 ```csharp
 services.AddHttpClient<IAccountBlockClient, AccountBlockClient>(client =>
     {
         client.BaseAddress = new Uri(settings.BaseUrl);
-        client.Timeout = TimeSpan.FromSeconds(settings.TimeoutSeconds);   // tope de TODA la operación, reintentos incluidos
+        client.Timeout = TimeSpan.FromSeconds(settings.TimeoutSeconds);   // cap on the WHOLE operation, retries included
     })
-    .AddPolicyHandler(RetryPolicy.GetRetryPolicy(settings.RetryCount))    // afuera: reintenta
-    .AddPolicyHandler(Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(settings.AttemptTimeoutSeconds))); // adentro: timeout por intento
+    .AddPolicyHandler(RetryPolicy.GetRetryPolicy(settings.RetryCount))    // outer: retries
+    .AddPolicyHandler(Policy.TimeoutAsync<HttpResponseMessage>(TimeSpan.FromSeconds(settings.AttemptTimeoutSeconds))); // inner: per-attempt timeout
 ```
 
 ```csharp
-// RetryPolicy: jitter y Retry-After
+// RetryPolicy: jitter and Retry-After
 public static IAsyncPolicy<HttpResponseMessage> GetRetryPolicy(int retryCount) =>
     HttpPolicyExtensions.HandleTransientHttpError()                    // 5xx, 408, HttpRequestException
-        .Or<TimeoutRejectedException>()                                // timeout por intento
+        .Or<TimeoutRejectedException>()                                // per-attempt timeout
         .OrResult(r => r.StatusCode == HttpStatusCode.TooManyRequests)
         .WaitAndRetryAsync(retryCount,
             (attempt, outcome, _) => outcome.Result?.Headers.RetryAfter?.Delta is { } retryAfter
-                ? TimeSpan.FromTicks(Math.Min(retryAfter.Ticks, MaxEspera.Ticks))   // el servidor manda: se respeta, con tope
-                : TimeSpan.FromSeconds(Math.Pow(2, attempt) * (0.5 + Random.Shared.NextDouble() * 0.5)), // backoff con jitter
+                ? TimeSpan.FromTicks(Math.Min(retryAfter.Ticks, MaxWait.Ticks))   // the server decides: respected, with a cap
+                : TimeSpan.FromSeconds(Math.Pow(2, attempt) * (0.5 + Random.Shared.NextDouble() * 0.5)), // backoff with jitter
             (_, _, _, _) => Task.CompletedTask);
 ```
 
-- Resiliencia: el repo que ya usa Polly con `AddPolicyHandler` (`Microsoft.Extensions.Http.Polly`) lo
-  mantiene, como en el ejemplo. Ese paquete está deprecado en nuget.org (sale en `dotnet list package --deprecated`):
-  se reporta en una línea y se propone `Microsoft.Extensions.Http.Resilience`, sin migrar sin pedido. Repo nuevo sin precedente: `Microsoft.Extensions.Http.Resilience`
-  (`AddStandardResilienceHandler()` o `AddResilienceHandler(...)` con Options), que aplica las mismas reglas de abajo.
-- Siempre typed client (`AddHttpClient<IX, X>`). Nunca `new HttpClient()` ni `IHttpClientFactory.CreateClient()` suelto: un `HttpClient` creado por request agota sockets bajo carga y no rota DNS; el typed client reusa los handlers del pool. `BannedSymbols` ya lo bloquea ([02](./02-csharp-design.md)).
-- **Dos timeouts distintos.** `HttpClient.Timeout` corta la operación entera: cuenta las esperas y todos los reintentos juntos (con 3 reintentos de 1 s, 2 s y 4 s y `Timeout` de 3 s, se cancela en pleno backoff). El tope **por intento** va en un handler de timeout interno al retry (arriba, `AttemptTimeoutSeconds`); su `TimeoutRejectedException` hay que incluirla en lo que el retry maneja y, si agota los intentos, se mapea a `504`. Con `AddStandardResilienceHandler()` el `HttpClient.Timeout` **se ignora** (el handler lo deja en infinito): los topes son `AttemptTimeout` (10 s por defecto) y `TotalRequestTimeout` (30 s), y se configuran en sus Options.
-- Retry solo para errores transitorios (5xx, 408, 429) y operaciones idempotentes; nunca reintentar un POST que crea algo sin idempotency key (qué verbo es idempotente: [03](./03-controllers.md)).
-- `BaseUrl`, `Timeout`, `RetryCount` y `HandlerLifetime` vienen de Options validadas con rango (§8). Retry con backoff exponencial **con jitter** (sin él, los reintentos de todas las instancias caen a la vez y vuelven a tirar al servicio) y `.SetHandlerLifetime(...)` desde config. En un `429` o `503` con `Retry-After`, se espera lo que el servidor pide (con un tope). `AddStandardResilienceHandler()` ya trae jitter y respeta `Retry-After`, pero **reintenta también los `POST`**: `options.Retry.DisableForUnsafeHttpMethods()` si el cliente envía altas sin idempotency key.
-- **Un solo handler de resiliencia por cliente.** Apilar dos multiplica los reintentos y los timeouts no suman. Si hay un default global (`ConfigureHttpClientDefaults`) y un cliente necesita otro, quitar los anteriores antes (`RemoveAllResilienceHandlers()`) y agregar el suyo.
-- Circuit breaker (defaults del handler estándar: ratio de fallas 10 %, mínimo 100 requests, muestreo 30 s, corte 5 s): `AddStandardResilienceHandler()` ya lo trae; con Polly clásico, `CircuitBreakerAsync` junto al retry. Un servicio caído no se reintenta en cada request: se corta un tiempo y se responde `ExternalApiException` rápido.
-- Respuesta no exitosa ⇒ `ExternalApiException` con sistema destino y status, sin el body completo si trae datos sensibles. Si falla la llamada, la excepción original va como inner.
-- Status que devuelve la API cuando falla el downstream (lo resuelve el cliente, lo responde el handler de `ExternalApiException`), nunca un 500 genérico:
+- Resilience: a repo that already uses Polly with `AddPolicyHandler` (`Microsoft.Extensions.Http.Polly`) keeps it,
+  as in the example. That package is deprecated on nuget.org (it shows up in `dotnet list package --deprecated`):
+  report it in one line and propose `Microsoft.Extensions.Http.Resilience`, without migrating unless asked. New repo
+  with no precedent: `Microsoft.Extensions.Http.Resilience`
+  (`AddStandardResilienceHandler()` or `AddResilienceHandler(...)` with Options), which applies the same rules below.
+- Always a typed client (`AddHttpClient<IX, X>`). Never `new HttpClient()` nor a loose `IHttpClientFactory.CreateClient()`: an `HttpClient` created per request exhausts sockets under load and does not rotate DNS; the typed client reuses the pool's handlers. `BannedSymbols` already blocks it ([02](./02-csharp-design.md)).
+- **Two different timeouts.** `HttpClient.Timeout` cuts the whole operation: it counts the waits and all the retries together (with 3 retries of 1 s, 2 s and 4 s and a `Timeout` of 3 s, it is cancelled in the middle of the backoff). The **per-attempt** cap goes in a timeout handler inside the retry (above, `AttemptTimeoutSeconds`); its `TimeoutRejectedException` must be included in what the retry handles and, if the attempts run out, it is mapped to `504`. With `AddStandardResilienceHandler()` the `HttpClient.Timeout` is **ignored** (the handler leaves it infinite): the caps are `AttemptTimeout` (10 s by default) and `TotalRequestTimeout` (30 s), and they are configured in its Options.
+- Retry only for transient errors (5xx, 408, 429) and idempotent operations; never retry a POST that creates something without an idempotency key (which verb is idempotent: [03](./03-controllers.md)).
+- `BaseUrl`, `Timeout`, `RetryCount` and `HandlerLifetime` come from Options validated with a range (§8). Retry with exponential backoff **with jitter** (without it, the retries of all instances land at the same time and knock the service down again) and `.SetHandlerLifetime(...)` from config. On a `429` or `503` with `Retry-After`, wait what the server asks (with a cap). `AddStandardResilienceHandler()` already brings jitter and respects `Retry-After`, but it **also retries `POST`s**: `options.Retry.DisableForUnsafeHttpMethods()` if the client sends creations without an idempotency key.
+- **One single resilience handler per client.** Stacking two multiplies the retries and the timeouts do not add up. If there is a global default (`ConfigureHttpClientDefaults`) and a client needs a different one, remove the previous ones first (`RemoveAllResilienceHandlers()`) and add its own.
+- Circuit breaker (defaults of the standard handler: failure ratio 10 %, minimum 100 requests, sampling 30 s, break 5 s): `AddStandardResilienceHandler()` already brings it; with classic Polly, `CircuitBreakerAsync` next to the retry. A service that is down is not retried on every request: it is cut off for a while and `ExternalApiException` is answered fast.
+- Unsuccessful response ⇒ `ExternalApiException` with target system and status, without the full body if it carries sensitive data. If the call fails, the original exception goes as inner.
+- Status the API returns when the downstream fails (the client resolves it, the `ExternalApiException` handler answers it), never a generic 500:
 
-  | Falla | Status |
+  | Failure | Status |
   | :--- | :--- |
-  | Sin conexión (`HttpRequestException` sin respuesta) | `503` |
-  | Timeout (`TaskCanceledException` sin cancelación del request) | `504` |
-  | 2xx con body que no se puede deserializar | `502` |
-  | El servicio respondió 4xx/5xx | `502`, o su status si el front lo necesita (ej. `404` de un recurso pedido) |
+  | No connection (`HttpRequestException` without a response) | `503` |
+  | Timeout (`TaskCanceledException` without cancellation of the request) | `504` |
+  | 2xx with a body that cannot be deserialized | `502` |
+  | The service answered 4xx/5xx | `502`, or its status if the front needs it (e.g. `404` for a requested resource) |
 
-  Cancelación del request del cliente (`cancellationToken.IsCancellationRequested`) ⇒ relanzar, no
-  mapear a 504. El endpoint que falló va en la excepción y en el log, no en el `detail` al cliente.
-- **API que solo reenvía a otra API propia (proxy entre el front y el backend)**: no se crea. Duplica cada contrato (controller, DTO y ruta por endpoint) y suma un salto de red. Si el repo ya la tiene: typed client async con el `CancellationToken` del request (nunca llamadas sincrónicas), los 4xx de validación y de negocio del backend llegan al front con su status y su `ProblemDetails` (en la tabla de arriba es el caso "su status", no `502`), sin re-armar el sobre de respuesta, y el endpoint del proxy y el del backend cambian en el mismo PR.
-- Tokens de servicio (Basic / Bearer) por handler o por request desde config/Key Vault; nunca hardcodeados ni logueados.
-- **Nunca** `ServerCertificateCustomValidationCallback = (...) => true` en código nuevo. Certificados internos ⇒ validar thumbprint/CA específica.
-- Credenciales del proceso (`UseDefaultCredentials`, `CredentialCache.DefaultCredentials`) solo hacia hosts propios. `WinHttpHandler` (paquete `System.Net.Http.WinHttpHandler`, Windows; solo si el repo ya lo usa) con esas credenciales: paquete 10.0.16 o superior (11.0.1 en .NET 11; CVE-2026-133287: después de un redirect las mandaba a otro servidor, y el runtime no actualiza el paquete, §11.8) y `AutomaticRedirection = false` contra un host que el equipo no controla: el destino del redirect se valida antes de seguirlo.
-- `CancellationToken` del request hasta `SendAsync` / `GetFromJsonAsync`.
+  Cancellation of the client's request (`cancellationToken.IsCancellationRequested`) ⇒ rethrow, do not
+  map it to 504. The endpoint that failed goes in the exception and in the log, not in the `detail` sent to the client.
+- **API that only forwards to another API of our own (proxy between the front and the backend)**: do not create it. It duplicates every contract (controller, DTO and route per endpoint) and adds a network hop. If the repo already has one: async typed client with the request's `CancellationToken` (never synchronous calls), the backend's validation and business 4xx reach the front with their status and their `ProblemDetails` (in the table above that is the "its status" case, not `502`), without rebuilding the response envelope, and the proxy endpoint and the backend one change in the same PR.
+- Service tokens (Basic / Bearer) per handler or per request from config/Key Vault; never hardcoded nor logged.
+- **Never** `ServerCertificateCustomValidationCallback = (...) => true` in new code. Internal certificates ⇒ validate the specific thumbprint/CA.
+- Process credentials (`UseDefaultCredentials`, `CredentialCache.DefaultCredentials`) only toward our own hosts. `WinHttpHandler` (package `System.Net.Http.WinHttpHandler`, Windows; only if the repo already uses it) with those credentials: package 10.0.16 or higher (11.0.1 on .NET 11; CVE-2026-133287: after a redirect it sent them to another server, and the runtime does not update the package, §11.8) and `AutomaticRedirection = false` against a host the team does not control: the redirect target is validated before following it.
+- `CancellationToken` of the request all the way to `SendAsync` / `GetFromJsonAsync`.

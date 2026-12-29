@@ -13,12 +13,12 @@ import (
 )
 
 const (
-	// Tope de correcciones seguidas con hallazgos confirmados: después decide la persona, no otra vuelta
+	// Cap on consecutive corrections with confirmed findings: after that the person decides, not another round
 	maxCorrections = 2
 	chainMs        = 24 * 3600 * 1000
 )
 
-// refusal es un pedido que no se puede cumplir: se informa con ✖ y salida 1. failure es un error del sistema.
+// refusal is a request that cannot be fulfilled: reported with ✖ and exit 1. failure is a system error.
 type refusal string
 type failure struct{ err error }
 
@@ -47,7 +47,7 @@ func readObject(file string) *jsonx.Object {
 	return object
 }
 
-// Escritura atómica: quien lee nunca encuentra el archivo a medio escribir
+// Atomic write: whoever reads never finds the file half written
 func writeJSON(file string, data any) {
 	check(os.MkdirAll(filepath.Dir(file), 0o777))
 	temp := file + "." + strconv.Itoa(os.Getpid()) + ".tmp"
@@ -55,7 +55,7 @@ func writeJSON(file string, data any) {
 	check(os.Rename(temp, file))
 }
 
-// number lee un número JSON, recién armado (int) o leído de un archivo (su texto).
+// number reads a JSON number, freshly built (int) or read from a file (its text).
 func number(value any) (float64, bool) {
 	switch v := value.(type) {
 	case int:
@@ -81,8 +81,8 @@ func numberText(value any) string {
 	return jsonx.Compact(value)
 }
 
-// Cambia la transacción bajo un candado: los lentes corren en paralelo y sus `record` llegan juntos,
-// a veces mientras un `run` largo sigue corriendo. Se relee el archivo adentro para no pisar lo del otro.
+// Changes the transaction under a lock: the lenses run in parallel and their `record` calls arrive together,
+// sometimes while a long `run` is still going. The file is reread inside so as not to overwrite the other's work.
 func updateTx(txPath, change string, apply func(tx *jsonx.Object)) *jsonx.Object {
 	lock := txPath + ".lock"
 	for attempt := 0; ; attempt++ {
@@ -97,7 +97,7 @@ func updateTx(txPath, change string, apply func(tx *jsonx.Object)) *jsonx.Object
 		}
 		switch {
 		case exists && float64(time.Now().UnixMilli())-modified > 10000:
-			os.RemoveAll(lock) // quedó de un proceso que murió
+			os.RemoveAll(lock) // left over from a process that died
 		case !exists || attempt > 200:
 			check(err)
 		default:
@@ -107,22 +107,30 @@ func updateTx(txPath, change string, apply func(tx *jsonx.Object)) *jsonx.Object
 	defer os.RemoveAll(lock)
 	tx := readObject(txPath)
 	if tx == nil || tx.Value("candidate") != any(change) {
-		refuse("la revisión abierta cambió mientras tanto: correr status")
+		refuse("the open review changed in the meantime: run status")
 	}
 	apply(tx)
 	writeJSON(txPath, tx)
 	return tx
 }
 
-func verdictOf(tx *jsonx.Object, lens string) string {
-	return tx.Object("results").Object(lens).String("verdict")
+// "hallazgos" is the name this verdict had up to 5.0.12: `record` still takes it, and so does a review opened before
+func normalVerdict(verdict string) string {
+	if verdict == "hallazgos" {
+		return "findings"
+	}
+	return verdict
 }
 
-// Lentes con hallazgos, y si el refutador los confirmó
+func verdictOf(tx *jsonx.Object, lens string) string {
+	return normalVerdict(tx.Object("results").Object(lens).String("verdict"))
+}
+
+// Lenses with findings, and whether the refutador confirmed them
 func lensFindings(tx *jsonx.Object) []string {
 	var out []string
 	for _, lens := range tx.Strings("lenses") {
-		if verdictOf(tx, lens) == "hallazgos" {
+		if verdictOf(tx, lens) == "findings" {
 			out = append(out, lens)
 		}
 	}
@@ -130,7 +138,7 @@ func lensFindings(tx *jsonx.Object) []string {
 }
 
 func hasConfirmed(tx *jsonx.Object) bool {
-	return len(lensFindings(tx)) > 0 && verdictOf(tx, refuter) == "hallazgos"
+	return len(lensFindings(tx)) > 0 && verdictOf(tx, refuter) == "findings"
 }
 
 func corrections(tx *jsonx.Object) int {
@@ -138,26 +146,26 @@ func corrections(tx *jsonx.Object) int {
 	return int(value)
 }
 
-// Qué le falta a la transacción para aprobarse
+// What the transaction is missing to be approved
 func missing(tx *jsonx.Object) []string {
 	out := []string{}
 	results := tx.Object("results")
 	for _, lens := range tx.Strings("lenses") {
 		if results.Object(lens) == nil {
-			out = append(out, "falta el lente "+lens)
+			out = append(out, "missing lens "+lens)
 		}
 	}
 	findings := lensFindings(tx)
 	limit := strconv.Itoa(maxCorrections)
 	switch {
 	case len(findings) > 0 && results.Object(refuter) == nil:
-		out = append(out, "hay hallazgos ("+strings.Join(findings, ", ")+"): falta el veredicto de "+refuter)
+		out = append(out, "there are findings ("+strings.Join(findings, ", ")+"): missing verdict from "+refuter)
 	case hasConfirmed(tx) && corrections(tx) >= maxCorrections:
-		out = append(out, "hallazgos confirmados después de "+limit+" correcciones: no seguir corrigiendo, informar al usuario lo que queda abierto")
+		out = append(out, "confirmed findings after "+limit+" corrections: stop correcting, tell the user what is still open")
 	case hasConfirmed(tx):
-		out = append(out, "hallazgos confirmados: corregir el código y correr start de nuevo")
+		out = append(out, "confirmed findings: fix the code and run start again")
 	}
-	// De cada comando vale la última corrida, en el orden en que apareció por primera vez
+	// Of each command the last run applies, in the order it first appeared
 	var order []string
 	last := map[string]*jsonx.Object{}
 	checks, _ := tx.Array("checks")
@@ -176,10 +184,10 @@ func missing(tx *jsonx.Object) []string {
 			passed = true
 			continue
 		}
-		out = append(out, "falló (salida "+numberText(last[command].Value("exit"))+"): "+command)
+		out = append(out, "failed (exit "+numberText(last[command].Value("exit"))+"): "+command)
 	}
 	if !passed {
-		out = append(out, "falta una verificación que pase: run -- <build o tests>")
+		out = append(out, "missing a verification that passes: run -- <build or tests>")
 	}
 	return out
 }

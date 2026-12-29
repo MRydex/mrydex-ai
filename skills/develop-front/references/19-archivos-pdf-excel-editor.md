@@ -1,31 +1,31 @@
-## 19. Archivos, PDF, Excel/CSV y editor de texto enriquecido
+## 19. Files, PDF, Excel/CSV and rich text editor
 
-### Índice
+### Index
 
-- 19.1 Cuándo aplica
-- 19.2 Descargas con `HttpClient`
-- 19.3 Subidas: `<input type="file">`, `FormData` y progreso
-- 19.4 CSV y Excel
+- 19.1 When it applies
+- 19.2 Downloads with `HttpClient`
+- 19.3 Uploads: `<input type="file">`, `FormData` and progress
+- 19.4 CSV and Excel
 - 19.5 CSV / formula injection
-- 19.6 Visor de PDF
-- 19.7 Editor de texto enriquecido (TipTap v3)
+- 19.6 PDF viewer
+- 19.7 Rich text editor (TipTap v3)
 
-Ejemplos genéricos: `https://api.example.com`, `mi-app`.
+Generic examples: `https://api.example.com`, `mi-app`.
 
 ---
 
-### 19.1 Cuándo aplica
+### 19.1 When it applies
 
-**Aplica solo cuando** la pantalla necesita descargar, subir, exportar o visualizar archivos, o el
-proyecto **ya tiene** la dependencia (`exceljs`, `pdfjs-dist`, `@tiptap/*`) o el usuario la pide.
+**It applies only when** the screen needs to download, upload, export or display files, or the project
+**already has** the dependency (`exceljs`, `pdfjs-dist`, `@tiptap/*`) or the user asks for it.
 
-**Preferí la plataforma antes que una librería**: `Blob`, `URL.createObjectURL`, `FormData`, CSV a
-mano, `<iframe>` para PDF. **Si el proyecto no usa la librería, no la agregues** sin que el usuario
-lo pida; evaluá la dependencia como cualquier otra (§15.10) y el costo en bundle ([09](./09-performance-zoneless.md)).
+**Prefer the platform over a library**: `Blob`, `URL.createObjectURL`, `FormData`, hand-written CSV,
+`<iframe>` for PDF. **If the project does not use the library, do not add it** unless the user
+asks for it; evaluate the dependency like any other (§15.10) and weigh the bundle cost ([09](./09-performance-zoneless.md)).
 
-### 19.2 Descargas con `HttpClient`
+### 19.2 Downloads with `HttpClient`
 
-`file-saver` no hace falta: alcanza con `Blob` + un `<a download>` temporal.
+`file-saver` is not needed: a `Blob` plus a temporary `<a download>` is enough.
 
 ```ts
 // shared/services/file-download.ts
@@ -33,16 +33,16 @@ lo pida; evaluá la dependencia como cualquier otra (§15.10) y el costo en bund
 export class FileDownload {
   private readonly _http = inject(HttpClient);
 
-  private readonly _suscripciones = new Map<string, Subscription>();
-  private readonly _enCurso = signal<ReadonlySet<string>>(new Set()); // para deshabilitar el botón
-  readonly descargando = this._enCurso.asReadonly();
+  private readonly _subscriptions = new Map<string, Subscription>();
+  private readonly _inProgress = signal<ReadonlySet<string>>(new Set()); // to disable the button
+  readonly downloading = this._inProgress.asReadonly();
 
   download(url: string, fallbackName: string): void {
-    if (this._suscripciones.has(url)) return; // doble clic: dos descargas del mismo archivo
-    this._marcar(url, true);
+    if (this._subscriptions.has(url)) return; // double click: two downloads of the same file
+    this._mark(url, true);
     const sub = this._http
       .get(url, { responseType: 'blob', observe: 'response' })
-      .pipe(finalize(() => this._marcar(url, false))) // éxito, error y cancelación
+      .pipe(finalize(() => this._mark(url, false))) // success, error and cancellation
       .subscribe((res) => {
         const blob = res.body;
         if (!blob) return;
@@ -52,23 +52,23 @@ export class FileDownload {
         a.href = href;
         a.download = name;
         a.click();
-        setTimeout(() => URL.revokeObjectURL(href));   // liberar el Blob; diferido para no cortar la descarga
+        setTimeout(() => URL.revokeObjectURL(href));   // release the Blob; deferred so as not to cut the download
       });
-    this._suscripciones.set(url, sub);
+    this._subscriptions.set(url, sub);
   }
 
-  /** Corta una descarga en curso (el navegador aborta el request). */
-  cancelar(url: string): void {
-    this._suscripciones.get(url)?.unsubscribe();
+  /** Cuts an ongoing download (the browser aborts the request). */
+  cancel(url: string): void {
+    this._subscriptions.get(url)?.unsubscribe();
   }
 
-  private _marcar(url: string, activa: boolean): void {
-    if (!activa) this._suscripciones.delete(url);
-    this._enCurso.update((urls) => {
-      const siguiente = new Set(urls);
-      if (activa) siguiente.add(url);
-      else siguiente.delete(url);
-      return siguiente;
+  private _mark(url: string, active: boolean): void {
+    if (!active) this._subscriptions.delete(url);
+    this._inProgress.update((urls) => {
+      const next = new Set(urls);
+      if (active) next.add(url);
+      else next.delete(url);
+      return next;
     });
   }
 
@@ -81,28 +81,28 @@ export class FileDownload {
 }
 ```
 
-- El `.subscribe()` manual es una **excepción acotada**: la descarga disparada por un click es una
-  acción puntual, como una mutación (§2.9, §4.1). Se guarda la `Subscription` solo para **cancelar** y
-  para ignorar el segundo clic; el botón lleva `[disabled]="descarga.descargando().has(url)"` y, si la
-  descarga es lenta, un "Cancelar" que llama a `cancelar(url)`. Si falla, el error llega al
-  `errorInterceptor` y el `finalize` libera el botón.
-- `observe: 'response'` es lo que permite leer `Content-Disposition`. Para que el navegador deje leerlo
-  en una request cross-origin, **el backend debe exponerlo**: `Access-Control-Expose-Headers:
-  Content-Disposition` (en .NET, `WithExposedHeaders("Content-Disposition")` en la política CORS). Sin
-  eso `headers.get(...)` devuelve `null` y se usa `fallbackName`.
-- El nombre que viene del servidor es dato externo: usarlo solo en `a.download` (el navegador lo
-  sanea); nunca en `innerHTML` ni concatenado en una URL (§15.3).
-- Errores: con `responseType: 'blob'`, el cuerpo de un error llega como `Blob`, no JSON. Si el
-  `errorInterceptor` ([05](./05-http-interceptors.md) §5.3) muestra el mensaje del backend, leerlo con
-  `await error.error.text()` antes de parsear.
-- Descarga **abierta en pestaña nueva** (ver un PDF): `window.open(href, '_blank', 'noopener')` con la
-  misma URL de `createObjectURL`, y revocarla recién al cerrar la vista, no inmediatamente.
+- The manual `.subscribe()` is a **bounded exception**: a download triggered by a click is a one-off
+  action, like a mutation (§2.9, §4.1). The `Subscription` is stored only to **cancel** and
+  to ignore the second click; the button carries `[disabled]="download.downloading().has(url)"` and, if the
+  download is slow, a "Cancelar" that calls `cancel(url)`. If it fails, the error reaches the
+  `errorInterceptor` and the `finalize` releases the button.
+- `observe: 'response'` is what lets you read `Content-Disposition`. For the browser to allow reading it
+  on a cross-origin request, **the backend must expose it**: `Access-Control-Expose-Headers:
+  Content-Disposition` (in .NET, `WithExposedHeaders("Content-Disposition")` in the CORS policy). Without
+  that, `headers.get(...)` returns `null` and `fallbackName` is used.
+- The name that comes from the server is external data: use it only in `a.download` (the browser
+  sanitizes it); never in `innerHTML` nor concatenated into a URL (§15.3).
+- Errors: with `responseType: 'blob'`, the body of an error arrives as a `Blob`, not JSON. If the
+  `errorInterceptor` ([05](./05-http-interceptors.md) §5.3) shows the backend message, read it with
+  `await error.error.text()` before parsing.
+- Download **opened in a new tab** (viewing a PDF): `window.open(href, '_blank', 'noopener')` with the
+  same `createObjectURL` URL, and revoke it only when the view is closed, not immediately.
 
-### 19.3 Subidas: `<input type="file">`, `FormData` y progreso
+### 19.3 Uploads: `<input type="file">`, `FormData` and progress
 
 ```html
-<label for="adjunto">Adjunto (PDF, máx. 5 MB)</label>
-<input id="adjunto" type="file" accept="application/pdf" (change)="onFileSelected($event)" />
+<label for="attachment">Adjunto (PDF, máx. 5 MB)</label>
+<input id="attachment" type="file" accept="application/pdf" (change)="onFileSelected($event)" />
 @if (fileError()) {
   <p class="upload__error" role="alert">{{ fileError() }}</p>
 }
@@ -111,7 +111,7 @@ export class FileDownload {
 ```ts
 protected readonly fileError = signal<string | null>(null);
 private readonly _maxBytes = 5 * 1024 * 1024;
-protected readonly subidas = inject(Subidas);
+protected readonly uploads = inject(Uploads);
 
 protected onFileSelected(event: Event): void {
   const file = (event.target as HTMLInputElement).files?.item(0);
@@ -121,181 +121,181 @@ protected onFileSelected(event: Event): void {
     return;
   }
   this.fileError.set(null);
-  this.subidas.encolar(file);
+  this.uploads.enqueue(file);
 }
 ```
 
-- `<input type="file">` **nativo** y con `<label for>`: es accesible por teclado y lector de pantalla
-  ([12](./12-html5-semantics-seo.md)). Si se oculta para usar un botón propio, el botón dispara
-  `input.click()` y conserva el nombre accesible. Zona de drag & drop: siempre con alternativa por
-  teclado (el mismo input).
-- La validación de tipo y tamaño en el cliente es **solo UX** (`file.type` lo declara el navegador, no
-  garantiza el contenido). **El backend valida** extensión, tipo real, tamaño y contenido, y renombra el
-  archivo (§15.1). Nunca asumir que lo que llegó es seguro.
-- Con `FormData`, **no** setear `Content-Type`: el navegador agrega el `boundary`. Los interceptores que
-  tocan el body deben saltar `FormData` ([05](./05-http-interceptors.md) §5.10).
-- **Progreso de subida**: `reportProgress: true` + `observe: 'events'`. Requiere `withXhr()` porque
-  `fetch` no emite progreso de subida (§5.9; si el proyecto no lo tiene, no lo agregues solo por esto
-  sin avisar):
+- A **native** `<input type="file">` with `<label for>`: it is keyboard and screen reader accessible
+  ([12](./12-html5-semantics-seo.md)). If it is hidden to use a custom button, the button triggers
+  `input.click()` and keeps the accessible name. Drag & drop zone: always with a keyboard
+  alternative (the same input).
+- Client-side type and size validation is **UX only** (`file.type` is declared by the browser, it does not
+  guarantee the content). **The backend validates** extension, real type, size and content, and renames the
+  file (§15.1). Never assume that what arrived is safe.
+- With `FormData`, do **not** set `Content-Type`: the browser adds the `boundary`. Interceptors that
+  touch the body must skip `FormData` ([05](./05-http-interceptors.md) §5.10).
+- **Upload progress**: `reportProgress: true` + `observe: 'events'`. It requires `withXhr()` because
+  `fetch` does not emit upload progress (§5.9; if the project does not have it, do not add it just for this
+  without warning):
 
 ```ts
-// shared/services/subidas.ts — una cola con tope; cada archivo tiene su propio progreso
-type EstadoSubida = 'en-cola' | 'subiendo' | 'listo' | 'error' | 'cancelada';
-interface Subida { id: number; nombre: string; progreso: number; estado: EstadoSubida }
+// shared/services/uploads.ts — a queue with a cap; each file has its own progress
+type UploadStatus = 'queued' | 'uploading' | 'done' | 'error' | 'canceled';
+interface Upload { id: number; name: string; progress: number; status: UploadStatus }
 
-const SUBIDAS_EN_PARALELO = 3; // HTTP/1.1 limita ~6 conexiones por origen: no ocuparlas todas
-// Sin overlay global (tapa la barra de progreso) y el error se muestra por archivo, no en un modal por cada uno (§5.4)
-const CONTEXTO = new HttpContext().set(SKIP_SPINNER, true).set(SKIP_ERROR_HANDLER, true);
+const PARALLEL_UPLOADS = 3; // HTTP/1.1 limits ~6 connections per origin: do not use them all
+// No global overlay (covers the progress bar) and the error is shown per file, not in a modal for each one (§5.4)
+const CONTEXT = new HttpContext().set(SKIP_SPINNER, true).set(SKIP_ERROR_HANDLER, true);
 
 @Service()
-export class Subidas {
+export class Uploads {
   private readonly _http = inject(HttpClient);
-  private readonly _subidas = signal<Subida[]>([]);
-  readonly subidas = this._subidas.asReadonly();
-  private readonly _activas = new Map<number, Subscription>();
-  private _pendientes: { id: number; file: File }[] = [];
-  private _siguienteId = 0;
+  private readonly _uploads = signal<Upload[]>([]);
+  readonly uploads = this._uploads.asReadonly();
+  private readonly _active = new Map<number, Subscription>();
+  private _pending: { id: number; file: File }[] = [];
+  private _nextId = 0;
 
-  encolar(file: File): void {
-    const id = ++this._siguienteId;
-    this._subidas.update((lista) => [...lista, { id, nombre: file.name, progreso: 0, estado: 'en-cola' }]);
-    this._pendientes.push({ id, file });
-    this._avanzar();
+  enqueue(file: File): void {
+    const id = ++this._nextId;
+    this._uploads.update((list) => [...list, { id, name: file.name, progress: 0, status: 'queued' }]);
+    this._pending.push({ id, file });
+    this._advance();
   }
 
-  /** En cola: sale de la cola. En curso: el navegador aborta el request (el backend descarta lo incompleto). */
-  cancelar(id: number): void {
-    this._pendientes = this._pendientes.filter((p) => p.id !== id);
-    this._cambiar(id, { estado: 'cancelada' });
-    this._activas.get(id)?.unsubscribe();
+  /** Queued: leaves the queue. In progress: the browser aborts the request (the backend discards the incomplete). */
+  cancel(id: number): void {
+    this._pending = this._pending.filter((p) => p.id !== id);
+    this._change(id, { status: 'canceled' });
+    this._active.get(id)?.unsubscribe();
   }
 
-  private _avanzar(): void {
-    while (this._activas.size < SUBIDAS_EN_PARALELO && this._pendientes.length > 0) {
-      const { id, file } = this._pendientes.shift()!;
+  private _advance(): void {
+    while (this._active.size < PARALLEL_UPLOADS && this._pending.length > 0) {
+      const { id, file } = this._pending.shift()!;
       const body = new FormData();
       body.append('file', file, file.name);
-      this._cambiar(id, { estado: 'subiendo' });
+      this._change(id, { status: 'uploading' });
       const sub = this._http
-        .post(`${environment.API_URL}adjuntos`, body, { reportProgress: true, observe: 'events', context: CONTEXTO })
-        .pipe(finalize(() => { this._activas.delete(id); this._avanzar(); })) // libera el cupo siempre
+        .post(`${environment.API_URL}attachments`, body, { reportProgress: true, observe: 'events', context: CONTEXT })
+        .pipe(finalize(() => { this._active.delete(id); this._advance(); })) // always frees the slot
         .subscribe({
           next: (event) => {
             if (event.type === HttpEventType.UploadProgress && event.total) {
-              this._cambiar(id, { progreso: Math.round((100 * event.loaded) / event.total) });
+              this._change(id, { progress: Math.round((100 * event.loaded) / event.total) });
             } else if (event.type === HttpEventType.Response) {
-              this._cambiar(id, { progreso: 100, estado: 'listo' });
+              this._change(id, { progress: 100, status: 'done' });
             }
           },
-          error: () => this._cambiar(id, { estado: 'error' }),
+          error: () => this._change(id, { status: 'error' }),
         });
-      this._activas.set(id, sub);
+      this._active.set(id, sub);
     }
   }
 
-  private _cambiar(id: number, cambios: Partial<Subida>): void {
-    this._subidas.update((lista) => lista.map((s) => (s.id === id ? { ...s, ...cambios } : s)));
+  private _change(id: number, changes: Partial<Upload>): void {
+    this._uploads.update((list) => list.map((s) => (s.id === id ? { ...s, ...changes } : s)));
   }
 }
 ```
 
 ```html
-@for (subida of subidas.subidas(); track subida.id) {
+@for (upload of uploads.uploads(); track upload.id) {
   <li>
-    {{ subida.nombre }}
-    <progress [value]="subida.progreso" max="100" [attr.aria-label]="'Progreso de ' + subida.nombre"></progress>
-    @if (subida.estado === 'error') {
-      <span role="alert">No se pudo subir {{ subida.nombre }}.</span>
+    {{ upload.name }}
+    <progress [value]="upload.progress" max="100" [attr.aria-label]="'Progreso de ' + upload.name"></progress>
+    @if (upload.status === 'error') {
+      <span role="alert">No se pudo subir {{ upload.name }}.</span>
     }
-    @if (subida.estado === 'en-cola' || subida.estado === 'subiendo') {
-      <button type="button" (click)="subidas.cancelar(subida.id)">Cancelar</button>
+    @if (upload.status === 'queued' || upload.status === 'uploading') {
+      <button type="button" (click)="uploads.cancel(upload.id)">Cancelar</button>
     }
   </li>
 }
 ```
 
-- Un `progress` **por archivo**: uno compartido se pisa con dos subidas a la vez. Con `multiple` en el
-  input, un `encolar` por archivo.
-- La cola limita las subidas en paralelo; el resto espera `en-cola`. `cancelar` sirve en cola y en curso,
-  y el `finalize` libera el cupo también al fallar o cancelar. Una subida cancelada o fallida no se reintenta
-  sola: el usuario la vuelve a elegir.
+- One `progress` **per file**: a shared one gets overwritten with two uploads at once. With `multiple` on the
+  input, one `enqueue` per file.
+- The queue limits parallel uploads; the rest wait as `queued`. `cancel` works on queued and in-progress uploads,
+  and the `finalize` frees the slot also on failure or cancellation. A canceled or failed upload is not retried
+  on its own: the user picks it again.
 
-### 19.4 CSV y Excel
+### 19.4 CSV and Excel
 
-| Necesidad | Solución |
+| Need | Solution |
 | :--- | :--- |
-| Tabla simple, sin formato | **CSV** a mano + descarga con `Blob` (`text/csv;charset=utf-8`, con BOM `﻿` si abre en Excel; separador `;` si la app es en español, porque Excel con ese locale no separa por `,`; celdas que empiezan con `=`, `+`, `-` o `@` llevan `'` adelante). Pidieron "Excel" y el proyecto no tiene `exceljs`: CSV, avisándolo como supuesto |
-| Formato, varias hojas, estilos | `exceljs`, **solo** si el proyecto ya lo usa o el usuario lo pide |
-| Muchos datos (decenas de miles de filas) | **Generarlo en el backend** y descargarlo (§19.2) |
+| Simple table, no formatting | Hand-written **CSV** + download with `Blob` (`text/csv;charset=utf-8`, with BOM `﻿` if it opens in Excel; `;` separator if the app is in Spanish, because Excel with that locale does not split on `,`; cells that start with `=`, `+`, `-` or `@` get a `'` in front). They asked for "Excel" and the project does not have `exceljs`: CSV, flagging it as an assumption |
+| Formatting, several sheets, styles | `exceljs`, **only** if the project already uses it or the user asks for it |
+| Lots of data (tens of thousands of rows) | **Generate it in the backend** and download it (§19.2) |
 
-`exceljs` pesa cientos de KB: **nunca** import estático. Se carga con import dinámico dentro del
-handler del click, así queda fuera del bundle inicial y se baja solo cuando se exporta:
+`exceljs` weighs hundreds of KB: **never** a static import. Load it with a dynamic import inside the
+click handler, so it stays out of the initial bundle and is downloaded only when exporting:
 
 ```ts
 protected async onExport(): Promise<void> {
   const { Workbook } = await import('exceljs');
   const wb = new Workbook();
   const ws = wb.addWorksheet('Pedidos');
-  ws.columns = [{ header: 'Número', key: 'id' }, { header: 'Cliente', key: 'cliente' }];
-  this.rows().forEach((r) => ws.addRow({ id: r.id, cliente: r.cliente }));
+  ws.columns = [{ header: 'Número', key: 'id' }, { header: 'Cliente', key: 'customer' }];
+  this.rows().forEach((r) => ws.addRow({ id: r.id, customer: r.customer }));
 
   const buffer = await wb.xlsx.writeBuffer();
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
-  // descargar como en §19.2 (createObjectURL + <a download> + revoke)
+  // download as in §19.2 (createObjectURL + <a download> + revoke)
 }
 ```
 
-- Exportar lo que el usuario **ya ve** (filtros aplicados) y el tamaño que el navegador aguanta; si el
-  dataset es grande, backend. Un export de 100 000 filas en el hilo principal congela la pestaña.
-- Leer un Excel subido por el usuario es parsear un archivo no confiable: preferí que lo procese el
-  backend; en el cliente, solo para previsualizar y con límite de tamaño (§19.3).
-- `npm audit` marca `high` a `unzipper` (CVE-2026-59972) en todo repo con `exceljs` 4.4.0: es la fila de §15.10. Se
-  reporta con su alcance (`exceljs` no usa la función vulnerable), sin `npm audit fix --force`.
+- Export what the user **already sees** (filters applied) and a size the browser can handle; if the
+  dataset is large, use the backend. An export of 100 000 rows on the main thread freezes the tab.
+- Reading an Excel file uploaded by the user means parsing an untrusted file: prefer having the
+  backend process it; on the client, only to preview and with a size limit (§19.3).
+- `npm audit` flags `unzipper` (CVE-2026-59972) as `high` in every repo with `exceljs` 4.4.0: it is the row of §15.10. It is
+  reported with its scope (`exceljs` does not use the vulnerable function), without `npm audit fix --force`.
 
 ### 19.5 CSV / formula injection
 
-Una celda que empieza con `=`, `+`, `-` o `@` (o con TAB / CR) la interpreta Excel como **fórmula**: un
-dato del usuario como `=HYPERLINK(...)` se ejecuta al abrir el export. Todo valor de texto que va a un
-CSV se sanea (en Excel con `exceljs`, un string se escribe como texto, no como fórmula: **no se
-sanea**, el apóstrofe corrompería el dato; solo sanear en XLSX si se escribe `{ formula }` con datos del usuario):
+A cell that starts with `=`, `+`, `-` or `@` (or with TAB / CR) is interpreted by Excel as a **formula**: user
+data such as `=HYPERLINK(...)` runs when the export is opened. Every text value that goes into a
+CSV is sanitized (in Excel with `exceljs`, a string is written as text, not as a formula: it is **not
+sanitized**, the apostrophe would corrupt the data; sanitize in XLSX only if `{ formula }` is written with user data):
 
 ```ts
 // shared/utils/sanitize-cell.ts
 const FORMULA_START = /^[=+\-@\t\r]/;
 
 export function sanitizeCell(value: string): string {
-  return FORMULA_START.test(value) ? `'${value}` : value;   // apóstrofe fuerza texto
+  return FORMULA_START.test(value) ? `'${value}` : value;   // apostrophe forces text
 }
 ```
 
-- En CSV, además, escapar comillas (`"` → `""`) y encerrar el campo entre comillas si tiene coma,
-  salto de línea o comilla.
-- Números reales (`typeof === 'number'`) no se prefijan: el `-` de un negativo es válido.
-- Mismo criterio si el export lo genera el backend: pedírselo (skill `develop-back`).
+- In CSV, also escape quotes (`"` → `""`) and wrap the field in quotes if it has a comma,
+  line break or quote.
+- Real numbers (`typeof === 'number'`) are not prefixed: the `-` of a negative is valid.
+- Same criterion if the backend generates the export: ask it for the same (skill `develop-back`).
 
-### 19.6 Visor de PDF
+### 19.6 PDF viewer
 
-**Si solo hay que mostrar el PDF**, probá primero la plataforma: un `<iframe>` (o `<object>`) con una
-URL de Blob alcanza, sin dependencias. Para sanearla, `DomSanitizer` solo para URLs `blob:` creadas por
-la propia app (nunca una URL externa):
+**If the PDF only needs to be shown**, try the platform first: an `<iframe>` (or `<object>`) with a
+Blob URL is enough, no dependencies. To sanitize it, use `DomSanitizer` only for `blob:` URLs created by
+the app itself (never an external URL):
 
 ```html
-<iframe [src]="pdfUrl()" title="Vista previa del documento" class="visor__frame"></iframe>
+<iframe [src]="pdfUrl()" title="Vista previa del documento" class="viewer__frame"></iframe>
 ```
 
-Con la CSP de §15.4, un `<iframe>` con URL `blob:` necesita `frame-src 'self' blob:` (solo si se usa este visor).
+With the CSP of §15.4, an `<iframe>` with a `blob:` URL needs `frame-src 'self' blob:` (only if this viewer is used).
 
-`pdfjs-dist` solo si hace falta control (paginado propio, zoom, búsqueda, resaltado) o el proyecto ya
-lo usa. Reglas:
+`pdfjs-dist` only if control is needed (own pagination, zoom, search, highlighting) or the project already
+uses it. Rules:
 
-- **Versión**: `pdfjs-dist` **>= 4.2.67** (CVE-2024-4367, ejecución de JS vía fuentes) y, desde 5.6.83,
-  **>= 6.2.108** (GHSA-hq66-cqwq-w95j, ejecución de JS al abrir un PDF malicioso). Hasta 5.6.x, siempre
-  `getDocument({ data, isEvalSupported: false })`; desde 5.7 la opción ya no está en el build y se quita.
-  Si el proyecto tiene una versión menor, reportarlo (§15.10).
-- **Worker**: PDF.js corre en un Web Worker. Copiar el archivo con un `assets` glob de `angular.json`
-  y apuntar `workerSrc` a esa ruta (nada de CDN de terceros: viola la CSP, §15.4):
+- **Version**: `pdfjs-dist` **>= 4.2.67** (CVE-2024-4367, JS execution via fonts) and, from 5.6.83,
+  **>= 6.2.108** (GHSA-hq66-cqwq-w95j, JS execution when opening a malicious PDF). Up to 5.6.x, always
+  `getDocument({ data, isEvalSupported: false })`; from 5.7 the option is no longer in the build and is removed.
+  If the project has a lower version, report it (§15.10).
+- **Worker**: PDF.js runs in a Web Worker. Copy the file with an `assets` glob in `angular.json`
+  and point `workerSrc` to that path (no third-party CDN: it violates the CSP, §15.4):
 
 ```json
 // angular.json → architect.build.options.assets
@@ -304,14 +304,14 @@ lo usa. Reglas:
 
 ```ts
 const pdfjs = await import('pdfjs-dist');
-pdfjs.GlobalWorkerOptions.workerSrc = 'assets/pdfjs/pdf.worker.min.mjs';   // relativa: anda bajo IIS (§10.2)
+pdfjs.GlobalWorkerOptions.workerSrc = 'assets/pdfjs/pdf.worker.min.mjs';   // relative: works under IIS (§10.2)
 ```
 
-- Verificá el nombre real del archivo del worker en `node_modules/pdfjs-dist/build/` de la versión
-  instalada; cambia entre majors.
-- **Lazy**: el import es dinámico y el componente del visor va en `@defer` ([03](./03-html-templates.md))
-  o en una ruta lazy: PDF.js no entra al bundle inicial.
-- **Liberar recursos**: destruir el documento al salir, con `DestroyRef`:
+- Check the real name of the worker file in `node_modules/pdfjs-dist/build/` of the installed
+  version; it changes between majors.
+- **Lazy**: the import is dynamic and the viewer component goes in `@defer` ([03](./03-html-templates.md))
+  or in a lazy route: PDF.js does not enter the initial bundle.
+- **Release resources**: destroy the document on exit, with `DestroyRef`:
 
 ```ts
 private readonly _destroyRef = inject(DestroyRef);
@@ -319,27 +319,27 @@ private readonly _destroyRef = inject(DestroyRef);
 private async _open(data: ArrayBuffer): Promise<void> {
   const pdfjs = await import('pdfjs-dist');
   const task = pdfjs.getDocument({ data, isEvalSupported: false });
-  this._destroyRef.onDestroy(() => task.destroy());   // cancela carga y libera el worker
+  this._destroyRef.onDestroy(() => task.destroy());   // cancels loading and frees the worker
   const doc = await task.promise;
-  // render de páginas en <canvas> ...
+  // render pages in <canvas> ...
 }
 ```
 
-- Un PDF de un tercero o subido por un usuario es contenido no confiable: no habilitar scripting
-  del PDF ni abrirlo con la sesión del usuario en otro origen sin necesidad.
+- A PDF from a third party or uploaded by a user is untrusted content: do not enable PDF scripting
+  nor open it with the user's session on another origin without need.
 
-### 19.7 Editor de texto enriquecido (TipTap v3)
+### 19.7 Rich text editor (TipTap v3)
 
-**Aplica solo** si el proyecto ya usa TipTap (`@tiptap/*`) o el usuario lo pide. Si no, un `<textarea>`
-alcanza; no agregues un editor por un campo de observaciones.
+**It applies only** if the project already uses TipTap (`@tiptap/*`) or the user asks for it. Otherwise, a `<textarea>`
+is enough; do not add an editor for a remarks field.
 
-**Versión**: `@tiptap/*` **>= 3.30.5**, todos los paquetes en el mismo número (GHSA-cp6q-959q-f8rh,
-`mergeAttributes()` con `__proto__`; GHSA-j95f-988m-3j2f, ReDoS al parsear atributos de Markdown).
+**Version**: `@tiptap/*` **>= 3.30.5**, all packages on the same number (GHSA-cp6q-959q-f8rh,
+`mergeAttributes()` with `__proto__`; GHSA-j95f-988m-3j2f, ReDoS when parsing Markdown attributes).
 
-- Crear el editor en **`afterNextRender`** (necesita el DOM) y destruirlo con **`DestroyRef`**. Nunca
-  en el constructor ni en `ngOnInit`.
-- Integrarlo a Signal Forms como **control propio** `FormValueControl<string>` ([06](./06-signal-forms.md)
-  §6.9): el valor es el HTML (o JSON) del documento.
+- Create the editor in **`afterNextRender`** (it needs the DOM) and destroy it with **`DestroyRef`**. Never
+  in the constructor nor in `ngOnInit`.
+- Integrate it into Signal Forms as a **custom control** `FormValueControl<string>` ([06](./06-signal-forms.md)
+  §6.9): the value is the document's HTML (or JSON).
 
 ```ts
 @Component({
@@ -353,11 +353,11 @@ export class RichText implements FormValueControl<string> {
   private _editor?: Editor;
 
   constructor() {
-    this._crearEditor();
-    this._sincronizarModeloAlEditor();
+    this._createEditor();
+    this._syncModelToEditor();
   }
 
-  private _crearEditor(): void {
+  private _createEditor(): void {
     afterNextRender(() => {
       this._editor = new Editor({
         element: this._host().nativeElement,
@@ -369,8 +369,8 @@ export class RichText implements FormValueControl<string> {
     });
   }
 
-  // modelo → editor (reset del form): sincronización con el DOM, no con effect() (§2.7)
-  private _sincronizarModeloAlEditor(): void {
+  // model → editor (form reset): synchronization with the DOM, not with effect() (§2.7)
+  private _syncModelToEditor(): void {
     afterRenderEffect(() => {
       const next = this.value();
       if (this._editor && next !== this._editor.getHTML()) {
@@ -381,11 +381,11 @@ export class RichText implements FormValueControl<string> {
 }
 ```
 
-- Verificá las opciones exactas de `setContent` / `Editor` en la versión instalada
-  (`node_modules/@tiptap/core` o la doc del paquete): cambiaron entre v2 y v3.
-- **El HTML del editor es no confiable**: el usuario (o un script malicioso) puede meter lo que quiera.
-  **Nunca `bypassSecurityTrustHtml`** para mostrarlo. Renderizar con `[innerHTML]` (Angular lo sanea) y,
-  sobre todo, **el backend sanea** el HTML antes de guardarlo (lista blanca de etiquetas y atributos).
-  Ver [15](./15-security.md) §15.3.
-- Ofrecer solo las extensiones que el negocio necesita (no pegar imágenes ni HTML arbitrario si no hace
-  falta) y botones de la barra con `aria-label` y `aria-pressed`.
+- Check the exact options of `setContent` / `Editor` in the installed version
+  (`node_modules/@tiptap/core` or the package docs): they changed between v2 and v3.
+- **The editor's HTML is untrusted**: the user (or a malicious script) can put in whatever they want.
+  **Never `bypassSecurityTrustHtml`** to display it. Render with `[innerHTML]` (Angular sanitizes it) and,
+  above all, **the backend sanitizes** the HTML before saving it (allowlist of tags and attributes).
+  See [15](./15-security.md) §15.3.
+- Offer only the extensions the business needs (no pasting images or arbitrary HTML if it is not
+  needed) and toolbar buttons with `aria-label` and `aria-pressed`.

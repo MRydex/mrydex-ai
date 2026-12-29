@@ -1,71 +1,71 @@
-## 21. Pull requests e issues
+## 21. Pull requests and issues
 
-Solo cuando el usuario lo pide: publicar un comentario, votar, aprobar, mergear, abrir o cerrar un issue
-son acciones hacia afuera, y commit, push y release los decide el usuario (§13.3). Las reglas no dependen
-de la herramienta (Azure DevOps, GitLab, Bitbucket, GitHub). Se usa su CLI o su API si ya está instalada y
-autenticada (`az repos pr`, `glab`, `gh`); si no, se trabaja sobre la rama local
-(`git diff origin/<base>...HEAD`) o se pide el diff. No se instala un CLI ni se pide un token para esto.
+Only when the user asks: posting a comment, voting, approving, merging, opening or closing an issue are
+outward-facing actions, and commit, push and release are decided by the user (§13.3). The rules do not depend
+on the tool (Azure DevOps, GitLab, Bitbucket, GitHub). Use its CLI or its API if already installed and
+authenticated (`az repos pr`, `glab`, `gh`); otherwise work on the local branch
+(`git diff origin/<base>...HEAD`) or ask for the diff. Do not install a CLI or ask for a token for this.
 
-**Revisar un PR**
+**Reviewing a PR**
 
-- Leer primero el título, la descripción y los comentarios que ya tiene: lo que la descripción afirma
-  es lo que se verifica, y un comentario ya hecho no se repite.
-- Leer entero cada archivo cambiado, no solo los hunks, y los llamadores de lo que cambió de
-  comportamiento. La revisión es la de §13.3 según el riesgo, más [checklists.md](./checklists.md).
-- Un hallazgo nombra la entrada concreta y el resultado incorrecto. Es **confirmado** (reproducido, o
-  con la línea que lo prueba) o **plausible** (se dice qué lo confirmaría). Antes de reportarlo se
-  intenta refutarlo: ¿se llega desde afuera?, ¿ya está manejado en otro lado? Lo que no es ni una cosa ni
-  la otra se descarta.
-- Lo que el PR no causó es `PREVIO`: no se pide en este PR. Se confirma en la rama base y se propone
-  un issue aparte, uno por causa raíz.
-- Nada se publica sin confirmación escrita del usuario en el chat: primero el reporte, después los
-  comentarios. Un PR ajeno nunca se aprueba. Todo comentario publicado empieza con `AGENTE:`.
-- Un cambio concreto se propone como sugerencia aplicable, si la herramienta la tiene.
+- Read the title, the description and the comments it already has first: what the description claims
+  is what gets verified, and a comment already made is not repeated.
+- Read every changed file in full, not only the hunks, and the callers of whatever changed in
+  behavior. The review is the one in §13.3 according to risk, plus [checklists.md](./checklists.md).
+- A finding names the concrete input and the incorrect result. It is **confirmed** (reproduced, or
+  with the line that proves it) or **plausible** (say what would confirm it). Before reporting it, try to
+  refute it: is it reachable from outside? Is it already handled elsewhere? What is neither one thing nor
+  the other is discarded.
+- What the PR did not cause is `PRE-EXISTING`: it is not requested in this PR. Confirm it on the base branch
+  and propose a separate issue, one per root cause.
+- Nothing is posted without written confirmation from the user in the chat: first the report, then the
+  comments. Someone else's PR is never approved. Every posted comment starts with `AGENTE:`.
+- A concrete change is proposed as an applicable suggestion, if the tool has it.
 
-**Responder a la revisión de un PR propio**
+**Responding to the review of your own PR**
 
-- Cada comentario, de una persona o de un bot, se verifica contra el código antes de actuar. El que
-  vale se corrige; al que no, se le contesta con lo que se verificó.
-- El arreglo de un hallazgo es un cambio nuevo: su diff pasa otra vez por §13.3. Ahí suele caer la
-  ronda siguiente.
-- Una ronda, un push: los arreglos van juntos, con build y lint corridos antes.
-- CI en rojo: leer el log del paso que falló antes de reintentar. Se reintenta solo un flake conocido;
-  si el mismo fallo vuelve, no era un flake.
+- Every comment, from a person or a bot, is verified against the code before acting. The one that is
+  valid gets fixed; the one that is not gets an answer with what was verified.
+- The fix for a finding is a new change: its diff goes through §13.3 again. That is usually where the
+  next round falls.
+- One round, one push: the fixes go together, with build and lint run beforehand.
+- CI red: read the log of the step that failed before retrying. Retry only a known flake;
+  if the same failure comes back, it was not a flake.
 
-**Mergear** (solo con pedido explícito)
+**Merging** (only on explicit request)
 
-- Todo sobre el commit actual de la rama, y chequeado de nuevo justo antes: checks en verde, revisión
-  hecha sobre ese commit (la aprobación de un commit anterior no cuenta), sin hilos sin resolver, sin
-  conflictos y sin un release o deploy en curso.
-- El merge se ata al commit revisado: si el head cambió desde la revisión, no se mergea.
-- Una consulta que falla, viene cortada o choca con un rate limit no prueba nada: no se mergea con eso.
-- Nunca `push --force` sobre la rama de otra persona.
+- Everything on the current commit of the branch, and checked again right before: checks green, review
+  done on that commit (the approval of an earlier commit does not count), no unresolved threads, no
+  conflicts and no release or deploy in progress.
+- The merge is tied to the reviewed commit: if the head changed since the review, do not merge.
+- A query that fails, comes back truncated or hits a rate limit proves nothing: do not merge on that.
+- Never `push --force` on someone else's branch.
 
-**Medir si la revisión automática encuentra los bugs** (solo con pedido explícito; Claude Code)
+**Measuring whether the automatic review finds the bugs** (only on explicit request; Claude Code)
 
-- `/eval-builder` arma un set con PRs viejos del repo que metieron un bug conocido y otros sanos, corre `/code-review`
-  sobre ellos y dice cuántos bugs encontró y cuánto ruido hizo. Sirve antes y después de cambiar `REVIEW.md`.
-- Gasta: por defecto, 3 revisiones en esfuerzo `high` por PR. Muestra la cantidad y un límite de costo antes de correr, y
-  el total puede pasar ese límite: lo aprueba el usuario.
-- Pide suscripción de Claude (no API key), Claude Code 2.1.346+, telemetría activa, clon completo y un historial con
-  arreglos o reverts. Con menos de ~20 PRs con bug el puntaje es inestable: orienta, no prueba.
-- Escribe en `.claude/code-review/eval/` y las reglas en `REVIEW.md`. `.claude/` está en `.gitignore`: compartir el set
-  con el equipo pide una excepción, que decide el usuario.
-- Mide `/code-review`, no la revisión con evidencia de mrydex-ai ni sus lentes. Está en beta pública.
+- `/eval-builder` builds a set with old PRs of the repo that introduced a known bug and others that were sound, runs `/code-review`
+  on them and says how many bugs it found and how much noise it made. Useful before and after changing `REVIEW.md`.
+- It costs: by default, 3 reviews at `high` effort per PR. It shows the count and a cost limit before running, and
+  the total may exceed that limit: the user approves it.
+- It needs a Claude subscription (not an API key), Claude Code 2.1.346+, telemetry on, a full clone and a history with
+  fixes or reverts. With fewer than ~20 PRs with a bug the score is unstable: it guides, it does not prove.
+- It writes to `.claude/code-review/eval/` and the rules to `REVIEW.md`. `.claude/` is in `.gitignore`: sharing the set
+  with the team requires an exception, which the user decides.
+- It measures `/code-review`, not the review with evidence of mrydex-ai nor its lenses. It is in public beta.
 
-**De un issue a un PR**
+**From an issue to a PR**
 
-1. Ver que nadie lo tenga: un PR abierto o una rama con ese tema.
-2. Verificar el reporte contra el código de la rama base. El síntoma suele ser real; la causa, el
-   alcance o el arreglo sugerido muchas veces no. Reporte equivocado o ya resuelto: parar, sin PR, con
-   la evidencia. Comentar o cerrar el issue lo decide el usuario.
-3. Reproducir antes de tocar código: un test que falla por el motivo del
-   reporte, o la request real contra la API local. Sin reproducción no hay arreglo que probar.
-4. Arreglo mínimo en la capa que corresponde (§13.7), con un test que muerde (§13.3). Si hay una decisión de diseño, se
-   pregunta con una recomendación (§13.6).
-5. Verificar (§13.3). La descripción del PR dice qué estaba mal, cómo se reprodujo, qué cambió, qué se
-   verificó y qué no.
+1. Check that nobody has it: an open PR or a branch on that topic.
+2. Verify the report against the code of the base branch. The symptom is often real; the cause, the
+   scope or the suggested fix many times are not. Wrong or already resolved report: stop, no PR, with
+   the evidence. Commenting on or closing the issue is up to the user.
+3. Reproduce before touching code: a test that fails for the reason in the
+   report, or the real request against the local API. Without a reproduction there is no fix to test.
+4. Minimal fix in the right layer (§13.7), with a test that bites (§13.3). If there is a design decision, ask
+   with a recommendation (§13.6).
+5. Verify (§13.3). The PR description says what was wrong, how it was reproduced, what changed, what was
+   verified and what was not.
 
-Lo que aparece en el camino y no es del issue se anota y se ofrece al final (§13.5). Varios issues
-en paralelo: se agrupan por el código que tocan, para que dos agentes no editen los mismos archivos, con
-un worktree por agente ([14](./14-agent-efficiency.md) §14.3).
+What shows up along the way and is not part of the issue is noted and offered at the end (§13.5). Several issues
+in parallel: group them by the code they touch, so two agents do not edit the same files, with
+one worktree per agent ([14](./14-agent-efficiency.md) §14.3).

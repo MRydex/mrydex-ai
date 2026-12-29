@@ -1,50 +1,50 @@
-# 2. Guardado de partida
+# 2. Saved game
 
-Perder una partida es el peor error de un juego. Todo cambio acá es de riesgo alto (§10.3).
+Losing a saved game is the worst error in a game. Every change here is high risk (§10.3).
 
-## 2.1 Diseñarlo desde el principio
+## 2.1 Design it from the start
 
-- Decidir el guardado cuando aparece el primer estado que persiste. Agregarlo al final obliga a tocar cada sistema.
-- Se guarda **estado**, no escenas ni objetos del motor: un diccionario / DTO con ids, números y texto.
-- Se guardan ids y cantidades, nunca lo que sale de las definiciones (costo, nombre, producción): se recalcula al
-  cargar, y así un rebalanceo llega a las partidas viejas.
-- Cada sistema expone `to_dict()` y `from_dict()`; un solo módulo escribe el archivo.
-- Carpeta: la de datos de usuario del motor, nunca la del juego instalado.
+- Decide the save when the first state that persists appears. Adding it at the end forces touching every system.
+- **State** is saved, not scenes or engine objects: a dictionary / DTO with ids, numbers and text.
+- Ids and quantities are saved, never what comes out of the definitions (cost, name, production): it is recalculated on
+  load, so a rebalance reaches old saved games.
+- Each system exposes `to_dict()` and `from_dict()`; a single module writes the file.
+- Folder: the engine's user data folder, never the installed game's.
 
-## 2.2 Escribir sin romper
+## 2.2 Write without breaking
 
-1. Serializar todo en memoria.
-2. Escribir a `<archivo>.tmp`, **comprobar el error de escritura** y cerrar.
-3. Reemplazar el archivo real con un rename.
+1. Serialize everything in memory.
+2. Write to `<file>.tmp`, **check the write error** and close.
+3. Replace the real file with a rename.
 
-- Si falla un paso, el archivo anterior queda intacto y el jugador se entera.
-- Autoguardado con intervalo, más en los momentos clave: compra grande, cambio de nivel, al cerrar la ventana y al pasar
-  a segundo plano (en móvil puede ser el último aviso).
-- Nunca con la partida a medio cargar ni en el menú principal.
-- JSON no tiene `INF` ni `NaN` (Godot escribe `1e99999` y `null`): poner un tope a los números antes (§3.2). Los enteros de 64 bits pueden volver como
-  flotantes y perder precisión arriba de 2^53: van como texto.
+- If a step fails, the previous file stays intact and the player is told.
+- Autosave on an interval, plus at key moments: big purchase, level change, when closing the window and when going to
+  the background (on mobile it may be the last notice).
+- Never with the game half loaded or in the main menu.
+- JSON has no `INF` or `NaN` (Godot writes `1e99999` and `null`): cap the numbers first (§3.2). 64-bit integers can come
+  back as floats and lose precision above 2^53: they go as text.
 
-## 2.3 Versión y migración
+## 2.3 Version and migration
 
-- Campo `version` desde el primer guardado. Sube cuando cambia el significado de un campo; junto a la constante, un
-  comentario dice qué cambió en cada número.
-- Al abrir una versión anterior: **copia primero** (`slot_1.json.v3.bak`), después migrar paso a paso
-  (1 a 2, 2 a 3), después guardar.
-- Una versión más nueva que el juego no se abre ni se pisa: se avisa.
-- Un rebalanceo no le quita nada al jugador: se convierte a un valor equivalente y se le explica en pantalla.
-- Un id eliminado se descarta al cargar sin cortar la carga.
+- A `version` field from the first save. It goes up when the meaning of a field changes; next to the constant, a
+  comment says what changed in each number.
+- When opening an older version: **copy first** (`slot_1.json.v3.bak`), then migrate step by step
+  (1 to 2, 2 to 3), then save.
+- A version newer than the game is neither opened nor overwritten: the player is warned.
+- A rebalance takes nothing from the player: it is converted to an equivalent value and explained on screen.
+- A removed id is discarded on load without stopping the load.
 
-## 2.4 Cargar con desconfianza
+## 2.4 Load with distrust
 
-El archivo puede estar cortado, editado a mano o venir de otra persona (§6.1).
+The file may be cut off, hand-edited or come from another person (§6.1).
 
-- Comprobar el tipo de cada campo antes de usarlo, con un valor por defecto si falta, y acotar el rango
-  (nivel entre 0 y el máximo de la definición actual).
-- JSON ilegible: copiarlo a `.corrupt`, avisar y ofrecer la copia. Nunca crear una partida nueva encima.
-- Cargar en una estructura nueva y reemplazar la actual al final: un error en el medio no deja media partida.
+- Check the type of each field before using it, with a default value if missing, and bound the range
+  (level between 0 and the maximum of the current definition).
+- Unreadable JSON: copy it to `.corrupt`, warn and offer the copy. Never create a new game on top of it.
+- Load into a new structure and replace the current one at the end: an error in the middle does not leave half a game.
 
-## 2.5 Ranuras y nube
+## 2.5 Slots and cloud
 
-- La pantalla de inicio elige la ranura. Borrar pide confirmación.
-- Nube de la tienda (Steam Cloud u otra): ante conflicto, elige el jugador, con fecha y progreso de cada copia.
-- Opciones (volumen, idioma, controles) en un archivo aparte: borrar la partida no las borra.
+- The start screen picks the slot. Deleting asks for confirmation.
+- Store cloud (Steam Cloud or another): on conflict, the player chooses, with the date and progress of each copy.
+- Options (volume, language, controls) in a separate file: deleting the game does not delete them.

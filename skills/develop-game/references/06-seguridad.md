@@ -1,62 +1,62 @@
-# 6. Seguridad en juegos
+# 6. Game security
 
-## 6.1 Archivos que no hizo el juego
+## 6.1 Files the game did not make
 
-Guardados compartidos, mods, niveles de la comunidad y configuración son entrada externa.
+Shared saves, mods, community levels and configuration are external input.
 
-- Nunca deserializar con un formato que pueda crear objetos o ejecutar código:
-  - Godot: no abrir con `load()` un `.tres` / `.res` / `.tscn` que venga de `user://` o de otra persona (puede traer un
-    script); no usar `bytes_to_var_with_objects()`, `get_var(true)` ni `str_to_var()` con ese contenido.
-  - Unity: nunca `BinaryFormatter`; en Newtonsoft, `TypeNameHandling.None`.
-  - Unreal: un `.pak` de terceros es código y contenido confiado; no se monta sin avisar.
-- JSON con tipos y rangos comprobados (§2.4) y límite de tamaño.
-- Rutas armadas con un nombre externo: sin `..`, sin ruta absoluta, y comprobar que el resultado quede en la carpeta.
-- Soporte de mods con scripts: es ejecutar código ajeno. Lo decide el usuario, y el jugador lo acepta en pantalla.
+- Never deserialize with a format that can create objects or run code:
+  - Godot: do not open with `load()` a `.tres` / `.res` / `.tscn` that comes from `user://` or from another person (it
+    can carry a script); do not use `bytes_to_var_with_objects()`, `get_var(true)` or `str_to_var()` with that content.
+  - Unity: never `BinaryFormatter`; in Newtonsoft, `TypeNameHandling.None`.
+  - Unreal: a third-party `.pak` is trusted code and content; do not mount it without warning.
+- JSON with checked types and ranges (§2.4) and a size limit.
+- Paths built from an external name: no `..`, no absolute path, and check that the result stays inside the folder.
+- Mod support with scripts: it means running someone else's code. The user decides it, and the player accepts it on
+  screen.
 
-## 6.2 Multijugador y datos con valor
+## 6.2 Multiplayer and data with value
 
-- **El servidor decide.** El cliente manda intenciones ("disparo hacia acá"), nunca resultados ("hice 50 de daño").
-- Conexión cifrada (TLS / DTLS) y sesión autenticada por jugador: la identidad sale de la sesión, nunca de un id que manda
-  el cliente.
-- Validar cada mensaje: quién lo manda, si le toca, rango, frecuencia. Límite de mensajes por jugador.
-- El cliente recibe solo lo que puede ver: lo demás se puede leer de la memoria.
-- Rankings, monedas compradas e inventario intercambiable: en el servidor. Una tabla con puntajes del cliente se llena de
-  trampas.
-- Compras: el recibo se valida en el servidor contra la tienda, una sola vez por transacción.
-- En un juego de un jugador, sin ranking ni comercio, no hace falta antitrampas: cifrar el guardado no protege
-  (la clave viaja en el juego) y complica la recuperación.
-- Servidor propio en .NET o NestJS: esos archivos se rigen por `develop-back` (login y tokens, en su referencia de seguridad).
+- **The server decides.** The client sends intents ("shooting this way"), never results ("I did 50 damage").
+- Encrypted connection (TLS / DTLS) and a session authenticated per player: identity comes from the session, never from
+  an id that the client sends.
+- Validate every message: who sends it, whether it is their turn, range, frequency. Message limit per player.
+- The client receives only what it can see: the rest can be read from memory.
+- Rankings, purchased currency and tradable inventory: on the server. A table with scores from the client fills up with
+  cheats.
+- Purchases: the receipt is validated on the server against the store, once per transaction.
+- In a single-player game, with no ranking or trading, anti-cheat is not needed: encrypting the save does not protect
+  (the key ships in the game) and makes recovery harder.
+- Own server in .NET or NestJS: those files follow `develop-back` (login and tokens, in its security reference).
 
-## 6.3 Secretos
+## 6.3 Secrets
 
-- Todo lo que está en el ejecutable se puede extraer, también cifrado. Ni claves de servidor ni de administración.
-- Claves de firma, keystore de Android, certificados y credenciales de tienda: fuera del repo, en variables del CI.
-- Si ya se commitearon, se revocan; borrarlas del último commit no alcanza.
+- Everything in the executable can be extracted, even encrypted. No server or admin keys.
+- Signing keys, Android keystore, certificates and store credentials: outside the repo, in CI variables.
+- If they were already committed, revoke them; deleting them from the last commit is not enough.
 
-## 6.4 Plugins y assets
+## 6.4 Plugins and assets
 
-- Un plugin de editor corre con los permisos del usuario. Origen oficial, versión fija y lectura de qué ejecuta al
-  abrir el proyecto.
-- Abrir un proyecto ajeno en el editor puede ejecutar código. Uno desconocido, en una máquina virtual.
-- Motor actualizado dentro de su línea: los arreglos de seguridad salen en las versiones de parche.
+- An editor plugin runs with the user's permissions. Official source, pinned version and reading what it runs when it
+  opens the project.
+- Opening someone else's project in the editor can run code. An unknown one, in a virtual machine.
+- Engine updated within its line: security fixes ship in patch versions.
 
-## 6.5 Jugadores
+## 6.5 Players
 
-- Datos mínimos, con consentimiento. Telemetría y reportes de error sin nombre de usuario ni rutas personales (la ruta
-  del guardado trae el usuario del sistema).
-- Juego para menores, cajas de botín, chat o compras: hay reglas legales por país. Avisarlo al usuario; no
-  decidir por él.
+- Minimal data, with consent. Telemetry and error reports without username or personal paths (the save path carries the
+  system user).
+- Game for minors, loot boxes, chat or purchases: there are legal rules per country. Tell the user; do not decide for
+  them.
 
-Una auditoría recorre §6.1 a §6.5 y marca cada una OK, hallazgo o no aplica, con `archivo:línea`. Con solo lectura, no
-edita.
+An audit goes through §6.1 to §6.5 and marks each one OK, finding or not applicable, with `file:line`. Read-only, it
+does not edit.
 
-Si Claude frena un trabajo de seguridad autorizado (validar un exploit contra el servidor del juego, una prueba de
-trampas sobre el cliente propio): no reformular el pedido ni partirlo en pasos para pasar la salvaguarda. Seguir con la
-revisión de código, decirle al usuario en una línea qué quedó sin hacer y anotarlo en el reporte. Vale solo cuando el
-modelo es Claude. La salida es el Cyber Verification Program de Anthropic, que pide el usuario y no el agente:
-Defense Access (personas y organizaciones) cubre análisis de malware y validación de vulnerabilidades; Red Team
-Access (solo organizaciones, Enterprise y API), pentest autorizado y desarrollo de exploits. Avisar antes de
-recomendarlo: exige retención de datos, cubre por defecto solo lo propio, y Defense Access exige MFA y claves de API
-reemplazadas cada siete días como mucho. Ningún nivel habilita denegación de servicio ni destrucción masiva de datos,
-y sin otra aprobación no cubre sistemas de terceros. El destino de una prueba sigue siendo el juego y el servidor
-propios, en un ambiente de prueba.
+If Claude stops an authorized security job (validating an exploit against the game's server, a cheat test on one's own
+client): do not rephrase the request or split it into steps to get past the safeguard. Continue with the code review,
+tell the user in one line what was left undone and note it in the report. It applies only when the model is Claude. The
+way out is Anthropic's Cyber Verification Program, which the user requests and not the agent: Defense Access (people and
+organizations) covers malware analysis and vulnerability validation; Red Team Access (organizations only, Enterprise and
+API), authorized pentest and exploit development. Warn before recommending it: it requires data retention, by default it
+covers only what is one's own, and Defense Access requires MFA and API keys replaced every seven days at most. No tier
+enables denial of service or mass data destruction, and without other approval it does not cover third-party systems.
+The target of a test remains the game and the own server, in a test environment.

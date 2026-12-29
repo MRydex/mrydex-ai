@@ -1,48 +1,48 @@
-## 10. Logging, observabilidad y tests
+## 10. Logging, observability and tests
 
-Logging con `ICorpLoggerHandler`, datos que nunca se loguean y tests xUnit + Moq. Leer al loguear, escribir tests o verificar una tarea.
+Logging with `ICorpLoggerHandler`, data that is never logged and xUnit + Moq tests. Read when logging, writing tests or verifying a task.
 
 ### 10.1 Logging
 
-- Logs de negocio con `ICorpLoggerHandler` (`LogInformation` / `LogError` con el modelo corporativo: datos, descripción, origen, destino, código, tipo de transacción, usuario, entidad). El `LoggerFilter` global ya loguea request/response: no duplicar en controllers.
-- Errores: los loguea el `IExceptionHandler` vía `IExceptionHelper`. No loguear y relanzar la misma excepción en cada capa. En .NET 10 ese log es el único: el middleware no escribe el diagnóstico de una excepción que un handler resolvió (§7).
-- **Nunca** loguear: tokens, `Authorization`, contraseñas, PIN, ids de sesión, connection strings, CBU/CVU/CUIT completos (enmascarar: `0000***1234`), body completo de requests con PII, contenido o nombre de documentos del usuario. Rutas con ids secretos: loguear el nombre del endpoint, no `Request.Path`.
-- Correlación: propagar `traceId` (OpenTelemetry). No inventar ids propios. El que se loguea es el mismo del `ProblemDetails`: `Activity.Current?.Id ?? HttpContext.TraceIdentifier`.
-- **Telemetría** (OWASP *Observability and Telemetry Pipeline Security Cheat Sheet*, 25/12/2026): lo que no va al
-  log tampoco va en atributos de span, etiquetas de métrica ni `baggage`. En una API pública, `traceparent` y
-  `baggage` que llegan de afuera no son de confianza: el que llama no decide el muestreo y `baggage` no se reenvía a
-  terceros. Endpoints de métricas, depuración y receptores OTLP, solo en red interna o con autenticación. Etiquetas
-  de métrica con valores acotados (nunca id de usuario ni email).
-- Repo sin el logger corporativo: `ILogger<T>` con `[LoggerMessage]` (cumple CA1848). Verificar que producción tenga un destino persistente: solo `AddDebug` / consola en una app de escritorio o servicio es no tener logs. Categorías `Microsoft` y `System` en `Warning`: en `Information` escriben rutas y query, que pueden traer ids secretos.
-- **Logging bajo carga**: el log no frena el request. Ningún destino sincrónico (archivo, base, HTTP) escribe dentro del request: un sink lento atrasa a todos los pedidos. Con `ICorpLoggerHandler`, verificar en el paquete corporativo a dónde escribe y si espera el I/O (si lo espera, es un hallazgo a reportar, no a arreglar en el repo). Con `ILogger`, el proveedor de consola encola (`MaxQueueLength` 2500) y con `QueueFullMode = Wait` (el default) **bloquea a quien loguea** cuando la cola se llena; en producción, `DropWrite` pierde logs antes que frenar requests. Los exportadores de OpenTelemetry van por lote (batch), no uno por uno (`Simple`). Sin `LogInformation` por ítem dentro de loops grandes ni body completo de requests.
-- Health checks: `AddHealthChecks().AddSqlServer(...)` por base, con tag `"db"`. El endpoint de salud (`Echo`) queda fuera de auth y del `LoggerFilter`.
-- Dos sondas: liveness ("el proceso vive", sin dependencias) y readiness ("puede atender": base y servicios críticos, filtrando por tag). Si una sola sonda consulta la base, el orquestador reinicia el proceso cuando la que falla es la base. Sin datos internos en la respuesta ([11](./11-security.md)).
+- Business logs with `ICorpLoggerHandler` (`LogInformation` / `LogError` with the corporate model: data, description, origin, destination, code, transaction type, user, entity). The global `LoggerFilter` already logs request/response: do not duplicate in controllers.
+- Errors: the `IExceptionHandler` logs them via `IExceptionHelper`. Do not log and rethrow the same exception in every layer. In .NET 10 that log is the only one: the middleware does not write the diagnostic of an exception that a handler resolved (§7).
+- **Never** log: tokens, `Authorization`, passwords, PINs, session ids, connection strings, full CBU/CVU/CUIT (mask: `0000***1234`), full body of requests with PII, content or name of user documents. Routes with secret ids: log the endpoint name, not `Request.Path`.
+- Correlation: propagate `traceId` (OpenTelemetry). Do not invent own ids. The one that is logged is the same as in the `ProblemDetails`: `Activity.Current?.Id ?? HttpContext.TraceIdentifier`.
+- **Telemetry** (OWASP *Observability and Telemetry Pipeline Security Cheat Sheet*, 25/12/2026): what does not go to the
+  log does not go in span attributes, metric labels or `baggage` either. In a public API, `traceparent` and
+  `baggage` that arrive from outside are not trusted: the caller does not decide the sampling and `baggage` is not forwarded to
+  third parties. Metrics endpoints, debugging endpoints and OTLP receivers only on an internal network or with authentication. Metric
+  labels with bounded values (never user id nor email).
+- Repo without the corporate logger: `ILogger<T>` with `[LoggerMessage]` (complies with CA1848). Verify that production has a persistent destination: only `AddDebug` / console in a desktop app or service means having no logs. `Microsoft` and `System` categories at `Warning`: at `Information` they write routes and query, which may carry secret ids.
+- **Logging under load**: logging does not stall the request. No synchronous destination (file, database, HTTP) writes inside the request: a slow sink delays every request. With `ICorpLoggerHandler`, check in the corporate package where it writes and whether it waits for the I/O (if it waits, it is a finding to report, not to fix in the repo). With `ILogger`, the console provider queues (`MaxQueueLength` 2500) and with `QueueFullMode = Wait` (the default) it **blocks the caller** when the queue fills up; in production, `DropWrite` loses logs rather than stall requests. OpenTelemetry exporters go in batches (batch), not one by one (`Simple`). No `LogInformation` per item inside large loops nor full request bodies.
+- Health checks: `AddHealthChecks().AddSqlServer(...)` per database, with tag `"db"`. The health endpoint (`Echo`) stays outside auth and the `LoggerFilter`.
+- Two probes: liveness ("the process is alive", no dependencies) and readiness ("can serve": database and critical services, filtering by tag). If a single probe queries the database, the orchestrator restarts the process when the one failing is the database. No internal data in the response ([11](./11-security.md)).
 
 ### 10.2 Tests
 
-- Proyecto `UnitTest`: xUnit + Moq + `Assert` nativo. Carpeta por feature, en plural (`Customers/`) para no chocar con la entidad (`CS0118`, §2). Clase `<Clase>Tests`.
-- Si el proyecto de tests ya tiene su convención (fakes a mano, otro naming, otra librería de mocks), se sigue esa. No se agrega Moq solo por esta regla.
-- Nombre del test: `<Metodo>_When<Condicion>_Should<Resultado>` (`Handle_WhenCodeExists_ShouldThrowSystemValidationException`).
-- Estructura Arrange / Act / Assert. Mocks como campos `readonly` creados en el constructor. `It.IsAny<CancellationToken>()` en los `Setup`.
-- Handler nuevo o modificado con lógica ⇒ tests de su camino feliz y sus errores. Bug corregido ⇒ test que lo reproduce.
-- Casos de error: el `Assert` verifica el campo y el mensaje exactos (`ErrorMessage.X`), no solo que haya un error.
-- El test verifica la intención (la regla de la spec o del pedido), no la implementación: el `Assert` mira el resultado o la excepción que el negocio espera. `Verify` sobre un mock solo cuando la llamada **es** el resultado (se envió el mail, se grabó el registro). Un test que repite el `Setup` en el `Assert` no prueba nada.
-- Refactor de código sin tests que fijen su comportamiento (regla de negocio, validación, endpoint): primero tests de caracterización que fijan el
-  comportamiento de hoy, rarezas incluidas (comentario `// Fijado a propósito: ...`). Si la regla
-  cambia, cambia a propósito junto con su test, nunca de paso en el refactor. Comprobar que el test
-  detecta: romper la regla, verlo fallar, restaurar.
-- Escenarios con varios datos: un builder del caso base con nombres y métodos `Con<X>(...)`, así cada
-  test muestra solo lo que cambia. Sobre un conjunto de flags, comparar el conjunto completo, no uno solo.
-- No testear el mediator (salvo un smoke de resolución + DI cuando se escribe nuevo), Dapper ni getters. No mockear lo que no se posee si se puede envolver en una interfaz propia ya existente.
-- Handlers `internal` ⇒ `<InternalsVisibleTo Include="<X>.UnitTest" />` en el `.csproj` de Application; el test crea el handler con `new` y sus mocks.
-- Casos múltiples: `[Theory]` + `[ClassData]`, con las clases de datos en `Data/` dentro de la carpeta del feature.
-- **Tests negativos** en todo lo que parsea entrada externa (validator, binder propio, importador de archivos, parser de un formato, endpoint de subida): además del camino feliz, un `[Theory]` con entradas hostiles: vacío, `null`, larguísimo, anidado muy profundo, número fuera de rango, fecha imposible, caracteres de control y Unicode raro, campo repetido, tipo equivocado, archivo truncado y cuerpo más grande que el límite. Se espera el error de validación del repo (§6, §7), nunca un 500, un timeout ni memoria sin tope.
-- **Fuzzing básico**: se propone, no se agrega sin pedido, para un parser propio de un formato binario o de texto que llega de afuera. Alcanza con un test que genera entradas al azar con semilla fija y verifica que el parser termina y solo lanza las excepciones esperadas; una herramienta de fuzzing dedicada va aparte del pipeline de `UnitTest`.
-- E2E (`WebApplicationFactory<Program>`) y tests contra servicios reales (base, APIs externas) dependen de entorno: no se corren en CI ni por cuenta propia, solo si el usuario lo pide; asserts con un único status esperado. Una `CustomWebApplicationFactory<Program>` reemplaza los clientes externos por mocks.
-- Verificación antes de "terminado": `dotnet build` sin warnings nuevos y, desde riesgo medio, `dotnet test Tests/<X>.UnitTest` verde (§13.3). Si no se pudo correr, decirlo.
+- `UnitTest` project: xUnit + Moq + native `Assert`. One folder per feature, in plural (`Customers/`) so it does not clash with the entity (`CS0118`, §2). Class `<Class>Tests`.
+- If the test project already has its convention (hand-written fakes, other naming, another mocking library), follow that one. Moq is not added just because of this rule.
+- Test name: `<Method>_When<Condition>_Should<Result>` (`Handle_WhenCodeExists_ShouldThrowSystemValidationException`).
+- Arrange / Act / Assert structure. Mocks as `readonly` fields created in the constructor. `It.IsAny<CancellationToken>()` in the `Setup`s.
+- New or modified handler with logic ⇒ tests of its happy path and its errors. Fixed bug ⇒ a test that reproduces it.
+- Error cases: the `Assert` verifies the exact field and message (`ErrorMessage.X`), not just that there is an error.
+- The test verifies the intent (the rule of the spec or the request), not the implementation: the `Assert` looks at the result or the exception the business expects. `Verify` on a mock only when the call **is** the result (the mail was sent, the record was saved). A test that repeats the `Setup` in the `Assert` proves nothing.
+- Refactor of code without tests that pin its behavior (business rule, validation, endpoint): first characterization tests that pin
+  today's behavior, oddities included (comment `// Fijado a propósito: ...`). If the rule
+  changes, it changes on purpose together with its test, never in passing during the refactor. Check that the test
+  detects: break the rule, see it fail, restore.
+- Scenarios with many data points: a builder of the base case with names and `Con<X>(...)` methods, so each
+  test shows only what changes. Over a set of flags, compare the whole set, not just one.
+- Do not test the mediator (except a resolution + DI smoke test when writing a new one), Dapper nor getters. Do not mock what you do not own if it can be wrapped in an existing interface of our own.
+- `internal` handlers ⇒ `<InternalsVisibleTo Include="<X>.UnitTest" />` in the Application `.csproj`; the test creates the handler with `new` and its mocks.
+- Multiple cases: `[Theory]` + `[ClassData]`, with the data classes in `Data/` inside the feature folder.
+- **Negative tests** on everything that parses external input (validator, own binder, file importer, parser of a format, upload endpoint): besides the happy path, a `[Theory]` with hostile inputs: empty, `null`, very long, very deeply nested, number out of range, impossible date, control characters and odd Unicode, repeated field, wrong type, truncated file and body larger than the limit. The expected result is the repo's validation error (§6, §7), never a 500, a timeout nor unbounded memory.
+- **Basic fuzzing**: proposed, not added unless asked, for an own parser of a binary or text format that arrives from outside. A test that generates random inputs with a fixed seed and verifies that the parser terminates and throws only the expected exceptions is enough; a dedicated fuzzing tool goes apart from the `UnitTest` pipeline.
+- E2E (`WebApplicationFactory<Program>`) and tests against real services (database, external APIs) depend on the environment: they are not run in CI nor on your own initiative, only if the user asks; asserts with a single expected status. A `CustomWebApplicationFactory<Program>` replaces the external clients with mocks.
+- Verification before "done": `dotnet build` without new warnings and, from medium risk, `dotnet test Tests/<X>.UnitTest` green (§13.3). If it could not be run, say so.
 
-### 10.3 Pruebas de carga
+### 10.3 Load tests
 
-- "Funciona" no es "aguanta". Antes de afirmar la capacidad de un endpoint o de cerrar una tarea de rendimiento: prueba de carga local con base real y volumen realista. Herramienta: k6 o NBomber (.NET); autocannon solo si el entorno ya tiene Node.
-- Reportar RPS, latencia p95 / p99, tasa de error y el punto donde empieza a degradar. Comparar antes / después del cambio con el mismo script.
-- Solo contra entornos propios (local, dev), nunca contra producción ni servicios de terceros. No va a CI (el pipeline corre solo `UnitTest`): es una verificación manual, a pedido o cuando la tarea es de rendimiento (§5.4 para el lado SQL).
+- "It works" is not "it holds up". Before claiming the capacity of an endpoint or closing a performance task: local load test with a real database and realistic volume. Tool: k6 or NBomber (.NET); autocannon only if the environment already has Node.
+- Report RPS, p95 / p99 latency, error rate and the point where it starts to degrade. Compare before / after the change with the same script.
+- Only against our own environments (local, dev), never against production nor third-party services. It does not go in CI (the pipeline runs only `UnitTest`): it is a manual verification, on request or when the task is about performance (§5.4 for the SQL side).

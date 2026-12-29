@@ -1,326 +1,324 @@
-## 12. HTML5 — Estructura, Semántica, Accesibilidad y SEO
+## 12. HTML5 — Structure, Semantics, Accessibility and SEO
 
-> Este archivo es **framework-agnóstico**: son los fundamentos de HTML5 sobre los que se apoyan las
-> convenciones de templates Angular de [03-html-templates.md](./03-html-templates.md). Ahí está lo
-> específico de Angular (control flow, `@angular/aria`, BEM aplicado a componentes, bindings); acá va
-> HTML **puro**, aplica haya o no Angular de por medio. Para CSS3 ver
+> This file is **framework-agnostic**: it covers the HTML5 fundamentals that the Angular template
+> conventions of [03-html-templates.md](./03-html-templates.md) build on. The Angular-specific parts
+> (control flow, `@angular/aria`, BEM applied to components, bindings) live there; here goes
+> **pure** HTML, whether or not Angular is involved. For CSS3 see
 > [13-css3-layouts-animations.md](./13-css3-layouts-animations.md).
 
-### Índice
+### Index
 
-- 12.1 Conceptos base
-- 12.2 Estructura global y `<head>`
-- 12.3 Marcado semántico vs. "divitis": landmarks y orden de headings
-- 12.4 Equipos de etiquetas que van juntas (recetas semánticas)
-- 12.5 Elementos reemplazables y multimedia
-- 12.6 ARIA: "sin ARIA es mejor que con ARIA mal puesta"
-- 12.7 Formularios nativos y componentes interactivos modernos
-- 12.8 SEO y metadatos en Angular (`Title` / `Meta`, SSR)
-- 12.9 Gestión de foco (focus management)
+- 12.1 Base concepts
+- 12.2 Global structure and `<head>`
+- 12.3 Semantic markup vs. "divitis": landmarks and heading order
+- 12.4 Tags that go together (semantic recipes)
+- 12.5 Replaced elements and multimedia
+- 12.6 ARIA: "no ARIA is better than bad ARIA"
+- 12.7 Native forms and modern interactive components
+- 12.8 SEO and metadata in Angular (`Title` / `Meta`, SSR)
+- 12.9 Focus management
 
-### 12.1 Conceptos base
+### 12.1 Base concepts
 
-- **HTML** (HyperText Markup Language): lenguaje **declarativo** que describe y estructura el
-  contenido. Delega la **presentación** a CSS y la **interactividad** a JavaScript.
-- **Etiqueta vs elemento**: la *etiqueta* es la marca de apertura `<tag>` y cierre `</tag>`; el
-  *elemento* es el conjunto completo (etiquetas + contenido interno).
-- **Anidación correcta**: cierre en cascada inversa — el último elemento abierto es el primero en
-  cerrarse.
-- **Omitir etiquetas**: la spec permite omitir ciertos cierres (ej. `</li>`), pero la buena
-  práctica es **cerrarlas siempre** por consistencia y legibilidad.
-- **Criterio de accesibilidad**: se audita contra **WCAG 2.2 AA**. WCAG 3.0 es Working Draft (10/09/2026),
-  no reemplaza ni depreca WCAG 2: sus criterios no se citan como requisito.
+- **HTML** (HyperText Markup Language): **declarative** language that describes and structures
+  content. It delegates **presentation** to CSS and **interactivity** to JavaScript.
+- **Tag vs element**: the *tag* is the opening mark `<tag>` and the closing mark `</tag>`; the
+  *element* is the complete set (tags + inner content).
+- **Correct nesting**: close in reverse cascade — the last element opened is the first one closed.
+- **Omitting tags**: the spec allows omitting certain closings (e.g. `</li>`), but good
+  practice is to **always close them** for consistency and readability.
+- **Accessibility criterion**: audit against **WCAG 2.2 AA**. WCAG 3.0 is a Working Draft (10/09/2026),
+  it does not replace or deprecate WCAG 2: its criteria are not cited as a requirement.
 
-### 12.2 Estructura global y `<head>`
+### 12.2 Global structure and `<head>`
 
 ```html
-<!DOCTYPE html>            <!-- estándar HTML5; evita el "quirks mode" -->
-<html lang="es">          <!-- elemento raíz; lang correcto por accesibilidad/SEO -->
+<!DOCTYPE html>            <!-- HTML5 standard; avoids "quirks mode" -->
+<html lang="es">          <!-- root element; correct lang for accessibility/SEO -->
 <head>
-  <meta charset="UTF-8">  <!-- acentos y emojis sin fallos de codificación -->
+  <meta charset="UTF-8">  <!-- accents and emojis without encoding failures -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0"> <!-- responsive -->
-  <title>Título de la pestaña</title>           <!-- H1 de Google en resultados (SEO) -->
-  <meta name="description" content="Resumen…">  <!-- snippet de buscadores -->
-  <meta name="theme-color" content="#0099ff">   <!-- color nativo de la barra del navegador -->
-  <link rel="icon" type="image/png" href="/favicon.png"> <!-- si se omite, busca /favicon.ico -->
-  <link rel="canonical" href="https://www.example.com/pagina"> <!-- URL principal; evita duplicados -->
+  <title>Título de la pestaña</title>           <!-- Google's H1 in results (SEO) -->
+  <meta name="description" content="Resumen…">  <!-- search engine snippet -->
+  <meta name="theme-color" content="#0099ff">   <!-- native browser bar color -->
+  <link rel="icon" type="image/png" href="/favicon.png"> <!-- if omitted, it looks for /favicon.ico -->
+  <link rel="canonical" href="https://www.example.com/page"> <!-- main URL; avoids duplicates -->
 </head>
 ```
 
-- `<head>` contiene **metadatos** y carga de recursos no renderizables visualmente.
-- `<title>`: apuntar a **50–60 caracteres** (Google trunca lo que excede). `description`: **150–160
-  caracteres**; no es un factor de ranking directo, pero es el texto del snippet — un mal
-  `description` baja el CTR aunque el ranking sea bueno.
-- En una **SPA** (Angular incluido) estos dos tags no son estáticos por página: hay que actualizarlos
-  por ruta. Ver §12.8.
+- `<head>` holds **metadata** and the loading of resources that are not visually rendered.
+- `<title>`: aim for **50–60 characters** (Google truncates what exceeds that). `description`: **150–160
+  characters**; it is not a direct ranking factor, but it is the snippet text — a bad
+  `description` lowers the CTR even if the ranking is good.
+- In a **SPA** (Angular included) these two tags are not static per page: they must be updated
+  per route. See §12.8.
 
-### 12.3 Marcado semántico vs. "divitis": landmarks y orden de headings
+### 12.3 Semantic markup vs. "divitis": landmarks and heading order
 
-- `<div>` y `<span>` son **neutrales** (bloque / línea). Usarlos **solo** para maquetación cuando
-  **no exista** una etiqueta semántica adecuada.
-- **Encabezados `<h1>`–`<h6>`**: estructuran la importancia, no el tamaño de fuente (eso es CSS).
-  - Un documento tiene **un único `<h1>`**.
-  - **No saltear niveles** (`<h1>` → `<h3>` sin `<h2>` en el medio): un lector de pantalla navega el
-    documento saltando de heading en heading; un salto de nivel se interpreta como "me perdí una
-    sección" y rompe el mapa mental de la página. Bajar de nivel siempre de a uno.
-  - El orden de los headings en el DOM es el orden en que los anuncia el lector de pantalla —
-    **no depende del orden visual que dé el CSS** (`order` de flex/grid no reordena la navegación por
-    heading).
-- **Landmarks de sección** (cada uno expone un **rol ARIA implícito**; un lector de pantalla puede
-  saltar directo entre landmarks con una tecla, sin leer todo el documento):
+- `<div>` and `<span>` are **neutral** (block / inline). Use them **only** for layout when
+  **no** suitable semantic tag exists.
+- **Headings `<h1>`–`<h6>`**: they structure importance, not font size (that is CSS).
+  - A document has **a single `<h1>`**.
+  - **Do not skip levels** (`<h1>` → `<h3>` without an `<h2>` in between): a screen reader navigates the
+    document by jumping from heading to heading; a level jump is read as "I missed a
+    section" and breaks the mental map of the page. Always go down one level at a time.
+  - The order of the headings in the DOM is the order in which the screen reader announces them —
+    **it does not depend on the visual order the CSS gives** (flex/grid `order` does not reorder
+    heading navigation).
+- **Section landmarks** (each one exposes an **implicit ARIA role**; a screen reader can
+  jump straight between landmarks with one key, without reading the whole document):
 
-  | Etiqueta | Rol implícito | Uso |
+  | Tag | Implicit role | Use |
   |---|---|---|
-  | `<main>` | `main` | Contenido **principal y único** de la página. No incluye elementos repetidos entre páginas (navbars globales, footers globales). Debe haber **uno solo** por documento. |
-  | `<header>` | `banner` (en la raíz) / sin rol de landmark dentro de `<section>`/`<article>` | Grupo introductorio/de navegación. |
-  | `<nav>` | `navigation` | Bloque de enlaces de navegación. Si hay varios, diferenciarlos con `aria-label` (`<nav aria-label="Principal">`, `<nav aria-label="Migas de pan">`). |
-  | `<section>` | `region` (solo si tiene nombre accesible: `aria-labelledby`/`aria-label`) | Agrupación temática de contenido. Un `<section>` sin nombre accesible no es un landmark real para el lector de pantalla, es solo agrupación visual. |
-  | `<article>` | `article` | Contenido autónomo, con sentido completo si se extrae y distribuye aislado. |
-  | `<aside>` | `complementary` | Contenido tangencial/secundario (tags, herramientas laterales). |
-  | `<footer>` | `contentinfo` (en la raíz) | Pie de sección o documento (autoría, legal, copyright). |
+  | `<main>` | `main` | **Main and unique** content of the page. It does not include elements repeated across pages (global navbars, global footers). There must be **only one** per document. |
+  | `<header>` | `banner` (at the root) / no landmark role inside `<section>`/`<article>` | Introductory/navigation group. |
+  | `<nav>` | `navigation` | Block of navigation links. If there are several, tell them apart with `aria-label` (`<nav aria-label="Principal">`, `<nav aria-label="Migas de pan">`). |
+  | `<section>` | `region` (only if it has an accessible name: `aria-labelledby`/`aria-label`) | Thematic grouping of content. A `<section>` without an accessible name is not a real landmark for the screen reader, it is only visual grouping. |
+  | `<article>` | `article` | Self-contained content, fully meaningful if extracted and distributed in isolation. |
+  | `<aside>` | `complementary` | Tangential/secondary content (tags, side tools). |
+  | `<footer>` | `contentinfo` (at the root) | Footer of a section or document (authorship, legal, copyright). |
 
-- **Énfasis de texto**:
-  - `<strong>` → importancia semántica (negrita por defecto).
-  - `<em>` → énfasis de entonación (cursiva por defecto).
-  - `<small>` → comentarios secundarios, notas al pie, avisos legales. **No** por mera estética.
-- **`<search>`** envuelve buscadores y filtros: es el landmark de búsqueda, sin `role="search"`.
+- **Text emphasis**:
+  - `<strong>` → semantic importance (bold by default).
+  - `<em>` → stress emphasis (italic by default).
+  - `<small>` → secondary comments, footnotes, legal notices. **Not** for mere aesthetics.
+- **`<search>`** wraps search boxes and filters: it is the search landmark, without `role="search"`.
 
-### 12.4 Equipos de etiquetas que van juntas (recetas semánticas)
+### 12.4 Tags that go together (semantic recipes)
 
-- **`<label>` + `<input>`** — el `label` nombra el campo y se conecta con `for` (label) = `id`
-  (input); al hacer clic en el texto, el foco salta al campo.
+- **`<label>` + `<input>`** — the `label` names the field and connects through `for` (label) = `id`
+  (input); when the text is clicked, focus jumps to the field.
 
   ```html
-  <label for="correo-usuario">Correo electrónico:</label>
-  <input type="email" id="correo-usuario" name="email" placeholder="nombre@example.com">
+  <label for="email-user">Correo electrónico:</label>
+  <input type="email" id="email-user" name="email" placeholder="name@example.com">
   ```
 
-- **`<picture>` + `<source>` + `<img>`** — imágenes adaptables. `<source>` da opciones según la
-  pantalla; **siempre** cerrar con un `<img>` de respaldo.
+- **`<picture>` + `<source>` + `<img>`** — responsive images. `<source>` gives options depending on the
+  screen; **always** close with a fallback `<img>`.
 
   ```html
   <picture>
-    <source media="(min-width: 50em)" srcset="banner-grande.jpg">
+    <source media="(min-width: 50em)" srcset="banner-large.jpg">
     <source media="(min-width: 25em)" srcset="banner-movil.jpg">
-    <img src="banner-defecto.jpg" alt="Banner de bienvenida">
+    <img src="banner-default.jpg" alt="Banner de bienvenida">
   </picture>
   ```
 
-- **`<dl>` + `<dt>` + `<dd>`** — listas de descripción (glosarios, pares clave-valor). `<dt>` término,
-  `<dd>` descripción.
-- **`<ul>`/`<ol>` + `<li>`** — las listas **solo** admiten `<li>` como hijos directos (nada de texto
-  suelto). `ul` sin orden, `ol` numerada.
-- **`<figure>` + `<figcaption>`** — figura/ilustración con pie de foto.
-- **`<table>` + `<tr>` + `<th>`/`<td>`** — datos tabulares: fila por fila, con celdas de
-  encabezado (`<th scope="col">`/`<th scope="row">`) o de datos (`<td>`). El atributo `scope` es lo
-  que le permite a un lector de pantalla anunciar "columna: Total" al entrar a cada celda — sin él,
-  una tabla de datos es ilegible por voz aunque se vea perfecta.
-- **`<select>` + `<option>`** — menú desplegable de opciones (ver estilizado moderno en
+- **`<dl>` + `<dt>` + `<dd>`** — description lists (glossaries, key-value pairs). `<dt>` term,
+  `<dd>` description.
+- **`<ul>`/`<ol>` + `<li>`** — lists admit **only** `<li>` as direct children (no loose
+  text). `ul` unordered, `ol` numbered.
+- **`<figure>` + `<figcaption>`** — figure/illustration with a caption.
+- **`<table>` + `<tr>` + `<th>`/`<td>`** — tabular data: row by row, with header cells
+  (`<th scope="col">`/`<th scope="row">`) or data cells (`<td>`). The `scope` attribute is what
+  lets a screen reader announce "column: Total" when entering each cell — without it,
+  a data table is unreadable by voice even if it looks perfect.
+- **`<select>` + `<option>`** — dropdown menu of options (for modern styling see
   [13-css3-layouts-animations.md](./13-css3-layouts-animations.md) §13.20).
 
-### 12.5 Elementos reemplazables y multimedia
+### 12.5 Replaced elements and multimedia
 
-Sus dimensiones/contenido vienen de un recurso externo; no llevan contenido de texto plano ni
-requieren cierre nativo.
+Their dimensions/content come from an external resource; they carry no plain text content and
+do not require a native closing tag.
 
 - **`<img>`**:
-  - `src` (ruta), `alt` (texto alternativo: accesibilidad + SEO + fallback de red). `alt=""` (vacío,
-    no ausente) para imágenes puramente decorativas: le dice explícitamente al lector de pantalla que
-    la ignore, en vez de leer el nombre de archivo.
-  - `loading="lazy"` difiere la carga hasta acercarse al viewport. **No** usarlo en imágenes
-    *above the fold* (parte superior visible inicial): retrasa el LCP.
+  - `src` (path), `alt` (alternative text: accessibility + SEO + network fallback). `alt=""` (empty,
+    not absent) for purely decorative images: it tells the screen reader explicitly to
+    ignore it, instead of reading the file name.
+  - `loading="lazy"` defers loading until the image gets near the viewport. Do **not** use it on
+    *above the fold* images (the initially visible top part): it delays the LCP.
 - **`<audio>` / `<video>`**:
-  - `controls` muestra la UI nativa (su aspecto varía según el navegador).
-  - `autoplay` está **bloqueado** salvo que se acompañe de `muted`.
-  - `loop` (reinicio infinito), `poster` (imagen de portada del video).
-  - **`<track kind="captions" src="..." srclang="es" label="Español">`** dentro de `<video>` agrega
-    subtítulos/captions — es la forma nativa de hacer accesible un video a usuarios sordos o con el
-    audio apagado; sin `<track>`, el contenido hablado del video no tiene ningún equivalente textual.
-- **`<iframe>`** (incrusta un documento externo aislado):
-  - `allow` configura permisos/APIs de hardware (giroscopio, acelerómetro, portapapeles…).
-  - `allowfullscreen` permite solicitar pantalla completa.
-  - **Seguridad**: un sitio puede bloquear ser embebido vía cabeceras HTTP para evitar
+  - `controls` shows the native UI (its look varies by browser).
+  - `autoplay` is **blocked** unless accompanied by `muted`.
+  - `loop` (infinite restart), `poster` (cover image of the video).
+  - **`<track kind="captions" src="..." srclang="es" label="Español">`** inside `<video>` adds
+    subtitles/captions — it is the native way to make a video accessible to deaf users or users with the
+    audio off; without `<track>`, the spoken content of the video has no text equivalent at all.
+- **`<iframe>`** (embeds an isolated external document):
+  - `allow` configures permissions/hardware APIs (gyroscope, accelerometer, clipboard…).
+  - `allowfullscreen` allows requesting full screen.
+  - **Security**: a site can block being embedded through HTTP headers to prevent
     **clickjacking**.
 
-### 12.6 ARIA: "sin ARIA es mejor que con ARIA mal puesta"
+### 12.6 ARIA: "no ARIA is better than bad ARIA"
 
-Esta es la primera regla del W3C sobre ARIA (*"No ARIA is better than Bad ARIA"*) y la más
-incumplida en la práctica: agregar `role`/`aria-*` a un elemento que ya tenía la semántica correcta,
-de forma redundante o contradictoria, **empeora** la experiencia de un lector de pantalla en vez de
-mejorarla — le miente sobre qué es el elemento y qué hace.
+This is the first W3C rule about ARIA (*"No ARIA is better than Bad ARIA"*) and the most
+violated in practice: adding `role`/`aria-*` to an element that already had the correct semantics,
+redundantly or contradictorily, **worsens** the screen reader experience instead of
+improving it — it lies about what the element is and what it does.
 
-**Las 5 reglas de ARIA (W3C ARIA Authoring Practices), en orden de prioridad:**
+**The 5 ARIA rules (W3C ARIA Authoring Practices), in priority order:**
 
-1. **Si existe un elemento HTML nativo con la semántica y el comportamiento que necesitás, usalo** en
-   vez de re-implementar el rol y el comportamiento con `role` + ARIA sobre un elemento genérico.
-   Un `<button>` trae gratis: rol, estado `:focus`, activación con Enter/Espacio, inclusión en el
-   orden de tabulación. Un `<div role="button">` no trae nada de eso: hay que cablear el teclado a
-   mano y es fácil olvidar un caso (Espacio, por ejemplo).
-2. **No cambies la semántica nativa** salvo que sea absolutamente necesario (ej. no pongas
-   `role="heading"` sobre un `<div>` si podés usar `<h2>`).
-3. **Todo control interactivo hecho con ARIA debe ser 100% operable por teclado** (foco visible, y
-   las teclas esperadas para ese rol — flechas en un `listbox`, Enter/Espacio en un `button`, Escape
-   para cerrar un `dialog`).
-4. **No uses `role="presentation"` ni `aria-hidden="true"` sobre un elemento que puede recibir
-   foco** (rompe la navegación por teclado: el elemento sigue siendo alcanzable con Tab pero el
-   lector de pantalla lo trata como si no existiera).
-5. **Todo elemento interactivo necesita un nombre accesible** (texto visible, `aria-label` o
-   `aria-labelledby`) — un ícono de botón sin texto ni `aria-label` es un botón mudo para un lector de
-   pantalla.
+1. **If a native HTML element exists with the semantics and behavior you need, use it** instead of
+   re-implementing the role and behavior with `role` + ARIA on a generic element.
+   A `<button>` brings for free: role, `:focus` state, activation with Enter/Space, inclusion in the
+   tab order. A `<div role="button">` brings none of that: the keyboard has to be wired by
+   hand and it is easy to forget a case (Space, for example).
+2. **Do not change the native semantics** unless it is absolutely necessary (e.g. do not put
+   `role="heading"` on a `<div>` if you can use `<h2>`).
+3. **Every interactive control built with ARIA must be 100% keyboard operable** (visible focus, and
+   the keys expected for that role — arrows in a `listbox`, Enter/Space in a `button`, Escape
+   to close a `dialog`).
+4. **Do not use `role="presentation"` or `aria-hidden="true"` on an element that can receive
+   focus** (it breaks keyboard navigation: the element is still reachable with Tab but the
+   screen reader treats it as if it did not exist).
+5. **Every interactive element needs an accessible name** (visible text, `aria-label` or
+   `aria-labelledby`) — an icon button with no text or `aria-label` is a mute button for a screen
+   reader.
 
 ```html
-<!-- ❌ MAL — reinventa un botón, se olvida el teclado y es redundante -->
-<div role="button" tabindex="0" onclick="guardar()" aria-label="Guardar">Guardar</div>
+<!-- ❌ BAD — reinvents a button, forgets the keyboard and is redundant -->
+<div role="button" tabindex="0" onclick="save()" aria-label="Guardar">Guardar</div>
 
-<!-- ✅ BIEN — el elemento nativo ya resuelve las 5 reglas -->
-<button type="button" (click)="guardar()">Guardar</button>
+<!-- ✅ GOOD — the native element already solves the 5 rules -->
+<button type="button" (click)="save()">Guardar</button>
 ```
 
-- **`hidden`** → atributo booleano global; el navegador omite el render visual (equivalente nativo a
-  un estado oculto controlable por JS, sin pelear con `display: none` vía CSS).
-- **`role="…"` genérico**: reservarlo para los casos sin equivalente nativo (`role="alert"`, patrones compuestos tipo `tablist`/`tab`/`tabpanel`). Para esos patrones complejos
-  en Angular, usar `@angular/aria` (ver [03-html-templates.md](./03-html-templates.md) §3.1) en vez de
-  armar el `role`/teclado a mano.
-- `target="_blank"` + **`rel="noreferrer"`** → al abrir enlaces externos en pestaña nueva, evita
-  vulnerabilidades y restringe el envío del `Referer`.
-- `download` → fuerza la descarga del archivo en vez de navegar (limitado al **mismo dominio**).
-- **Efecto secundario de los `id`**: un `id` en HTML crea una referencia global en `window` (acceso
-  directo desde JS). Se desaconseja abusar por riesgo de colisiones.
+- **`hidden`** → global boolean attribute; the browser skips the visual render (native equivalent of
+  a hidden state controllable by JS, without fighting `display: none` via CSS).
+- **Generic `role="…"`**: reserve it for cases with no native equivalent (`role="alert"`, composite patterns like `tablist`/`tab`/`tabpanel`). For those complex patterns
+  in Angular, use `@angular/aria` (see [03-html-templates.md](./03-html-templates.md) §3.1) instead of
+  assembling the `role`/keyboard by hand.
+- `target="_blank"` + **`rel="noreferrer"`** → when opening external links in a new tab, it prevents
+  vulnerabilities and restricts sending the `Referer`.
+- `download` → forces the file to download instead of navigating (limited to the **same domain**).
+- **Side effect of `id`s**: an `id` in HTML creates a global reference on `window` (direct access
+  from JS). Abusing it is discouraged because of the risk of collisions.
 
-**Casos que se hacen mal seguido:**
+**Cases that are often done wrong:**
 
-- **`disabled` saca el control del foco**: quien usa lector de pantalla no se entera de que existe. En una
-  acción que conviene descubrir (botón de una barra, acción de fila), `aria-disabled="true"` y bloquear la acción
-  en el handler:
-  `<button type="button" [attr.aria-disabled]="!puedeGuardar()" (click)="puedeGuardar() && guardar()">`.
-- **Nombres repetidos**: diez botones "Editar" en una tabla se leen iguales. Sumar el dato de la fila con texto
-  oculto (`Editar <span class="u-sr-only">{{ fila.nombre }}</span>`) o con `aria-label`. El nombre accesible
-  contiene el texto visible tal cual (WCAG 2.5.3) y no repite el rol: `<nav aria-label="Principal">`, no
+- **`disabled` takes the control out of focus**: someone using a screen reader does not find out it exists. In an
+  action worth discovering (toolbar button, row action), use `aria-disabled="true"` and block the action
+  in the handler:
+  `<button type="button" [attr.aria-disabled]="!canSave()" (click)="canSave() && save()">`.
+- **Repeated names**: ten "Editar" buttons in a table read the same. Add the row's data with hidden
+  text (`Editar <span class="u-sr-only">{{ row.name }}</span>`) or with `aria-label`. The accessible name
+  contains the visible text as is (WCAG 2.5.3) and does not repeat the role: `<nav aria-label="Principal">`, not
   "Navegación principal".
-- **Mensaje de estado** (aviso, "Copiado", resultado de una acción): `<output>`, no `<p role="status">` (Sonar
-  `Web:S6819`); ya trae `role="status"` implícito. Es inline: `display: block` en su clase si va en su propio
-  renglón. Solo admite contenido de frase (texto, `<span>`, `<strong>`): con `<p>` o `<div>` adentro, se deja
-  `role="status"` en el contenedor.
-- **Ícono clickeable** (cerrar, eliminar): `<button type="button" [attr.aria-label]>` con el ícono adentro en un
-  `<span aria-hidden="true">`, nunca `<span role="button" tabindex="0">` con `keydown` a mano (Sonar `Web:S6819`).
-  Las clases del ícono (`mask` + `background-color`) van en el `<span>`, no en el `<button>`; el botón lleva el reset
+- **Status message** (notice, "Copiado", result of an action): `<output>`, not `<p role="status">` (Sonar
+  `Web:S6819`); it already carries an implicit `role="status"`. It is inline: `display: block` in its class if it goes on its own
+  line. It only admits phrasing content (text, `<span>`, `<strong>`): with `<p>` or `<div>` inside, leave
+  `role="status"` on the container.
+- **Clickable icon** (close, delete): `<button type="button" [attr.aria-label]>` with the icon inside a
+  `<span aria-hidden="true">`, never `<span role="button" tabindex="0">` with a hand-written `keydown` (Sonar `Web:S6819`).
+  The icon classes (`mask` + `background-color`) go on the `<span>`, not on the `<button>`; the button carries the reset
   `display: inline-flex; padding: 0; border: 0; background: none;`.
-- **Nombre accesible de un `<select>`** (Sonar `Web:S7927`): el texto visible es la opción elegida, así que el
-  `aria-label` usa una palabra que está en las opciones (`aria-label="Página"` con opciones "Página 3"), no una
-  frase distinta ("Página de la firma").
-- **`role="application"` a propósito** (lienzo o recuadro que se mueve con flechas): Sonar `Web:S6845` marca su
-  `tabindex`. Es falso positivo: sin ese rol, el lector de pantalla se queda con las flechas. Se marca en la misma
-  línea que abre el tag: `<!-- NOSONAR: motivo --><div`.
-- **`<ul>` sin viñetas en Safari**: con `list-style: none` o `display: flex` Safari deja de anunciarla como
-  lista. Si la lista importa (menú, etiquetas, cards), `role="list"` en ese `<ul>`; en el resto es redundante.
+- **Accessible name of a `<select>`** (Sonar `Web:S7927`): the visible text is the chosen option, so the
+  `aria-label` uses a word that is in the options (`aria-label="Página"` with options "Página 3"), not a
+  different phrase ("Página de la firma").
+- **`role="application"` on purpose** (canvas or box moved with arrows): Sonar `Web:S6845` flags its
+  `tabindex`. It is a false positive: without that role, the screen reader keeps the arrows. Mark it on the same
+  line that opens the tag: `<!-- NOSONAR: reason --><div`.
+- **`<ul>` without bullets in Safari**: with `list-style: none` or `display: flex` Safari stops announcing it as a
+  list. If the list matters (menu, tags, cards), put `role="list"` on that `<ul>`; elsewhere it is redundant.
 
-### 12.7 Formularios nativos y componentes interactivos modernos
+### 12.7 Native forms and modern interactive components
 
-- `<form method="post" action="…">` → captura y envío nativo de datos.
-- `<fieldset>` + `<legend>` → agrupación visual/semántica de campos con título (ej. un grupo de
-  radios "Método de pago" necesita un `<legend>`, no alcanza con un `<label>` suelto arriba).
-- **Asociación de `<label>`**: enlazar de forma unívoca para ampliar el área de click y dar
-  accesibilidad. Dos formas: **envolver** el input con el `<label>`, **o** usar `for` = `id` del
+- `<form method="post" action="…">` → native capture and submission of data.
+- `<fieldset>` + `<legend>` → visual/semantic grouping of fields with a title (e.g. a group of
+  radios "Método de pago" needs a `<legend>`, a loose `<label>` above is not enough).
+- **`<label>` association**: link it unambiguously to enlarge the click area and give
+  accessibility. Two ways: **wrap** the input with the `<label>`, **or** use `for` = `id` of the
   input.
-- **Tipos semánticos de `<input>`** (`email`, `tel`, `number`, `date`, `color`, `search`…) →
-  validación nativa y teclado adaptado en móvil (`type="tel"` muestra teclado numérico, no
-  `type="number"`, que además admite flechas de incremento indeseadas en un teléfono).
-- **`inputmode`** (`numeric`, `decimal`, `tel`, `email`, `url`, `search`, `none`) → controla el
-  teclado virtual **sin** cambiar el tipo de dato ni la validación; útil cuando el valor es texto pero
-  se ingresa con dígitos (ej. un código postal: `type="text" inputmode="numeric"`).
-- **`autocomplete`** con un token específico (`"email"`, `"given-name"`, `"family-name"`,
-  `"tel"`, `"street-address"`, `"cc-number"`…) además de acelerar el llenado, es una señal de
-  accesibilidad: ayuda a autocompletadores y gestores de contraseñas a identificar el campo
-  correctamente. `autocomplete="off"` solo cuando el dato es genuinamente sensible/único (ej. un
-  código de verificación de un solo uso).
-- **Validación nativa**: `required`, `pattern="…"` (regex), `min`/`max`/`step` (numéricos y fechas),
-  `minlength`/`maxlength` — todos validan antes del `submit`, sin JS. El formulario expone
-  `:valid`/`:invalid`/`:user-invalid` para estilizar sin lógica (ver
-  [13-css3-layouts-animations.md](./13-css3-layouts-animations.md)). `novalidate` en el `<form>`
-  desactiva la validación nativa del navegador cuando la maneja enteramente JS (ej. Signal Forms) para
-  evitar que el navegador muestre su propio globo de error duplicado.
-- **`showPicker()`** abre desde un botón propio el selector nativo de un `<input>` (`date`, `time`,
-  `color`, `file`). Solo con controles nativos: con librería de UI, el date-picker es el de la librería.
-  - El input no lleva `hidden` ni `display: none`: sale del árbol de accesibilidad, queda sin label y el
-    valor elegido no se lee. Sigue visible, con su `<label>`, y el botón es un atajo extra con nombre
-    propio.
-  - Para `type="file"` no hace falta JS: un `<label for>` sobre el input ya abre el selector.
-  - Solo dentro de un gesto del usuario (`(click)`); fuera de uno tira `NotAllowedError`, y en un iframe
-    de otro origen, `SecurityError`.
-  - No es Baseline (Chrome 99, Firefox 101, Safari 17.4; en `<select>`, sin Safari): chequear
-    `'showPicker' in HTMLInputElement.prototype` y, sin soporte, dejar el control nativo a la vista.
+- **Semantic `<input>` types** (`email`, `tel`, `number`, `date`, `color`, `search`…) →
+  native validation and adapted keyboard on mobile (`type="tel"` shows a numeric keyboard, `type="number"` does not
+  — and it also admits unwanted increment arrows on a phone).
+- **`inputmode`** (`numeric`, `decimal`, `tel`, `email`, `url`, `search`, `none`) → controls the
+  virtual keyboard **without** changing the data type or the validation; useful when the value is text but
+  is entered with digits (e.g. a postal code: `type="text" inputmode="numeric"`).
+- **`autocomplete`** with a specific token (`"email"`, `"given-name"`, `"family-name"`,
+  `"tel"`, `"street-address"`, `"cc-number"`…) besides speeding up filling, is an accessibility
+  signal: it helps autofillers and password managers identify the field
+  correctly. `autocomplete="off"` only when the data is genuinely sensitive/unique (e.g. a
+  single-use verification code).
+- **Native validation**: `required`, `pattern="…"` (regex), `min`/`max`/`step` (numbers and dates),
+  `minlength`/`maxlength` — all validate before `submit`, without JS. The form exposes
+  `:valid`/`:invalid`/`:user-invalid` to style without logic (see
+  [13-css3-layouts-animations.md](./13-css3-layouts-animations.md)). `novalidate` on the `<form>`
+  turns off the browser's native validation when JS handles it entirely (e.g. Signal Forms) to
+  prevent the browser from showing its own duplicated error bubble.
+- **`showPicker()`** opens the native picker of an `<input>` (`date`, `time`,
+  `color`, `file`) from your own button. Only with native controls: with a UI library, the date-picker is the library's.
+  - The input carries no `hidden` or `display: none`: it leaves the accessibility tree, ends up without a label and the
+    chosen value is not read. It stays visible, with its `<label>`, and the button is an extra shortcut with its own
+    name.
+  - For `type="file"` no JS is needed: a `<label for>` on the input already opens the picker.
+  - Only inside a user gesture (`(click)`); outside one it throws `NotAllowedError`, and in a cross-origin
+    iframe, `SecurityError`.
+  - It is not Baseline (Chrome 99, Firefox 101, Safari 17.4; on `<select>`, no Safari): check
+    `'showPicker' in HTMLInputElement.prototype` and, without support, leave the native control in view.
 
   ```html
-  <!-- ❌ input oculto: sin label, fuera del árbol de accesibilidad -->
-  <input #vencimiento type="date" hidden />
-  <button type="button" (click)="vencimiento.showPicker()">Elegir fecha</button>
+  <!-- ❌ hidden input: no label, outside the accessibility tree -->
+  <input #expiry type="date" hidden />
+  <button type="button" (click)="expiry.showPicker()">Elegir fecha</button>
 
-  <!-- ✅ input visible con label; el botón solo suma un atajo -->
-  <label for="vencimiento">Vencimiento</label>
-  <input #vencimiento id="vencimiento" type="date" />
-  <button type="button" (click)="vencimiento.showPicker()">Abrir calendario</button>
+  <!-- ✅ visible input with label; the button only adds a shortcut -->
+  <label for="expiry">Vencimiento</label>
+  <input #expiry id="expiry" type="date" />
+  <button type="button" (click)="expiry.showPicker()">Abrir calendario</button>
   ```
 
-- `<datalist>` (`<input list="id">`) → input de texto con opciones autocompletables precargadas.
-- `<details>` + `<summary>` → acordeón nativo (típico en FAQ); atributo booleano `open` para
-  arrancar expandido. Es accesible por teclado y por lector de pantalla sin una sola línea de JS.
-- `<dialog>` → modal nativo; se controla por JS con `.showModal()` y `.close()` (animación de
-  entrada/salida en [13-css3-layouts-animations.md](./13-css3-layouts-animations.md) §13.19). Maneja
-  foco y `Escape` nativamente: al abrir con `showModal()`, el navegador atrapa el foco adentro solo;
-  no hace falta un `cdkTrapFocus` para un `<dialog>` nativo.
-- **`<dialog>` propio, lo que se hace mal** (con librería de UI, el modal es el de la librería):
-  - No agregar `role="dialog"`, `aria-modal`, trampa de foco, `inert` ni handler de Escape: `showModal()` ya lo
-    hace y devuelve el foco al botón que abrió. Nombre con `aria-labelledby`.
-  - Abrir desde el template con `(click)="dialogo.showModal()"` sobre una template ref. `command` /
-    `commandfor` son Baseline recién desde dic 2025: en un navegador anterior el botón no hace nada.
-  - Cerrar con `<form method="dialog">`. En una confirmación destructiva, `autofocus` en la acción segura
-    (Cancelar). No poner `display` en `dialog` sin `[open]`: pisa el estado cerrado.
-  - **Cerrar con click afuera**: `closedby="any"` no funciona en Safari. Si el pedido lo exige, va un handler,
-    que anda en todos los navegadores. Compara la posición del puntero con la caja: `event.target` solo no
-    alcanza, porque un click en el padding del diálogo también lo tiene como target.
+- `<datalist>` (`<input list="id">`) → text input with preloaded autocomplete options.
+- `<details>` + `<summary>` → native accordion (typical in FAQs); boolean attribute `open` to
+  start expanded. It is accessible by keyboard and by screen reader without a single line of JS.
+- `<dialog>` → native modal; controlled by JS with `.showModal()` and `.close()` (enter/exit
+  animation in [13-css3-layouts-animations.md](./13-css3-layouts-animations.md) §13.19). It handles
+  focus and `Escape` natively: when opened with `showModal()`, the browser traps focus inside by itself;
+  a `cdkTrapFocus` is not needed for a native `<dialog>`.
+- **Own `<dialog>`, what is done wrong** (with a UI library, the modal is the library's):
+  - Do not add `role="dialog"`, `aria-modal`, focus trap, `inert` or an Escape handler: `showModal()` already
+    does it and returns focus to the button that opened it. Name it with `aria-labelledby`.
+  - Open from the template with `(click)="dialog.showModal()"` on a template ref. `command` /
+    `commandfor` are Baseline only since Dec 2025: in an older browser the button does nothing.
+  - Close with `<form method="dialog">`. In a destructive confirmation, `autofocus` on the safe action
+    (Cancel). Do not set `display` on `dialog` without `[open]`: it overrides the closed state.
+  - **Close on click outside**: `closedby="any"` does not work in Safari. If the request demands it, use a handler,
+    which works in all browsers. It compares the pointer position with the box: `event.target` alone is not
+    enough, because a click on the dialog's padding also has it as the target.
 
     ```html
-    <dialog #ayuda aria-labelledby="ayuda-titulo" (click)="onClickFuera($event, ayuda)">
+    <dialog #help aria-labelledby="help-title" (click)="onClickOutside($event, help)">
     ```
 
     ```ts
-    protected onClickFuera(event: MouseEvent, dialogo: HTMLDialogElement): void {
-      if (event.target !== dialogo) return; // click en el contenido, o Enter sobre un botón interno
-      const caja = dialogo.getBoundingClientRect();
-      const adentro =
-        event.clientX >= caja.left && event.clientX <= caja.right &&
-        event.clientY >= caja.top && event.clientY <= caja.bottom;
-      if (!adentro) dialogo.close();
+    protected onClickOutside(event: MouseEvent, dialog: HTMLDialogElement): void {
+      if (event.target !== dialog) return; // click on the content, or Enter on an inner button
+      const box = dialog.getBoundingClientRect();
+      const inside =
+        event.clientX >= box.left && event.clientX <= box.right &&
+        event.clientY >= box.top && event.clientY <= box.bottom;
+      if (!inside) dialog.close();
     }
     ```
 
-  - **Cambios sin guardar**: la guarda va en el evento `cancel` (`event.preventDefault()` y pedir confirmación);
-    así cubre Escape además del botón.
-  - **Scroll del fondo**: `showModal()` no lo bloquea. No tocar `overflow` de `body` (mueve el layout y rompe
-    `sticky`). Mejora progresiva, sin soporte en Safari:
+  - **Unsaved changes**: the guard goes on the `cancel` event (`event.preventDefault()` and ask for confirmation);
+    that way it covers Escape as well as the button.
+  - **Background scroll**: `showModal()` does not lock it. Do not touch `overflow` of `body` (it shifts the layout and breaks
+    `sticky`). Progressive enhancement, no support in Safari:
     `dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }`.
-- **Qué overlay propio**: interrumpe y bloquea (confirmar, formulario) → `<dialog>` modal. El usuario sigue
-  trabajando (menú, ayuda contextual) → `popover` (Baseline ene 2025) sobre un elemento semántico, no `<dialog>`.
-- **`<details>`**: sin headings, enlaces ni botones dentro de `<summary>` (varios lectores lo exponen como botón
-  y el heading se pierde). `name` compartido entre varios los hace excluyentes sin JS (Baseline sep 2024).
-- **Botón de copiar**: `navigator.clipboard.writeText()` dentro de `try` / `catch` (solo funciona en HTTPS). El
-  resultado, también el fallo, se anuncia en un `<output>` que ya está en el DOM vacío, no creado
-  con `@if`. No deshabilitar el botón al copiar: pierde el foco. Copiar una **tabla**:
-  `navigator.clipboard.write([new ClipboardItem({ 'text/plain': ..., 'text/html': ... })])` con las dos
-  versiones como `Blob` (texto separado por tabs y `<table>`): Excel y Sheets pegan celdas, un editor de
-  texto pega el plano. Las celdas del `<table>` se escapan (§15): son datos, no HTML.
-- **Campos de identificadores** (DNI, CUIT, expediente, usuario): `spellcheck="false"`, `autocapitalize="none"`
-  y `autocorrect="off"`, para que el navegador no subraye ni corrija el valor.
-- **`autocomplete` describe datos de quien escribe.** Un campo con datos de un tercero (un imputado, un
-  testigo) no lleva token de datos personales como `name` o `email`.
+- **Which own overlay**: it interrupts and blocks (confirm, form) → modal `<dialog>`. The user keeps
+  working (menu, contextual help) → `popover` (Baseline Jan 2025) on a semantic element, not `<dialog>`.
+- **`<details>`**: no headings, links or buttons inside `<summary>` (several readers expose it as a button
+  and the heading is lost). A shared `name` across several makes them mutually exclusive without JS (Baseline Sep 2024).
+- **Copy button**: `navigator.clipboard.writeText()` inside `try` / `catch` (it only works on HTTPS). The
+  result, failure included, is announced in an `<output>` that is already in the DOM, empty, not created
+  with `@if`. Do not disable the button on copy: it loses focus. Copying a **table**:
+  `navigator.clipboard.write([new ClipboardItem({ 'text/plain': ..., 'text/html': ... })])` with both
+  versions as `Blob` (tab-separated text and `<table>`): Excel and Sheets paste cells, a text
+  editor pastes the plain one. The `<table>` cells are escaped (§15): they are data, not HTML.
+- **Identifier fields** (national ID, tax ID, case file, user): `spellcheck="false"`, `autocapitalize="none"`
+  and `autocorrect="off"`, so the browser does not underline or correct the value.
+- **`autocomplete` describes data of the person typing.** A field with data of a third party (a defendant, a
+  witness) carries no personal-data token such as `name` or `email`.
+### 12.8 SEO and metadata in Angular (`Title` / `Meta`, SSR)
 
-### 12.8 SEO y metadatos en Angular (`Title` / `Meta`, SSR)
+In a SPA there is no static `<title>`/`<meta>` per page as in plain HTML: each navigation
+switches component without reloading the document, so they **must be updated in code** on every
+route.
 
-En una SPA no hay un `<title>`/`<meta>` estático por página como en HTML plano: cada navegación
-cambia de componente sin recargar el documento, así que **hay que actualizarlos por código** en cada
-ruta.
-
-- **`Title`** (`@angular/platform-browser`) — cambia el `<title>` de la pestaña:
+- **`Title`** (`@angular/platform-browser`) — changes the tab's `<title>`:
 
   ```ts
   import { inject } from '@angular/core';
@@ -330,8 +328,8 @@ ruta.
   title.setTitle('Item #1234 — Gestión');
   ```
 
-- **Preferir `title` en la ruta antes que `Title.setTitle()` a mano en cada componente** — es
-  declarativo y no depende de que el componente se acuerde de llamarlo en el momento correcto:
+- **Prefer `title` on the route over `Title.setTitle()` by hand in each component** — it is
+  declarative and does not depend on the component remembering to call it at the right moment:
 
   ```ts
   // app.routes.ts
@@ -339,38 +337,38 @@ ruta.
     {
       path: 'items/:id',
       title: 'Detalle de item',
-      loadComponent: () => import('./item-detalle/item-detalle').then((m) => m.ItemDetalle),
+      loadComponent: () => import('./item-detail/item-detail').then((m) => m.ItemDetail),
     },
   ];
   ```
 
-  Para un título **dinámico** (que dependa de la URL, ej. el número de item), `title` acepta un
+  For a **dynamic** title (depending on the URL, e.g. the item number), `title` accepts a
   `ResolveFn<string>`:
   `` export const itemTitleResolver: ResolveFn<string> = (route) => `Item ${route.paramMap.get('id')}`; ``
-  Si depende de datos del back, el mismo `ResolveFn` devuelve un `Observable` o `Promise<string>`
-  (`inject(ItemsHttp).obtener(id).pipe(map((i) => i.nombre))`), sin `setTitle()` ni `effect()`. Para un prefijo/sufijo
-  consistente en toda la app (ej. agregar siempre `" | Gestión"`), extender `TitleStrategy` una
-  sola vez en `app.config.ts` en vez de repetir el sufijo ruta por ruta.
-- **Migas de pan desde el mismo `title`**: el `title` resuelto de cada ruta activa queda en
-  `ActivatedRouteSnapshot.title`, así que las migas se derivan del árbol de rutas sin `data: { breadcrumb }`
-  ni servicio aparte: una sola fuente para la pestaña y las migas (el sufijo de `TitleStrategy` no llega al
-  snapshot, solo al `<title>`). `computed()` que lee `lastSuccessfulNavigation()` y recorre el snapshot;
-  nunca `router.events` ni `effect()`. Las rutas sin `title` (layouts, `path: ''`) no generan miga.
+  If it depends on data from the back end, the same `ResolveFn` returns an `Observable` or `Promise<string>`
+  (`inject(ItemsHttp).get(id).pipe(map((i) => i.name))`), without `setTitle()` or `effect()`. For a consistent
+  prefix/suffix across the whole app (e.g. always append `" | Gestión"`), extend `TitleStrategy` just
+  once in `app.config.ts` instead of repeating the suffix route by route.
+- **Breadcrumbs from the same `title`**: the resolved `title` of each active route is kept in
+  `ActivatedRouteSnapshot.title`, so the breadcrumbs are derived from the route tree without `data: { breadcrumb }`
+  or a separate service: a single source for the tab and the breadcrumbs (the `TitleStrategy` suffix does not reach the
+  snapshot, only the `<title>`). A `computed()` that reads `lastSuccessfulNavigation()` and walks the snapshot;
+  never `router.events` or `effect()`. Routes without `title` (layouts, `path: ''`) generate no breadcrumb.
 
   ```ts
-  // layout/migas-de-pan/migas-de-pan.ts
+  // layout/breadcrumbs/breadcrumbs.ts
   @Component({
-    selector: 'app-migas-de-pan',
+    selector: 'app-breadcrumbs',
     imports: [RouterLink],
     template: `
       <nav aria-label="Migas de pan">
-        <ol class="migas">
-          @for (miga of migas(); track miga.url; let ultima = $last) {
-            <li class="migas__item">
-              @if (ultima) {
-                <span aria-current="page">{{ miga.titulo }}</span>
+        <ol class="breadcrumbs">
+          @for (breadcrumb of breadcrumbs(); track breadcrumb.url; let last = $last) {
+            <li class="breadcrumbs__item">
+              @if (last) {
+                <span aria-current="page">{{ breadcrumb.title }}</span>
               } @else {
-                <a [routerLink]="miga.url">{{ miga.titulo }}</a>
+                <a [routerLink]="breadcrumb.url">{{ breadcrumb.title }}</a>
               }
             </li>
           }
@@ -378,30 +376,30 @@ ruta.
       </nav>
     `,
   })
-  export class MigasDePan {
+  export class Breadcrumbs {
     private readonly _router = inject(Router);
 
-    readonly migas = computed(() => {
-      this._router.lastSuccessfulNavigation(); // recalcula al terminar cada navegación, con el snapshot ya nuevo
-      const migas: { titulo: string; url: string }[] = [];
+    readonly breadcrumbs = computed(() => {
+      this._router.lastSuccessfulNavigation(); // recomputed at the end of each navigation, with the new snapshot
+      const breadcrumbs: { title: string; url: string }[] = [];
       let url = '';
-      let ruta = this._router.routerState.snapshot.root.firstChild;
-      while (ruta) {
-        const segmento = ruta.url.map((s) => s.path).join('/');
-        if (segmento) url += `/${segmento}`;
-        if (ruta.title) migas.push({ titulo: ruta.title, url });
-        ruta = ruta.firstChild;
+      let route = this._router.routerState.snapshot.root.firstChild;
+      while (route) {
+        const segment = route.url.map((s) => s.path).join('/');
+        if (segment) url += `/${segment}`;
+        if (route.title) breadcrumbs.push({ title: route.title, url });
+        route = route.firstChild;
       }
-      return migas;
+      return breadcrumbs;
     });
   }
   ```
 
-  `lastSuccessfulNavigation()` y no `currentNavigation()`: el segundo cambia al empezar y al terminar la
-  navegación (dos recálculos, el primero con el snapshot viejo). La última miga va con `aria-current="page"`
-  y sin enlace; el separador es CSS (`.migas__item + .migas__item::before`), no texto en el template (§12.4).
-- **`Meta`** (`@angular/platform-browser`) — lee/escribe `<meta>` tags, incluyendo Open Graph para
-  compartir en redes:
+  `lastSuccessfulNavigation()` and not `currentNavigation()`: the latter changes when the navigation starts and when it ends
+  (two recomputations, the first with the old snapshot). The last breadcrumb carries `aria-current="page"`
+  and no link; the separator is CSS (`.breadcrumbs__item + .breadcrumbs__item::before`), not text in the template (§12.4).
+- **`Meta`** (`@angular/platform-browser`) — reads/writes `<meta>` tags, including Open Graph for
+  sharing on social networks:
 
   ```ts
   import { inject } from '@angular/core';
@@ -412,39 +410,39 @@ ruta.
   meta.updateTag({ property: 'og:title', content: 'Item #1234' });
   ```
 
-  `updateTag` actualiza el tag si ya existe (por su `name`/`property`) o lo crea si no — es el método
-  a usar casi siempre en vez de `addTag` (que duplica el tag si ya estaba).
-- **Por qué esto no alcanza sin SSR**: los bots de redes sociales (Facebook/LinkedIn/Slack/X) y la
-  mayoría de los *link unfurlers* **no ejecutan JavaScript** — leen el HTML tal como llega del
-  servidor. Si la app es CSR pura, esos bots ven el `<title>`/`<meta>` **por defecto** de
-  `index.html`, no el que Angular setea en runtime después de hidratar. Con **SSR** (`@angular/ssr`),
-  el HTML que llega al bot ya tiene el `<title>`/`<meta>` correctos porque `Title`/`Meta` corrieron en
-  el servidor durante el render de esa request. Googlebot sí ejecuta JS y puede tolerar CSR, pero el
-  resto de los crawlers, no — no asumir que "funciona en Google" significa "funciona para SEO/compartir
-  en general".
-- **`<link rel="canonical">` en SPA**: `Meta`/`Title` no manejan `rel="canonical"`. Si hace falta
-  fijarlo por ruta (para evitar contenido duplicado por query params de filtros/paginación), inyectar
-  `DOCUMENT` y manipular el `<link>` a mano, una sola vez en un servicio compartido, no por
-  componente.
+  `updateTag` updates the tag if it already exists (by its `name`/`property`) or creates it if not — it is the method
+  to use almost always instead of `addTag` (which duplicates the tag if it was already there).
+- **Why this is not enough without SSR**: social network bots (Facebook/LinkedIn/Slack/X) and most
+  *link unfurlers* **do not run JavaScript** — they read the HTML as it arrives from the
+  server. If the app is pure CSR, those bots see the **default** `<title>`/`<meta>` of
+  `index.html`, not the one Angular sets at runtime after hydrating. With **SSR** (`@angular/ssr`),
+  the HTML that reaches the bot already has the correct `<title>`/`<meta>` because `Title`/`Meta` ran on
+  the server during the render of that request. Googlebot does run JS and may tolerate CSR, but the
+  rest of the crawlers do not — do not assume that "it works on Google" means "it works for SEO/sharing
+  in general".
+- **`<link rel="canonical">` in a SPA**: `Meta`/`Title` do not handle `rel="canonical"`. If it has to be
+  set per route (to avoid duplicate content from filter/pagination query params), inject
+  `DOCUMENT` and manipulate the `<link>` by hand, once in a shared service, not per
+  component.
 
-### 12.9 Gestión de foco (focus management)
+### 12.9 Focus management
 
-- El **orden de tabulación** por defecto es el **orden del DOM** — no pelearlo con `tabindex`
-  positivo (mismo criterio que en Angular, ver
-  [03-html-templates.md](./03-html-templates.md) §3.1): si el foco "salta raro", el problema real casi
-  siempre es que el DOM no sigue el orden visual, no que falte un `tabindex`. Arreglar el DOM, no
-  parchear con `tabindex`.
-- **`autofocus`** enfoca un campo apenas carga la página. Usarlo con cautela: para un usuario de
-  lector de pantalla que recién entra a la página, saltar directo a un input sin escuchar el título ni
-  el contexto de la página es desorientador. Evitarlo en la carga inicial de una página completa;
-  aceptable en un `<dialog>` que el usuario **acaba de abrir** con una acción explícita (ya tiene
-  contexto).
-- **`inert`** en lo que no debe recibir foco ni leerse: el fondo de un overlay propio (el overlay no puede ser
-  descendiente del nodo `inert`) y los pasos inactivos de un wizard que siguen en el DOM:
-  `[attr.inert]="activo() ? null : ''"`. Un `<dialog>` abierto con `showModal()` ya deja inerte el fondo.
-- **Skip link**: un enlace oculto visualmente pero enfocable, primero en el `<body>`, que salta la
-  navegación repetitiva e va directo al contenido principal — indispensable para quien navega por
-  teclado en una página con un header/nav largo:
+- The default **tab order** is the **DOM order** — do not fight it with a positive `tabindex`
+  (same criterion as in Angular, see
+  [03-html-templates.md](./03-html-templates.md) §3.1): if focus "jumps strangely", the real problem
+  almost always is that the DOM does not follow the visual order, not that a `tabindex` is missing. Fix the DOM, do not
+  patch with `tabindex`.
+- **`autofocus`** focuses a field as soon as the page loads. Use it with caution: for a screen reader
+  user who has just entered the page, jumping straight to an input without hearing the title or
+  the page context is disorienting. Avoid it on the initial load of a full page;
+  acceptable in a `<dialog>` that the user **has just opened** with an explicit action (they already have
+  context).
+- **`inert`** on what must not receive focus or be read: the background of an own overlay (the overlay cannot be
+  a descendant of the `inert` node) and the inactive steps of a wizard that remain in the DOM:
+  `[attr.inert]="active() ? null : ''"`. A `<dialog>` opened with `showModal()` already makes the background inert.
+- **Skip link**: a link visually hidden but focusable, first in the `<body>`, that skips the repetitive
+  navigation and goes straight to the main content — indispensable for keyboard users on a page with a long
+  header/nav:
 
   ```html
   <body>
@@ -455,10 +453,10 @@ ruta.
   </body>
   ```
 
-  El CSS típico lo posiciona fuera de pantalla y lo trae a la vista solo en `:focus`.
-- **Foco en navegación de SPA**: al cambiar de "página" (ruta) en una SPA, el navegador **no** mueve
-  el foco como en una carga de documento completa — sigue donde estaba (a veces sobre un elemento que
-  ya no existe). Mover el foco explícitamente a un punto estable de la vista nueva (típicamente su
-  `<h1>`, con `tabindex="-1"` para que sea enfocable programáticamente sin entrar al orden de
-  tabulación) en cada cambio de ruta; si no se anuncia la navegación de algún modo, un usuario de
-  lector de pantalla no se entera de que "pasó de página".
+  The typical CSS positions it off screen and brings it into view only on `:focus`.
+- **Focus in SPA navigation**: when changing "page" (route) in a SPA, the browser does **not** move
+  focus as in a full document load — it stays where it was (sometimes on an element that
+  no longer exists). Move focus explicitly to a stable point of the new view (typically its
+  `<h1>`, with `tabindex="-1"` so it is programmatically focusable without entering the tab
+  order) on every route change; if the navigation is not announced in some way, a screen reader
+  user does not find out that they "changed page".

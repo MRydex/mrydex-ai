@@ -1,11 +1,11 @@
 package installer
 
-// Comando `mrydex-ai` en la terminal, `update` y la consulta de la última versión publicada.
+// `mrydex-ai` command in the terminal, `update` and the lookup of the latest published version.
 //
-// Hay dos formas de tener el comando. Con npx (`npx github:MRydex/mrydex-ai`), el lanzador de npm baja el
-// binario y lo corre desde una carpeta temporal: `install` deja además el paquete global con npm, y `update`
-// vuelve a pasar por npx. Con el binario suelto (install.ps1, install.sh, `go install`), `update` baja el
-// binario del último release y corre su `install`.
+// There are two ways to have the command. With npx (`npx github:MRydex/mrydex-ai`), the npm launcher downloads the
+// binary and runs it from a temporary folder: `install` also leaves the package global with npm, and `update`
+// goes through npx again. With the standalone binary (install.ps1, install.sh, `go install`), `update` downloads the
+// latest release binary and runs its `install`.
 
 import (
 	"encoding/json"
@@ -23,24 +23,24 @@ import (
 
 var npmRepo = "github:MRydex/" + pkgName
 
-// npm puede quedar esperando a un proxy o a git: no se cuelga el final de install por eso
+// npm may be left waiting on a proxy or git: the end of install does not hang because of that
 const npmTimeout = 2 * time.Minute
 
 func npm(args ...string) result {
 	return runNpm("npm", command{args: args, timeout: npmTimeout})
 }
 
-// El lanzador de npm (bin/mrydex-ai.js) deja esta marca en el entorno
+// The npm launcher (bin/mrydex-ai.js) leaves this marker in the environment
 func launchedByNpm() bool { return os.Getenv("MRYDEX_AI_LAUNCHER") == "npm" }
 
 var globalVersion = jsre.Compile(`^\S+ mrydex-ai@(\d+\.\d+\.\d+\S*)`, "m")
 
 var ansiColor = regexp.MustCompile(`\x1b\[[0-9;]*m`)
 
-// Versión global según `npm ls -g --depth=0 mrydex-ai` (línea "+-- mrydex-ai@2.1.4"), o "".
-// No sirve probar `mrydex-ai --version`: npx mete su carpeta temporal en el PATH mientras corre el instalador.
+// Global version according to `npm ls -g --depth=0 mrydex-ai` (line "+-- mrydex-ai@2.1.4"), or "".
+// Testing `mrydex-ai --version` does not work: npx puts its temporary folder on the PATH while the installer runs.
 func globalVersionOf(npmLsOutput string) string {
-	// Con `color=always` (.npmrc o npm_config_color) npm pinta también hacia un pipe: "\x1b[0m`-- \x1b[33mmrydex-ai@2.1.4\x1b[39m"
+	// With `color=always` (.npmrc or npm_config_color) npm paints also toward a pipe: "\x1b[0m`-- \x1b[33mmrydex-ai@2.1.4\x1b[39m"
 	plain := ansiColor.ReplaceAllString(npmLsOutput, "")
 	if match := globalVersion.FindStringSubmatch(lineEnds(plain)); match != nil {
 		return match[1]
@@ -48,24 +48,24 @@ func globalVersionOf(npmLsOutput string) string {
 	return ""
 }
 
-// Resultado de installGlobalCommand
+// Result of installGlobalCommand
 const (
-	globalNotNeeded = iota // no corrió por npx, o es --dry-run
-	globalMissing          // no quedó: hay que avisar cómo hacerlo a mano
+	globalNotNeeded = iota // did not run through npx, or it is --dry-run
+	globalMissing          // not left there: a notice on how to do it by hand is needed
 	globalInstalled
 )
 
-// Instala el comando global si `install` corrió por npx. Devuelve la versión que quedó instalada.
-// run es npm; se inyecta en las pruebas.
+// Installs the global command if `install` ran through npx. Returns the version that was left installed.
+// run is npm; it is injected in the tests.
 func installGlobalCommand(run func(args ...string) result) (status int, version string) {
 	if os.Getenv("npm_command") != "exec" {
 		return globalNotNeeded, ""
 	}
-	// --no-external y CI: no se escribe en el npm global sin que alguien lo espere
+	// --no-external and CI: the global npm is not written to unless someone expects it
 	if opts.noExternal || os.Getenv("CI") != "" {
 		return globalMissing, ""
 	}
-	// El tag de la versión en ejecución, así el chequeo de versión de doctor queda en verde
+	// The tag of the running version, so doctor's version check stays green
 	tagged := []string{"install", "-g", "--allow-git=root", npmRepo + "#v" + pkgVersion}
 	if opts.dryRun {
 		logDim("[dry-run] npm %s", strings.Join(tagged, " "))
@@ -78,68 +78,68 @@ func installGlobalCommand(run func(args ...string) result) (status int, version 
 	}
 	replaces := ""
 	if current != "" {
-		replaces = ", reemplaza la v" + current + " global"
+		replaces = ", replaces the global v" + current
 	}
-	title("Comando", pkgName+" en la terminal (npm install -g)"+replaces+"...")
+	title("Command", pkgName+" in the terminal (npm install -g)"+replaces+"...")
 	result := run(tagged...)
-	// Sin el tag (versión todavía sin publicar): la rama principal
+	// Without the tag (version not published yet): the main branch
 	if !result.ok {
 		result = run("install", "-g", "--allow-git=root", npmRepo)
 	}
 	if !result.ok {
-		// Sin salida: npm no contestó y lo cortó el tiempo de espera
+		// No output: npm did not answer and the timeout cut it
 		cause := errorTail(result.output)
 		if cause == "" {
-			cause = pick(result.err != "", result.err, "npm no respondió en 2 minutos")
+			cause = pick(result.err != "", result.err, "npm did not answer in 2 minutes")
 		}
-		logDim("  No se pudo instalar: %s", cause)
+		logDim("  Could not install: %s", cause)
 		return globalMissing, ""
 	}
-	// npm sale con 0 también cuando deja el paquete roto (visto: `mrydex-ai@ -> <clon temporal ya borrado>`, sin
-	// bin/): sin versión en `npm ls` no se da por instalado
+	// npm exits with 0 even when it leaves the package broken (seen: `mrydex-ai@ -> <clon temporal ya borrado>`, without
+	// bin/): without a version in `npm ls` it is not considered installed
 	if version = installed(); version == "" {
-		logDim("  npm terminó sin error pero el paquete global no quedó instalado (npm ls -g no lo muestra con su versión)")
+		logDim("  npm finished without error but the global package was not left installed (npm ls -g does not show it with its version)")
 		return globalMissing, ""
 	}
 	return globalInstalled, version
 }
 
-// `update` por npx: baja la última versión y corre su `install`, que actualiza lo instalado y reemplaza el comando
-// global. Sin límite de tiempo y con la salida en vivo: es una instalación completa y se corta con Ctrl+C.
+// `update` through npx: downloads the latest version and runs its `install`, which updates what is installed and replaces the global
+// command. Without a time limit and with live output: it is a full installation and is cut with Ctrl+C.
 func updateByNpx(installArgs []string) bool {
 	args := append([]string{"-y", "--allow-git=root", npmRepo, "install"}, installArgs...)
 	if opts.dryRun {
 		logDim("[dry-run] npx %s", strings.Join(args, " "))
 		return true
 	}
-	title("Actualizar", "última versión de "+pkgName+" (npx "+strings.Join(args[2:], " ")+")...")
+	title("Update", "latest version of "+pkgName+" (npx "+strings.Join(args[2:], " ")+")...")
 	result := runNpm("npx", command{args: args, timeout: -1, live: true})
-	// La salida ya se vio en vivo: acá solo queda decir por qué npx no arrancó
+	// The output was already seen live: here it only remains to say why npx did not start
 	if !result.ok && result.err != "" {
 		logDim("  %s", result.err)
 	}
 	return result.ok
 }
 
-// De dónde se bajan los binarios de un release. MRYDEX_AI_RELEASE_URL lo cambia en las pruebas.
+// Where the binaries of a release are downloaded from. MRYDEX_AI_RELEASE_URL changes it in the tests.
 func releaseURL(version, file string) string {
 	base := envOr("MRYDEX_AI_RELEASE_URL", "https://github.com/MRydex/"+pkgName+"/releases/download")
 	return strings.TrimRight(base, "/") + "/v" + version + "/" + file
 }
 
-// Baja el binario del release `version` a binPath(), verificado contra el SHA-256 de checksums.txt del mismo
-// release. Devuelve false con el motivo ya mostrado.
+// Downloads the binary of release `version` to binPath(), verified against the SHA-256 of checksums.txt of the same
+// release. Returns false with the reason already shown.
 func downloadSelf(version string) bool {
 	asset := releaseAsset(version)
 	workDir := must(os.MkdirTemp("", pkgName+"-"))
 	defer os.RemoveAll(workDir)
 	assetPath, sumsPath := filepath.Join(workDir, asset), filepath.Join(workDir, "checksums.txt")
 	if !download(releaseURL(version, asset), assetPath) || !download(releaseURL(version, "checksums.txt"), sumsPath) {
-		logWarn("No se pudo descargar %s v%s (¿sin red, o el release no trae binario para %s?)", pkgName, version, asset)
+		logWarn("Could not download %s v%s (no network, or the release has no binary for %s)", pkgName, version, asset)
 		return false
 	}
 	if !checksumMatches(asset, assetPath, sumsPath) {
-		logWarn("El binario descargado no coincide con su SHA-256 publicado: no se instaló")
+		logWarn("The downloaded binary does not match its published SHA-256: not installed")
 		return false
 	}
 	content := must(os.ReadFile(assetPath))
@@ -149,45 +149,45 @@ func downloadSelf(version string) bool {
 		if strings.TrimSpace(result.stdout) == "v"+version {
 			return true
 		}
-		// Visto con un antivirus corporativo: frena y borra un ejecutable recién bajado que todavía no conoce
-		logDim("  El binario bajado no corrió%s. Si lo frenó el antivirus, se puede compilar en la máquina: go install github.com/MRydex/%s/cmd/%s@main",
+		// Seen with a corporate antivirus: it stops and deletes a just-downloaded executable that it does not know yet
+		logDim("  The downloaded binary did not run%s. If the antivirus stopped it, it can be built on this machine: go install github.com/MRydex/%s/cmd/%s@main",
 			pick(result.err != "", " ("+result.err+")", ""), pkgName, pkgName)
 		return false
 	}
 	return replaceBinary(binPath(), func(file string) error { return os.WriteFile(file, content, 0o755) }, works)
 }
 
-// `update` con el binario suelto: baja el último release a binPath() y corre su `install`.
+// `update` with the standalone binary: downloads the latest release to binPath() and runs its `install`.
 func updateByRelease(installArgs []string) bool {
 	latest := publishedVersion()
 	if latest == "" {
-		logWarn("No se pudo consultar la última versión (sin red, sin acceso al repo o consulta apagada).")
+		logWarn("Could not check the latest version (no network, no access to the repo or check turned off).")
 		return false
 	}
 	target := binPath()
 	if opts.dryRun {
-		logDim("[dry-run] Bajar %s v%s a %s si es más nueva que v%s y correr: %s install %s", pkgName, latest, target, pkgVersion, pkgName, strings.Join(installArgs, " "))
+		logDim("[dry-run] Download %s v%s to %s if it is newer than v%s and run: %s install %s", pkgName, latest, target, pkgVersion, pkgName, strings.Join(installArgs, " "))
 		return true
 	}
 	if isNewer(latest, pkgVersion) {
-		title("Actualizar", pkgName+" v"+pkgVersion+" → v"+latest+"...")
+		title("Update", pkgName+" v"+pkgVersion+" → v"+latest+"...")
 		if !downloadSelf(latest) {
 			return false
 		}
-		logOk("%s v%s en %s", pkgName, latest, target)
+		logOk("%s v%s in %s", pkgName, latest, target)
 		if self := selfPath(); !samePath(self, target) {
-			logDim("  El comando que corriste (%s) sigue en v%s: reemplazalo por %s o volvé a instalarlo como lo instalaste", self, pkgVersion, target)
+			logDim("  The command you ran (%s) is still at v%s: replace it with %s or install it again the way you installed it", self, pkgVersion, target)
 		}
 	} else {
-		logOk("Ya tenés la última versión (v%s): se reinstala lo que trae", pkgVersion)
+		logOk("You already have the latest version (v%s): what it brings is reinstalled", pkgVersion)
 		target = selfPath()
 	}
 	return command{name: target, args: append([]string{"install"}, installArgs...), timeout: -1, live: true}.run().ok
 }
 
-// --- Última versión publicada ---
-// Para `mrydex-ai version` y `update`. Es la única consulta de versión que queda: ni el comando al terminar ni
-// los hooks de los agentes avisan de una versión nueva.
+// --- Latest published version ---
+// For `mrydex-ai version` and `update`. It is the only version lookup that remains: neither the command at the end nor
+// the agents' hooks notify of a new version.
 
 const versionCheckTimeout = 3 * time.Second
 
@@ -212,7 +212,7 @@ func isNewer(remote, local string) bool {
 
 var versionTag = jsre.Compile(`refs\/tags\/v(\d+\.\d+\.\d+)$`, "m")
 
-// Versión más alta entre los tags `vX.Y.Z` de la salida de `git ls-remote`, o ""
+// Highest version among the `vX.Y.Z` tags in the `git ls-remote` output, or ""
 func highestTag(lsRemoteOutput string) string {
 	best := ""
 	for _, match := range versionTag.FindAllStringSubmatch(lineEnds(lsRemoteOutput), -1) {
@@ -223,9 +223,9 @@ func highestTag(lsRemoteOutput string) string {
 	return best
 }
 
-// Tags del repo leídos con git, o "" si no se pudo
+// Repo tags read with git, or "" if it could not
 func latestTag() string {
-	result := command{ // usa el git del PATH del usuario a propósito
+	result := command{ // uses the git on the user's PATH on purpose
 		name:    "git",
 		args:    []string{"ls-remote", "--tags", "--refs", "https://github.com/MRydex/" + pkgName + ".git", "v*"},
 		env:     append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never"),
@@ -234,9 +234,9 @@ func latestTag() string {
 	return highestTag(result.stdout)
 }
 
-// Última versión publicada, o "" si no se pudo leer. `MRYDEX_AI_NO_UPDATE_CHECK=1` apaga la consulta;
-// MRYDEX_AI_VERSION_URL cambia de dónde se lee (pruebas, o un release copiado a una carpeta: `file://`). Por npx la última es la de `main`, que es lo que npx
-// instala; con el binario solo, la del último release: una versión de `main` sin release todavía no se puede bajar.
+// Latest published version, or "" if it could not be read. `MRYDEX_AI_NO_UPDATE_CHECK=1` turns the lookup off;
+// MRYDEX_AI_VERSION_URL changes where it is read from (tests, or a release copied to a folder: `file://`). Through npx the latest is `main`'s, which is what npx
+// installs; with the standalone binary, the last release's: a `main` version without a release cannot be downloaded yet.
 func publishedVersion() string {
 	if os.Getenv("MRYDEX_AI_NO_UPDATE_CHECK") != "" {
 		return ""
@@ -272,11 +272,11 @@ func publishedVersion() string {
 		}
 		latest, _ = pkg.Version.(string)
 	} else {
-		// Si la lectura pública falla (repo privado: 404), los tags `vX.Y.Z` (los crea `npm version`) se leen con git,
-		// que ya tiene las credenciales; sin ellas no pregunta nada y no hay respuesta.
+		// If the public read fails (private repo: 404), the `vX.Y.Z` tags (created by `npm version`) are read with git,
+		// which already has the credentials; without them it asks nothing and there is no answer.
 		latest = latestTag()
 	}
-	// El valor viene de la red y termina en la terminal: solo se acepta un número de versión
+	// The value comes from the network and ends up in the terminal: only a version number is accepted
 	if !plainVersion.MatchString(latest) {
 		return ""
 	}

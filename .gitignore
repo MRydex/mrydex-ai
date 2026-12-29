@@ -7,9 +7,9 @@ Thumbs.db
 *.tgz
 .atl
 
-# IA / agentes
+# AI / agents
 .claude/*
-# Excepción: lo que tiene que valer igual para toda sesión de Claude Code en este repo
+# Exception: what has to apply equally to every Claude Code session in this repo
 !.claude/settings.json
 !.claude/hooks/
 !.claude/skills/
@@ -18,5 +18,5 @@ Thumbs.db
 graphify-out/
 .gitattributes
 
-# Informes de novedades y seguridad: nunca van al repo
+# News and security reports: they never go in the repo
 informes/

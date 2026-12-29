@@ -1,24 +1,37 @@
-## 5. Acceso a datos (Dapper)
+## 5. Data access (Dapper)
 
-Conexiones, transacciones, SQL con Dapper y cache por decorator. Leer al tocar repositorios, SQL o cache.
+Connections, transactions, SQL with Dapper and decorator-based cache. Read when touching repositories, SQL or cache.
 
-Índice: [5.1](#51-conexiones-y-transacciones) Conexiones y transacciones ·
+Index: [5.1](#51-connections-and-transactions) Connections and transactions ·
 [5.2](#52-sql) SQL ·
 [5.3](#53-cache) Cache ·
-[5.4](#54-consultas-lentas-primero-el-plan-después-el-índice) Consultas lentas: primero el plan, después el índice ·
-[5.5](#55-concurrencia-muchos-requests-varias-instancias) Concurrencia (muchos requests, varias instancias).
+[5.4](#54-slow-queries-plan-first-index-after) Slow queries: plan first, index after ·
+[5.5](#55-concurrency-many-requests-several-instances) Concurrency (many requests, several instances).
 
-> En un repo MVC (§23.1), §5.1 a §5.3 se reemplazan por §23.5; §5.4 y §5.5 valen igual.
+> In an MVC repo (§23.1), §5.1 to §5.3 are replaced by §23.5; §5.4 and §5.5 still apply.
 
-### 5.1 Conexiones y transacciones
+### 5.1 Connections and transactions
 
-- `DapperContext` (singleton) crea conexiones por base (ej. `MainDb`, `LogsDb`). `DbSession` (scoped) abre la conexión del request. `UnitOfWork` (scoped) expone los repos de comando y la transacción.
-- Escrituras: siempre por `IUnitOfWork` y dentro de `BeginTransaction` / `Commit` / `Rollback` si tocan más de una sentencia (en async: `BeginTransactionAsync` / `CommitAsync` / `RollbackAsync`, [04](./04-mediator-handlers.md)).
-- **Sin I/O externo dentro de una transacción abierta**: ni `HttpClient`, ni colas, ni mails, ni `Task.Delay`. La transacción retiene locks y una conexión del pool todo ese tiempo; una API lenta de terceros se convierte en bloqueos y agotamiento del pool. Se llama antes de abrirla o después del `Commit`.
-- Pool: cada conexión abierta sale del pool de `SqlClient` (`Max Pool Size` = 100 por defecto, **por instancia de la API**). Con 100 requests esperando algo con la conexión abierta, el 101 falla con `Timeout expired ... obtaining a connection from the pool`. Por eso: abrir tarde (justo antes de la primera consulta), cerrar pronto, nada lento con la conexión abierta. Subir `Max Pool Size` no arregla una conexión retenida de más; instancias × pool tienen que entrar en las conexiones que acepta el servidor. Cuándo abre `DbSession` depende del repo (no se define acá): mirarlo antes de agregar trabajo lento al handler.
-- Lecturas: repos de query inyectados directo en el handler. Código nuevo usa `DbSession`; si hace falta otra base, `using var connection = context.CreateConnectionX();`. Nunca dejar una conexión sin `using`.
-- Aislamiento por defecto `ReadCommitted`. Cambiarlo es decisión explícita.
-- **Rol de runtime sin DDL**: la app conecta con un rol que solo hace DML; las migraciones corren con otro rol. Nunca con el dueño de la base ni con un rol que pueda `CREATE` / `ALTER` (en PostgreSQL es el prerrequisito de varios CVE, §11.8). En un repo que ya conecta con el dueño se reporta y se propone el script; no se cambian permisos sin pedido.
+- `DapperContext` (singleton) creates connections per database (e.g. `MainDb`, `LogsDb`). `DbSession` (scoped) opens the
+  request's connection. `UnitOfWork` (scoped) exposes the command repos and the transaction.
+- Writes: always through `IUnitOfWork` and inside `BeginTransaction` / `Commit` / `Rollback` if they touch more than one
+  statement (in async: `BeginTransactionAsync` / `CommitAsync` / `RollbackAsync`, [04](./04-mediator-handlers.md)).
+- **No external I/O inside an open transaction**: no `HttpClient`, no queues, no mails, no `Task.Delay`. The transaction
+  holds locks and a pool connection the whole time; a slow third-party API turns into blocking and pool exhaustion. Call
+  it before opening the transaction or after the `Commit`.
+- Pool: every open connection comes from the `SqlClient` pool (`Max Pool Size` = 100 by default, **per API instance**).
+  With 100 requests waiting on something with the connection open, the 101st fails with
+  `Timeout expired ... obtaining a connection from the pool`. So: open late (right before the first query), close early,
+  nothing slow with the connection open. Raising `Max Pool Size` does not fix a connection held too long; instances ×
+  pool must fit in the connections the server accepts. When `DbSession` opens depends on the repo (not defined here):
+  check it before adding slow work to the handler.
+- Reads: query repos injected directly into the handler. New code uses `DbSession`; if another database is needed,
+  `using var connection = context.CreateConnectionX();`. Never leave a connection without `using`.
+- Default isolation `ReadCommitted`. Changing it is an explicit decision.
+- **Runtime role without DDL**: the app connects with a role that only does DML; migrations run with another role.
+  Never with the database owner or with a role that can `CREATE` / `ALTER` (in PostgreSQL that is the prerequisite of
+  several CVEs, §11.8). In a repo that already connects with the owner, report it and propose the script; do not change
+  permissions without a request.
 
   ```sql
   -- PostgreSQL
@@ -30,10 +43,10 @@ Conexiones, transacciones, SQL con Dapper y cache por decorator. Leer al tocar r
 
 ### 5.2 SQL
 
-**Primero, lo que ya hay.** Si el repo ya tiene su forma de ejecutar SQL o SPs (helper, repositorio
-base, wrapper de SPs), el código nuevo la usa aunque esta sección lo haría distinto (§13.5). Lo de
-abajo aplica cuando no hay precedente. Excepción: lo que concatena input o no parametriza no se
-copia: se reporta (§11.3). Con EF Core, el equivalente de esta sección es §15.4.
+**First, what already exists.** If the repo already has its way of running SQL or SPs (helper, base repository, SP
+wrapper), new code uses it even if this section would do it differently (§13.5). What follows applies when there is
+no precedent. Exception: what concatenates input or does not parameterize is not copied: it is reported (§11.3). With
+EF Core, the equivalent of this section is §15.4.
 
 ```csharp
 internal class ItemCommandRepository(DbSession dbSession) : IItemCommandRepository
@@ -63,83 +76,134 @@ internal class ItemCommandRepository(DbSession dbSession) : IItemCommandReposito
 }
 ```
 
-- SQL en `const string` con raw string literal (`"""`), esquema explícito (`dbo.`), columnas explícitas (nunca `SELECT *`).
-- Siempre `CommandDefinition` con `transaction:` y `cancellationToken:`. `commandTimeout:` explícito (segundos, de Options, §8) en lo que puede tardar (reportes, procesos, lotes): el default es 30 s y no se sube "para que ande" (§5.4).
-- Parámetros: objeto anónimo o `DynamicParameters`. Strings con tipo/largo cuando el índice importa: `new DbString { Value = x, IsAnsi = true, Length = 22 }` (evita conversiones implícitas y scans).
-- Filtros dinámicos y paginado: `Dapper.SqlBuilder` (`/**where**/`, `/**orderby**/`) con `OFFSET ... FETCH`. Orden dinámico solo desde whitelist de columnas.
-- Paginado por keyset (solo con pedido explícito o problema medido en tabla grande, ver [15](./15-data-access-ef-core.md) §15.3): `WHERE (CreatedAt > @LastCreatedAt OR (CreatedAt = @LastCreatedAt AND Id > @LastId)) ORDER BY CreatedAt, Id OFFSET 0 ROWS FETCH NEXT @PageSize ROWS ONLY`, con índice sobre `(CreatedAt, Id)`. SQL Server no soporta `(a, b) > (@a, @b)`.
-- Stored procedures: `commandType: CommandType.StoredProcedure`, parámetros con nombre. Se usan cuando la lógica ya vive en la base; no migrar SP a inline ni al revés sin pedido.
-- Bulk: `IN @Ids` de Dapper hasta ~1000 valores; más que eso, TVP o `SqlBulkCopy`. Nunca un `ExecuteAsync` por fila en loop.
-- Unicidad: la garantía es el índice `UNIQUE` en la base. Un "¿ya existe?" previo (validador o handler) no la da: dos requests simultáneos pasan los dos el chequeo. Ese chequeo es opcional (mensaje más claro); el `INSERT` siempre maneja el duplicado.
-- Errores: `SqlException 2627/2601` (duplicado) ⇒ `SystemValidationException`; cancelación ⇒ sube sin mapear (`when (!cancellationToken.IsCancellationRequested)`: SqlClient puede reportarla como `SqlException`); deadlock (`1205`) ⇒ se reintenta o termina en `ConflictException` (§5.5); timeout (`-2`) ⇒ `CommandException` / `QueryException` (500), sin reintento automático (repetir una consulta que ya no da abasto la empeora: se mira el plan, §5.4); resto ⇒ `CommandException` / `QueryException` con parámetros **sin datos sensibles**. Atrapar `SqlException`, no `Exception`, y pasar la original como inner: `throw new QueryException(ErrorMessage.QueryFailure, ex, parameters);`.
-- Scripts de base (tablas, índices, SP) en el PR como `.sql` idempotente (`IF NOT EXISTS`) y con rollback. El script corre con la versión anterior de la API todavía atendiendo: expandir / contraer y DDL sin bloqueo en [15](./15-data-access-ef-core.md) §15.7, que vale igual sin EF.
-- Dapper.AOT: solo con Native AOT o un problema de arranque medido; en ese caso, con su analyzer (Dapper.Advisor). Las llamadas con `CommandDefinition` (regla de arriba) corren por Dapper clásico y no generan código AOT (DapperAOT issue #173): medir antes de prometer el beneficio. Un `TypeHandler` propio se ignora en la llamada interceptada: probar el parámetro.
-- `DateOnly` / `TimeOnly`: nativos solo con Dapper 2.1.86 o superior (builds `net8.0` y `net10.0`; de 2.1.66 a 2.1.79 el soporte estuvo deshabilitado) y `Microsoft.Data.SqlClient`, no `System.Data.SqlClient`. Leer la versión del `.csproj` antes de escribir el mapeo. Con una versión anterior: `DateTime` + `DateOnly.FromDateTime(fecha)`. En esas versiones un parámetro `DateOnly` puede tirar `NotSupportedException` y un escalar (`QuerySingleAsync<DateOnly>`) puede volver `0001-01-01` sin error (medición de un tercero, sin confirmar acá): por eso el mapeo se cubre con un test de ida y vuelta contra la base real.
-- Al subir Dapper desde 2.1.79 o anterior: buscar handlers propios (`rg -n 'TypeHandler<(DateOnly|TimeOnly)>' --glob '*.cs'`). Con el soporte nativo pueden dejar de llamarse; si el handler formateaba (entero `yyyyMMdd`, string), ese formato se pierde. Mismo test de ida y vuelta antes de entregar.
-- Repo que ya está en Dapper 2.1.86 o superior: piso 2.1.100 (20/11/2026). Corrige regresiones de 2.1.86 (columnas array mapeadas a miembros de interfaz, `sql_variant` a primitivos) y bugs que solo aparecen bajo carga: `QueryMultiple` corrompía el `DynamicParameters` de un `Query` posterior, el comando se cancelaba al terminar bien `QueryUnbufferedAsync`, `MultiMapAsync` cerraba el reader antes de enumerar resultados sin buffer, había carreras en el cache de deserializadores y de type maps, y se perdía el `Size` que un type handler fija en un parámetro string. Se sube dentro de la misma mayor y se corre el test de ida y vuelta. En 2.1.99 o menor (y como costumbre en cualquier versión), un objeto de parámetros por comando:
+- SQL in a `const string` with a raw string literal (`"""`), explicit schema (`dbo.`), explicit columns (never
+  `SELECT *`).
+- Always `CommandDefinition` with `transaction:` and `cancellationToken:`. Explicit `commandTimeout:` (seconds, from
+  Options, §8) on what can take long (reports, processes, batches): the default is 30 s and it is not raised "to make
+  it work" (§5.4).
+- Parameters: anonymous object or `DynamicParameters`. Strings with type/length when the index matters:
+  `new DbString { Value = x, IsAnsi = true, Length = 22 }` (avoids implicit conversions and scans).
+- Dynamic filters and paging: `Dapper.SqlBuilder` (`/**where**/`, `/**orderby**/`) with `OFFSET ... FETCH`. Dynamic
+  order only from a column whitelist.
+- Keyset paging (only with an explicit request or a measured problem on a large table, see
+  [15](./15-data-access-ef-core.md) §15.3):
+  `WHERE (CreatedAt > @LastCreatedAt OR (CreatedAt = @LastCreatedAt AND Id > @LastId)) ORDER BY CreatedAt, Id OFFSET 0 ROWS FETCH NEXT @PageSize ROWS ONLY`,
+  with an index on `(CreatedAt, Id)`. SQL Server does not support `(a, b) > (@a, @b)`.
+- Stored procedures: `commandType: CommandType.StoredProcedure`, named parameters. They are used when the logic already
+  lives in the database; do not migrate SP to inline or the reverse without a request.
+- Bulk: Dapper's `IN @Ids` up to ~1000 values; beyond that, TVP or `SqlBulkCopy`. Never one `ExecuteAsync` per row in a
+  loop.
+- Uniqueness: the guarantee is the `UNIQUE` index in the database. A prior "does it already exist?" check (validator or
+  handler) does not give it: two simultaneous requests both pass the check. That check is optional (clearer message);
+  the `INSERT` always handles the duplicate.
+- Errors: `SqlException 2627/2601` (duplicate) ⇒ `SystemValidationException`; cancellation ⇒ propagates unmapped
+  (`when (!cancellationToken.IsCancellationRequested)`: SqlClient can report it as `SqlException`); deadlock (`1205`) ⇒
+  retried or ends in `ConflictException` (§5.5); timeout (`-2`) ⇒ `CommandException` / `QueryException` (500), no
+  automatic retry (repeating a query that can no longer cope makes it worse: look at the plan, §5.4); anything else ⇒
+  `CommandException` / `QueryException` with parameters **without sensitive data**. Catch `SqlException`, not
+  `Exception`, and pass the original as inner: `throw new QueryException(ErrorMessage.QueryFailure, ex, parameters);`.
+- Database scripts (tables, indexes, SP) go in the PR as an idempotent `.sql` (`IF NOT EXISTS`) with rollback. The
+  script runs while the previous API version is still serving: expand / contract and lock-free DDL in
+  [15](./15-data-access-ef-core.md) §15.7, which applies the same without EF.
+- Dapper.AOT: only with Native AOT or a measured startup problem; in that case, with its analyzer (Dapper.Advisor).
+  Calls with `CommandDefinition` (rule above) run through classic Dapper and generate no AOT code (DapperAOT issue
+  #173): measure before promising the benefit. A custom `TypeHandler` is ignored in the intercepted call: test the
+  parameter.
+- `DateOnly` / `TimeOnly`: native only with Dapper 2.1.86 or higher (`net8.0` and `net10.0` builds; from 2.1.66 to
+  2.1.79 the support was disabled) and `Microsoft.Data.SqlClient`, not `System.Data.SqlClient`. Read the version in the
+  `.csproj` before writing the mapping. With an earlier version: `DateTime` + `DateOnly.FromDateTime(date)`. In those
+  versions a `DateOnly` parameter can throw `NotSupportedException` and a scalar (`QuerySingleAsync<DateOnly>`) can
+  return `0001-01-01` without error (third-party measurement, not confirmed here): so the mapping is covered with a
+  round-trip test against the real database.
+- When upgrading Dapper from 2.1.79 or earlier: look for custom handlers
+  (`rg -n 'TypeHandler<(DateOnly|TimeOnly)>' --glob '*.cs'`). With native support they may stop being called; if the
+  handler formatted (integer `yyyyMMdd`, string), that format is lost. Same round-trip test before delivering.
+- Repo already on Dapper 2.1.86 or higher: floor 2.1.100 (20/11/2026). It fixes 2.1.86 regressions (array columns
+  mapped to interface members, `sql_variant` to primitives) and bugs that only appear under load: `QueryMultiple`
+  corrupted the `DynamicParameters` of a later `Query`, the command was canceled when `QueryUnbufferedAsync` finished
+  fine, `MultiMapAsync` closed the reader before enumerating unbuffered results, there were races in the deserializer
+  and type map caches, and the `Size` that a type handler sets on a string parameter was lost. Upgrade within the same
+  major and run the round-trip test. On 2.1.99 or lower (and as a habit on any version), one parameter object per
+  command:
 
   ```csharp
-  // DON'T: el mismo DynamicParameters en QueryMultiple y en un Query posterior
-  var p = new DynamicParameters(new { clienteId });
+  // DON'T: the same DynamicParameters in QueryMultiple and in a later Query
+  var p = new DynamicParameters(new { customerId });
   await using (var grid = await cn.QueryMultipleAsync(new CommandDefinition(sqlA, p, tx, cancellationToken: ct)))
   {
-      // leer todos los resultados del grid
+      // read all the grid results
   }
   var total = await cn.QuerySingleAsync<int>(new CommandDefinition(sqlB, p, tx, cancellationToken: ct));
 
   // DO
   var total = await cn.QuerySingleAsync<int>(
-      new CommandDefinition(sqlB, new { clienteId }, tx, cancellationToken: ct));
+      new CommandDefinition(sqlB, new { customerId }, tx, cancellationToken: ct));
   ```
 
-- PostgreSQL: nunca `dynamic` / `object` sobre columnas `date` o `time`. Con Npgsql 10 las lecturas no genéricas devuelven `DateOnly` / `TimeOnly` (antes `DateTime` / `TimeSpan`): el tipo cambia al subir el driver. Siempre DTO tipado. La vuelta atrás (`LegacyDateAndTimeResolverFactory`) solo con pedido.
-- Multi-mapping (`QueryAsync<A, B, A>`): `splitOn` siempre explícito, con el nombre real de la primera columna de cada objeto hijo. El default es `Id`: con otra PK Dapper corta mal o tira `ArgumentException`, y con dos columnas `Id` corta en la equivocada. El `SELECT` lista las columnas en el orden de los tipos, nunca `SELECT *` con `JOIN`. Con `LEFT JOIN` el hijo llega `null` y el mapper lo contempla. Un 1:N con `JOIN` devuelve una fila por hijo: se agrupa por la clave del padre. Con dos o más colecciones, o muchas columnas en el padre, `QueryMultipleAsync` (un resultado por tabla) en vez del producto cartesiano.
+- PostgreSQL: never `dynamic` / `object` over `date` or `time` columns. With Npgsql 10 non-generic reads return
+  `DateOnly` / `TimeOnly` (before `DateTime` / `TimeSpan`): the type changes when the driver is upgraded. Always a typed
+  DTO. The way back (`LegacyDateAndTimeResolverFactory`) only on request.
+- Multi-mapping (`QueryAsync<A, B, A>`): `splitOn` always explicit, with the real name of the first column of each child
+  object. The default is `Id`: with another PK Dapper splits wrongly or throws `ArgumentException`, and with two `Id`
+  columns it splits at the wrong one. The `SELECT` lists the columns in the order of the types, never `SELECT *` with
+  `JOIN`. With `LEFT JOIN` the child arrives `null` and the mapper handles it. A 1:N with `JOIN` returns one row per
+  child: group by the parent key. With two or more collections, or many columns in the parent, `QueryMultipleAsync` (one
+  result per table) instead of the Cartesian product.
 
   ```csharp
-  // DON'T: splitOn implícito ("Id") y un Pedido repetido por cada línea
-  var pedidos = await cn.QueryAsync<Pedido, Linea, Pedido>(
-      "SELECT * FROM dbo.Pedido p JOIN dbo.Linea l ON l.PedidoId = p.PedidoId",
-      (p, l) => { p.Lineas.Add(l); return p; });
+  // DON'T: implicit splitOn ("Id") and an Order repeated per line
+  var orders = await cn.QueryAsync<Order, OrderLine, Order>(
+      "SELECT * FROM dbo.[Order] p JOIN dbo.OrderLine l ON l.OrderId = p.OrderId",
+      (p, l) => { p.Lines.Add(l); return p; });
 
   // DO
   const string sql = """
-      SELECT p.PedidoId, p.Fecha, l.LineaId, l.PedidoId, l.Cantidad
-      FROM dbo.Pedido p
-      LEFT JOIN dbo.Linea l ON l.PedidoId = p.PedidoId
-      WHERE p.ClienteId = @ClienteId
-      ORDER BY p.PedidoId;
+      SELECT p.OrderId, p.OrderDate, l.OrderLineId, l.OrderId, l.Quantity
+      FROM dbo.[Order] p
+      LEFT JOIN dbo.OrderLine l ON l.OrderId = p.OrderId
+      WHERE p.CustomerId = @CustomerId
+      ORDER BY p.OrderId;
       """;
-  var porId = new Dictionary<int, PedidoRow>();
-  await dbSession.Connection.QueryAsync<PedidoRow, LineaRow?, PedidoRow>(
-      new CommandDefinition(sql, new { ClienteId = clienteId },
+  var byId = new Dictionary<int, OrderRow>();
+  await dbSession.Connection.QueryAsync<OrderRow, OrderLineRow?, OrderRow>(
+      new CommandDefinition(sql, new { CustomerId = customerId },
           transaction: dbSession.Transaction, cancellationToken: cancellationToken),
-      (pedido, linea) =>
+      (order, line) =>
       {
-          if (!porId.TryGetValue(pedido.PedidoId, out var actual))
-              porId[pedido.PedidoId] = actual = pedido;
-          if (linea is not null) actual.Lineas.Add(linea);
-          return actual;
+          if (!byId.TryGetValue(order.OrderId, out var current))
+              byId[order.OrderId] = current = order;
+          if (line is not null) current.Lines.Add(line);
+          return current;
       },
-      splitOn: "LineaId");
-  // el resultado es porId.Values: la lista que devuelve QueryAsync repite el padre
+      splitOn: "OrderLineId");
+  // the result is byId.Values: the list QueryAsync returns repeats the parent
   ```
 
-- Feed de MyGet de Dapper en `nuget.config`: se retiró (Dapper publica solo en nuget.org). Si aparece, se reporta y se propone quitarlo (también es superficie de *dependency confusion*, §11.4).
+- Dapper's MyGet feed in `nuget.config`: it was retired (Dapper publishes only on nuget.org). If it appears, report it
+  and propose removing it (it is also a *dependency confusion* surface, §11.4).
 
 ### 5.3 Cache
 
-- Lecturas cacheadas = decorator: `<Entidad>CachedQueryRepository : I<Entidad>QueryRepository` registrado con `services.Decorate<IX, XCached>()` (Scrutor). El handler no sabe que hay cache.
-- Claves en `Domain/Structs/CacheKey.cs`. Toda escritura que afecta datos cacheados invalida la clave en su `Cached<X>CommandRepository`.
-- Entradas de `IMemoryCache` siempre con `Size` y expiración (`SizeLimit` configurado). Nunca cachear datos por usuario sin la identidad en la clave.
-- `IMemoryCache` es **por instancia**: con varias instancias de la API, invalidar en una escritura no limpia las otras. Esas siguen sirviendo el dato viejo hasta que expire. Dato que no tolera quedar viejo ⇒ no se cachea en memoria; el resto, TTL corto (segundos o pocos minutos) o caché distribuida.
-- Stampede: al expirar una clave, N requests simultáneos recalculan lo mismo y golpean la base a la vez. En `net10.0`, `HybridCache` (`Microsoft.Extensions.Caching.Hybrid` 10.x; la 11.x es de .NET 11, `SKILL.md` §0): `GetOrCreateAsync` ejecuta la carga una sola vez por clave y el resto espera ese resultado. En `net8.0`, `SemaphoreSlim` con doble chequeo (claves acotadas; no una por usuario):
+- Cached reads = decorator: `<Entity>CachedQueryRepository : I<Entity>QueryRepository` registered with
+  `services.Decorate<IX, XCached>()` (Scrutor). The handler does not know there is a cache.
+- Keys in `Domain/Structs/CacheKey.cs`. Every write that affects cached data invalidates the key in its
+  `Cached<X>CommandRepository`.
+- `IMemoryCache` entries always with `Size` and expiration (`SizeLimit` configured). Never cache per-user data without
+  the identity in the key.
+- `IMemoryCache` is **per instance**: with several API instances, invalidating on a write does not clear the others.
+  They keep serving the stale data until it expires. Data that does not tolerate being stale ⇒ not cached in memory; the
+  rest, short TTL (seconds or a few minutes) or distributed cache.
+- Stampede: when a key expires, N simultaneous requests recompute the same thing and hit the database at once. On
+  `net10.0`, `HybridCache` (`Microsoft.Extensions.Caching.Hybrid` 10.x; 11.x is from .NET 11, `SKILL.md` §0):
+  `GetOrCreateAsync` runs the load once per key and the rest wait for that result. On `net8.0`, `SemaphoreSlim` with
+  double check (bounded keys; not one per user):
 
 ```csharp
 // net10.0
 var items = await hybridCache.GetOrCreateAsync(CacheKey.Items,
     async token => await inner.GetAllAsync(token), cancellationToken: cancellationToken);
 
-// net8.0: IMemoryCache + SemaphoreSlim (gate: campo estático del decorator)
+// net8.0: IMemoryCache + SemaphoreSlim (gate: static field of the decorator)
 if (cache.TryGetValue(CacheKey.Items, out List<ItemResponse>? cached)) return cached!;
 await gate.WaitAsync(cancellationToken);
 try
@@ -152,9 +216,12 @@ try
 finally { gate.Release(); }
 ```
 
-  `HybridCache.RemoveAsync(key)` limpia la caché distribuida (L2) y la memoria local, no la memoria de las otras instancias: mismo TTL corto.
+  `HybridCache.RemoveAsync(key)` clears the distributed cache (L2) and the local memory, not the memory of the other
+  instances: same short TTL.
 
-- `HybridCache` en un servicio nuevo de `net10.0` sin precedente: expiración local (L1) menor que la distribuida (L2) y tags para invalidar por grupo. Dato por usuario o tenant: la identidad va en la clave, igual que con `IMemoryCache`. No mezclar `IMemoryCache` a mano y `HybridCache` para la misma entidad.
+- `HybridCache` in a new `net10.0` service with no precedent: local expiration (L1) shorter than the distributed one
+  (L2) and tags to invalidate by group. Per-user or per-tenant data: the identity goes in the key, same as with
+  `IMemoryCache`. Do not mix a hand-rolled `IMemoryCache` and `HybridCache` for the same entity.
 
 ```csharp
 var item = await hybridCache.GetOrCreateAsync(
@@ -164,17 +231,24 @@ var item = await hybridCache.GetOrCreateAsync(
     tags: [$"item:{id}"],
     cancellationToken: cancellationToken);
 
-await hybridCache.RemoveByTagAsync($"item:{id}", cancellationToken);   // en la escritura
+await hybridCache.RemoveByTagAsync($"item:{id}", cancellationToken);   // on write
 ```
 
-- Redis solo si el flag `EnableRedisCache:IsEnable` está activo; el código no debe asumirlo.
+- Redis only if the `EnableRedisCache:IsEnable` flag is active; the code must not assume it.
 
-### 5.4 Consultas lentas: primero el plan, después el índice
+### 5.4 Slow queries: plan first, index after
 
-- Una consulta lenta casi siempre es un índice que falta, no "la base". Antes de subir `commandTimeout`, agregar cache o reescribir la query: plan de ejecución real (`SET STATISTICS IO, TIME ON` + "Include Actual Execution Plan") sobre datos de volumen realista.
-- Señales: `Table Scan` / `Clustered Index Scan` sobre una tabla grande para devolver pocas filas; `Key Lookup` repetido (candidato a `INCLUDE`); warning de conversión implícita (tipo o largo del parámetro distinto al de la columna: `DbString` arriba, §15); `Sort` caro por un `ORDER BY` sin índice.
-- Índice nuevo: columnas de `WHERE` / `JOIN` primero (igualdad antes que rango), después `ORDER BY`; `INCLUDE` para las que solo van en el `SELECT`. `sys.dm_db_missing_index_details` es una pista, no una orden: validar contra el plan.
-- Las columnas de `INCLUDE` no ordenan: solo evitan el lookup. Si falta una sola columna de la proyección, el lookup vuelve: el índice se valida contra la proyección exacta de la consulta (`Select` mínimo, §15.3), y un `SELECT *` rompe el cubrimiento. Un índice cubriente por cada consulta es un olor: se cubre la consulta medida, no todas.
+- A slow query is almost always a missing index, not "the database". Before raising `commandTimeout`, adding cache or
+  rewriting the query: actual execution plan (`SET STATISTICS IO, TIME ON` + "Include Actual Execution Plan") on data of
+  realistic volume.
+- Signals: `Table Scan` / `Clustered Index Scan` on a large table to return few rows; repeated `Key Lookup` (candidate
+  for `INCLUDE`); implicit conversion warning (parameter type or length different from the column's: `DbString` above,
+  §15); expensive `Sort` from an `ORDER BY` without an index.
+- New index: `WHERE` / `JOIN` columns first (equality before range), then `ORDER BY`; `INCLUDE` for those that only go in
+  the `SELECT`. `sys.dm_db_missing_index_details` is a hint, not an order: validate against the plan.
+- `INCLUDE` columns do not sort: they only avoid the lookup. If a single column of the projection is missing, the lookup
+  comes back: the index is validated against the exact projection of the query (minimal `Select`, §15.3), and a
+  `SELECT *` breaks coverage. One covering index per query is a smell: cover the measured query, not all of them.
 
   ```sql
   -- SQL Server
@@ -186,48 +260,76 @@ await hybridCache.RemoveByTagAsync($"item:{id}", cancellationToken);   // en la 
       ON orders (customer_id, order_date) INCLUDE (total_amount, status);
   ```
 
-- PostgreSQL: el índice cubriente solo evita ir a la tabla en las páginas marcadas *all-visible* en el visibility map, que mantiene `VACUUM` (autovacuum). Se comprueba con `EXPLAIN (ANALYZE, BUFFERS)`: tiene que decir `Index Only Scan` con `Heap Fetches` en 0 o cerca. Si `Heap Fetches` es alto, la tabla recibe escrituras más rápido de lo que pasa autovacuum y el `INCLUDE` no rinde: se revisa el autovacuum de esa tabla antes de sumar columnas. Sin columnas anchas en `INCLUDE`: agrandan el índice y, si la fila del índice supera el máximo, el `INSERT` falla.
-- Índice parcial (PostgreSQL) / filtrado (SQL Server): para unicidad solo entre filas activas (soft delete) o colas de pendientes. La unicidad no se valida en C# (§5.5). El predicado del índice va **literal** en la consulta y el resto parametrizado: con el predicado como parámetro el planificador no puede probar que la consulta cae dentro del índice. Es una constante del código, no input: no es inyección. En EF Core un filtro global (`HasQueryFilter(u => !u.Eliminado)`) sale como constante; una variable capturada, como parámetro. Se valida con el plan real, igual que cualquier índice.
+- PostgreSQL: the covering index only avoids going to the table on pages marked *all-visible* in the visibility map,
+  which `VACUUM` (autovacuum) maintains. Check it with `EXPLAIN (ANALYZE, BUFFERS)`: it must say `Index Only Scan` with
+  `Heap Fetches` at or near 0. If `Heap Fetches` is high, the table receives writes faster than autovacuum passes and
+  the `INCLUDE` does not pay off: review that table's autovacuum before adding columns. No wide columns in `INCLUDE`:
+  they enlarge the index and, if the index row exceeds the maximum, the `INSERT` fails.
+- Partial index (PostgreSQL) / filtered index (SQL Server): for uniqueness only among active rows (soft delete) or
+  pending queues. Uniqueness is not validated in C# (§5.5). The index predicate goes **literal** in the query and the
+  rest parameterized: with the predicate as a parameter the planner cannot prove the query falls inside the index. It is
+  a code constant, not input: it is not injection. In EF Core a global filter (`HasQueryFilter(u => !u.IsDeleted)`) comes
+  out as a constant; a captured variable, as a parameter. Validate with the real plan, like any index.
 
   ```sql
-  -- SQL Server: índice UNIQUE filtrado (no existe constraint UNIQUE filtrado; sin LIKE ni columnas calculadas en el filtro)
-  CREATE UNIQUE NONCLUSTERED INDEX UX_Usuario_Email_Activo ON dbo.Usuario (Email) WHERE Eliminado = 0;
+  -- SQL Server: filtered UNIQUE index (there is no filtered UNIQUE constraint; no LIKE or computed columns in the filter)
+  CREATE UNIQUE NONCLUSTERED INDEX UX_User_Email_Active ON dbo.[User] (Email) WHERE IsDeleted = 0;
   -- PostgreSQL
-  CREATE UNIQUE INDEX ux_usuario_email_activo ON usuario (email) WHERE NOT eliminado;
+  CREATE UNIQUE INDEX ux_user_email_active ON "user" (email) WHERE NOT is_deleted;
 
-  -- DON'T: WHERE Email = @Email AND Eliminado = @Eliminado
-  -- DO:    WHERE Email = @Email AND Eliminado = 0
+  -- DON'T: WHERE Email = @Email AND IsDeleted = @IsDeleted
+  -- DO:    WHERE Email = @Email AND IsDeleted = 0
   ```
 
-- SQL Server no crea índice para una `FOREIGN KEY` (sí para la `PRIMARY KEY`): la columna FK que se usa en
-  `JOIN` o en `WHERE`, o cuya tabla padre recibe `DELETE` (la base valida que no queden hijos), se indexa
-  en el mismo script que crea la FK. Es la excepción medida a la regla siguiente.
-- No indexar "por las dudas": cada índice encarece `INSERT` / `UPDATE` / `DELETE`. El PR justifica el índice con lecturas lógicas antes / después, y va como script `.sql` idempotente (§5.2).
-- PostgreSQL 18, solo en repos que ya lo usan: tras migrar, re-evaluar los índices multicolumna con `EXPLAIN (ANALYZE)` (*skip scan* puede volver innecesario un índice extra; el plan ya muestra buffers y lookups), sin borrar ninguno sin medir en carga real. PK nueva en un esquema que ya usa UUID: `uuidv7()` (ordenado por tiempo), no UUID aleatorio. Autenticación SCRAM: `md5` está deprecado.
-- PostgreSQL 19 (GA 19/11/2026): `INSERT ... ON CONFLICT DO SELECT`, `REPACK` y `pg_plan_advice` solo con `SHOW server_version` ≥ 19 confirmado en el entorno y soporte del driver verificado en la doc de Npgsql (al 28/11/2026 las release notes de Npgsql 11.0 no nombran PostgreSQL 19). En un repo que no declara la versión del servidor sigue valiendo el patrón de PG 15 a 18 (`ON CONFLICT (...) DO UPDATE ... RETURNING`, `VACUUM FULL` / `CLUSTER`).
-- "Rápida en SSMS, lenta en la app", o una consulta que a veces vuela y a veces no sin cambio de código, o que "se arregla" al reiniciar: es *parameter sniffing* (el plan quedó cacheado para otro valor del parámetro), no un índice que falta. La consulta se encuentra con Query Store (SQL Server) o `pg_stat_statements` (PostgreSQL), no adivinando, y el plan se compara con el **mismo valor** y los mismos `SET` que usa la app (`ARITHABORT` difiere entre SSMS y SqlClient). `OPTION (RECOMPILE)` solo en la consulta medida y de baja frecuencia (un reporte), nunca en una que corre cientos de veces por segundo. Nunca `OPTIMIZE FOR UNKNOWN` ni variables locales como arreglo general (dan un plan estable y casi siempre malo), ni `DBCC FREEPROCCACHE` en producción como solución: vuelve.
+- SQL Server does not create an index for a `FOREIGN KEY` (it does for the `PRIMARY KEY`): the FK column that is used in
+  `JOIN` or in `WHERE`, or whose parent table receives `DELETE` (the database checks that no children remain), is
+  indexed in the same script that creates the FK. It is the measured exception to the next rule.
+- Do not index "just in case": every index makes `INSERT` / `UPDATE` / `DELETE` more expensive. The PR justifies the
+  index with logical reads before / after, and goes as an idempotent `.sql` script (§5.2).
+- PostgreSQL 18, only in repos that already use it: after migrating, re-evaluate multicolumn indexes with
+  `EXPLAIN (ANALYZE)` (*skip scan* can make an extra index unnecessary; the plan already shows buffers and lookups),
+  without dropping any without measuring under real load. New PK in a schema that already uses UUID: `uuidv7()`
+  (time-ordered), not random UUID. SCRAM authentication: `md5` is deprecated.
+- PostgreSQL 19 (GA 19/11/2026): `INSERT ... ON CONFLICT DO SELECT`, `REPACK` and `pg_plan_advice` only with
+  `SHOW server_version` ≥ 19 confirmed in the environment and driver support verified in the Npgsql docs (as of
+  28/11/2026 the Npgsql 11.0 release notes do not mention PostgreSQL 19). In a repo that does not declare the server
+  version, the PG 15 to 18 pattern still applies (`ON CONFLICT (...) DO UPDATE ... RETURNING`, `VACUUM FULL` /
+  `CLUSTER`).
+- "Fast in SSMS, slow in the app", or a query that sometimes flies and sometimes does not with no code change, or that
+  "gets fixed" on restart: it is *parameter sniffing* (the plan was cached for another parameter value), not a missing
+  index. Find the query with Query Store (SQL Server) or `pg_stat_statements` (PostgreSQL), not by guessing, and compare
+  the plan with the **same value** and the same `SET`s the app uses (`ARITHABORT` differs between SSMS and SqlClient).
+  `OPTION (RECOMPILE)` only on the measured, low-frequency query (a report), never on one that runs hundreds of times
+  per second. Never `OPTIMIZE FOR UNKNOWN` or local variables as a general fix (they give a stable and almost always
+  bad plan), nor `DBCC FREEPROCCACHE` in production as a solution: it comes back.
 
   ```sql
-  -- DON'T: receta aplicada a todo
-  SELECT ... FROM dbo.Orden WHERE EstadoId = @EstadoId OPTION (OPTIMIZE FOR UNKNOWN);
+  -- DON'T: one recipe applied to everything
+  SELECT ... FROM dbo.[Order] WHERE StatusId = @StatusId OPTION (OPTIMIZE FOR UNKNOWN);
 
-  -- DO: primero medir cuál consulta y con qué valores (SQL Server, Query Store)
+  -- DO: first measure which query and with which values (SQL Server, Query Store)
   SELECT TOP (10) q.query_id, rs.avg_duration, rs.max_duration, rs.count_executions
   FROM sys.query_store_runtime_stats rs
   JOIN sys.query_store_plan p ON p.plan_id = rs.plan_id
   JOIN sys.query_store_query q ON q.query_id = p.query_id
   ORDER BY rs.max_duration DESC;
-  -- y recién ahí, en esa consulta: OPTION (RECOMPILE) si corre poco, o un índice que sirva a todos los valores
+  -- and only then, on that query: OPTION (RECOMPILE) if it runs rarely, or an index that serves all values
   ```
 
-- Borrados o cargas masivas sobre tablas muy indexadas: por lotes (`DELETE TOP (n)` en loop) o por partición, nunca una sola transacción gigante.
-- Vale igual con EF Core (§15): el SQL que genera se analiza con el mismo plan.
+- Mass deletes or loads on heavily indexed tables: in batches (`DELETE TOP (n)` in a loop) or by partition, never one
+  giant transaction.
+- Applies the same with EF Core (§15): the SQL it generates is analyzed with the same plan.
+### 5.5 Concurrency (many requests, several instances)
 
-### 5.5 Concurrencia (muchos requests, varias instancias)
+Requests run in parallel and the API can have several instances: nothing that "reads, computes in C# and saves" or
+"checks and then writes" is safe. The guarantee lives in the database (unique index, conditional `UPDATE`, lock), not in
+the code or in an instance variable.
 
-Los requests corren en paralelo y la API puede tener varias instancias: nada que se "lee, calcula en C# y guarda" o "verifica y después escribe" es seguro. La garantía vive en la base (índice único, `UPDATE` condicional, lock), no en el código ni en una variable de la instancia.
-
-- **Lost update (editar sobre una versión vieja)**: las tablas editables por varios usuarios llevan `RowVersion ROWVERSION NOT NULL`. Contrato con el front: el `Response` devuelve `rowVersion` (base64 de la columna), el `Request` de `PUT` / `PATCH` lo devuelve en el body, y si no coincide la API responde **409** (`ConflictException`). El `UPDATE` compara contra el valor que mandó el cliente, nunca contra uno releído en el handler (ese siempre coincide). El validador rechaza un base64 inválido (400).
+- **Lost update (editing on an old version)**: tables editable by several users carry `RowVersion ROWVERSION NOT NULL`.
+  Contract with the front: the `Response` returns `rowVersion` (base64 of the column), the `PUT` / `PATCH` `Request`
+  sends it back in the body, and if it does not match the API answers **409** (`ConflictException`). The `UPDATE`
+  compares against the value the client sent, never against one re-read in the handler (that one always matches). The
+  validator rejects an invalid base64 (400).
 
 ```csharp
 const string sql = """
@@ -238,7 +340,7 @@ var rows = await dbSession.Connection.ExecuteAsync(new CommandDefinition(
     sql, new { Id = id, Name = name, RowVersion = Convert.FromBase64String(rowVersion) },
     transaction: dbSession.Transaction, cancellationToken: cancellationToken));
 
-if (rows == 0)   // 0 filas: no existe o cambió
+if (rows == 0)   // 0 rows: it does not exist or it changed
 {
     var exists = await dbSession.Connection.QueryFirstOrDefaultAsync<int?>(new CommandDefinition(
         "SELECT 1 FROM dbo.Item WHERE Id = @Id", new { Id = id },
@@ -247,7 +349,9 @@ if (rows == 0)   // 0 filas: no existe o cambió
 }
 ```
 
-- **Contadores, stock, saldos**: una sentencia atómica y mirar las filas afectadas. Nunca leer, calcular en C# y guardar (en una prueba con 50 pedidos simultáneos sobre 20 unidades, ese patrón vendió los 50). En EF Core, `ExecuteUpdateAsync` ([15](./15-data-access-ef-core.md) §15.5).
+- **Counters, stock, balances**: one atomic statement and look at the affected rows. Never read, compute in C# and save
+  (in a test with 50 simultaneous orders over 20 units, that pattern sold all 50). In EF Core, `ExecuteUpdateAsync`
+  ([15](./15-data-access-ef-core.md) §15.5).
 
 ```csharp
 const string sql = "UPDATE dbo.Stock SET Qty = Qty - @N WHERE Id = @Id AND Qty >= @N;";
@@ -256,8 +360,11 @@ var rows = await dbSession.Connection.ExecuteAsync(new CommandDefinition(
 if (rows == 0) throw new SystemValidationException(ErrorMessage.InsufficientStock);
 ```
 
-- **Numeradores**: `SEQUENCE` (`SELECT NEXT VALUE FOR dbo.OrderNumber;`) o `IDENTITY`. Nunca `SELECT MAX(Number) + 1`: dos requests leen el mismo máximo. Pueden quedar huecos (un rollback no devuelve el número); si la numeración tiene que ser sin huecos, se decide con el usuario.
-- **Upsert**: `MERGE` solo con `WITH (HOLDLOCK)` en la tabla destino. La alternativa es `UPDATE` y, si afectó 0 filas, `INSERT` con índice único y, ante `2627` / `2601`, volver al `UPDATE`.
+- **Numbering**: `SEQUENCE` (`SELECT NEXT VALUE FOR dbo.OrderNumber;`) or `IDENTITY`. Never `SELECT MAX(Number) + 1`:
+  two requests read the same maximum. Gaps can remain (a rollback does not give the number back); if the numbering must
+  have no gaps, decide it with the user.
+- **Upsert**: `MERGE` only with `WITH (HOLDLOCK)` on the target table. The alternative is `UPDATE` and, if it affected 0
+  rows, `INSERT` with a unique index and, on `2627` / `2601`, go back to the `UPDATE`.
 
 ```sql
 MERGE dbo.StockSku WITH (HOLDLOCK) AS t
@@ -266,17 +373,26 @@ WHEN MATCHED THEN UPDATE SET Qty = t.Qty + s.Qty
 WHEN NOT MATCHED THEN INSERT (Sku, Qty) VALUES (s.Sku, s.Qty);
 ```
 
-- **"Verifico y después escribo"** que un índice único no puede garantizar (ej. superposición de reservas): dentro de la transacción, `SELECT ... WITH (UPDLOCK, HOLDLOCK)` sobre las columnas del filtro, con índice sobre ellas (sin índice escanea la tabla y los requests se pisan hasta dar deadlock `1205`), o `sp_getapplock` con una clave de negocio y `@LockOwner = 'Transaction'` (se libera en el `Commit` / `Rollback`). Un retorno `< 0` es que no consiguió el lock: error, no seguir.
+- **"I check and then write"** that a unique index cannot guarantee (e.g. overlapping reservations): inside the
+  transaction, `SELECT ... WITH (UPDLOCK, HOLDLOCK)` on the filter columns, with an index on them (without an index it
+  scans the table and requests step on each other until deadlock `1205`), or `sp_getapplock` with a business key and
+  `@LockOwner = 'Transaction'` (released on `Commit` / `Rollback`). A return `< 0` means it did not get the lock: error,
+  do not continue.
 
 ```sql
 EXEC @Result = sys.sp_getapplock @Resource = @Key, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
 IF @Result < 0 THROW 50001, 'No se pudo obtener el lock.', 1;
 ```
 
-- **Deadlock, prevención**: las transacciones que tocan las mismas tablas lo hacen en el mismo orden (en todas,
-  primero la cabecera y después el detalle), y las que tocan varias filas de una tabla, en el orden de la clave.
-  Transacción corta y sin esperas adentro (§5.1).
-- **Deadlock (`1205`)**: la base elige una víctima y revierte su transacción entera. Si la operación completa se puede repetir (idempotente, o todo lo hecho quedó revertido), se reintenta **el bloque transaccional entero**, 2 o 3 veces con espera creciente y jitter; nunca un comando suelto dentro de una transacción abierta. Agotados los intentos, `ConflictException` (409). Si no se puede repetir, no se reintenta y el `1205` también termina en 409. El reintento va en el handler, alrededor de la transacción; los repos siguen mapeando como en §5.2 (el `1205` llega como `CommandException` con la `SqlException` de inner):
+- **Deadlock, prevention**: transactions that touch the same tables do so in the same order (in all of them, header
+  first and then detail), and those that touch several rows of a table, in key order. Short transaction with no waits
+  inside (§5.1).
+- **Deadlock (`1205`)**: the database picks a victim and rolls back its whole transaction. If the whole operation can be
+  repeated (idempotent, or everything done was rolled back), retry **the entire transactional block**, 2 or 3 times with
+  increasing wait and jitter; never a single command inside an open transaction. Once the attempts are exhausted,
+  `ConflictException` (409). If it cannot be repeated, it is not retried and the `1205` also ends in 409. The retry goes
+  in the handler, around the transaction; the repos keep mapping as in §5.2 (the `1205` arrives as a `CommandException`
+  with the `SqlException` as inner):
 
 ```csharp
 for (var attempt = 1; ; attempt++)
@@ -294,13 +410,29 @@ for (var attempt = 1; ; attempt++)
 }
 ```
 
-- **PostgreSQL con `RepeatableRead` / `Serializable`** (solo si se subió el aislamiento de forma explícita, §5.1): el equivalente del `1205` es `SqlState` `40001`. Mismo loop: se reintenta el bloque transaccional entero, con tope y jitter, nunca la sentencia suelta ni un bloque con efectos fuera de la base (mail, HTTP). Lo leído no es válido hasta el commit. El filtro: `ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure }`. En `ReadCommitted`, PostgreSQL no tira error ante un update concurrente: espera, re-evalúa el `WHERE` sobre la fila nueva y sigue; por eso vale el `UPDATE ... WHERE` condicional con filas afectadas de arriba.
-- **Transacciones cortas**: solo las sentencias que tienen que ser atómicas. Los procesos grandes, por lotes (`DELETE TOP (n)`, §5.4), una transacción por lote: miles de locks de fila escalan a un lock de tabla (*lock escalation*) y bloquean a todos los demás. `READ_COMMITTED_SNAPSHOT` (las lecturas no esperan a las escrituras) es una decisión de la base, no del agente: se propone, no se activa desde la app ni desde un script de la feature.
-- **SQL Server 2025, optimized locking**: viene apagado y se habilita por base. Igual que RCSI, se **propone** en el PR (RCSI + ADR + `OPTIMIZED_LOCKING`) y lo decide el dueño de la base. Sin RCSI no rinde completo (*lock after qualification*), y código que depende del orden estricto de las transacciones puede cambiar de comportamiento: probar con pedidos concurrentes. Los hints `UPDLOCK` / `HOLDLOCK` y todo `MERGE` se respetan, pero ese statement pierde *lock after qualification*: los patrones de arriba siguen siendo correctos y se dejan solo donde la lógica los necesita. Antes de asumir cómo bloquea la base, mirar qué tiene activo:
+- **PostgreSQL with `RepeatableRead` / `Serializable`** (only if the isolation was raised explicitly, §5.1): the
+  equivalent of `1205` is `SqlState` `40001`. Same loop: retry the entire transactional block, with a cap and jitter,
+  never the single statement nor a block with effects outside the database (mail, HTTP). What was read is not valid
+  until the commit. The filter: `ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure }`.
+  In `ReadCommitted`, PostgreSQL does not throw an error on a concurrent update: it waits, re-evaluates the `WHERE` on
+  the new row and continues; that is why the conditional `UPDATE ... WHERE` with affected rows from above applies.
+- **Short transactions**: only the statements that have to be atomic. Big processes, in batches (`DELETE TOP (n)`,
+  §5.4), one transaction per batch: thousands of row locks escalate to a table lock (*lock escalation*) and block
+  everyone else. `READ_COMMITTED_SNAPSHOT` (reads do not wait for writes) is a database decision, not the agent's: it is
+  proposed, not enabled from the app or from a feature script.
+- **SQL Server 2025, optimized locking**: it ships off and is enabled per database. Like RCSI, it is **proposed** in the
+  PR (RCSI + ADR + `OPTIMIZED_LOCKING`) and the database owner decides. Without RCSI it does not perform fully (*lock
+  after qualification*), and code that depends on the strict order of transactions can change behavior: test with
+  concurrent requests. The `UPDLOCK` / `HOLDLOCK` hints and every `MERGE` are honored, but that statement loses *lock
+  after qualification*: the patterns above remain correct and are kept only where the logic needs them. Before assuming
+  how the database locks, look at what it has active:
 
 ```sql
 SELECT name, is_read_committed_snapshot_on, is_accelerated_database_recovery_on, is_optimized_locking_on
 FROM sys.databases WHERE name = DB_NAME();
 ```
 
-- **Exports y listados grandes**: no cargar todo en memoria (`QueryAsync` bufferea todo). `QueryUnbufferedAsync<T>` de Dapper devuelve `IAsyncEnumerable<T>` y se escribe a la respuesta a medida que llega (en EF Core, `AsAsyncEnumerable()`, §15.3). Mantiene la conexión abierta mientras el cliente lee: sin transacción alrededor, con `commandTimeout` y un tope de filas acordado.
+- **Exports and large listings**: do not load everything in memory (`QueryAsync` buffers everything). Dapper's
+  `QueryUnbufferedAsync<T>` returns `IAsyncEnumerable<T>` and writes to the response as rows arrive (in EF Core,
+  `AsAsyncEnumerable()`, §15.3). It keeps the connection open while the client reads: no transaction around it, with
+  `commandTimeout` and an agreed row cap.

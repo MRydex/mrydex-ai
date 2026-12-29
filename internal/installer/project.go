@@ -1,6 +1,6 @@
 package installer
 
-// Copia de las skills (global y en el repo), archivos puente y .gitignore del proyecto.
+// Copy of the skills (global and in the repo), bridge files and the project's .gitignore.
 
 import (
 	"bytes"
@@ -16,10 +16,10 @@ import (
 	"github.com/MRydex/mrydex-ai/internal/jsre"
 )
 
-// assets son las skills, los templates y el mod que lleva el binario. Las rutas van con `/`.
+// assets are the skills, templates and mod that the binary carries. Paths use `/`.
 var assets fs.FS = mrydexai.Files
 
-// assetFiles son los archivos de una carpeta de assets, relativos a ella y con `/`.
+// assetFiles are the files of an assets folder, relative to it and with `/`.
 func assetFiles(root string) []string {
 	var files []string
 	check(fs.WalkDir(assets, root, func(file string, entry fs.DirEntry, err error) error {
@@ -31,7 +31,7 @@ func assetFiles(root string) []string {
 	return files
 }
 
-// copyAssets copia una carpeta de assets al disco. skip, si no es nil, saltea los archivos que acepta.
+// copyAssets copies an assets folder to disk. skip, if not nil, skips the files it accepts.
 func copyAssets(root, target string, skip func(rel string) bool) {
 	for _, rel := range assetFiles(root) {
 		if skip != nil && skip(rel) {
@@ -44,7 +44,7 @@ func copyAssets(root, target string, skip func(rel string) bool) {
 	check(os.MkdirAll(target, 0o755))
 }
 
-// Mismos archivos con el mismo contenido: reinstalar la misma versión no reescribe nada
+// Same files with the same content: reinstalling the same version rewrites nothing
 func sameFolder(root, target string) bool {
 	source := assetFiles(root)
 	var installed []string
@@ -52,7 +52,7 @@ func sameFolder(root, target string) bool {
 		if err != nil {
 			return err
 		}
-		// Un enlace a una carpeta cuenta como archivo, y leerlo falla: la carpeta no es igual
+		// A link to a folder counts as a file, and reading it fails: the folder is not the same
 		if !entry.IsDir() {
 			rel, err := filepath.Rel(target, file)
 			if err != nil {
@@ -79,8 +79,8 @@ func sameFolder(root, target string) bool {
 	return true
 }
 
-// Un repo ajeno puede traer `CLAUDE.md`, `.gitignore` o `skills/` como symlink a un archivo del
-// usuario: escribir ahí lo pisaría fuera del repo. Dentro del repo no se sigue ningún link.
+// A foreign repo may bring `CLAUDE.md`, `.gitignore` or `skills/` as a symlink to a file of the
+// user: writing there would overwrite it outside the repo. Inside the repo no link is followed.
 func isLinkedRepoPath(repoRoot, target string) bool {
 	rel, err := filepath.Rel(repoRoot, target)
 	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
@@ -90,19 +90,19 @@ func isLinkedRepoPath(repoRoot, target string) bool {
 	for _, part := range strings.Split(rel, string(filepath.Separator)) {
 		current = filepath.Join(current, part)
 		if _, err := os.Lstat(current); err != nil {
-			return false // no existe: se crea como archivo/carpeta real
+			return false // does not exist: it is created as a real file/folder
 		}
 		if isSymlink(current) {
-			logWarn("%s es un symlink: se omite para no escribir fuera del repo.", current)
+			logWarn("%s is a symlink: skipped so nothing is written outside the repo.", current)
 			return true
 		}
 	}
 	return false
 }
 
-// Raíz del repo git que contiene `dir`, o "". El home nunca cuenta como proyecto.
+// Root of the git repo that contains `dir`, or "". The home never counts as a project.
 func getRepoRoot(dir string) string {
-	result := runIn(dir, "git", "rev-parse", "--show-toplevel") // usa el git del PATH del usuario a propósito
+	result := runIn(dir, "git", "rev-parse", "--show-toplevel") // uses the git on the user's PATH on purpose
 	if !result.ok {
 		return ""
 	}
@@ -113,8 +113,8 @@ func getRepoRoot(dir string) string {
 	return root
 }
 
-// Instalación propia: SKILL.md con `name: <alguna skill del equipo>` (o su nombre anterior). Otra skill
-// (que también tiene SKILL.md) no se toca.
+// Own installation: SKILL.md with `name: <some team skill>` (or its previous name). Another skill
+// (which also has SKILL.md) is not touched.
 var ownSkillNames = func() []string {
 	var names []string
 	for _, key := range stackKeys {
@@ -133,70 +133,70 @@ func isOwnInstall(dir string) bool {
 	return err == nil && ownSkillName.MatchString(lineEnds(string(content)))
 }
 
-// lineEnds deja `\n` como único fin de línea, sin cambiar el largo del texto: así `^` y `$` de una regla con la
-// opción `m` valen en los mismos lugares que en JavaScript, que también corta en `\r`, U+2028 y U+2029. Solo
-// para reglas que no nombran `\r` ni `\n`.
+// lineEnds leaves `\n` as the only line ending, without changing the text length: so `^` and `$` of a rule with the
+// `m` flag hold in the same places as in JavaScript, which also cuts at `\r`, U+2028 and U+2029. Only
+// for rules that name neither `\r` nor `\n`.
 func lineEnds(text string) string {
 	return strings.ReplaceAll(jsre.LineNorm(text), "\r", "\n")
 }
 
-// La carpeta de skills del repo de mrydex-ai: copiar ahí pisaría la fuente con lo que trae el binario. El go.mod
-// de un checkout con core.autocrlf trae CRLF.
+// The skills folder of the mrydex-ai repo: copying there would overwrite the source with what the binary brings. The go.mod
+// of a checkout with core.autocrlf brings CRLF.
 func isSourceRepo(skillsDir string) bool {
 	content, err := os.ReadFile(filepath.Join(filepath.Dir(skillsDir), "go.mod"))
 	return err == nil && filepath.Base(skillsDir) == "skills" && splitLines(string(content))[0] == "module github.com/MRydex/"+pkgName
 }
 
-// Copia la skill de un stack a `<skillsDir>/<nombre>`. Devuelve false si el destino es de otro.
+// Copies a stack's skill to `<skillsDir>/<name>`. Returns false if the destination belongs to someone else.
 func installSkill(st *stack, skillsDir, label string) bool {
 	source := path.Join("skills", st.skill)
 	destDir := filepath.Join(skillsDir, st.skill)
-	// Destino = carpeta fuente (`-w` o `-t` dentro de este repo): reemplazarla dejaría el repo con la skill del binario
+	// Destination = source folder (`-w` or `-t` inside this repo): replacing it would leave the repo with the binary's skill
 	if isSourceRepo(skillsDir) {
-		say("  %s%s es la carpeta fuente de la skill: no se toca.%s", dim, destDir, reset)
+		say("  %s%s is the skill's source folder: left untouched.%s", dim, destDir, reset)
 		return true
 	}
 	isUpdate := exists(destDir)
-	// Solo se borra una instalación previa de la skill, nunca otra carpeta
+	// Only a previous installation of the skill is deleted, never another folder
 	if isUpdate && len(dirNames(destDir)) > 0 && !isOwnInstall(destDir) {
-		sayErr("%s✖ %s no está vacía y no es una instalación de la skill: no se toca.%s", red, destDir, reset)
+		sayErr("%s✖ %s is not empty and is not an installation of the skill: left untouched.%s", red, destDir, reset)
 		return false
 	}
 	track(destDir)
 
-	// La skill cambió de nombre: la carpeta con el nombre anterior quedaría duplicada al lado
+	// The skill changed its name: the folder with the previous name would stay duplicated alongside
 	if oldDir := filepath.Join(skillsDir, st.oldSkill); st.oldSkill != "" && isOwnInstall(oldDir) {
 		if !opts.dryRun {
 			check(os.RemoveAll(oldDir))
 		}
-		say("  %s%s la carpeta con el nombre anterior: %s%s", dim, pick(opts.dryRun, "[dry-run] Quitar", "Quitada"), oldDir, reset)
+		say("  %s%s the folder with the old name: %s%s", dim, pick(opts.dryRun, "[dry-run] Remove", "Removed"), oldDir, reset)
 	}
 
 	if sameFolder(source, destDir) {
 		recordFolder(destDir)
-		say("  %s%s sin cambios: %s%s", dim, st.skill, label, reset)
+		say("  %s%s unchanged: %s%s", dim, st.skill, label, reset)
 		return true
 	}
 	if opts.dryRun {
-		say("%s[dry-run] %s %s en %s%s", dim, pick(isUpdate, "Actualizar", "Instalar"), st.skill, destDir, reset)
+		say("%s[dry-run] %s %s in %s%s", dim, pick(isUpdate, "Update", "Install"), st.skill, destDir, reset)
 		return true
 	}
-	// Limpia la carpeta previa para evitar archivos huérfanos si se renombra alguna referencia
+	// Cleans the previous folder to avoid orphan files if a reference is renamed
 	if isUpdate {
 		kept, err := keepEditedFolder(destDir)
 		if err != nil {
-			logWarn("%s tiene cambios tuyos y no se pudieron copiar (%s): no se actualizó", destDir, errCode(err))
+			logWarn("%s has your changes and they could not be copied (%s): not updated", destDir, errCode(err))
 			carryFolder(destDir)
 			return true
 		}
 		if kept != "" {
-			logWarn("%s tenía cambios tuyos: quedó una copia en %s", destDir, kept)
+			logWarn("%s had your changes: a copy was left in %s", destDir, kept)
 		}
 		check(os.RemoveAll(destDir))
 	}
 	copyAssets(source, destDir, nil)
 	recordFolder(destDir)
-	logOk("%s v%s %s: %s %s%s%s", st.skill, pkgVersion, pick(isUpdate, "actualizada", "instalada"), label, dim, destDir, reset)
+	logOk("%s v%s %s: %s %s%s%s", st.skill, pkgVersion, pick(isUpdate, "updated", "installed"), label, dim, destDir, reset)
 	return true
 }
 
@@ -215,9 +215,9 @@ func containsAny(text string, parts []string) bool {
 	return false
 }
 
-// Archivos puente del repo. Con más de un stack en el mismo repo, van uno debajo del otro.
+// Bridge files of the repo. With more than one stack in the same repo, they go one below the other.
 func copyBridgeFiles(projectRoot string, keys []string) {
-	say("\n%s%sArchivos puente en el proyecto:%s %s%s%s", bold, cyan, reset, dim, projectRoot, reset)
+	say("\n%s%sBridge files in the project:%s %s%s%s", bold, cyan, reset, dim, projectRoot, reset)
 	for _, bridge := range bridges {
 		destFile := filepath.Join(projectRoot, bridge.file)
 		if isLinkedRepoPath(projectRoot, destFile) {
@@ -227,9 +227,9 @@ func copyBridgeFiles(projectRoot string, keys []string) {
 		if had {
 			before = string(must(os.ReadFile(destFile)))
 		}
-		// Un archivo propio del proyecto (sin el nombre de la skill) no se pisa
+		// A file of the project's own (without the skill name) is not overwritten
 		if had && !containsAny(before, ownSkillNames) {
-			logWarn("%s ya existe y no es de la skill: no se reemplazó", bridge.file)
+			logWarn("%s already exists and is not the skill's: not replaced", bridge.file)
 			continue
 		}
 		parts := make([]string, len(keys))
@@ -241,15 +241,15 @@ func copyBridgeFiles(projectRoot string, keys []string) {
 			continue
 		}
 		if opts.dryRun {
-			say("%s[dry-run] Escribir %s (%s)%s", dim, bridge.file, bridge.desc, reset)
+			say("%s[dry-run] Write %s (%s)%s", dim, bridge.file, bridge.desc, reset)
 		} else {
 			logOk("%s%s%s (%s%s%s)", bold, bridge.file, reset, dim, bridge.desc, reset)
 		}
 	}
 }
 
-// Archivos y carpetas de IA/agentes que nunca se commitean en los proyectos (§13.9 de develop-back,
-// §10.9 de develop-front)
+// AI/agent files and folders that are never committed in projects (§13.9 of develop-back,
+// §10.9 of develop-front)
 var aiGitignoreEntries = func() []string {
 	entries := []string{".claude/", ".agents/", ".cursor/", ".gemini/", ".codex/", ".windsurf/", ".clinerules/", ".opencode/", ".aider*"}
 	for _, key := range stackKeys {
@@ -258,10 +258,10 @@ var aiGitignoreEntries = func() []string {
 	return append(entries,
 		"CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", "GEMINI.md", ".cursorrules", ".windsurfrules",
 		".github/copilot-instructions.md", ".mcp.json", "graphify-out/",
-		// Documentos de tarea (ODD, igual que gentle-ai). Lecciones y briefs por nombre: otros .md de `tasks/` son
-		// del repo y no se esconden
+		// Task documents (ODD, same as gentle-ai). Lessons and briefs by name: other .md files in `tasks/` belong
+		// to the repo and are not hidden
 		"odd/tasks/",
-		"tasks/todo.md", // formato anterior (4.0.33 y antes): un plan en curso no se commitea por error
+		"tasks/todo.md", // previous format (4.0.33 and earlier): a plan in progress is not committed by mistake
 		"tasks/lessons.md",
 		"tasks/brief-*.md",
 	)
@@ -286,8 +286,8 @@ func ensureAiGitignore(projectRoot string, extraEntries ...string) {
 		current = string(must(os.ReadFile(gitignorePath)))
 	}
 	existing := map[string]bool{}
-	// Una entrada que el repo niega (`!odd/tasks/`, `!/odd/tasks`) no se agrega: abajo de la negación la volvería
-	// a ignorar. Se compara sin la barra inicial ni la final.
+	// An entry the repo negates (`!odd/tasks/`, `!/odd/tasks`) is not added: below the negation it would ignore it
+	// again. It is compared without the leading or trailing slash.
 	bare := func(entry string) string { return edgeSlash.ReplaceAllString(entry, "") }
 	negated := map[string]bool{}
 	for _, line := range splitLines(current) {
@@ -297,7 +297,7 @@ func ensureAiGitignore(projectRoot string, extraEntries ...string) {
 			negated[bare(line[1:])] = true
 		}
 	}
-	// `odd/tasks/` que el repo ya versiona (equipos con gentle-ai): ignorarla escondería los documentos nuevos
+	// `odd/tasks/` that the repo already versions (teams with gentle-ai): ignoring it would hide the new documents
 	versioned := func(entry string) bool {
 		return entry == "odd/tasks/" && jsTrim(runIn(projectRoot, "git", "ls-files", "--", entry).stdout) != ""
 	}
@@ -309,12 +309,12 @@ func ensureAiGitignore(projectRoot string, extraEntries ...string) {
 	}
 
 	if opts.dryRun {
-		say("%s[dry-run] Agregar a .gitignore: %s%s", dim, strings.Join(missing, ", "), reset)
+		say("%s[dry-run] Add to .gitignore: %s%s", dim, strings.Join(missing, ", "), reset)
 		return
 	}
 
 	lines, gap := missing, ""
-	// Bloque nuevo: separado por una línea en blanco. Bloque existente: se continúa debajo.
+	// New block: separated by a blank line. Existing block: continued below.
 	if !existing[aiGitignoreHeader] {
 		lines, gap = append([]string{aiGitignoreHeader}, missing...), "\n"
 	}
@@ -323,17 +323,17 @@ func ensureAiGitignore(projectRoot string, extraEntries ...string) {
 		prefix = pick(strings.HasSuffix(current, "\n"), gap, "\n"+gap)
 	}
 	writeTextSafe(gitignorePath, current+prefix+strings.Join(lines, "\n")+"\n")
-	say("\n  %s✔%s .gitignore: %d entradas de IA agregadas", green, reset, len(missing))
-	say("  %sSi alguno ya estaba commiteado, sacarlo del índice con: git rm --cached <archivo>%s", dim, reset)
+	say("\n  %s✔%s .gitignore: %d AI entries added", green, reset, len(missing))
+	say("  %sIf any was already committed, remove it from the index with: git rm --cached <file>%s", dim, reset)
 }
 
-// Skill + puentes en la raíz del repo, solo de los stacks que el repo usa.
+// Skill + bridges at the repo root, only for the stacks the repo uses.
 func installWorkspace(repoRoot string, keys []string) {
 	keys = stacksForRepo(repoRoot, keys)
 	if len(keys) == 0 {
-		// Repo de un stack que no está instalado (un juego que antes se tomaba por backend): no queda sin skill en silencio
+		// Repo of a stack that is not installed (a game that was previously taken for backend): it is not left without a skill silently
 		missing := stacksForRepo(repoRoot, stackKeys)
-		say("  %s%s: repo de %s, sin instalar. Sumarlo: install --stack %s%s", dim, repoRoot, strings.Join(labelsOf(missing), " + "), strings.Join(missing, ","), reset)
+		say("  %s%s: %s repo, not installed. Add it: install --stack %s%s", dim, repoRoot, strings.Join(labelsOf(missing), " + "), strings.Join(missing, ","), reset)
 		return
 	}
 	for _, key := range keys {

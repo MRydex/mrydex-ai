@@ -1,5 +1,5 @@
-// mrydex-ai: instalador de las skills del equipo para agentes de IA. El mismo binario atiende los hooks de
-// Claude Code (`hook <nombre>`) y la revisión con evidencia (`review <opción>`).
+// mrydex-ai: installer of the team's skills for AI agents. The same binary serves the hooks of
+// Claude Code (`hook <name>`) and the review with evidence (`review <option>`).
 package main
 
 import (
@@ -19,7 +19,7 @@ func main() {
 			name = args[1]
 		}
 		os.Exit(hooks.Main(name, args[min(2, len(args)):]))
-	// `review` tiene sus propias opciones (y `run -- <comando>` lleva las del comando): no pasa por las del instalador
+	// `review` has its own options (and `run -- <command>` carries the command's own): it does not go through the installer's
 	case len(args) > 1 && args[0] == "review":
 		os.Exit(review.Main(args[1:]))
 	}

@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 
 /**
- * Lanzador de npm: `npx github:MRydex/mrydex-ai` y el comando global que deja `npm install -g`.
- * El instalador es un binario de Go (cmd/mrydex-ai). Este archivo consigue el de esta versión y esta plataforma
- * y le pasa los argumentos. Lo busca en este orden:
- *   1. el que ya está en la máquina (el instalado o el de una corrida anterior), si es de esta versión;
- *   2. el del release de GitHub, verificado contra el SHA-256 de checksums.txt del mismo release;
- *   3. compilado acá con Go, si está en el PATH (el paquete trae el código);
- *   4. el del último release publicado, si el de esta versión todavía no salió (minutos después de un merge).
- * Sin dependencias y sin importar nada del paquete: corre con el Node que haya (18 o más).
+ * npm launcher: `npx github:MRydex/mrydex-ai` and the global command that `npm install -g` leaves.
+ * The installer is a Go binary (cmd/mrydex-ai). This file gets the one for this version and this platform
+ * and passes it the arguments. It looks for it in this order:
+ *   1. the one already on the machine (the installed one or one from an earlier run), if it is this version;
+ *   2. the one from the GitHub release, verified against the SHA-256 in the same release's checksums.txt;
+ *   3. built here with Go, if it is on the PATH (the package carries the code);
+ *   4. the one from the latest published release, if this version's has not come out yet (minutes after a merge).
+ * No dependencies and importing nothing from the package: runs with whatever Node there is (18 or later).
  */
 
 const crypto = require('node:crypto');
@@ -33,10 +33,10 @@ const releases = (process.env.MRYDEX_AI_RELEASE_URL || `https://github.com/MRyde
 const latestUrl = process.env.MRYDEX_AI_VERSION_URL || `https://github.com/MRydex/${name}/releases/latest/download/package.json`;
 const DOWNLOAD_TIMEOUT = 120_000;
 const notes = [];
-// El release de esta versión no está (404): `main` ya la trae y todavía no se publicó
+// This version's release is not there (404): `main` already carries it and it has not been published yet
 let unpublished = false;
 
-// El binario corre y es de esa versión
+// The binary runs and is of that version
 function works(file, wanted = version) {
   if (!fs.existsSync(file)) return false;
   const result = spawnSync(file, ['--version'], { encoding: 'utf8', timeout: 60_000, windowsHide: true });
@@ -44,7 +44,7 @@ function works(file, wanted = version) {
 }
 
 async function fetchBytes(url) {
-  // Un release copiado a una carpeta (`file://`): sin red
+  // A release copied to a folder (`file://`): no network
   if (url.startsWith('file:')) {
     try {
       return fs.readFileSync(fileURLToPath(url));
@@ -53,11 +53,11 @@ async function fetchBytes(url) {
     }
   }
   const response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT) });
-  if (!response.ok) throw Object.assign(new Error(`${url} respondió ${response.status}`), { status: response.status });
+  if (!response.ok) throw Object.assign(new Error(`${url} answered ${response.status}`), { status: response.status });
   return Buffer.from(await response.arrayBuffer());
 }
 
-// Deja el contenido en `target` sin pasar por un archivo a medias
+// Leaves the content in `target` without going through a half-written file
 function place(target, write) {
   fs.mkdirSync(path.dirname(target), { recursive: true });
   const tmp = `${target}.${process.pid}.tmp`;
@@ -71,21 +71,21 @@ function place(target, write) {
   }
 }
 
-// Baja el binario de esa versión a su lugar de la caché
+// Downloads that version's binary to its place in the cache
 async function download(wanted = version) {
   const asset = assetOf(wanted);
   try {
     const [binary, sums] = await Promise.all([fetchBytes(`${releases}/v${wanted}/${asset}`), fetchBytes(`${releases}/v${wanted}/checksums.txt`)]);
     const line = sums.toString('utf8').split(/\r?\n/).map((each) => each.trim().split(/\s+/)).find((fields) => fields.length === 2 && fields[1].replace(/^\*/, '') === asset);
-    if (!line) throw new Error(`checksums.txt no trae ${asset}`);
-    if (crypto.createHash('sha256').update(binary).digest('hex') !== line[0].toLowerCase()) throw new Error('el binario descargado no coincide con su SHA-256 publicado');
+    if (!line) throw new Error(`checksums.txt does not have ${asset}`);
+    if (crypto.createHash('sha256').update(binary).digest('hex') !== line[0].toLowerCase()) throw new Error('the downloaded binary does not match its published SHA-256');
     place(cacheOf(wanted), (tmp) => fs.writeFileSync(tmp, binary));
     if (works(cacheOf(wanted), wanted)) return true;
-    // Visto con un antivirus corporativo: frena y borra un ejecutable recién bajado que todavía no conoce
-    notes.push('el binario del release se bajó bien pero no corrió (¿lo frenó el antivirus?)');
+    // Seen with a corporate antivirus: it blocks and deletes a freshly downloaded executable it does not know yet
+    notes.push('the release binary downloaded fine but did not run (did the antivirus stop it?)');
   } catch (error) {
     if (wanted === version && error.status === 404) unpublished = true;
-    notes.push(`sin binario del release v${wanted}: ${error.message}`);
+    notes.push(`no release binary for v${wanted}: ${error.message}`);
   }
   return false;
 }
@@ -93,21 +93,21 @@ async function download(wanted = version) {
 function build() {
   if (!fs.existsSync(path.join(root, 'go.mod'))) return false;
   if (spawnSync('go', ['version'], { encoding: 'utf8', windowsHide: true }).status !== 0) {
-    notes.push('Go no está en el PATH: no se pudo compilar acá');
+    notes.push('Go is not in the PATH: could not build here');
     return false;
   }
-  console.error(`${name}: compilando el binario con Go (una sola vez por versión)...`);
+  console.error(`${name}: building the binary with Go (once per version)...`);
   try {
     place(cached, (tmp) => {
       const result = spawnSync('go', ['build', '-trimpath', '-o', tmp, './cmd/mrydex-ai'], { cwd: root, encoding: 'utf8', env: { ...process.env, CGO_ENABLED: '0' }, windowsHide: true });
-      if (result.status !== 0) throw new Error((result.stderr || result.error?.message || 'go build falló').trim().split(/\r?\n/).slice(-3).join(' | '));
+      if (result.status !== 0) throw new Error((result.stderr || result.error?.message || 'go build failed').trim().split(/\r?\n/).slice(-3).join(' | '));
     });
   } catch (error) {
     notes.push(`go build: ${error.message}`);
     return false;
   }
   if (works(cached)) return true;
-  notes.push('el binario compilado no corrió');
+  notes.push('the built binary did not run');
   return false;
 }
 
@@ -117,52 +117,52 @@ const older = (a, b) => {
   return false;
 };
 
-// La versión del último release publicado, si es anterior a esta
+// The version of the latest published release, if it is older than this one
 async function latestRelease() {
   try {
     const latest = JSON.parse((await fetchBytes(latestUrl)).toString('utf8')).version;
-    // El valor viene de la red y termina en una URL, una ruta y la terminal: solo un número de versión
+    // The value comes from the network and ends up in a URL, a path and the terminal: only a version number
     return typeof latest === 'string' && /^\d+\.\d+\.\d+$/.test(latest) && older(latest, version) ? latest : null;
   } catch (error) {
-    notes.push(`sin último release que usar en su lugar: ${error.message}`);
+    notes.push(`no latest release to use instead: ${error.message}`);
     return null;
   }
 }
 
 async function resolve() {
   if (!goos || !goarch) {
-    console.error(`${name}: no hay binario para ${process.platform}-${process.arch}.`);
+    console.error(`${name}: there is no binary for ${process.platform}-${process.arch}.`);
     return null;
   }
   const installed = path.join(stateDir, 'bin', `${name}${exe}`);
   for (const file of [installed, cached]) if (works(file)) return file;
   if (await download() || build()) return cached;
-  // `main` ya trae esta versión y su release todavía no se publicó: mientras tanto sirve el último que hay
+  // `main` already carries this version and its release has not been published yet: meanwhile the latest one available serves
   const latest = unpublished ? await latestRelease() : null;
   if (latest && (works(cacheOf(latest), latest) || await download(latest))) {
-    console.error(`${name}: el release v${version} todavía no está publicado; se usa v${latest}, el último. Repetir el comando en unos minutos trae v${version}.`);
+    console.error(`${name}: the v${version} release is not published yet; using v${latest}, the latest. Repeating the command in a few minutes brings v${version}.`);
     return cacheOf(latest);
   }
-  console.error(`${name}: no se pudo conseguir el binario v${version} para ${goos}-${goarch}.`);
+  console.error(`${name}: could not get the v${version} binary for ${goos}-${goarch}.`);
   for (const note of notes) console.error(`  - ${note}`);
-  if (unpublished) console.error(`Si v${version} es de recién, su release tarda unos minutos en publicarse: repetir el comando.`);
-  console.error(`Otras opciones: instalar Go (https://go.dev/dl) y repetir el comando, o \`go install github.com/MRydex/${name}/cmd/${name}@main\`.`);
+  if (unpublished) console.error(`If v${version} is brand new, its release takes a few minutes to publish: repeat the command.`);
+  console.error(`Other options: install Go (https://go.dev/dl) and repeat the command, or \`go install github.com/MRydex/${name}/cmd/${name}@main\`.`);
   return null;
 }
 
 async function main() {
   const binary = await resolve();
   if (!binary) return 1;
-  // La marca le dice al binario que `update` y el comando global pasan por npm
+  // The mark tells the binary that `update` and the global command go through npm
   const result = spawnSync(binary, process.argv.slice(2), { stdio: 'inherit', env: { ...process.env, MRYDEX_AI_LAUNCHER: 'npm' }, windowsHide: false });
   if (result.error) {
-    console.error(`${name}: no se pudo correr ${binary}: ${result.error.message}`);
+    console.error(`${name}: could not run ${binary}: ${result.error.message}`);
     return 1;
   }
   return result.status ?? 1;
 }
 
-main().then((code) => { process.exitCode = code; }, (error) => { // NOSONAR: CommonJS no admite await de nivel superior
+main().then((code) => { process.exitCode = code; }, (error) => { // NOSONAR: CommonJS does not support top-level await
   console.error(`${name}: ${error.message}`);
   process.exitCode = 1;
 });

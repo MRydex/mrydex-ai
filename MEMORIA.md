@@ -1,28 +1,28 @@
-# La memoria de mrydex-ai (Engram)
+# The memory of mrydex-ai (Engram)
 
-Cómo consultar la memoria, llevarla a otra máquina, sincronizarla y cambiarla de carpeta. Qué es y cómo se activa o
-desactiva está en el [README](./README.md#memoria).
+How to look at the memory, take it to another machine, sync it and move it to another folder. What it is and how
+it is turned on or off is in the [README](./README.md#memory).
 
-- [Consultar](#consultar)
-- [Llevar a otra máquina](#llevar-a-otra-máquina)
-- [Sincronizar](#sincronizar)
-- [Cambiar la carpeta](#cambiar-la-carpeta)
+- [Look at it](#look-at-it)
+- [Take it to another machine](#take-it-to-another-machine)
+- [Sync](#sync)
+- [Change the folder](#change-the-folder)
 
-## Consultar
+## Look at it
 
-Ver lo que guardó:
+See what it saved:
 
 ```bash
 engram tui
 ```
 
-Buscar un texto:
+Search for a text:
 
 ```bash
-engram search "<texto>"
+engram search "<text>"
 ```
 
-Si `engram` no está en el `PATH`, usá su ruta completa.
+If `engram` is not in the `PATH`, use its full path.
 
 Windows (PowerShell):
 
@@ -30,25 +30,25 @@ Windows (PowerShell):
 & "$env:LOCALAPPDATA\engram\bin\engram.exe" tui
 ```
 
-macOS y Linux:
+macOS and Linux:
 
 ```bash
 ~/.local/bin/engram tui
 ```
 
-## Llevar a otra máquina
+## Take it to another machine
 
-Todo vive en un solo archivo, `~/.engram/engram.db`, y pasa de una máquina a otra con un archivo que movés vos.
-Los comandos andan igual en PowerShell, bash y zsh.
+Everything lives in a single file, `~/.engram/engram.db`, and goes from one machine to another with a file that
+you move. The commands work the same in PowerShell, bash and zsh.
 
-1. En la máquina de origen:
+1. On the source machine:
 
    ```bash
    cd ~
-   engram export memoria.json --all
+   engram export memory.json --all
    ```
 
-2. Copiá `memoria.json` (pendrive, mail, Drive) a la otra máquina, en la carpeta que abre este comando.
+2. Copy `memory.json` (USB drive, mail, Drive) to the other machine, into the folder this command opens.
 
    Windows (PowerShell):
 
@@ -62,85 +62,86 @@ Los comandos andan igual en PowerShell, bash y zsh.
    open ~
    ```
 
-3. En la otra máquina:
+3. On the other machine:
 
    ```bash
    cd ~
-   engram import memoria.json
+   engram import memory.json
    ```
 
-Importar suma a lo que ya hay y no duplica: se puede repetir sin borrar nada. Para dejar las dos iguales, hacelo
-en los dos sentidos.
+Importing adds to what is already there and does not duplicate: it can be repeated without deleting anything. To
+leave both the same, do it in both directions.
 
-## Sincronizar
+## Sync
 
 > [!WARNING]
-> Sea cual sea el método, lo exportado va sin cifrar y tiene lo que el agente anotó de tus proyectos: usá un repo
-> privado o una carpeta que solo veas vos.
+> Whatever the method, what is exported is not encrypted and holds what the agent noted about your projects: use
+> a private repo or a folder only you can see.
 
-### Con GitHub (recomendado)
+### With GitHub (recommended)
 
-Un repo privado hace de pendrive compartido: cada máquina sube lo que anotó y baja lo que anotaron las otras. No
-lleva código, solo memorias, pero tiene que ser **privado**: incluye lo que el agente anotó de tus proyectos.
+A private repo works as a shared USB drive: each machine pushes what it noted and pulls what the others noted. It
+carries no code, only memories, but it has to be **private**: it includes what the agent noted about your
+projects.
 
-Una sola vez: creá en GitHub un repo privado vacío (por ejemplo, `engram-memorias`) y clonalo en cada máquina:
+Only once: create an empty private repo on GitHub (for example, `engram-memories`) and clone it on each machine:
 
 ```bash
 cd ~
-git clone https://github.com/<tu-usuario>/engram-memorias.git
+git clone https://github.com/<your-user>/engram-memories.git
 ```
 
-Subir lo de esta máquina:
+Push what this machine has:
 
 ```bash
-cd ~/engram-memorias
+cd ~/engram-memories
 engram sync --all
 git add .engram/
 git commit -m "sync engram"
 git push
 ```
 
-`engram sync --all` guarda en `.engram/` solo las memorias que todavía no subió, en un archivo nuevo cada vez: dos
-máquinas que suben a la vez no se pisan.
+`engram sync --all` saves in `.engram/` only the memories it has not pushed yet, in a new file each time: two
+machines that push at the same time do not overwrite each other.
 
-Traer lo de las otras máquinas:
+Bring what the other machines have:
 
 ```bash
-cd ~/engram-memorias
+cd ~/engram-memories
 git pull
 engram sync --import
 ```
 
-`engram sync --import` suma lo que todavía no tenías, sin borrar nada. `engram sync --status` muestra cuánto falta
-importar. Dentro del repo de un proyecto, `engram sync` (sin `--all`) exporta solo las memorias de ese proyecto:
-sirve para compartirlas con el equipo, y quien clone el repo las ve.
+`engram sync --import` adds what you did not have yet, without deleting anything. `engram sync --status` shows how
+much is left to import. Inside the repo of a project, `engram sync` (without `--all`) exports only the memories of
+that project: it is for sharing them with the team, and whoever clones the repo sees them.
 
-### Con Google Drive, OneDrive o Dropbox
+### With Google Drive, OneDrive or Dropbox
 
-En la máquina de origen, exportá a la carpeta sincronizada:
-
-```bash
-engram export "G:\Mi unidad\engram\memoria.json" --all
-```
-
-En la otra máquina, importá desde ahí:
+On the source machine, export to the synced folder:
 
 ```bash
-engram import "G:\Mi unidad\engram\memoria.json"
+engram export "G:\My Drive\engram\memory.json" --all
 ```
 
-No pongas la base dentro de la carpeta sincronizada (tampoco con `ENGRAM_DATA_DIR`): es un SQLite que se escribe
-mientras el agente trabaja, y el cliente de sincronización puede subirlo a medias y corromperlo.
+On the other machine, import from there:
 
-### Con servidor propio
+```bash
+engram import "G:\My Drive\engram\memory.json"
+```
 
-`engram cloud` sincroniza contra un servidor que levantás vos (`engram cloud serve`, con Postgres). No hay servicio
-alojado al que registrarse.
+Do not put the database inside the synced folder (not with `ENGRAM_DATA_DIR` either): it is a SQLite that is
+written while the agent works, and the sync client can upload it half-written and corrupt it.
 
-## Cambiar la carpeta
+### With your own server
 
-Engram lee y escribe en una sola carpeta. Para usar otra en vez de `~/.engram`, definí `ENGRAM_DATA_DIR` y cerrá
-y volvé a abrir el agente y la terminal.
+`engram cloud` syncs against a server that you run yourself (`engram cloud serve`, with Postgres). There is no
+hosted service to sign up for.
+
+## Change the folder
+
+Engram reads and writes in a single folder. To use another one instead of `~/.engram`, set `ENGRAM_DATA_DIR` and
+close and reopen the agent and the terminal.
 
 Windows:
 
@@ -148,14 +149,15 @@ Windows:
 setx ENGRAM_DATA_DIR "D:\engram"
 ```
 
-macOS y Linux, en `~/.bashrc` o `~/.zshrc`:
+macOS and Linux, in `~/.bashrc` or `~/.zshrc`:
 
 ```bash
-export ENGRAM_DATA_DIR="$HOME/datos/engram"
+export ENGRAM_DATA_DIR="$HOME/data/engram"
 ```
 
-La carpeta nueva arranca vacía: exportá antes de cambiarla e importá después. `engram stats` muestra qué base está
-usando.
+The new folder starts empty: export before you change it and import after. `engram stats` shows which database it
+is using.
 
-No lee de varias carpetas a la vez. Para juntar memorias de varios lados, importá cada una (`engram import` con
-cada JSON, o `engram sync --import` en cada carpeta que tenga un `.engram/`): todo queda en la misma base.
+It does not read from several folders at once. To join memories from several places, import each one
+(`engram import` with each JSON, or `engram sync --import` in each folder that has an `.engram/`): everything ends
+up in the same database.

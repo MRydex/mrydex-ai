@@ -1,18 +1,18 @@
-# Instrucciones de revisión
+# Review instructions
 
-Una falla en este repo es que el instalador pise, borre o deje sin poder restaurar un archivo del usuario
-(`settings.json`, `CLAUDE.md`, `AGENTS.md`, `.gitignore`), o que deje en el home o en un repo algo que `uninstall`
-no encuentra. Eso siempre es Important: `main` es lo que instalan `npx github:MRydex/mrydex-ai` y el binario de cada release, así que lo que se
-mergea llega a todas las máquinas.
+A failure in this repo is the installer overwriting, deleting or leaving unrestorable a user file
+(`settings.json`, `CLAUDE.md`, `AGENTS.md`, `.gitignore`), or leaving something in the home or in a repo that `uninstall`
+cannot find. That is always Important: `main` is what `npx github:MRydex/mrydex-ai` and the binary of each release install, so what gets
+merged reaches every machine.
 
-- Una afirmación sobre el comportamiento lleva archivo y línea como evidencia.
-- Si un bug es parte de un patrón, decirlo, así se corrigen todos los casos.
-- Cuando cambia algo que escribe en disco (`state.go`, `claude.go`, `project.go` y `subagents.go` de `internal/installer`):
-  comprobar que cada escritura pasa por `writeFileSafe`, `removeFile`, `track` o `writeOwned`, y que `uninstall` y
-  `restore` la deshacen.
-- Cuando cambia `internal/hooks` o `internal/review`: no importan nada de `internal/installer`, y un hook que falla
-  por dentro sale con 0 (no frena la sesión de quien lo tiene instalado).
-- Un `if` por stack fuera de `stacks.go`, `roles.go` y `externalskills.go` (`internal/installer`) es Important. Una
-  dependencia nueva (módulo de Go o paquete de npm), también: el paquete no tiene ninguna.
-- No revisar `CHANGELOG.md` ni lo que ya chequea `npm test` (links, anclas, referencias `§N.M`, versión).
-- Estilo y nombres son Nit. Reportar cinco como máximo.
+- A claim about behavior comes with file and line as evidence.
+- If a bug is part of a pattern, say so, so all the cases get fixed.
+- When something that writes to disk changes (`state.go`, `claude.go`, `project.go` and `subagents.go` in `internal/installer`):
+  check that every write goes through `writeFileSafe`, `removeFile`, `track` or `writeOwned`, and that `uninstall` and
+  `restore` undo it.
+- When `internal/hooks` or `internal/review` changes: they import nothing from `internal/installer`, and a hook that fails
+  inside exits with 0 (it does not block the session of whoever has it installed).
+- An `if` per stack outside `stacks.go`, `roles.go` and `externalskills.go` (`internal/installer`) is Important. A new
+  dependency (Go module or npm package) too: the package has none.
+- Do not review `CHANGELOG.md` or what `npm test` already checks (links, anchors, `§N.M` references, version).
+- Style and naming are Nit. Report five at most.

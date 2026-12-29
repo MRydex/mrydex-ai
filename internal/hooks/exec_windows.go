@@ -11,9 +11,9 @@ import (
 	"syscall"
 )
 
-// command arma el proceso. Un `.cmd` o `.bat` (un shim de node, por ejemplo) solo corre a través de cmd.exe,
-// que vuelve a interpretar la línea: cada argumento va entre comillas y, si alguno trae un carácter que
-// cmd.exe expande o que cierra las comillas, no se corre nada (nil).
+// command builds the process. A `.cmd` or `.bat` (a node shim, for example) only runs through cmd.exe,
+// which reinterprets the line: each argument is quoted and, if one has a character that
+// cmd.exe expands or that closes the quotes, nothing is run (nil).
 func command(ctx context.Context, program string, args ...string) *exec.Cmd {
 	ext := strings.ToLower(filepath.Ext(program))
 	if ext != ".cmd" && ext != ".bat" {

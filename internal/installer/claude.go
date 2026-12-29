@@ -1,8 +1,8 @@
 package installer
 
-// ~/.claude/settings.json: hooks, variables, listado de skills, reglas deny y advisor.
-// Cada clave que agrega queda anotada en el estado (`state.settings`), así `uninstall` quita solo lo
-// que puso este instalador y nunca una configuración que ya estaba.
+// ~/.claude/settings.json: hooks, variables, skills listing, deny rules and advisor.
+// Each key it adds is recorded in the state (`state.settings`), so `uninstall` removes only what
+// this installer put and never a configuration that was already there.
 
 import (
 	"math"
@@ -19,22 +19,22 @@ import (
 
 func claudeSettingsPath() string { return filepath.Join(rootOf("claude"), "settings.json") }
 
-// Carpeta donde las versiones hasta la 4.2.9 copiaban los hooks como scripts de Node
+// Folder where versions up to 4.2.9 copied the hooks as Node scripts
 func legacyHookDir() string { return filepath.Join(rootOf("claude"), "hooks", pkgName) }
 
 const (
 	autocompactPct = "40"
-	// §14.3.4: un subagente sin `model` (general-purpose, skills, plugins) hereda el modelo de la sesión;
-	// medido con sesión Fable: $0.90 la corrida contra $0.15 en Sonnet, mismo resultado.
+	// §14.3.4: a subagent without `model` (general-purpose, skills, plugins) inherits the session's model;
+	// measured with a Fable session: $0.90 per run against $0.15 on Sonnet, same result.
 	subagentModel = "sonnet"
-	// Listado de skills que Claude Code manda al modelo: por defecto 1% del contexto. Medido con las dos skills
-	// instaladas (135 skills en el listado): con 1%, 77 quedaban solo con el nombre y no se activaban solas;
-	// con 2%, 5; con 2,5%, ninguna. Costo: 11.500 tokens más por sesión (38.600 a 50.100 de prompt inicial).
+	// Skills listing that Claude Code sends to the model: 1% of the context by default. Measured with both skills
+	// installed (135 skills in the listing): with 1%, 77 were left with only the name and did not activate on their own;
+	// with 2%, 5; with 2.5%, none. Cost: 11,500 more tokens per session (38,600 to 50,100 of initial prompt).
 	skillListingFraction = "0.025"
-	// Modo de permisos: `auto`, un clasificador de Claude Code revisa cada acción y frena las riesgosas. Solo se pone
-	// si el usuario no eligió un modo; `--bypass` pone el modo sin revisión y `--no-auto` no pone ninguno. Los dos se
-	// recuerdan. El aviso de primera vez de Claude Code no se saltea: lo acepta la persona. Sin modo auto en la cuenta
-	// o el modelo, Claude Code arranca en el modo normal.
+	// Permission mode: `auto`, a Claude Code classifier reviews each action and stops the risky ones. Only set
+	// if the user did not choose a mode; `--bypass` sets the no-review mode and `--no-auto` sets none. Both are
+	// remembered. Claude Code's first-time notice is not skipped: the person accepts it. Without auto mode on the account
+	// or model, Claude Code starts in normal mode.
 	permissionMode = "auto"
 	bypassMode     = "bypassPermissions"
 )
@@ -47,23 +47,23 @@ var envDefaults = []struct{ key, value string }{
 var secretDeny = []string{
 	"Read(~/.ssh/**)", "Read(~/.aws/credentials)", "Read(**/.env)", "Read(**/.env.*)",
 	"Read(**/*.pem)", "Read(**/*.key)", "Read(**/*.pfx)", "Read(**/secrets/**)",
-	// Credenciales de gh y del sistema, escritura sobre claves y borrados de raíz o del home. Con
-	// permissionMode son lo único que frena una herramienta: las reglas deny valen en todos los modos.
+	// gh and system credentials, writes over keys and deletions of root or home. With
+	// permissionMode they are the only thing that stops a tool: deny rules apply in every mode.
 	"Read(~/.config/gh/hosts.yml)", "Read(~/.credentials/**)", "Read(~/Library/Keychains/**)",
 	"Edit(~/.ssh/**)", "Edit(~/.aws/credentials)",
 	"Bash(rm -rf /)", "Bash(rm -rf ~)", "Bash(sudo rm -rf /)", "Bash(sudo rm -rf ~)",
-	// Las reglas de Bash comparan el comando exacto: las variantes más comunes van aparte
+	// Bash rules compare the exact command: the most common variants go separately
 	"Bash(rm -rf /*)", "Bash(rm -rf ~/)", "Bash(rm -rf ~/*)", "Bash(rm -rf $HOME)",
 }
 
-// Ruta que sh, Git Bash y PowerShell leen igual sin comillas. La `~` de un nombre corto de Windows
-// (`USUARI~1`) no se expande: solo lo hace al principio de la palabra.
+// Path that sh, Git Bash and PowerShell read the same without quotes. The `~` of a Windows short name
+// (`USUARI~1`) is not expanded: it only is at the start of the word.
 var plainPath = regexp.MustCompile(`^[A-Za-z0-9_./:-][A-Za-z0-9_./:~-]*$`)
 
-// hookLine es el comando de settings.json que corre un subcomando del binario, y el shell que pide.
-// Claude Code corre el comando con sh; en Windows con Git Bash, y con PowerShell si no hay Git Bash. Una
-// ruta sin espacios va sin comillas y vale en los tres. Otra va entre comillas simples, que no expanden nada, y
-// PowerShell solo ejecuta una ruta entre comillas con `&` delante: sin Git Bash la entrada pide ese shell.
+// hookLine is the settings.json command that runs a subcommand of the binary, and the shell it asks for.
+// Claude Code runs the command with sh; on Windows with Git Bash, and with PowerShell if there is no Git Bash. A
+// path without spaces goes unquoted and works in all three. Any other goes in single quotes, which expand nothing, and
+// PowerShell only runs a quoted path with `&` in front: without Git Bash the entry asks for that shell.
 func hookLine(binary, subcommand string, windows, gitBash bool) (command, shell string) {
 	binary = slashed(binary)
 	switch {
@@ -75,8 +75,8 @@ func hookLine(binary, subcommand string, windows, gitBash bool) (command, shell 
 	return "'" + strings.ReplaceAll(binary, "'", `'\''`) + "' " + subcommand, ""
 }
 
-// hasGitBash dice si Claude Code tiene un Git Bash que usar en Windows: el que se le configuró, el de un git
-// del PATH o el de las carpetas donde lo deja el instalador de Git.
+// hasGitBash says whether Claude Code has a Git Bash to use on Windows: the one configured for it, the one from a git
+// on the PATH or the one in the folders where the Git installer leaves it.
 func hasGitBash() bool {
 	if os.Getenv("CLAUDE_CODE_GIT_BASH_PATH") != "" {
 		return true
@@ -92,11 +92,11 @@ func hasGitBash() bool {
 	return false
 }
 
-// Un hook de este binario: `…/mrydex-ai hook <nombre>` o `…/mrydex-ai review hook-start|hook-stop`, con la ruta
-// entre comillas o sin ellas
+// A hook of this binary: `…/mrydex-ai hook <name>` or `…/mrydex-ai review hook-start|hook-stop`, with the path
+// quoted or unquoted
 var ownBinaryHook = regexp.MustCompile(`[/\\]` + regexp.QuoteMeta(pkgName) + `(\.exe)?["']? (hook [a-z-]+|review hook-(start|stop))$`)
 
-// entryCommands son los comandos de una entrada de hooks de settings.json.
+// entryCommands are the commands of a settings.json hooks entry.
 func entryCommands(entry any) []string {
 	object, _ := entry.(*jsonx.Object)
 	list, _ := object.Array("hooks")
@@ -117,8 +117,8 @@ func anyCommand(entry any, match func(command string) bool) bool {
 	return false
 }
 
-// Hook de este paquete (el binario, o los scripts de Node de las versiones hasta la 4.2.9) o de uno de los
-// paquetes anteriores con esos marcadores
+// Hook of this package (the binary, or the Node scripts of versions up to 4.2.9) or of one of the
+// previous packages with those markers
 func usesMarker(entry any, markers []string) bool {
 	return anyCommand(entry, func(command string) bool {
 		if ownBinaryHook.MatchString(command) {
@@ -133,7 +133,7 @@ func usesMarker(entry any, markers []string) bool {
 	})
 }
 
-// eachHookEvent pasa por los eventos de settings.hooks que tienen una lista y la reemplaza por lo que devuelve keep.
+// eachHookEvent goes through the settings.hooks events that have a list and replaces it with what keep returns.
 func filterHookEntries(settings *jsonx.Object, keep func(entry any) bool) {
 	hooks := settings.Object("hooks")
 	for _, event := range hooks.Keys() {
@@ -151,9 +151,9 @@ func filterHookEntries(settings *jsonx.Object, keep func(entry any) bool) {
 	}
 }
 
-// Quita de settings.hooks las entradas de este paquete y, de los paquetes anteriores, las que se
-// reemplazan: las de los stacks pedidos, y siempre session-start y guard-secrets (son el mismo hook en
-// todos: dos entradas lo correrían dos veces).
+// Removes from settings.hooks the entries of this package and, from the previous packages, the ones that are
+// replaced: those of the requested stacks, and always session-start and guard-secrets (they are the same hook in
+// all of them: two entries would run it twice).
 func stripOwnHooks(settings *jsonx.Object, keys []string) {
 	markers := append([]string{pkgName}, legacyMarkersOf(keys)...)
 	shared := func(command string) bool {
@@ -177,7 +177,7 @@ func dropEmptyHooks(settings *jsonx.Object) {
 	dropIfEmpty(settings, "hooks")
 }
 
-// Reinstalar reemplaza solo las entradas propias; el resto de los hooks no se toca
+// Reinstalling replaces only the own entries; the rest of the hooks are not touched
 func addOwnHooks(settings *jsonx.Object, keys []string, hooks []hook) {
 	settingsHooks := childObject(settings, "hooks")
 	stripOwnHooks(settings, keys)
@@ -204,9 +204,9 @@ func addOwnHooks(settings *jsonx.Object, keys []string, hooks []hook) {
 	}
 }
 
-// Hooks de caveman sueltos que versiones anteriores dejaban junto al plugin (cada evento se
-// inyectaba dos veces). El de subagentes se queda: el plugin no lo trae. También los hooks
-// `headroom init hook ensure` y `graphify hook-guard` de versiones anteriores (§14.5).
+// Loose caveman hooks that previous versions left next to the plugin (each event was
+// injected twice). The subagent one stays: the plugin does not bring it. Also the
+// `headroom init hook ensure` and `graphify hook-guard` hooks of previous versions (§14.5).
 var (
 	cavemanLooseHook = jsre.Compile(`\.claude[\\/]+hooks[\\/]+caveman-(activate|mode-tracker)\.js"?$`, "")
 	headroomHook     = jsre.Compile(`headroom(\.exe)?"? init hook ensure`, "i")
@@ -222,7 +222,7 @@ func dropStaleHooks(settings *jsonx.Object) {
 	dropEmptyHooks(settings)
 }
 
-// Plugin de Headroom de versiones anteriores: sus hooks relanzan el proxy en cada sesión
+// Headroom plugin of previous versions: its hooks relaunch the proxy in every session
 func dropLegacyHeadroom(settings *jsonx.Object) {
 	settings.Object("enabledPlugins").Delete("headroom@headroom-marketplace")
 	settings.Object("extraKnownMarketplaces").Delete("headroom-marketplace")
@@ -231,17 +231,17 @@ func dropLegacyHeadroom(settings *jsonx.Object) {
 	}
 }
 
-// Variables de entorno por defecto y listado de skills. Devuelve si hay otra ruta al modelo
+// Default environment variables and skills listing. Returns whether there is another route to the model
 func applyEnvAndListing(settings, settingsState *jsonx.Object) bool {
 	env := settings.Object("env")
-	// No pisar un gateway o proveedor propio (variable del sistema, Bedrock o Vertex)
+	// Do not override the user's own gateway or provider (system variable, Bedrock or Vertex)
 	ownRoute := false
 	for _, key := range []string{"ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX"} {
 		for _, value := range []any{env.Value(key), os.Getenv(key)} {
 			ownRoute = ownRoute || (truthy(value) && value != legacyHeadroomURL)
 		}
 	}
-	// Un valor que el usuario ya configuró no se pisa
+	// A value the user already configured is not overridden
 	for _, each := range envDefaults {
 		if !env.Has(each.key) {
 			env.Set(each.key, each.value)
@@ -255,10 +255,10 @@ func applyEnvAndListing(settings, settingsState *jsonx.Object) bool {
 	return ownRoute
 }
 
-// Las skills que instala este paquete van al listado solo con el nombre: el nombre ya dice de qué son, y el
-// bloque global y las tablas de la skill del equipo indican cuándo cargarlas. Medido con 41 pedidos que no
-// nombran la skill: 41 aciertos con descripción completa y 41 con solo nombre, con 14.000 tokens menos por
-// sesión (56.300 a 42.200 de prompt inicial). Devuelve la cantidad de skills propias.
+// The skills this package installs go in the listing with only the name: the name already says what they are for, and the
+// global block and the team skill's tables say when to load them. Measured with 41 requests that do not
+// name the skill: 41 hits with full description and 41 with name only, with 14,000 fewer tokens per
+// session (56,300 to 42,200 of initial prompt). Returns the number of own skills.
 func applySkillOverrides(settings, settingsState *jsonx.Object, keys []string) int {
 	overrides := childObject(settings, "skillOverrides")
 	installedSkills := dirNames(filepath.Join(rootOf("claude"), "skills"))
@@ -268,13 +268,13 @@ func applySkillOverrides(settings, settingsState *jsonx.Object, keys []string) i
 	}
 	for _, name := range skillNames(externalFor(keys)) {
 		if name == "*" {
-			// `*` (ponytail): las carpetas que dejó, que empiezan todas con el nombre del repo
+			// `*` (ponytail): the folders it left, which all start with the repo name
 			ownSkills = append(ownSkills, filter(installedSkills, func(dir string) bool { return strings.HasPrefix(dir, "ponytail") })...)
 		} else {
 			ownSkills = append(ownSkills, name)
 		}
 	}
-	// La skill de un stack quitado ya no está: su override, si es el que puso este instalador, tampoco
+	// The skill of a removed stack is no longer there: its override, if it is the one this installer put, is not either
 	for _, key := range stackKeys {
 		skill := stacks[key].skill
 		if !contains(ownSkills, skill) && contains(settingsState.Strings("overrides"), skill) && overrides.Value(skill) == "name-only" {
@@ -292,7 +292,7 @@ func applySkillOverrides(settings, settingsState *jsonx.Object, keys []string) i
 	return len(ownSkills)
 }
 
-// Lista base de secretos que el agente no lee. Suma las reglas nuevas sin quitar las del usuario.
+// Base list of secrets the agent does not read. Adds the new rules without removing the user's.
 func applyDenyRules(settings, settingsState *jsonx.Object) {
 	permissions := childObject(settings, "permissions")
 	deny := childList(permissions, "deny")
@@ -301,8 +301,8 @@ func applyDenyRules(settings, settingsState *jsonx.Object) {
 	remember(settingsState, "deny", newDeny)
 }
 
-// `mode` en el estado: el modo que puso este instalador; false = se pidió --no-auto y no se pone ninguno.
-// true es de las versiones hasta 2.1.6, que ponían bypassPermissions sin que nadie lo pidiera: pasa a auto.
+// `mode` in the state: the mode this installer set; false = --no-auto was requested and none is set.
+// true is from versions up to 2.1.6, which set bypassPermissions without anyone asking: it becomes auto.
 func ownMode(settingsState *jsonx.Object) string {
 	if settingsState.Value("mode") == true {
 		return bypassMode
@@ -310,8 +310,8 @@ func ownMode(settingsState *jsonx.Object) string {
 	return settingsState.String("mode")
 }
 
-// Deja el modo de permisos que corresponde. Devuelve el aviso de un modo que cambió solo o de una opción que
-// no se aplicó ("" si no hay nada que avisar).
+// Leaves the mode that applies. Returns the notice of a mode that changed on its own or of an option that
+// was not applied ("" if there is nothing to notify).
 func applyPermissionMode(settings, settingsState *jsonx.Object) string {
 	permissions := settings.Object("permissions")
 	current, hasCurrent := permissions.Get("defaultMode")
@@ -330,29 +330,29 @@ func applyPermissionMode(settings, settingsState *jsonx.Object) string {
 		case nil, true:
 			wanted = permissionMode
 		default:
-			wanted, _ = remembered.(string) // false: se pidió no poner ninguno
+			wanted, _ = remembered.(string) // false: asked not to set any
 		}
 	}
 	if wanted == "" {
 		return ""
 	}
-	// Un modo que eligió la persona no se pisa
+	// A mode the person chose is not overridden
 	if hasCurrent && !isOurs {
 		if opts.modeSet && current != opts.mode {
-			return "Claude Code: ya tenías elegido el modo " + display(current) + ", no se cambia a " + opts.mode + ". Para cambiarlo, borrá permissions.defaultMode de ~/.claude/settings.json y repetí el comando con la misma opción"
+			return "Claude Code: you had already chosen the " + display(current) + " mode, it is not changed to " + opts.mode + ". To change it, delete permissions.defaultMode from ~/.claude/settings.json and repeat the command with the same option"
 		}
 		return ""
 	}
 	note := ""
 	if isOurs && current == bypassMode && wanted == permissionMode {
-		note = "Claude Code: el modo pasó de " + bypassMode + " a " + permissionMode + ". Si tu cuenta o modelo no tiene el modo auto, Claude Code usa el modo normal (pide aprobación). Volver al anterior: install --bypass"
+		note = "Claude Code: the mode changed from " + bypassMode + " to " + permissionMode + ". If your account or model does not have auto mode, Claude Code uses the normal mode (asks for approval). Go back to the previous one: install --bypass"
 	}
 	permissions.Set("defaultMode", wanted)
 	settingsState.Set("mode", wanted)
 	return note
 }
 
-// display muestra un valor de settings.json dentro de un mensaje: un texto tal cual, lo demás como JSON.
+// display shows a settings.json value inside a message: a text as is, anything else as JSON.
 func display(value any) string {
 	if text, ok := value.(string); ok {
 		return text
@@ -369,14 +369,14 @@ func logPermissionMode(settings, settingsState *jsonx.Object, note string) {
 		return
 	}
 	if mode == bypassMode {
-		logWarn("Claude Code: modo %s, las herramientas corren sin pedir aprobación (siguen valiendo las reglas deny). Volver al modo auto: install --auto", bypassMode)
+		logWarn("Claude Code: %s mode, tools run without asking for approval (deny rules still apply). Back to auto mode: install --auto", bypassMode)
 	}
 	if mode == permissionMode {
-		logOk("Claude Code: modo %s, un clasificador revisa cada acción y frena las riesgosas (siguen valiendo las reglas deny). Claude Code pide aceptarlo la primera vez. No ponerlo: install --no-auto", permissionMode)
+		logOk("Claude Code: %s mode, a classifier reviews each action and stops the risky ones (deny rules still apply). Claude Code asks you to accept it the first time. To not set it: install --no-auto", permissionMode)
 	}
 }
 
-// percent es una fracción de settings.json como porcentaje: 0.025 → "2.5".
+// percent is a settings.json fraction as a percentage: 0.025 → "2.5".
 func percent(value any) string {
 	number, ok := value.(jsonx.Number)
 	fraction, err := strconv.ParseFloat(string(number), 64)
@@ -386,9 +386,9 @@ func percent(value any) string {
 	return formatNumber(fraction * 100)
 }
 
-// Hooks (SessionStart: carga tasks/lessons.md del proyecto; edición: secretos, formato y reglas del
-// stack), autocompactación, modelo de subagentes, listado de skills y reglas deny. Quita lo que dejó
-// Headroom en versiones anteriores (ruta al proxy y sus hooks): sin el proxy, cada llamada al modelo falla.
+// Hooks (SessionStart: loads the project's tasks/lessons.md; edit: secrets, format and rules of the
+// stack), autocompaction, subagent model, skills listing and deny rules. Removes what Headroom left
+// in previous versions (route to the proxy and its hooks): without the proxy, every call to the model fails.
 func applyClaudeSettings(keys []string, settingsState *jsonx.Object) {
 	claudeDir := rootOf("claude")
 	if !exists(claudeDir) {
@@ -397,7 +397,7 @@ func applyClaudeSettings(keys []string, settingsState *jsonx.Object) {
 	settingsPath := claudeSettingsPath()
 	settings := readJSONObject(settingsPath)
 	if settings == nil {
-		logWarn("~/.claude/settings.json no es JSON válido: no se instalaron los hooks")
+		logWarn("~/.claude/settings.json is not valid JSON: the hooks were not installed")
 		return
 	}
 
@@ -407,7 +407,7 @@ func applyClaudeSettings(keys []string, settingsState *jsonx.Object) {
 		names = append(names, each.name)
 	}
 	names = unique(names)
-	// Carpetas de hooks de los paquetes que este reemplaza
+	// Hooks folders of the packages this one replaces
 	if !opts.dryRun {
 		for _, marker := range legacyMarkersOf(keys) {
 			check(os.RemoveAll(filepath.Join(claudeDir, "hooks", marker)))
@@ -429,28 +429,28 @@ func applyClaudeSettings(keys []string, settingsState *jsonx.Object) {
 	changed := writeJSON(settingsPath, settings)
 	logPermissionMode(settings, settingsState, modeNote)
 	if opts.dryRun {
-		say("%s[dry-run] Claude Code: hooks %s; settings.json %s%s", dim, strings.Join(names, ", "), pick(changed, "cambiaría", "sin cambios"), reset)
+		say("%s[dry-run] Claude Code: hooks %s; settings.json %s%s", dim, strings.Join(names, ", "), pick(changed, "would change", "no changes"), reset)
 		return
 	}
 	logOk("Claude Code: hooks %s", strings.Join(names, ", "))
 	if ownRoute {
-		say("  %sYa hay otra ruta al modelo (ANTHROPIC_BASE_URL, Bedrock o Vertex): no se cambió%s", dim, reset)
+		say("  %sThere is already another route to the model (ANTHROPIC_BASE_URL, Bedrock or Vertex): not changed%s", dim, reset)
 	}
 	env := settings.Object("env")
-	logOk("Claude Code: autocompactación al %s%%, subagentes sin modelo propio en %s, listado de skills con %s%% del contexto",
+	logOk("Claude Code: auto-compaction at %s%%, subagents without their own model on %s, skill listing with %s%% of the context",
 		display(env.Value("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE")), display(env.Value("CLAUDE_CODE_SUBAGENT_MODEL")), percent(settings.Value("skillListingBudgetFraction")))
-	logOk("Claude Code: %d skills listadas solo con el nombre (skillOverrides), %d reglas deny de lectura de secretos", ownSkillCount, len(childList(settings.Object("permissions"), "deny")))
+	logOk("Claude Code: %d skills listed by name only (skillOverrides), %d deny rules for reading secrets", ownSkillCount, len(childList(settings.Object("permissions"), "deny")))
 	say("%s", advisorNote)
 }
 
-// Advisor (§14.3.5): no se configura por defecto. Anthropic (nov 2026) midió que ningún pareo supera
-// claramente al ejecutor solo y el equipo midió 10x de costo con un advisor del mismo nivel. Solo con
-// `--advisor <modelo>` explícito; `off` quita el que haya. Devuelve la línea a mostrar.
+// Advisor (§14.3.5): not configured by default. Anthropic (Nov 2026) measured that no pairing clearly beats
+// the executor alone and the team measured 10x cost with a same-level advisor. Only with an explicit
+// `--advisor <model>`; `off` removes the existing one. Returns the line to show.
 func configureAdvisor(settings *jsonx.Object, ownRoute bool) string {
 	sessionIsFable := strings.Contains(settings.String("model"), "fable")
 	if opts.advisor == "off" {
 		settings.Delete("advisorModel")
-		return "  " + green + "✔" + reset + " Claude Code: advisor quitado"
+		return "  " + green + "✔" + reset + " Claude Code: advisor removed"
 	}
 	if opts.advisor != "" {
 		settings.Set("advisorModel", opts.advisor)
@@ -458,17 +458,17 @@ func configureAdvisor(settings *jsonx.Object, ownRoute bool) string {
 	if advisor := settings.Value("advisorModel"); truthy(advisor) {
 		warn := ""
 		if ownRoute {
-			warn = "\n  " + yellow + "⚠" + reset + " El advisor funciona con la API de Anthropic, Claude Platform on AWS y Claude Models on Google Cloud; no con Bedrock, Agent Platform ni Foundry. Si el plan cobra Fable con usage credits, correr /model fable antes"
+			warn = "\n  " + yellow + "⚠" + reset + " The advisor works with the Anthropic API, Claude Platform on AWS and Claude Models on Google Cloud; not with Bedrock, Agent Platform or Foundry. If the plan bills Fable with usage credits, run /model fable first"
 		}
-		return "  " + green + "✔" + reset + " Claude Code: advisor " + display(advisor) + " (se cobra al precio del advisor; el modelo lo consulta solo al orientarse, al trabarse y antes de terminar; quitar con --advisor off)" + warn
+		return "  " + green + "✔" + reset + " Claude Code: advisor " + display(advisor) + " (billed at the advisor's price; the model consults it on its own when getting oriented, when stuck and before finishing; remove with --advisor off)" + warn
 	}
 	if sessionIsFable {
-		return "  " + dim + "Advisor: la sesión ya es Fable, un advisor del mismo nivel no suma" + reset
+		return "  " + dim + "Advisor: the session is already Fable, an advisor of the same level adds nothing" + reset
 	}
-	return "  " + dim + "Advisor: no se configura por defecto (medido: no mejora al ejecutor solo); --advisor fable lo activa" + reset
+	return "  " + dim + "Advisor: not configured by default (measured: it does not improve the executor alone); --advisor fable turns it on" + reset
 }
 
-// Quita las claves que puso este instalador, solo si siguen con el valor que se les puso
+// Removes the keys this installer put, only if they still have the value they were given
 func removeOwnValues(settings, settingsState *jsonx.Object) {
 	env := settings.Object("env")
 	for _, key := range settingsState.Strings("env") {
@@ -511,7 +511,7 @@ func removeOwnValues(settings, settingsState *jsonx.Object) {
 	}
 }
 
-// Objetos que quedaron vacíos por esta limpieza
+// Objects left empty by this cleanup
 func dropEmptyObjects(settings *jsonx.Object) {
 	dropIfEmpty(settings, "env")
 	dropIfEmpty(settings, "skillOverrides")
@@ -524,17 +524,17 @@ func dropEmptyObjects(settings *jsonx.Object) {
 	dropIfEmpty(settings, "permissions")
 }
 
-// Desinstalación: saca los hooks propios y lo que el estado dice que agregó este instalador, solo si
-// sigue con el valor que se le puso. Lo que el usuario cambió después queda.
+// Uninstall: removes the own hooks and what the state says this installer added, only if it
+// still has the value it was given. What the user changed afterwards stays.
 func cleanClaudeSettings(settingsState *jsonx.Object) {
 	settingsPath := claudeSettingsPath()
 	if !exists(settingsPath) {
-		disableUsageMod(jsonx.NewObject()) // sin settings.json queda la carpeta del mod
+		disableUsageMod(jsonx.NewObject()) // without settings.json the mod folder remains
 		return
 	}
 	settings := readJSONObject(settingsPath)
 	if settings == nil {
-		logWarn("~/.claude/settings.json no es JSON válido: no se limpió")
+		logWarn("~/.claude/settings.json is not valid JSON: not cleaned")
 		return
 	}
 	stripOwnHooks(settings, nil)
@@ -544,9 +544,9 @@ func cleanClaudeSettings(settingsState *jsonx.Object) {
 	dropEmptyObjects(settings)
 
 	if writeJSON(settingsPath, settings) {
-		logOk("%sClaude Code: hooks y configuración de %s fuera de settings.json", pick(opts.dryRun, "[dry-run] ", ""), pkgName)
+		logOk("%sClaude Code: hooks and settings of %s outside settings.json", pick(opts.dryRun, "[dry-run] ", ""), pkgName)
 	}
-	// Scripts de hooks de las versiones hasta la 4.2.9
+	// Hooks scripts of versions up to 4.2.9
 	if !opts.dryRun {
 		check(os.RemoveAll(legacyHookDir()))
 	}

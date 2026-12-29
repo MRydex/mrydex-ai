@@ -1,147 +1,147 @@
-## 1. Estructura de la solución
+## 1. Solution structure
 
-Dónde va cada archivo, naming y límites de tamaño. Leer al crear archivos o carpetas, o cuando algo supera el límite de líneas.
+Where each file goes, naming and size limits. Read when creating files or folders, or when something exceeds the line limit.
 
-Índice: [1.1](#11-dónde-va-cada-cosa) Dónde va cada cosa ·
+Index: [1.1](#11-where-each-thing-goes) Where each thing goes ·
 [1.2](#12-naming) Naming ·
-[1.3](#13-límites-de-tamaño-y-cuándo-dividir) Límites de tamaño y cuándo dividir ·
-[1.4](#14-dependencias-entre-capas-clean-architecture) Dependencias entre capas (Clean Architecture) ·
-[1.5](#15-qué-forma-usar-la-de-1-por-defecto-u-onion) Qué forma usar: la de §1 (por defecto) u Onion.
+[1.3](#13-size-limits-and-when-to-split) Size limits and when to split ·
+[1.4](#14-dependencies-between-layers-clean-architecture) Dependencies between layers (Clean Architecture) ·
+[1.5](#15-which-form-to-use-the-one-in-1-default-or-onion) Which form to use: the one in §1 (default) or Onion.
 
-> Forma Clean. En un repo MVC (§23.1) rige [23](./23-arquitectura-mvc.md); de acá valen solo los límites de §1.3.
+> Clean form. In an MVC repo (§23.1) [23](./23-arquitectura-mvc.md) rules; from here only the limits of §1.3 apply.
 
 ```text
-<Solucion>/
+<Solution>/
 ├── <Api>/                       # Host ASP.NET Core
 │   ├── Attributes/              # RoleAuthorizationAttribute
-│   ├── Configurations/          # clases de config del host
-│   ├── Controllers/V1/          # un controller por recurso
+│   ├── Configurations/          # host config classes
+│   ├── Controllers/V1/          # one controller per resource
 │   ├── Extensions/              # AddKeyVault, AddObservability, ConfigureSwagger, ConfigureVersioning
 │   ├── Filters/                 # ValidateTokenFilter, LoggerFilter
 │   ├── Middlewares/
 │   ├── GlobalUsings.cs
-│   └── Program.cs               # en net8: termina con `public partial class Program { }` (E2E); en net10 ya es público
+│   └── Program.cs               # in net8: ends with `public partial class Program { }` (E2E); in net10 it is already public
 ├── <Application>/
 │   ├── Configuration/           # Guard, ApplicationConfiguration + IValidateOptions
-│   ├── Dtos/<Feature>Dtos/      # <Accion><Entidad>Request (record) y <Entidad>Response
+│   ├── Dtos/<Feature>Dtos/      # <Action><Entity>Request (record) and <Entity>Response
 │   │   └── Validators/          # AbstractValidator<TRequest>
-│   ├── Exceptions/              # excepciones + Handlers/ + Helpers/ + Resources/ExceptionMessages.resx
-│   ├── Interfaces/              # IUnitOfWork, ICacheService, clientes externos
-│   ├── Mediator/                # IMediator + DefaultMediator (no una clase `Mediator`: CS0118, §2)
+│   ├── Exceptions/              # exceptions + Handlers/ + Helpers/ + Resources/ExceptionMessages.resx
+│   ├── Interfaces/              # IUnitOfWork, ICacheService, external clients
+│   ├── Mediator/                # IMediator + DefaultMediator (not a class named `Mediator`: CS0118, §2)
 │   ├── Services/<Feature>Handlers/
 │   │   └── Interfaces/          # I<Feature>CommandRepository / I<Feature>QueryRepository
 │   └── ApplicationDependency.cs # AddApplicationServices
-├── <Domain>/                    # sin dependencias
+├── <Domain>/                    # no dependencies
 │   ├── Entities/ Enums/ Interfaces/ Models/ Validators/
-│   └── Structs/                 # Roles, ErrorMessage, SuccessMessage, CacheKey (constantes)
+│   └── Structs/                 # Roles, ErrorMessage, SuccessMessage, CacheKey (constants)
 ├── <Infrastructure>/
 │   ├── Cache/                   # CacheService, RedisConfiguration
-│   ├── Clients/<Sistema>/       # typed HttpClients + RetryPolicy
+│   ├── Clients/<System>/       # typed HttpClients + RetryPolicy
 │   ├── DapperRepositories/
 │   │   ├── Configuration/       # DapperContext, DbSession, UnitOfWork
 │   │   └── <Feature>Repositories/
 │   └── InfrastructureDependency.cs
-├── Documentacion/<Feature>/<Endpoint>.md
+├── Documentation/<Feature>/<Endpoint>.md
 └── Tests/
     ├── <X>.UnitTest/<Feature>/
     └── <X>.E2ETest/<Feature>/ + Configuration/
 ```
 
-### 1.1 Dónde va cada cosa
+### 1.1 Where each thing goes
 
-| Qué | Dónde | Visibilidad |
+| What | Where | Visibility |
 | :--- | :--- | :--- |
-| Request de entrada (`<Accion>Request : IRequest<T>`) | `Application/Dtos/<Feature>Dtos/` | `public record` |
-| Response de salida (`<Entidad>Response`) | `Application/Dtos/<Feature>Dtos/` | `public class` o `record` |
-| Validador | `Application/Dtos/<Feature>Dtos/Validators/<Accion>Validator.cs` | `public` |
-| Handler | `Application/Services/<Feature>Handlers/<Accion>Handler.cs` | `internal` |
-| Interfaz de repositorio | `Application/Services/<Feature>Handlers/Interfaces/` | `public` |
-| Repositorio | `Infrastructure/DapperRepositories/<Feature>Repositories/` (en memoria: `InMemoryRepositories/`; EF: §15) | `internal` |
-| Entidad de tabla | `Domain/Entities/` | `public class` |
-| Constantes (roles, mensajes, claves de cache) | `Domain/Structs/` | `public const string` |
-| Cliente HTTP externo | interfaz en `Application/Interfaces/`, impl en `Infrastructure/Clients/<Sistema>/` | `internal` impl |
-| Documentación del endpoint | `Documentacion/<Feature>/<Accion>.md` | — |
+| Input request (`<Action>Request : IRequest<T>`) | `Application/Dtos/<Feature>Dtos/` | `public record` |
+| Output response (`<Entity>Response`) | `Application/Dtos/<Feature>Dtos/` | `public class` or `record` |
+| Validator | `Application/Dtos/<Feature>Dtos/Validators/<Action>Validator.cs` | `public` |
+| Handler | `Application/Services/<Feature>Handlers/<Action>Handler.cs` | `internal` |
+| Repository interface | `Application/Services/<Feature>Handlers/Interfaces/` | `public` |
+| Repository | `Infrastructure/DapperRepositories/<Feature>Repositories/` (in memory: `InMemoryRepositories/`; EF: §15) | `internal` |
+| Table entity | `Domain/Entities/` | `public class` |
+| Constants (roles, messages, cache keys) | `Domain/Structs/` | `public const string` |
+| External HTTP client | interface in `Application/Interfaces/`, impl in `Infrastructure/Clients/<System>/` | `internal` impl |
+| Endpoint documentation | `Documentation/<Feature>/<Action>.md` | — |
 
 ### 1.2 Naming
 
-- Archivo = nombre de la clase. Una clase/record/interfaz por archivo.
-- Handlers: `<Verbo><Entidad>Handler` (`CreateItemHandler`, `GetItemsHandler`). Request homónimo: `CreateItemRequest`.
-- **Contrato con el front: `Request` lo que entra, `Response` lo que sale**, con el mismo nombre en C#
-  y en TypeScript (skill de frontend §2.11), así un mismo `grep` encuentra el tipo en los dos lados.
-  - Entrada: `<Accion><Entidad>Request` → `CreateItemRequest`, `GetItemsRequest`.
-  - Salida: `<Entidad>Response` → `ItemResponse`. Si una operación devuelve otra forma, le pone su
-    acción: `CreateItemResponse`. Paginado: `PagedResponse<ItemResponse>`.
-  - Nunca sufijo `Dto`, `Model` ni `ViewModel` en el contrato: el sufijo dice la dirección.
-- **Mapeo explícito, sin AutoMapper.** La entidad de `Domain` no sale de `Application`.
-  - Proyectar directo al `Response` en la consulta: Dapper con columnas = propiedades
-    (`QueryAsync<ItemResponse>`), EF con `.Select(x => new ItemResponse(...))` (§15).
-  - Si la misma proyección aparece por segunda vez, un método estático en el `Response`:
-    `ItemResponse.From(item)`. No clases `Mapper` ni `Helpers` genéricos.
-- Repositorios: `<Entidad>CommandRepository` (escrituras) / `<Entidad>QueryRepository` (lecturas) / `<Entidad>Cached<Command|Query>Repository` (decorator).
-- Métodos asincrónicos **siempre** con sufijo `Async`. Interfaces con prefijo `I`.
-- Carpetas en plural y consistentes con el namespace (`ThresholdRepositories` → namespace `...ThresholdRepositories`).
-- Código (tipos, métodos, variables) en **inglés**. Mensajes al usuario en **español** desde `ErrorMessage` / `SuccessMessage` / `.resx`.
-- Constantes nuevas: `public static class` (no `struct`). Las `struct` existentes se dejan.
+- File = class name. One class/record/interface per file.
+- Handlers: `<Verb><Entity>Handler` (`CreateItemHandler`, `GetItemsHandler`). Same-name request: `CreateItemRequest`.
+- **Contract with the front: `Request` for what comes in, `Response` for what goes out**, with the same name in C#
+  and in TypeScript (frontend skill §2.11), so one `grep` finds the type on both sides.
+  - Input: `<Action><Entity>Request` → `CreateItemRequest`, `GetItemsRequest`.
+  - Output: `<Entity>Response` → `ItemResponse`. If an operation returns another shape, it gets its own
+    action: `CreateItemResponse`. Paged: `PagedResponse<ItemResponse>`.
+  - Never the suffix `Dto`, `Model` or `ViewModel` in the contract: the suffix tells the direction.
+- **Explicit mapping, no AutoMapper.** The `Domain` entity does not leave `Application`.
+  - Project straight to the `Response` in the query: Dapper with columns = properties
+    (`QueryAsync<ItemResponse>`), EF with `.Select(x => new ItemResponse(...))` (§15).
+  - If the same projection appears a second time, a static method on the `Response`:
+    `ItemResponse.From(item)`. No generic `Mapper` or `Helpers` classes.
+- Repositories: `<Entity>CommandRepository` (writes) / `<Entity>QueryRepository` (reads) / `<Entity>Cached<Command|Query>Repository` (decorator).
+- Asynchronous methods **always** with the `Async` suffix. Interfaces with the `I` prefix.
+- Folders in plural and consistent with the namespace (`ThresholdRepositories` → namespace `...ThresholdRepositories`).
+- Code (types, methods, variables, files, folders, tables, columns) and comments in **English**, always (`SKILL.md`, Scope). Messages to the user in **Spanish** from `ErrorMessage` / `SuccessMessage` / `.resx`.
+- New constants: `public static class` (not `struct`). Existing `struct`s are left as they are.
 
-### 1.3 Límites de tamaño y cuándo dividir
+### 1.3 Size limits and when to split
 
-- Controller 150 líneas, handler 150, repositorio 250, cualquier clase 300, método 40.
-- Si un handler pasa el límite: extraer servicio de dominio en `Services/<Feature>Handlers/` con su interfaz.
-- Si un repositorio pasa el límite: partir por agregado o por Command/Query. Nunca "Helpers" genéricos.
-- Minimal APIs: un `Map<Feature>Endpoints` con lambdas largos se divide pasando cada lambda largo a un
-  método estático con nombre en la misma clase; los de una línea quedan inline.
-- **Dentro del límite no se divide**: nada de extraer métodos o clases de 5 líneas usadas una vez.
+- Controller 150 lines, handler 150, repository 250, any class 300, method 40.
+- If a handler goes over the limit: extract a domain service into `Services/<Feature>Handlers/` with its interface.
+- If a repository goes over the limit: split by aggregate or by Command/Query. Never generic "Helpers".
+- Minimal APIs: a `Map<Feature>Endpoints` with long lambdas is split by moving each long lambda to a
+  named static method in the same class; one-line ones stay inline.
+- **Within the limit, do not split**: no extracting methods or classes of 5 lines used once.
 
-### 1.4 Dependencias entre capas (Clean Architecture)
+### 1.4 Dependencies between layers (Clean Architecture)
 
-Las referencias entre proyectos (`<ProjectReference>`) van hacia adentro, nunca al revés:
+References between projects (`<ProjectReference>`) point inward, never the other way:
 
-| Proyecto | Referencia a | No referencia a |
+| Project | References | Does not reference |
 | :--- | :--- | :--- |
-| `Domain` | ningún proyecto; solo paquetes sin infraestructura (ej. FluentValidation para `Validators/`) | ningún otro proyecto, Dapper, EF Core, ASP.NET Core |
-| `Application` | `Domain`; de ASP.NET Core solo lo que piden `Exceptions/Handlers` (`IExceptionHandler`, `ProblemDetails`) | `Infrastructure`, `Api`, resto de ASP.NET Core (controllers, `HttpContext`), Dapper, EF Core, SignalR, Redis |
+| `Domain` | no project; only packages without infrastructure (e.g. FluentValidation for `Validators/`) | any other project, Dapper, EF Core, ASP.NET Core |
+| `Application` | `Domain`; from ASP.NET Core only what `Exceptions/Handlers` need (`IExceptionHandler`, `ProblemDetails`) | `Infrastructure`, `Api`, the rest of ASP.NET Core (controllers, `HttpContext`), Dapper, EF Core, SignalR, Redis |
 | `Infrastructure` | `Application`, `Domain` | `Api` |
-| `Api` | `Application`, `Infrastructure` (solo para registrar DI en `Program.cs`) | — |
+| `Api` | `Application`, `Infrastructure` (only to register DI in `Program.cs`) | — |
 
-- La interfaz vive en `Application` (`I<Feature>QueryRepository`, `ICacheService`, cliente externo); la implementación `internal` en `Infrastructure`.
-- Si `Application` necesita algo de `Infrastructure`, se mueve la interfaz a `Application`, no se agrega la referencia.
-- Controllers y filtros de `Api` no usan tipos de `Infrastructure`: hablan con `Application` vía mediator.
-- Cada capa registra sus servicios en su `*Dependency.cs`; `Program.cs` solo los llama.
-- No se crean proyectos ni capas nuevas (`Shared`, `Common`, `Core`) sin pedido explícito. Excepción: armar la estructura de §1 en un repo nuevo.
+- The interface lives in `Application` (`I<Feature>QueryRepository`, `ICacheService`, external client); the `internal` implementation in `Infrastructure`.
+- If `Application` needs something from `Infrastructure`, move the interface to `Application`; do not add the reference.
+- Controllers and filters in `Api` do not use `Infrastructure` types: they talk to `Application` via the mediator.
+- Each layer registers its services in its `*Dependency.cs`; `Program.cs` only calls them.
+- No new projects or layers (`Shared`, `Common`, `Core`) without an explicit request. Exception: building the structure of §1 in a new repo.
 
-### 1.5 Qué forma usar: la de §1 (por defecto) u Onion
+### 1.5 Which form to use: the one in §1 (default) or Onion
 
-Primero se decide entre Clean y MVC (§23.1). Esta sección elige, dentro de Clean, entre la de §1 y Onion.
+First decide between Clean and MVC (§23.1). This section chooses, within Clean, between the one in §1 and Onion.
 
-Se decide una sola vez, al crear el repo o el módulo, según para qué se usa. Los 4 proyectos, el mediator,
-los controllers, la validación y los errores son los mismos en las dos: cambia dónde viven las reglas de
-negocio y las interfaces de repositorio.
+Decide once, when creating the repo or the module, according to what it is used for. The 4 projects, the mediator,
+the controllers, the validation and the errors are the same in both: what changes is where the business rules
+and the repository interfaces live.
 
-| Tipo de uso | Forma |
+| Type of use | Form |
 | :--- | :--- |
-| API sobre datos: ABM, consultas, stored procedures, integraciones. Las reglas son validaciones del request. | La de §1 (por defecto) |
-| Dominio con reglas propias: invariantes, estados y transiciones, cálculos que cruzan varias entidades. | Onion |
-| Las mismas reglas las usa más de un host (API + worker, consola, Functions). | Onion |
-| Repo que ya existe. | La que ya tiene |
+| API over data: CRUD, queries, stored procedures, integrations. The rules are request validations. | The one in §1 (default) |
+| Domain with its own rules: invariants, states and transitions, calculations that cross several entities. | Onion |
+| The same rules are used by more than one host (API + worker, console, Functions). | Onion |
+| Repo that already exists. | The one it already has |
 
-- **Repo existente**: manda lo que hay. Es Onion si las interfaces de repositorio están en `Domain` o existe
-  `Domain/Services/`. No se migra de una forma a la otra sin pedido explícito, ni se mezclan en una misma feature.
-- **Repo nuevo y el pedido no alcanza para decidir**: la de §1, y avisar en una línea que se eligió por defecto.
-- No se pasa a Onion "por si el dominio crece": se pasa cuando aparece la primera regla que no es validación del request.
+- **Existing repo**: what is there rules. It is Onion if the repository interfaces are in `Domain` or `Domain/Services/`
+  exists. Do not migrate from one form to the other without an explicit request, and do not mix them in one feature.
+- **New repo and the request is not enough to decide**: the one in §1, and say in one line that it was chosen by default.
+- Do not switch to Onion "in case the domain grows": switch when the first rule that is not a request validation appears.
 
-Qué cambia en Onion respecto de §1 a §1.4:
+What changes in Onion compared with §1 to §1.4:
 
-| Qué | En §1 | En Onion |
+| What | In §1 | In Onion |
 | :--- | :--- | :--- |
-| Regla de negocio | Handler | Entidad (métodos que cuidan sus invariantes) o `Domain/Services/` si cruza entidades |
-| Entidad | Clase de tabla, solo propiedades | Con comportamiento; `private set` y métodos con nombre del negocio |
-| Interfaz de repositorio de escritura | `Application/Services/<Feature>Handlers/Interfaces/` | `Domain/Interfaces/`; recibe y devuelve entidades |
-| Interfaz de repositorio de lectura que proyecta a `Response` | `Application/Services/<Feature>Handlers/Interfaces/` | Igual: `Domain` no conoce los `Response` |
-| Handler | Valida, aplica la regla, persiste | Valida, carga la entidad, llama a su método o al servicio de dominio, persiste |
-| Tests unitarios | Del handler con mocks | De la entidad y del servicio de dominio sin mocks; del handler con mocks |
+| Business rule | Handler | Entity (methods that guard its invariants) or `Domain/Services/` if it crosses entities |
+| Entity | Table class, properties only | With behavior; `private set` and methods named after the business |
+| Write repository interface | `Application/Services/<Feature>Handlers/Interfaces/` | `Domain/Interfaces/`; takes and returns entities |
+| Read repository interface that projects to `Response` | `Application/Services/<Feature>Handlers/Interfaces/` | Same: `Domain` does not know the `Response`s |
+| Handler | Validates, applies the rule, persists | Validates, loads the entity, calls its method or the domain service, persists |
+| Unit tests | Of the handler with mocks | Of the entity and the domain service without mocks; of the handler with mocks |
 
-- Las dependencias de §1.4 no cambian: `Domain` sigue sin referenciar proyectos y sin Dapper, EF Core ni ASP.NET Core.
-  `Infrastructure` implementa interfaces de `Domain` y de `Application`.
-- `Domain/Services/` lleva solo reglas: sin acceso a datos directo, sin `HttpClient`, sin logging. Si necesita
-  datos, los recibe por parámetro o por una interfaz de `Domain/Interfaces/`.
-- Interfaces de cache, clientes externos e `IUnitOfWork` quedan en `Application/Interfaces/`.
+- The dependencies of §1.4 do not change: `Domain` still references no projects and no Dapper, EF Core or ASP.NET Core.
+  `Infrastructure` implements interfaces from `Domain` and from `Application`.
+- `Domain/Services/` holds only rules: no direct data access, no `HttpClient`, no logging. If it needs
+  data, it receives it by parameter or through an interface in `Domain/Interfaces/`.
+- Cache interfaces, external clients and `IUnitOfWork` stay in `Application/Interfaces/`.

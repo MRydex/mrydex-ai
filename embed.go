@@ -1,6 +1,6 @@
-// Package mrydexai lleva dentro del binario lo que el instalador copia a la máquina: las skills, los templates
-// de los archivos puente y el mod de Claude Code. La versión sale de package.json, que sigue siendo la fuente
-// (la leen el lanzador de npx y `mrydex-ai version` contra la rama principal).
+// Package mrydexai carries inside the binary what the installer copies to the machine: the skills, the templates
+// of the bridge files and the Claude Code mod. The version comes from package.json, which remains the source
+// (the npx launcher and `mrydex-ai version` read it against the main branch).
 package mrydexai
 
 import (
@@ -8,7 +8,7 @@ import (
 	"encoding/json"
 )
 
-// Files son las carpetas skills/, templates/ y mods/ del repo, con `/` como separador.
+// Files are the repo's skills/, templates/ and mods/ folders, with `/` as the separator.
 //
 //go:embed all:skills all:templates all:mods
 var Files embed.FS
@@ -16,11 +16,11 @@ var Files embed.FS
 //go:embed package.json
 var packageJSON []byte
 
-// Name y Version son los de package.json.
+// Name and Version are those of package.json.
 var Name, Version = func() (string, string) {
 	var pkg struct{ Name, Version string }
 	if err := json.Unmarshal(packageJSON, &pkg); err != nil || pkg.Name == "" || pkg.Version == "" {
-		panic("package.json embebido sin name o version")
+		panic("embedded package.json has no name or version")
 	}
 	return pkg.Name, pkg.Version
 }()

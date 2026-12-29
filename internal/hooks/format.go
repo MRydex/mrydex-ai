@@ -13,9 +13,9 @@ import (
 	"github.com/MRydex/mrydex-ai/internal/jsre"
 )
 
-// Hooks PostToolUse (Edit | Write | MultiEdit) de formato. Los dos formatean solo el archivo editado, solo si
-// el repo ya define su estilo, y no ensucian el diff: si el archivo está versionado y en HEAD no estaba
-// formateado, no lo tocan (formatearlo cambiaría líneas que nadie editó, §13.5). Si algo falla, no hacen nada.
+// PostToolUse formatting hooks (Edit | Write | MultiEdit). Both format only the edited file, only if
+// the repo already defines its style, and keep the diff clean: if the file is versioned and in HEAD it was not
+// formatted, they leave it alone (formatting it would change lines nobody edited, §13.5). If anything fails, they do nothing.
 
 const (
 	gitShowTimeout   = 5 * time.Second
@@ -24,7 +24,7 @@ const (
 	prettierTimeout  = 12 * time.Second
 )
 
-// editedFile devuelve la ruta absoluta del archivo del evento si su nombre cumple con names.
+// editedFile returns the absolute path of the event's file if its name matches names.
 func editedFile(stdin io.Reader, names func(string) bool) (string, bool) {
 	event := readEvent(stdin)
 	if event == nil {
@@ -41,19 +41,19 @@ func editedFile(stdin io.Reader, names func(string) bool) (string, bool) {
 	return resolve(cwd, file), true
 }
 
-// headVersion devuelve el archivo como está en HEAD, y si está versionado.
+// headVersion returns the file as it is in HEAD, and whether it is versioned.
 func headVersion(file string) ([]byte, bool) {
 	status, out := spawn(filepath.Dir(file), gitShowTimeout, nil, gitShowMaxOutput, "git", "show", "HEAD:./"+filepath.Base(file))
 	return out, status == 0
 }
 
 // ---------- format-dotnet ----------
-// Corre `dotnet format whitespace --folder` y solo si hay un `.editorconfig` (en la carpeta del archivo o
-// arriba, hasta la raíz del repo). `--folder` no carga la solución: es rápido y no necesita restore.
+// Runs `dotnet format whitespace --folder` and only if there is an `.editorconfig` (in the file's folder or
+// above, up to the repo root). `--folder` does not load the solution: it is fast and needs no restore.
 
 var csFile = jsre.Compile(`\.cs$`, "i")
 
-// editorconfigRoot devuelve la carpeta con `.editorconfig` más cercana, sin pasar la raíz del repo (.git).
+// editorconfigRoot returns the closest folder with `.editorconfig`, without going past the repo root (.git).
 func editorconfigRoot(file string) string {
 	for dir := filepath.Dir(file); ; {
 		if exists(filepath.Join(dir, ".editorconfig")) {
@@ -76,10 +76,10 @@ func dotnetFormat(root, file string, extra ...string) int {
 	return status
 }
 
-// dotnetWasFormatted es false solo si el archivo está en HEAD y esa versión no estaba formateada (o si no se
-// pudo comprobar). La versión de HEAD se chequea en una copia temporal en una subcarpeta oculta, así le aplica
-// el mismo `.editorconfig` y un `dotnet build` en paralelo no la compila (MSBuild ignora las carpetas que
-// empiezan con punto; una copia suelta junto al archivo daba CS0101, clase duplicada).
+// dotnetWasFormatted is false only if the file is in HEAD and that version was not formatted (or if it could not
+// be checked). The HEAD version is checked in a temporary copy in a hidden subfolder, so the same
+// `.editorconfig` applies to it and a parallel `dotnet build` does not compile it (MSBuild ignores folders that
+// start with a dot; a loose copy next to the file gave CS0101, duplicate class).
 func dotnetWasFormatted(root, file string) bool {
 	head, tracked := headVersion(file)
 	if !tracked {
@@ -95,7 +95,7 @@ func dotnetWasFormatted(root, file string) bool {
 	if err != nil {
 		return false
 	}
-	// git guarda LF; con autocrlf la copia de trabajo es CRLF y `end_of_line` la validaría en falso
+	// git stores LF; with autocrlf the working copy is CRLF and `end_of_line` would validate it falsely
 	if bytes.Contains(current, []byte("\r\n")) {
 		head = bytes.ReplaceAll(bytes.ReplaceAll(head, []byte("\r\n"), []byte("\n")), []byte("\n"), []byte("\r\n"))
 	}
@@ -119,9 +119,9 @@ func formatDotnet(_ []string, stdin io.Reader, _ io.Writer) int {
 }
 
 // ---------- format-prettier ----------
-// Formatea con Prettier solo si el proyecto ya lo usa: config de Prettier entre el archivo y la raíz del repo, y
-// `prettier` instalado en un node_modules de ese camino (sirve también para librerías en `projects/<lib>/`).
-// Nunca descarga nada (sin npx). Prettier corre con el `node` del PATH: sin Node, el hook no hace nada.
+// Formats with Prettier only if the project already uses it: a Prettier config between the file and the repo root, and
+// `prettier` installed in a node_modules on that path (also works for libraries in `projects/<lib>/`).
+// Never downloads anything (no npx). Prettier runs with the `node` on the PATH: without Node, the hook does nothing.
 
 var prettierFile = jsre.Compile(`\.(ts|mts|cts|js|mjs|cjs|html|scss|css|json)$`, "i")
 
@@ -143,7 +143,7 @@ func hasPrettierConfig(dir string) bool {
 	return err == nil && pkg.Has("prettier")
 }
 
-// prettierBin devuelve el ejecutable de Prettier 3 (bin/prettier.cjs) o 2 (bin-prettier.js) instalado en dir, o "".
+// prettierBin returns the Prettier 3 (bin/prettier.cjs) or 2 (bin-prettier.js) executable installed in dir, or "".
 func prettierBin(dir string) string {
 	for _, rel := range []string{filepath.Join("bin", "prettier.cjs"), "bin-prettier.js"} {
 		if candidate := filepath.Join(dir, "node_modules", "prettier", rel); exists(candidate) {
@@ -153,8 +153,8 @@ func prettierBin(dir string) string {
 	return ""
 }
 
-// findPrettier sube desde la carpeta del archivo hasta la raíz del repo (.git) o del disco. Devuelve el
-// ejecutable y la carpeta donde está instalado, o "" si no hay, o si no hay config en el camino.
+// findPrettier goes up from the file's folder to the repo root (.git) or the disk root. It returns the
+// executable and the folder where it is installed, or "" if there is none, or if there is no config on the path.
 func findPrettier(file string) (bin, root string) {
 	config := false
 	for dir := filepath.Dir(file); ; {
@@ -176,15 +176,15 @@ func findPrettier(file string) (bin, root string) {
 	}
 }
 
-// isInstalledByUser: solo se ejecuta el prettier que dejó `npm install`: dentro de un repo git y sin versionar
-// (`ls-files --error-unmatch` sale con 1). Uno versionado vino con el clon y es código de un tercero; sin repo
-// git, o si git falla, no se puede saber y tampoco se ejecuta.
+// isInstalledByUser: only the prettier left by `npm install` is run: inside a git repo and not versioned
+// (`ls-files --error-unmatch` exits with 1). A versioned one came with the clone and is third-party code; without a git
+// repo, or if git fails, it cannot be known and it is not run either.
 func isInstalledByUser(file string) bool {
 	status, _ := spawn(filepath.Dir(file), gitShowTimeout, nil, 0, "git", "ls-files", "--error-unmatch", filepath.Base(file))
 	return status == 1
 }
 
-// prettierWasFormatted es false solo si el archivo está en HEAD y esa versión no estaba formateada.
+// prettierWasFormatted is false only if the file is in HEAD and that version was not formatted.
 func prettierWasFormatted(node, bin, root, file string) bool {
 	head, tracked := headVersion(file)
 	if !tracked {

@@ -1,7 +1,7 @@
 package installer
 
-// Subagentes del equipo en el formato de cada agente de IA y bloque global de instrucciones.
-// Formatos verificados en la documentación oficial de cada agente (ver §14.3.2 de las skills).
+// Team subagents in each AI agent's format and global instructions block.
+// Formats verified in each agent's official documentation (see §14.3.2 of the skills).
 
 import (
 	"os"
@@ -17,10 +17,10 @@ func markdown(frontmatter []string, body string) string {
 	return "---\n" + strings.Join(frontmatter, "\n") + "\n---\n\n" + body + "\n"
 }
 
-// Entre comillas: una descripción con `: ` suelta no es YAML válido y un parser estricto descarta el agente
+// Quoted: a description with a loose `: ` is not valid YAML and a strict parser discards the agent
 func descriptionLine(text string) string { return "description: " + jsonx.Quote(text) }
 
-// Dentro de un string básico de TOML
+// Inside a basic TOML string
 func tomlString(text string) string { return strings.ReplaceAll(text, `"`, `\"`) }
 
 func pick(condition bool, yes, no string) string {
@@ -30,8 +30,8 @@ func pick(condition bool, yes, no string) string {
 	return no
 }
 
-// Un escritor por agente: carpeta global, nombre de archivo y contenido en su formato.
-// `root` = clave de agents.go: su carpeta indica que el agente está instalado en la máquina.
+// One writer per agent: global folder, file name and content in its format.
+// `root` = key of agents.go: its folder indicates the agent is installed on the machine.
 type subagentTarget struct {
 	label, root string
 	file        func(role) string
@@ -66,8 +66,8 @@ var subagentTargets = []subagentTarget{
 		label: "Codex",
 		root:  "codex",
 		file:  func(r role) string { return strings.ReplaceAll(r.name, "-", "_") + ".toml" },
-		// Sin `model`: hereda el del usuario y abarata con menos razonamiento (los ids cambian seguido).
-		// Sin `sandbox_mode`: en el archivo de un agente Codex lo ignora, rige el de la sesión (doc de subagents).
+		// Without `model`: it inherits the user's and gets cheaper with less reasoning (the ids change often).
+		// Without `sandbox_mode`: in a Codex agent's file it ignores it, the session's rules (subagents doc).
 		render: func(r role) string {
 			return strings.Join([]string{
 				`name = "` + strings.ReplaceAll(r.name, "-", "_") + `"`,
@@ -108,7 +108,7 @@ var subagentTargets = []subagentTarget{
 		file:  func(r role) string { return r.name + ".agent.md" },
 		render: func(r role) string {
 			frontmatter := []string{"name: " + r.name, descriptionLine(r.description)}
-			// Alias que valen en el harness Copilot y en el Local (los nombres `search/codebase` son solo del Local, deprecado)
+			// Aliases valid in the Copilot harness and in Local (the `search/codebase` names are Local-only, deprecated)
 			if r.readonly {
 				frontmatter = append(frontmatter, "tools: ['read', 'search', 'web']")
 			}
@@ -117,7 +117,7 @@ var subagentTargets = []subagentTarget{
 	},
 }
 
-// `--agent claude` / `codex` instalan solo en ese agente; `antigravity` solo recibe la skill
+// `--agent claude` / `codex` install only in that agent; `antigravity` only receives the skill
 var agentLabels = map[string]string{"claude": "Claude Code", "codex": "Codex"}
 
 var (
@@ -133,19 +133,19 @@ func orList(items []string) string {
 	return items[0]
 }
 
-// Sección del bloque global. Corta a propósito: cada línea se paga en todas las sesiones.
+// Section of the global block. Short on purpose: each line is paid in every session.
 const reviewBlockText = "## Review with evidence (assess every code change before reporting it as done; review when the risk is high)\n" +
 	"\n" +
 	"`{{run}} <command>` binds a review to the exact change (hash of the diff) and writes a receipt.{{note}}\n" +
 	"\n" +
 	"1. `assess`: read-only risk of the current change (`passive | medium | high`). If you know the change is riskier than it says, add `--escalate-item <1-6> --escalate-reason \"<why>\"` to it and to `start` (1 data or irreversible effects, 2 security, 3 contracts others consume, 4 concurrency, 5 delivery or environment, 6 no test would catch it).\n" +
-	"2. `high`, or the user asks for a review: `start`, then launch every lens it lists as a subagent, in parallel, each with the diff command and the verbatim request. Save each answer with `record --lens <name> --verdict ok|hallazgos --summary \"<one line>\"` (`ok` = no ALTO or MEDIO finding; a specialist that ends with `LISTO` is `ok`, anything else is `hallazgos`). Only what the change adds or makes worse counts: a problem that was already there is `PREVIO`, tell the user and do not fix it unasked. If a lens has findings, pass them to `refutador` and record its verdict the same way. Run build and tests through `run -- <command>` so the result is bound to the change.\n" +
+	"2. `high`, or the user asks for a review: `start`, then launch every lens it lists as a subagent, in parallel, each with the diff command and the verbatim request. Save each answer with `record --lens <name> --verdict ok|findings --summary \"<one line>\"` (`ok` = no HIGH or MEDIUM finding; a specialist that ends with `DONE` is `ok`, anything else is `findings`). Only what the change adds or makes worse counts: a problem that was already there is `PRE-EXISTING`, tell the user and do not fix it unasked. If a lens has findings, pass them to `refutador` and record its verdict the same way. Run build and tests through `run -- <command>` so the result is bound to the change.\n" +
 	"3. Confirmed findings: fix them and `start` again (the fixed change is a new review: every lens looks at it again). If findings are still confirmed after two corrections, stop correcting: report what is open and let the user decide. `approve` writes the receipt: quote its id in your final answer. If it refuses, report what is missing; never claim a review without a receipt.\n" +
 	"4. A receipt never authorizes commit, push or PR: those stay with the user. `passive` and `medium` need no lens review (`start`) unless asked; `ponytail-review` on a non-trivial change still applies. `status` shows the next step."
 
-// reviewCommand es cómo corre un agente la revisión con evidencia: el binario instalado, por su ruta. Sin
-// comillas si la ruta no las necesita, así el comando vale igual en bash y en PowerShell. Si las necesita van
-// simples (no expanden nada) y el bloque dice cómo se corre en PowerShell, que pide `&` delante.
+// reviewCommand is how an agent runs the evidence-based review: the installed binary, by its path. Without
+// quotes if the path does not need them, so the command works the same in bash and PowerShell. If it needs them they go
+// single (they expand nothing) and the block says how to run it in PowerShell, which asks for `&` in front.
 func reviewCommand() string {
 	command, _ := hookLine(binPath(), "review", false, true)
 	return command
@@ -153,7 +153,7 @@ func reviewCommand() string {
 
 func reviewCommandNote() string { return powershellNote(reviewCommand()) }
 
-// powershellNote es la aclaración para PowerShell de un comando con la ruta entre comillas simples.
+// powershellNote is the PowerShell clarification for a command with the path in single quotes.
 func powershellNote(command string) string {
 	switch {
 	case strings.Contains(command, `'\''`):
@@ -168,7 +168,7 @@ func reviewBlock() string {
 	return strings.NewReplacer("{{run}}", reviewCommand(), "{{note}}", reviewCommandNote()).Replace(reviewBlockText)
 }
 
-// Bloque global: cada marca entre llaves dobles recibe lo de los stacks instalados (delegationBlock).
+// Global block: each double-brace marker receives what belongs to the installed stacks (delegationBlock).
 const blockText = "<!-- mrydex-ai:start -->\n" +
 	"{{skill}}\n" +
 	"\n" +
@@ -205,9 +205,9 @@ const blockText = "<!-- mrydex-ai:start -->\n" +
 	"{{reviewBlock}}{{memory}}\n" +
 	"<!-- mrydex-ai:end -->"
 
-// Instrucciones globales de usuario: cargar siempre la skill del stack y, en Claude Code y Codex (no
-// delegan solos), pedir la delegación en forma explícita. Un solo bloque para todos los stacks
-// instalados: las secciones comunes (graphify, herramientas, delegación) van una vez.
+// User global instructions: always load the stack's skill and, in Claude Code and Codex (they do not
+// delegate on their own), ask for delegation explicitly. A single block for all installed
+// stacks: the common sections (graphify, tools, delegation) go once.
 func delegationBlock(keys []string, memoryBlock string) string {
 	blocks := make([]stackBlock, len(keys))
 	for i, key := range keys {
@@ -262,7 +262,7 @@ func delegationPaths() []string {
 	return paths
 }
 
-// legacyMarkersOf son los marcadores de los paquetes anteriores de esos stacks.
+// legacyMarkersOf are the markers of the previous packages of those stacks.
 func legacyMarkersOf(keys []string) []string {
 	var markers []string
 	for _, key := range keys {
@@ -275,7 +275,7 @@ func legacyMarkersOf(keys []string) []string {
 
 var legacyMarkers = legacyMarkersOf(stackKeys)
 
-// Bloque marcado entero, con las líneas en blanco que lo separan del texto de arriba
+// The whole marked block, with the blank lines that separate it from the text above
 func markedBlock(marker string) *regexp.Regexp {
 	return regexp.MustCompile(`\n*` + regexp.QuoteMeta("<!-- "+marker+":start -->") + `(?s:.*?)` + regexp.QuoteMeta("<!-- "+marker+":end -->") + `\n?`)
 }
@@ -288,7 +288,7 @@ func dropBlock(text, marker string) string {
 	return text[:match[0]] + pick(strings.HasSuffix(text[match[0]:match[1]], "\n"), "\n", "") + text[match[1]:]
 }
 
-// Texto con el bloque agregado al final, separado por una línea en blanco de lo que había
+// Text with the block appended at the end, separated by a blank line from what was there
 func appendBlock(current, block string) string {
 	separator := ""
 	if current != "" {
@@ -297,8 +297,8 @@ func appendBlock(current, block string) string {
 	return current + separator + block + "\n"
 }
 
-// Contenido del archivo con el bloque puesto, reemplazado o quitado (block = ""). ok = false: hay un marcador
-// sin su par (editado a mano) y reemplazar borraría texto del usuario.
+// File content with the block placed, replaced or removed (block = ""). ok = false: there is a marker
+// without its pair (hand-edited) and replacing would delete user text.
 func withBlock(current, block string) (next string, ok bool) {
 	start := strings.Index(current, blockStart)
 	end := strings.Index(current, blockEnd)
@@ -317,9 +317,9 @@ func withBlock(current, block string) (next string, ok bool) {
 	return current, true
 }
 
-// Inserta, reemplaza o quita (block = "") el bloque marcado. El resto del archivo no se toca.
-// `markers`: bloques de los paquetes anteriores (skills-backend-mrydex, skills-frontend-mrydex) que
-// este reemplaza.
+// Inserts, replaces or removes (block = "") the marked block. The rest of the file is not touched.
+// `markers`: blocks of the previous packages (skills-backend-mrydex, skills-frontend-mrydex) that
+// this one replaces.
 func upsertBlock(filePath, block string, markers []string) {
 	if !exists(filePath) && block == "" {
 		return
@@ -333,10 +333,10 @@ func upsertBlock(filePath, block string, markers []string) {
 	}
 	next, ok := withBlock(current, block)
 	if !ok {
-		say("  ⚠ %s: bloque de %s incompleto, no se actualizó", filePath, pkgName)
+		say("  ⚠ %s: %s block incomplete, not updated", filePath, pkgName)
 		return
 	}
-	// El archivo era solo el bloque: no queda vacío
+	// The file was only the block: it is not left empty
 	if jsTrim(next) == "" {
 		removeFile(filePath)
 	} else {
@@ -344,11 +344,11 @@ func upsertBlock(filePath, block string, markers []string) {
 	}
 }
 
-// `graphify install` reescribe los archivos globales y se lleva los bloques marcados (el de este paquete
-// y los de los anteriores). Se guardan antes y se devuelven los que falten después, tal como estaban.
+// `graphify install` rewrites the global files and takes the marked blocks with it (this package's
+// and the previous ones'). They are saved before and the missing ones are returned afterwards, as they were.
 var anyBlockStart = regexp.MustCompile(`<!-- (` + strings.Join(append([]string{regexp.QuoteMeta(pkgName)}, legacyMarkers...), "|") + `):start -->`)
 
-// markedBlocks son los bloques marcados de un texto, completos y en orden.
+// markedBlocks are the marked blocks of a text, complete and in order.
 func markedBlocks(text string) []string {
 	var blocks []string
 	for pos := 0; pos < len(text); {
@@ -360,7 +360,7 @@ func markedBlocks(text string) []string {
 		endMarker := "<!-- " + text[pos+match[2]:pos+match[3]] + ":end -->"
 		end := strings.Index(text[pos+match[1]:], endMarker)
 		if end == -1 {
-			pos = start + 1 // marcador sin su par: se sigue buscando después de él
+			pos = start + 1 // marker without its pair: keep searching after it
 			continue
 		}
 		stop := pos + match[1] + end + len(endMarker)
@@ -404,7 +404,7 @@ func restoreBlocks(saved []savedBlocks) {
 	}
 }
 
-// Claude Code pide aprobación en cada `graphify`; se permite solo ese comando.
+// Claude Code asks for approval on each `graphify`; only that command is allowed.
 var graphifyPermissions = func() []string {
 	var rules []string
 	for _, cmd := range []string{"query", "update", "explain", "path"} {
@@ -417,11 +417,11 @@ func allowGraphifyInClaude(settingsState *jsonx.Object) {
 	settingsPath := claudeSettingsPath()
 	settings := readJSONObject(settingsPath)
 	if settings == nil {
-		logOk("~/.claude/settings.json no es JSON válido: no se agregaron permisos de graphify")
+		logOk("~/.claude/settings.json is not valid JSON: graphify permissions were not added")
 		return
 	}
 	permissions := childObject(settings, "permissions")
-	// Versiones previas daban `graphify:*` (incluye `graphify install`, que reescribe ~/.claude/CLAUDE.md)
+	// Previous versions gave `graphify:*` (includes `graphify install`, which rewrites ~/.claude/CLAUDE.md)
 	isLegacy := func(rule any) bool { return rule == "Bash(graphify:*)" || rule == "PowerShell(graphify:*)" }
 	hadLegacy := false
 	allow := []any{}
@@ -442,12 +442,12 @@ func allowGraphifyInClaude(settingsState *jsonx.Object) {
 		return
 	}
 	writeJSON(settingsPath, settings)
-	logOk("Claude Code: graphify permitido sin aprobación (%s)", strings.Join(missing, ", "))
+	logOk("Claude Code: graphify allowed without approval (%s)", strings.Join(missing, ", "))
 }
 
-// Deja los subagentes y el bloque global de los stacks pedidos en cada agente presente en el home.
-// Sin stacks (desinstalación) quita el bloque; los archivos de subagentes los borra la poda del estado.
-// memoryBlock es el protocolo de memoria ("" sin memoria), que va solo a memoryAgents.
+// Leaves the subagents and the global block of the requested stacks in each agent present in the home.
+// Without stacks (uninstall) it removes the block; the subagent files are deleted by the state pruning.
+// memoryBlock is the memory protocol ("" without memory), which goes only to memoryAgents.
 func installSubagents(keys []string, agents agentSet, settingsState *jsonx.Object, memoryBlock string, memoryAgents []string) {
 	selected := func(label string) bool {
 		if agents.all {
@@ -460,7 +460,7 @@ func installSubagents(keys []string, agents agentSet, settingsState *jsonx.Objec
 		}
 		return false
 	}
-	// Elegido y con su carpeta en el home: el agente está instalado en la máquina
+	// Chosen and with its folder in the home: the agent is installed on the machine
 	present := func(label, root string) bool { return selected(label) && exists(rootOf(root)) }
 	roles := rolesFor(keys)
 	var installed []string
@@ -478,7 +478,7 @@ func installSubagents(keys []string, agents agentSet, settingsState *jsonx.Objec
 		}
 		block := ""
 		if len(keys) > 0 {
-			// El protocolo de memoria va solo donde está el MCP: en los demás agentes pediría herramientas que no existen
+			// The memory protocol goes only where the MCP is: in the other agents it would ask for tools that do not exist
 			block = delegationBlock(keys, pick(contains(memoryAgents, entry.label), memoryBlock, ""))
 		}
 		upsertBlock(filepath.Join(rootOf(entry.root), entry.file), block, markers)
@@ -493,14 +493,14 @@ func installSubagents(keys []string, agents agentSet, settingsState *jsonx.Objec
 		for i, each := range roles {
 			names[i] = each.name
 		}
-		explore := pick(contains(installed, "Claude Code"), " (+ Explore en Haiku en Claude Code)", "")
-		logOk("Subagentes %s: %s%s", strings.Join(names, " / "), strings.Join(installed, ", "), explore)
+		explore := pick(contains(installed, "Claude Code"), " (+ Explore on Haiku in Claude Code)", "")
+		logOk("Subagents %s: %s%s", strings.Join(names, " / "), strings.Join(installed, ", "), explore)
 	}
 }
 
 func writeRoles(target subagentTarget, roles []role) {
 	dir := filepath.Join(rootOf(target.root), "agents")
-	// Si el usuario ya tenía un agente con ese nombre (`Explore` es de fábrica), queda en el snapshot de la corrida
+	// If the user already had an agent with that name (`Explore` is factory), it stays in the run's snapshot
 	if target.label == "Claude Code" {
 		roles = append(append([]role{}, roles...), exploreRole)
 	}

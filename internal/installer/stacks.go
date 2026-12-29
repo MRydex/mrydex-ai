@@ -1,9 +1,9 @@
 package installer
 
-// Los stacks que instala mrydex-ai. Todo lo que cambia entre backend, frontend y juegos está acá, en roles.go y
-// en externalskills.go; el resto del instalador es común. Para sumar un stack: su skill en `skills/`, sus
-// templates en `templates/<clave>/` y una entrada en stacks. `oldSkill` y `legacyMarker` son solo de los stacks
-// que tuvieron un paquete anterior.
+// The stacks mrydex-ai installs. Everything that changes between backend, frontend and games is here, in roles.go and
+// in externalskills.go; the rest of the installer is common. To add a stack: its skill in `skills/`, its
+// templates in `templates/<key>/` and an entry in stacks. `oldSkill` and `legacyMarker` are only for the stacks
+// that had a previous package.
 
 import (
 	"os"
@@ -30,7 +30,7 @@ func anyName(dir string, match func(name string) bool) bool {
 	return false
 }
 
-// Carpeta de un proyecto de Godot, Unity o Unreal
+// Folder of a Godot, Unity or Unreal project
 func isGameDir(dir string) bool {
 	return existsIn(dir, "project.godot") || existsIn(dir, "ProjectSettings", "ProjectVersion.txt") ||
 		anyName(dir, func(name string) bool { return strings.HasSuffix(name, ".uproject") })
@@ -38,11 +38,11 @@ func isGameDir(dir string) bool {
 
 var solutionFile = regexp.MustCompile(`\.slnx?$`)
 
-// Repo de backend: solución o proyecto .NET en la raíz o un nivel abajo (src/Api/Api.csproj),
-// o una API NestJS (`nest-cli.json` igual de cerca, o `@nestjs/core` en el `package.json` de la raíz).
-// Unity, Unreal y Godot con C# generan `.sln` y `.csproj`: los de la carpeta de un juego no cuentan. Dentro de
-// un juego solo es backend una subcarpeta con `Program.cs`, `nest-cli.json` o su propia solución (el servidor, no los
-// tests del juego, que son un `.csproj` suelto)
+// Backend repo: .NET solution or project at the root or one level down (src/Api/Api.csproj),
+// or a NestJS API (`nest-cli.json` just as close, or `@nestjs/core` in the root `package.json`).
+// Unity, Unreal and Godot with C# generate `.sln` and `.csproj`: those in a game's folder do not count. Inside
+// a game only a subfolder with `Program.cs`, `nest-cli.json` or its own solution is backend (the server, not the
+// game's tests, which are a standalone `.csproj`)
 func detectBack(root string) bool {
 	isApp := func(name string) bool {
 		return solutionFile.MatchString(name) || name == "Program.cs" || name == "nest-cli.json"
@@ -66,20 +66,20 @@ func detectFront(root string) bool {
 	return existsIn(root, "angular.json") || packageHas(root, `"@angular/core"`)
 }
 
-// Proyecto del motor en la raíz o un nivel abajo (dev/project.godot, con el diseño y las herramientas al lado)
+// Engine project at the root or one level down (dev/project.godot, with design and tools alongside)
 func detectGame(root string) bool {
 	return isGameDir(root) || anyName(root, func(name string) bool { return isGameDir(filepath.Join(root, name)) })
 }
 
-// hook es una entrada de hooks de ~/.claude/settings.json que corre un subcomando de este binario.
+// hook is a ~/.claude/settings.json hooks entry that runs a subcommand of this binary.
 type hook struct {
 	event, matcher string
-	// Subcomando: `hook <name>`, o `review <args>` si name es "review"
+	// Subcommand: `hook <name>`, or `review <args>` if name is "review"
 	name, args string
 	timeout    int
 }
 
-// command es lo que sigue a la ruta del binario en settings.json.
+// command is what follows the binary path in settings.json.
 func (h hook) command() string {
 	if h.name == "review" {
 		return "review " + h.args
@@ -87,7 +87,7 @@ func (h hook) command() string {
 	return "hook " + h.name
 }
 
-// stackBlock es lo que un stack pone en el bloque global de instrucciones (subagents.go).
+// stackBlock is what a stack puts in the global instructions block (subagents.go).
 type stackBlock struct {
 	skill, review, tests, externalTable, packages, offensive, securityAudit, batchVerify string
 	delegation, crossDelegation, verifiers                                               []string
@@ -96,23 +96,23 @@ type stackBlock struct {
 type stack struct {
 	key, label, skill string
 	oldSkill          string
-	// Paquete anterior: se migran su bloque global y sus hooks
+	// Previous package: its global block and hooks are migrated
 	legacyMarker string
-	// Dice si un repo es de este stack
+	// Says whether a repo belongs to this stack
 	detect     func(root string) bool
 	roles      []role
 	crossRoles []role
 	external   []skillSource
-	// Hooks de edición
+	// Edit hooks
 	hooks []hook
-	// Subagentes que instala este stack: `doctor` los busca
+	// Subagents this stack installs: `doctor` looks for them
 	doctorAgents []string
-	// CLIs de npm que alguna skill del stack necesita
+	// npm CLIs that some skill of the stack needs
 	npmGlobal []string
 	block     stackBlock
 }
 
-// Delegación que cruza back y front: la piden los dos stacks y el bloque la escribe una vez
+// Delegation that crosses back and front: both stacks ask for it and the block writes it once
 var (
 	webCross = []string{
 		"API contract drift between the backend and the front (after changing controllers, DTOs or front Request/Response models, or before wiring an endpoint): `auditor-contrato-api`.",
@@ -136,10 +136,10 @@ var stacks = map[string]*stack{
 		roles:        backRoles,
 		crossRoles:   crossRoles,
 		external:     backExternal,
-		// Hooks de edición (§11, §13 de develop-back)
+		// Edit hooks (§11, §13 of develop-back)
 		hooks: []hook{
 			{event: "PostToolUse", matcher: editTools, name: "format-dotnet", timeout: 75},
-			// El TypeScript de una API NestJS: solo actúa si el repo ya usa Prettier
+			// The TypeScript of a NestJS API: only acts if the repo already uses Prettier
 			{event: "PostToolUse", matcher: editTools, name: "format-prettier", timeout: 40},
 		},
 		doctorAgents: []string{"ejecutor", "auditor-sql"},
@@ -175,15 +175,15 @@ var stacks = map[string]*stack{
 		detect:       detectFront,
 		crossRoles:   crossRoles,
 		external:     frontExternal,
-		// Hooks de edición (§08, §10, §15 de develop-front)
+		// Edit hooks (§08, §10, §15 of develop-front)
 		hooks: []hook{
 			{event: "PreToolUse", matcher: "Write", name: "guard-spec", timeout: 10},
 			{event: "PostToolUse", matcher: editTools, name: "format-prettier", timeout: 40},
 			{event: "Stop", name: "guard-rules", timeout: 30},
 		},
-		// Front no tiene rol propio: `doctor` busca el `ejecutor`, que va con cualquier stack
+		// Front has no role of its own: `doctor` looks for `ejecutor`, which goes with any stack
 		doctorAgents: []string{"ejecutor"},
-		// La skill `agent-browser` es solo un índice: el método lo sirve la CLI de npm
+		// The `agent-browser` skill is only an index: the method is served by the npm CLI
 		npmGlobal: []string{"agent-browser"},
 		block: stackBlock{
 			skill: "## Frontend skill (always)\n" +
@@ -209,7 +209,7 @@ var stacks = map[string]*stack{
 		skill:    "develop-game",
 		detect:   detectGame,
 		external: gameExternal,
-		// C# de Unity y de Godot: solo actúa si el repo tiene `.editorconfig`
+		// Unity and Godot C#: only acts if the repo has `.editorconfig`
 		hooks: []hook{
 			{event: "PostToolUse", matcher: editTools, name: "format-dotnet", timeout: 75},
 		},
@@ -232,15 +232,15 @@ var stacks = map[string]*stack{
 	},
 }
 
-// Hooks que van con cualquier stack
+// Hooks that go with any stack
 var sharedHooks = []hook{
 	{event: "PreToolUse", matcher: "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|WebFetch|WebSearch", name: "guard-secrets", timeout: 10},
-	// Revisión con evidencia: anota el cambio con el que arranca la sesión y recuerda la revisión al terminar
+	// Evidence-based review: notes the change the session starts with and reminds of the review at the end
 	{event: "SessionStart", name: "review", args: "hook-start", timeout: 20},
 	{event: "Stop", name: "review", args: "hook-stop", timeout: 30},
 }
 
-// Un hook que traen dos stacks (format-prettier) se registra una sola vez
+// A hook that two stacks bring (format-prettier) is registered only once
 func hooksFor(keys []string) []hook {
 	all := append([]hook{}, sharedHooks...)
 	for _, key := range keys {
@@ -258,8 +258,8 @@ func hooksFor(keys []string) []hook {
 	return out
 }
 
-// investigador, ejecutor y revisor-checklist (uno solo, con el texto de los stacks pedidos), los del stack,
-// los que cruzan back y front (una vez, y solo con alguno de esos dos)
+// investigador, ejecutor and revisor-checklist (a single one, with the text of the requested stacks), those of the stack,
+// those that cross back and front (once, and only with one of those two)
 func rolesFor(keys []string) []role {
 	if len(keys) == 0 {
 		return nil
@@ -279,8 +279,8 @@ func rolesFor(keys []string) []role {
 	return append(append(roles, cross...), reviewRoles...)
 }
 
-// Stacks del repo: los que usa (detectados) entre los pedidos. Un repo Angular no recibe la skill de backend
-// aunque sea la única instalada. Si no se reconoce ningún stack (repo vacío, monorepo raro), van los pedidos.
+// Repo stacks: the ones it uses (detected) among the requested. An Angular repo does not receive the backend skill
+// even if it is the only one installed. If no stack is recognized (empty repo, odd monorepo), the requested ones go.
 func stacksForRepo(repoRoot string, keys []string) []string {
 	detected := filter(stackKeys, func(key string) bool { return stacks[key].detect(repoRoot) })
 	if len(detected) == 0 {
@@ -291,7 +291,7 @@ func stacksForRepo(repoRoot string, keys []string) []string {
 
 var stackAlias = map[string]string{"backend": "back", "frontend": "front", "games": "game", "juegos": "game"}
 
-// `--stack back,front,game` | `all` → claves válidas, o nil si alguna no existe
+// `--stack back,front,game` | `all` → valid keys, or nil if any does not exist
 func parseStacks(value string) []string {
 	if value == "" || value == "all" {
 		return append([]string{}, stackKeys...)
@@ -310,7 +310,7 @@ func parseStacks(value string) []string {
 	return filter(stackKeys, func(key string) bool { return contains(keys, key) })
 }
 
-// labelsOf son los nombres para mostrar de los stacks.
+// labelsOf are the display names of the stacks.
 func labelsOf(keys []string) []string {
 	labels := make([]string, len(keys))
 	for i, key := range keys {

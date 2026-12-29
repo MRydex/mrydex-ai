@@ -4,8 +4,8 @@ package installer
 
 import "os"
 
-// isTerminal dice si hay alguien delante para contestar una pregunta. En los sistemas sin release propio
-// (BSD) alcanza con que la entrada sea un dispositivo de caracteres.
+// isTerminal says whether someone is there to answer a question. On systems without their own release
+// it is enough that the input is a character device.
 func isTerminal() bool {
 	info, err := os.Stdin.Stat()
 	return err == nil && info.Mode()&os.ModeCharDevice != 0

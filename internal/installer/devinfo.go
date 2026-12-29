@@ -1,17 +1,17 @@
 package installer
 
-// Datos del paquete para las herramientas de desarrollo (cmd/dev). El instalador no los usa.
+// Package data for the development tools (cmd/dev). The installer does not use it.
 
-// SkillsCLI es el CLI de skills externas, con su versión fijada.
+// SkillsCLI is the external skills CLI, with its pinned version.
 const SkillsCLI = skillsCLI
 
-// ExternalRepo es un repo de skills externas con su commit fijado.
+// ExternalRepo is an external skills repo with its pinned commit.
 type ExternalRepo struct {
 	Repo, Ref string
 	Skills    []string
 }
 
-// StackInfo es un stack: su clave, su skill y las skills externas que instala.
+// StackInfo is a stack: its key, its skill and the external skills it installs.
 type StackInfo struct {
 	Key, Skill string
 	External   []ExternalRepo
@@ -25,7 +25,7 @@ func exported(sources []pinnedSource) []ExternalRepo {
 	return repos
 }
 
-// Stacks devuelve los stacks en el orden del instalador.
+// Stacks returns the stacks in the installer's order.
 func Stacks() []StackInfo {
 	list := make([]StackInfo, len(stackKeys))
 	for i, key := range stackKeys {
@@ -34,13 +34,13 @@ func Stacks() []StackInfo {
 	return list
 }
 
-// ExternalRepos devuelve los repos de skills externas de todos los stacks, sin repetir.
+// ExternalRepos returns the external skills repos of all the stacks, without repeats.
 func ExternalRepos() []ExternalRepo { return exported(externalFor(stackKeys)) }
 
-// Pinned devuelve el commit fijado de un repo de skills externas, o "".
+// Pinned returns the pinned commit of an external skills repo, or "".
 func Pinned(repo string) string { return pinned[repo] }
 
-// RoleNames devuelve los nombres de los subagentes que el instalador define.
+// RoleNames returns the names of the subagents the installer defines.
 func RoleNames() []string {
 	var names []string
 	for _, each := range rolesFor(stackKeys) {

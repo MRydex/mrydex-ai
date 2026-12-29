@@ -1,9 +1,9 @@
 package installer
 
-// Hasta la 4.0.37 el instalador registraba un hook de inicio de sesión (`update-notice.js --agent <nombre>`) en
-// Codex, Gemini CLI, Cursor, Copilot CLI y Antigravity para avisar de una versión nueva. Ya no hay aviso: esto
-// solo quita esa entrada de quien la tiene (las rutas están en noticeHooks de agents.go), sin tocar los
-// hooks de la persona.
+// Until 4.0.37 the installer registered a session-start hook (`update-notice.js --agent <name>`) in
+// Codex, Gemini CLI, Cursor, Copilot CLI and Antigravity to notify of a new version. There is no notice now: this
+// only removes that entry from whoever has it (the paths are in noticeHooks of agents.go), without touching the
+// person's hooks.
 
 import (
 	"errors"
@@ -20,15 +20,15 @@ const (
 	noticeEntry  = "mrydex-ai-update-notice"
 )
 
-// En el JSON de la entrada: `…update-notice.js\" --agent x` (comando) o `…update-notice.js","--agent"` (Copilot CLI)
+// In the entry's JSON: `…update-notice.js\" --agent x` (command) or `…update-notice.js","--agent"` (Copilot CLI)
 var noticeCommand = regexp.MustCompile(`update-notice\.js(\\" |",")--agent`)
 
 func isNoticeEntry(item any) bool { return noticeCommand.MatchString(jsonx.Compact(item)) }
 
 var noticeEvents = map[string]string{"codex": "SessionStart", "gemini": "SessionStart", "cursor": "sessionStart", "copilot": "sessionStart"}
 
-// Quita de la configuración de un agente la entrada propia. El error dice qué parte de los hooks que ya hay no
-// tiene la forma que usa el agente: ahí el archivo no se toca.
+// Removes the own entry from an agent's configuration. The error says which part of the hooks already there does not
+// have the shape the agent uses: there the file is not touched.
 func withoutNotice(key string, config *jsonx.Object) error {
 	if key == "antigravity" {
 		config.Delete(noticeEntry)
@@ -64,7 +64,7 @@ func withoutNotice(key string, config *jsonx.Object) error {
 	return nil
 }
 
-// Un archivo que es solo de hooks y quedó sin ninguno (vacío o con solo `version`) se borra
+// A hooks-only file left with none (empty or with only `version`) is deleted
 func onlyVersion(config *jsonx.Object) bool {
 	for _, name := range config.Keys() {
 		if name != "version" {
@@ -74,7 +74,7 @@ func onlyVersion(config *jsonx.Object) bool {
 	return true
 }
 
-// Devuelve true si el archivo cambió. Si la entrada está y no se pudo quitar, suma el archivo a `stuck`.
+// Returns true if the file changed. If the entry is there and could not be removed, adds the file to `stuck`.
 func removeNoticeFrom(target noticeTarget, stuck *[]string) bool {
 	filePath := filepath.Join(append([]string{rootOf(target.root)}, target.file...)...)
 	if !exists(filePath) {
@@ -88,15 +88,15 @@ func removeNoticeFrom(target noticeTarget, stuck *[]string) bool {
 		err = withoutNotice(target.key, config)
 	}
 	if err != nil {
-		// Un archivo ilegible sin la entrada propia no es asunto de este paso: sin aviso
+		// An unreadable file without the own entry is not this step's business: no notice
 		if !strings.Contains(string(must(os.ReadFile(filePath))), noticeScript) {
 			return false
 		}
-		logWarn("%s: %s no tiene el formato esperado (%s): no se tocó. Quitá a mano el hook que corre %s", target.label, filePath, err, noticeScript)
+		logWarn("%s: %s does not have the expected format (%s): left untouched. Remove by hand the hook that runs %s", target.label, filePath, err, noticeScript)
 		*stuck = append(*stuck, filePath)
 		return false
 	}
-	// Sin cambios no se reescribe: el archivo conserva el formato que le dio la persona
+	// Without changes it is not rewritten: the file keeps the format the person gave it
 	if jsonx.Compact(config) == before {
 		return false
 	}
@@ -108,7 +108,7 @@ func removeNoticeFrom(target noticeTarget, stuck *[]string) bool {
 	return writeJSON(filePath, config)
 }
 
-// Agentes a los que se les quitó la entrada (`changed`) y archivos donde sigue porque no se pudieron editar (`stuck`)
+// Agents the entry was removed from (`changed`) and files where it remains because they could not be edited (`stuck`)
 func uninstallNoticeHooks() (changed, stuck []string) {
 	for _, target := range noticeHooks {
 		if exists(rootOf(target.root)) && removeNoticeFrom(target, &stuck) {
@@ -118,8 +118,8 @@ func uninstallNoticeHooks() (changed, stuck []string) {
 	return changed, stuck
 }
 
-// La entrada que no se pudo quitar sigue corriendo el script en cada inicio de sesión: en vez de podarlo (hook
-// roto) queda uno que no consulta ni avisa. Sin entradas colgadas no se llama, y la poda de archivos propios lo borra.
+// The entry that could not be removed keeps running the script at every session start: instead of pruning it (a broken
+// hook), one that neither queries nor notifies is left. Without dangling entries it is not called, and pruning own files deletes it.
 func keepSilentScript() {
 	script := filepath.Join(stateDir(), noticeScript)
 	track(script)

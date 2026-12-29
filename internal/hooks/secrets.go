@@ -10,23 +10,23 @@ import (
 	"github.com/MRydex/mrydex-ai/internal/jsre"
 )
 
-// Hook PreToolUse (Edit | Write | MultiEdit | NotebookEdit | Bash | PowerShell | WebFetch | WebSearch),
-// compartido por las skills: frena la escritura de secretos en archivos del repo (§15 front, §11 back), en los
-// comandos de terminal y en lo que sale a la web.
-// Revisa solo el texto nuevo. En Markdown (las referencias traen ejemplos) y en comandos, solo formatos
-// inconfundibles. Ignora valores que son placeholders (`${VAR}`, `<valor>`, `#{token}#`, `__VAR__`, `{{var}}`,
+// PreToolUse hook (Edit | Write | MultiEdit | NotebookEdit | Bash | PowerShell | WebFetch | WebSearch),
+// shared by the skills: blocks writing secrets to repo files (§15 front, §11 back), to
+// terminal commands and to what goes out to the web.
+// Checks only the new text. In Markdown (the references carry examples) and in commands, only unmistakable
+// formats. Ignores values that are placeholders (`${VAR}`, `<value>`, `#{token}#`, `__VAR__`, `{{var}}`,
 // `{0}`, `%VAR%`).
 
-// `{0}` / `{host}` cubren string.Format e interpolación de C#; `%VAR%`, variables de Windows
+// `{0}` / `{host}` cover string.Format and C# interpolation; `%VAR%`, Windows variables
 var placeholder = jsre.Compile(`^(\$\{|\$\(|<|#\{|__|\{\{|\{[\w.:]+\}|%[A-Za-z_]\w*%|\*{3})`, "")
 
-// Tests con datos de ejemplo
+// Tests with sample data
 var testFiles = jsre.Compile(`(?:\.(?:test|spec)\.[jt]sx?|Tests?\.cs)$|[\\/](?:tests?|__tests__|fixtures?)[\\/]`, "i")
 
 var configFiles = jsre.Compile(`\.(?:ini|cfg|conf|properties|toml)$`, "i")
 
-// envFiles: `.env`, `.env.local` (no `.env.example`) y archivos de configuración.
-// En JavaScript: /(?:^|[\\/])\.env(?:\.(?!example|sample|template)[\w.-]+)?$/i más configFiles.
+// envFiles: `.env`, `.env.local` (not `.env.example`) and configuration files.
+// In JavaScript: /(?:^|[\\/])\.env(?:\.(?!example|sample|template)[\w.-]+)?$/i plus configFiles.
 func envFiles(file string) bool {
 	if configFiles.MatchString(file) {
 		return true
@@ -60,21 +60,21 @@ func isWord(c byte) bool {
 	return c == '_' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
 }
 
-// Nombre de la variable (grupo 1) y valor sin comillas (grupo 2) de una asignación de un .env
+// Variable name (group 1) and unquoted value (group 2) of a .env assignment
 const envVarName = `([A-Z0-9_]*(?:SECRET|TOKEN|API_?KEY|PASSWORD)[A-Z0-9_]*)`
 
-// Variable de configuración (URL, nombre, ruta, duración), no un secreto
+// Configuration variable (URL, name, path, duration), not a secret
 var envConfigName = jsre.Compile(`_(?:URL|URI|NAME|FILE|PATH|DIR|TTL|ENDPOINT|ISSUER|AUDIENCE|TYPE|HEADER|EXPIRATION|LIFETIME)$`, "")
 
-// secretRule es una regla: descripción, expresión y grupo con el valor (0 = el match entero no se chequea como
+// secretRule is a rule: description, expression and group with the value (0 = the whole match is not checked as a
 // placeholder).
-// code: la regla también matchea código, así que `(` o `[` en el valor indica código o regex, no un secreto.
-// text: un valor solo de letras y espacios es un texto de UI (el rótulo de un campo), no un secreto.
-// md: formato inconfundible de un secreto real; se revisa también en Markdown (README, docs).
-// cmd: se revisa también en comandos de terminal. La clave privada pide el cuerpo además del encabezado:
-// buscar el encabezado con grep es un comando legítimo.
-// files: la regla aplica solo a esos archivos. notFiles: no aplica a esos (tests con datos de ejemplo).
-// envName: el grupo 1 es el nombre de la variable; uno de configuración (URL, nombre, ruta) no es un secreto.
+// code: the rule also matches code, so `(` or `[` in the value indicates code or a regex, not a secret.
+// text: a value made only of letters and spaces is UI text (a field's label), not a secret.
+// md: unmistakable format of a real secret; also checked in Markdown (README, docs).
+// cmd: also checked in terminal commands. The private key requires the body as well as the header:
+// searching for the header with grep is a legitimate command.
+// files: the rule applies only to those files. notFiles: it does not apply to those (tests with sample data).
+// envName: group 1 is the variable name; a configuration one (URL, name, path) is not a secret.
 type secretRule struct {
 	label     string
 	re        *regexp.Regexp
@@ -100,34 +100,34 @@ func secret(label, pattern, flags string, group int, rule secretRule) secretRule
 const privateKeyHeader = `-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----`
 
 var secretRules = []secretRule{
-	secret("clave privada", privateKeyHeader, "", 0, secretRule{md: true}),
-	secret("clave privada", privateKeyHeader+`(?:\s|\\n|\\r)+[A-Za-z0-9+/]{20,}`, "", 0, secretRule{cmd: true}),
-	secret("token de npm en .npmrc", `(?:^|:)_(?:authToken|auth|password)\s*=\s*(\S+)`, "m", 1, secretRule{code: true}),
-	// Connection strings en cualquier orden: la clave después de un `;`, o al principio y pegada a un `;`
-	// (sin espacios). No matchea código: una asignación entre propiedades ni una llamada a signal().
-	secret("contraseña en connection string", `;[ \t]*(?:Password|Pwd)[ \t]*=[ \t]*([^;"'\s]+)`, "i", 1, secretRule{}),
-	secret("contraseña en connection string", `(?:^|["'])(?:Password|Pwd)=([^;"'\s]+);`, "im", 1, secretRule{}),
-	secret("contraseña en JSON", `"(?:Password|Pwd)"\s*:\s*"([^"]+)"`, "i", 1, secretRule{text: true}),
-	// Literal en código: asignación de C#, propiedad de TS, con el valor entre comillas
-	secret("contraseña o API key literal", `\b(?:Password|Pwd|ApiKey|Api_Key)\s*[:=]\s*["']([^"'\s]{8,})["']`, "i", 1,
+	secret("private key", privateKeyHeader, "", 0, secretRule{md: true}),
+	secret("private key", privateKeyHeader+`(?:\s|\\n|\\r)+[A-Za-z0-9+/]{20,}`, "", 0, secretRule{cmd: true}),
+	secret("npm token in .npmrc", `(?:^|:)_(?:authToken|auth|password)\s*=\s*(\S+)`, "m", 1, secretRule{code: true}),
+	// Connection strings in any order: the key after a `;`, or at the start and attached to a `;`
+	// (no spaces). It does not match code: an assignment between properties or a call to signal().
+	secret("password in connection string", `;[ \t]*(?:Password|Pwd)[ \t]*=[ \t]*([^;"'\s]+)`, "i", 1, secretRule{}),
+	secret("password in connection string", `(?:^|["'])(?:Password|Pwd)=([^;"'\s]+);`, "im", 1, secretRule{}),
+	secret("password in JSON", `"(?:Password|Pwd)"\s*:\s*"([^"]+)"`, "i", 1, secretRule{text: true}),
+	// Literal in code: C# assignment, TS property, with the value in quotes
+	secret("literal password or API key", `\b(?:Password|Pwd|ApiKey|Api_Key)\s*[:=]\s*["']([^"'\s]{8,})["']`, "i", 1,
 		secretRule{code: true, notFiles: testFiles.MatchString}),
-	secret("clave de Azure Storage", `AccountKey\s*=\s*([A-Za-z0-9+/=]{20,})`, "", 1, secretRule{cmd: true}),
-	secret("clave de Service Bus / Event Hubs", `SharedAccessKey\s*=\s*([A-Za-z0-9+/=]{20,})`, "", 1, secretRule{cmd: true}),
+	secret("Azure Storage key", `AccountKey\s*=\s*([A-Za-z0-9+/=]{20,})`, "", 1, secretRule{cmd: true}),
+	secret("Service Bus / Event Hubs key", `SharedAccessKey\s*=\s*([A-Za-z0-9+/=]{20,})`, "", 1, secretRule{cmd: true}),
 	secret("client secret", `(?:client_?secret|clientsecret)["']?\s*[:=]\s*["']([^"']{8,})["']`, "i", 1, secretRule{code: true}),
-	secret("access key de AWS", `\bAKIA[0-9A-Z]{16}\b`, "", 0, secretRule{md: true, cmd: true}),
-	secret("token de GitHub", `\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_\w{50,})`, "", 0, secretRule{md: true, cmd: true}),
-	secret("token de Slack", `\bxox[abprs]-[A-Za-z0-9-]{10,}`, "", 0, secretRule{md: true, cmd: true}),
-	secret("API key de Anthropic", `\bsk-ant-[A-Za-z0-9_-]{20,}`, "", 0, secretRule{md: true, cmd: true}),
-	secret("clave de Stripe", `\b[sr]k_live_[A-Za-z0-9]{20,}`, "", 0, secretRule{md: true, cmd: true}),
-	secret("API key de Google", `\bAIza[0-9A-Za-z_-]{35}\b`, "", 0, secretRule{md: true, cmd: true}),
-	secret("firma SAS de Azure", `[?&]sig=([A-Za-z0-9%+/=]{30,})`, "", 1, secretRule{cmd: true}),
-	secret("JWT literal", `\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}`, "", 0, secretRule{notFiles: testFiles.MatchString, cmd: true}),
-	// .env y similares: asignación sin comillas
-	secret("secreto en archivo de entorno", `^[ \t]*(?:export[ \t]+)?`+envVarName+`[ \t]*=[ \t]*["']?([^\s#"']{8,})`, "m", 2,
+	secret("AWS access key", `\bAKIA[0-9A-Z]{16}\b`, "", 0, secretRule{md: true, cmd: true}),
+	secret("GitHub token", `\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_\w{50,})`, "", 0, secretRule{md: true, cmd: true}),
+	secret("Slack token", `\bxox[abprs]-[A-Za-z0-9-]{10,}`, "", 0, secretRule{md: true, cmd: true}),
+	secret("Anthropic API key", `\bsk-ant-[A-Za-z0-9_-]{20,}`, "", 0, secretRule{md: true, cmd: true}),
+	secret("Stripe key", `\b[sr]k_live_[A-Za-z0-9]{20,}`, "", 0, secretRule{md: true, cmd: true}),
+	secret("Google API key", `\bAIza[0-9A-Za-z_-]{35}\b`, "", 0, secretRule{md: true, cmd: true}),
+	secret("Azure SAS signature", `[?&]sig=([A-Za-z0-9%+/=]{30,})`, "", 1, secretRule{cmd: true}),
+	secret("literal JWT", `\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}`, "", 0, secretRule{notFiles: testFiles.MatchString, cmd: true}),
+	// .env and similar: unquoted assignment
+	secret("secret in env file", `^[ \t]*(?:export[ \t]+)?`+envVarName+`[ \t]*=[ \t]*["']?([^\s#"']{8,})`, "m", 2,
 		secretRule{envName: true, files: envFiles}),
 }
 
-// Clave fija y pública del emulador de Azure Storage (Azurite): no es un secreto
+// Fixed, public key of the Azure Storage emulator (Azurite): it is not a secret
 const azuriteKey = "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw=="
 
 var (
@@ -140,16 +140,16 @@ var (
 )
 
 func looksLikeSecret(value string, rule *secretRule) bool {
-	// Un valor hecho solo de EXAMPLE o X es de documentación, igual que en las reglas sin grupo
+	// A value made only of EXAMPLE or X is documentation, same as in the rules without a group
 	if placeholder.MatchString(value) || value == azuriteKey || exampleValue.MatchString(value) {
 		return false
 	}
-	// En un .env, una URL o una ruta no es un secreto (la URL de un servicio, la carpeta de los secretos)
+	// In a .env, a URL or a path is not a secret (a service's URL, the secrets folder)
 	if rule.envName && urlOrPath.MatchString(value) {
 		return false
 	}
-	// Valor que empieza con `(` o `[`: un regex, no un secreto. En reglas que también matchean código,
-	// cualquier `(` o `[` indica una llamada o un índice.
+	// Value that starts with `(` or `[`: a regex, not a secret. In rules that also match code,
+	// any `(` or `[` indicates a call or an index.
 	if rule.code {
 		if strings.ContainsAny(value, "([") {
 			return false
@@ -160,7 +160,7 @@ func looksLikeSecret(value string, rule *secretRule) bool {
 	return !(rule.text && lettersOnly.MatchString(value))
 }
 
-// Markdown trae ejemplos: solo las reglas de formato inconfundible. Un comando, solo las marcadas cmd
+// Markdown carries examples: only the unmistakable-format rules. A command, only those marked cmd
 func skipRule(rule *secretRule, isMarkdown bool, file string, isCommand bool) bool {
 	if isCommand {
 		return !rule.cmd
@@ -174,14 +174,14 @@ func skipRule(rule *secretRule, isMarkdown bool, file string, isCommand bool) bo
 	return rule.notFiles != nil && rule.notFiles(file)
 }
 
-// subject es el texto donde se busca. JavaScript cuenta `{8,}` en unidades UTF-16, donde un carácter fuera
-// del plano básico (un emoji) vale dos, y Go en caracteres. Para que una regla con un mínimo de largo detecte
-// lo mismo, cada uno de esos caracteres se busca como dos U+FFFD; los valores se leen del texto original.
+// subject is the text to search. JavaScript counts `{8,}` in UTF-16 units, where a character outside
+// the basic plane (an emoji) is worth two, and Go counts characters. So that a rule with a minimum length detects
+// the same, each of those characters is searched as two U+FFFD; the values are read from the original text.
 type subject struct {
 	original string
 	wide     string
-	lines    string // wide con `\n` como único fin de línea, para las reglas con `^` por línea
-	offsets  []int  // posición en original de cada byte de wide; nil si son el mismo texto
+	lines    string // wide with `\n` as the only line ending, for the rules with `^` per line
+	offsets  []int  // position in original of each byte of wide; nil if they are the same text
 }
 
 func newSubject(original string) *subject {
@@ -218,7 +218,7 @@ func newSubject(original string) *subject {
 	return s
 }
 
-// slice devuelve el texto original entre dos posiciones de wide.
+// slice returns the original text between two positions of wide.
 func (s *subject) slice(from, to int) string {
 	if from < 0 || to < 0 {
 		return ""
@@ -230,7 +230,7 @@ func (s *subject) slice(from, to int) string {
 }
 
 func isSecretMatch(s *subject, match []int, rule *secretRule) bool {
-	// Valores de ejemplo de la documentación oficial (terminan en EXAMPLE)
+	// Example values from the official documentation (they end in EXAMPLE)
 	if rule.group == 0 {
 		return !exampleEnding.MatchString(s.slice(match[0], match[1]))
 	}
@@ -244,7 +244,7 @@ func isSecretMatch(s *subject, match []int, rule *secretRule) bool {
 	return looksLikeSecret(value, rule)
 }
 
-// Todas las coincidencias: un placeholder antes no tapa un secreto real después
+// All the matches: a placeholder before does not hide a real secret after
 func ruleFindsSecret(s *subject, rule *secretRule) bool {
 	where := s.wide
 	if rule.multiline {
@@ -258,7 +258,7 @@ func ruleFindsSecret(s *subject, rule *secretRule) bool {
 	return false
 }
 
-// findSecret devuelve el nombre de la regla que encontró un secreto, o "".
+// findSecret returns the name of the rule that found a secret, or "".
 func findSecret(content, file string, isCommand bool) string {
 	isMarkdown := markdownFile.MatchString(file)
 	var s *subject
@@ -306,9 +306,9 @@ func guardSecrets(_ []string, stdin io.Reader, stdout io.Writer) int {
 	if input.Value("file_path") == nil {
 		file = jsText(input.Value("notebook_path"))
 	}
-	// Bash y PowerShell traen `command` en vez de un archivo
+	// Bash and PowerShell carry `command` instead of a file
 	command, isCommand := input.Value("command").(string)
-	// WebFetch y WebSearch: lo que sale de la máquina es la URL, el prompt o la búsqueda
+	// WebFetch and WebSearch: what leaves the machine is the URL, the prompt or the search
 	web := ""
 	if !isCommand && file == "" {
 		var parts []string
@@ -332,18 +332,18 @@ func guardSecrets(_ []string, stdin io.Reader, stdout io.Writer) int {
 	if label == "" {
 		return 0
 	}
-	where, instead := "el cambio en el archivo", "No lo escribas en el repo"
+	where, instead := "the change in the file", "Do not write it to the repo"
 	switch {
 	case isCommand:
-		where, instead = "el comando", "No lo pases por la terminal"
+		where, instead = "the command", "Do not pass it through the terminal"
 	case web != "":
-		where, instead = "el pedido web", "No lo mandes a un sitio ni a un buscador"
+		where, instead = "the web request", "Do not send it to a site or a search engine"
 	case file != "":
-		where = "el cambio en " + file
+		where = "the change in " + file
 	}
-	reason := "guard-secrets: " + where + " trae un posible secreto (" + label + "). " +
-		instead + ": usá una variable de entorno, user-secrets, Key Vault o la variable secreta del pipeline, " +
-		"y dejá un placeholder como ${VARIABLE}. Si es un falso positivo, avisale al usuario."
+	reason := "guard-secrets: " + where + " contains a possible secret (" + label + "). " +
+		instead + ": use an environment variable, user-secrets, Key Vault or the pipeline secret variable, " +
+		"and leave a placeholder like ${VARIABLE}. If it is a false positive, tell the user."
 	io.WriteString(stdout, jsonx.Compact(jsonx.Obj("hookSpecificOutput", jsonx.Obj(
 		"hookEventName", "PreToolUse",
 		"permissionDecision", "deny",

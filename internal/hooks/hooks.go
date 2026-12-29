@@ -1,6 +1,6 @@
-// Package hooks tiene los hooks de Claude Code que instala mrydex-ai, como subcomandos del binario:
-// `mrydex-ai hook <nombre>`. Cada uno lee el evento por stdin y contesta por stdout con el contrato de
-// Claude Code. Ante un error propio ninguno bloquea: un hook roto no debe frenar el trabajo.
+// Package hooks has the Claude Code hooks that mrydex-ai installs, as subcommands of the binary:
+// `mrydex-ai hook <name>`. Each one reads the event from stdin and answers on stdout with the Claude Code
+// contract. On an error of its own none blocks: a broken hook must not stop the work.
 package hooks
 
 import (
@@ -19,13 +19,13 @@ import (
 	"github.com/MRydex/mrydex-ai/internal/jsonx"
 )
 
-// Command es el comando con el que se invoca un hook; lo que un hook imprime sobre sí mismo sale de acá.
+// Command is the command that invokes a hook; what a hook prints about itself comes from here.
 var Command = "mrydex-ai hook"
 
-// Names son los hooks que existen.
+// Names are the hooks that exist.
 var Names = []string{"guard-secrets", "guard-rules", "guard-spec", "format-dotnet", "format-prettier", "session-start"}
 
-// Main corre el hook y devuelve el código de salida del proceso.
+// Main runs the hook and returns the process exit code.
 func Main(name string, args []string) int {
 	return run(name, args, os.Stdin, os.Stdout, os.Stderr)
 }
@@ -46,12 +46,12 @@ func run(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) 
 	case "session-start":
 		hook = sessionStart
 	default:
-		// Sale con 1 y no con 2: para Claude Code un 2 bloquea la herramienta, y un nombre mal escrito en la
-		// configuración no puede frenar cada edición
-		fmt.Fprintf(stderr, "Hook desconocido: %s. Uso: %s <%s>\n", name, Command, strings.Join(Names, " | "))
+		// Exits with 1 and not 2: for Claude Code a 2 blocks the tool, and a misspelled name in the
+		// configuration must not stop every edit
+		fmt.Fprintf(stderr, "Unknown hook: %s. Usage: %s <%s>\n", name, Command, strings.Join(Names, " | "))
 		return 1
 	}
-	// Windows busca un ejecutable primero en la carpeta actual, que puede ser un repo ajeno: así solo se usa el PATH
+	// Windows looks for an executable first in the current folder, which may be someone else's repo: so only the PATH is used
 	os.Setenv("NoDefaultCurrentDirectoryInExePath", "1")
 	defer func() {
 		if recover() != nil {
@@ -61,7 +61,7 @@ func run(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) 
 	return hook(args, stdin, stdout)
 }
 
-// readEvent devuelve el evento de stdin, o nil si no es un objeto JSON.
+// readEvent returns the event from stdin, or nil if it is not a JSON object.
 func readEvent(stdin io.Reader) *jsonx.Object {
 	data, err := io.ReadAll(stdin)
 	if err != nil {
@@ -74,7 +74,7 @@ func readEvent(stdin io.Reader) *jsonx.Object {
 	return event
 }
 
-// toolInput devuelve `tool_input` del evento; si falta o no es un objeto, uno vacío.
+// toolInput returns the event's `tool_input`; if missing or not an object, an empty one.
 func toolInput(event *jsonx.Object) *jsonx.Object {
 	if input := event.Object("tool_input"); input != nil {
 		return input
@@ -82,7 +82,7 @@ func toolInput(event *jsonx.Object) *jsonx.Object {
 	return jsonx.NewObject()
 }
 
-// eventCwd devuelve `cwd` del evento, o la carpeta actual si no viene. Un `cwd` que no es texto no sirve.
+// eventCwd returns the event's `cwd`, or the current folder if it is missing. A `cwd` that is not text is no use.
 func eventCwd(event *jsonx.Object) (string, bool) {
 	switch cwd := event.Value("cwd").(type) {
 	case nil:
@@ -95,7 +95,7 @@ func eventCwd(event *jsonx.Object) (string, bool) {
 	}
 }
 
-// jsText convierte un valor JSON en texto como lo hace String() de JavaScript; null queda vacío.
+// jsText converts a JSON value to text the way JavaScript's String() does; null becomes empty.
 func jsText(value any) string {
 	switch v := value.(type) {
 	case nil:
@@ -124,7 +124,7 @@ func jsText(value any) string {
 	}
 }
 
-// truthy dice si un valor JSON cuenta como verdadero en JavaScript.
+// truthy says whether a JSON value counts as true in JavaScript.
 func truthy(value any) bool {
 	switch v := value.(type) {
 	case nil:
@@ -141,12 +141,12 @@ func truthy(value any) bool {
 	}
 }
 
-// resolve devuelve la ruta absoluta de file, relativa a cwd si no lo es.
+// resolve returns the absolute path of file, relative to cwd if it is not one.
 func resolve(cwd, file string) string {
 	if !filepath.IsAbs(file) {
 		rooted := runtime.GOOS == "windows" && file != "" && (file[0] == '/' || file[0] == '\\') && filepath.VolumeName(file) == ""
 		if base, err := filepath.Abs(cwd); rooted && err == nil {
-			// `\carpeta\archivo` en Windows: la unidad es la de cwd
+			// `\folder\file` on Windows: the drive is cwd's
 			file = filepath.VolumeName(base) + file
 		} else {
 			file = filepath.Join(cwd, file)
@@ -159,7 +159,7 @@ func resolve(cwd, file string) string {
 	return absolute
 }
 
-// relative devuelve target relativo a base; si no se puede (otra unidad), target.
+// relative returns target relative to base; if that is not possible (another drive), target.
 func relative(base, target string) string {
 	rel, err := filepath.Rel(base, target)
 	if err != nil {
@@ -173,7 +173,7 @@ func exists(path string) bool {
 	return err == nil
 }
 
-// capped guarda la salida de un proceso hasta un tope; pasado el tope la salida no sirve.
+// capped keeps a process's output up to a cap; past the cap the output is useless.
 type capped struct {
 	buf  bytes.Buffer
 	max  int
@@ -188,11 +188,11 @@ func (c *capped) Write(p []byte) (int, error) {
 	return c.buf.Write(p)
 }
 
-// noStatus es el estado de un proceso que no terminó solo: no arrancó, pasó el tiempo o la salida pasó el tope.
+// noStatus is the status of a process that did not finish on its own: it did not start, time ran out or the output passed the cap.
 const noStatus = -1
 
-// spawn corre un programa del PATH en dir y devuelve su código de salida y, con capture > 0, su salida
-// estándar (hasta capture bytes). El resto de la salida se descarta. timeout 0 es sin límite.
+// spawn runs a PATH program in dir and returns its exit code and, with capture > 0, its standard
+// output (up to capture bytes). The rest of the output is discarded. timeout 0 means no limit.
 func spawn(dir string, timeout time.Duration, stdin []byte, capture int, name string, args ...string) (int, []byte) {
 	program, err := exec.LookPath(name)
 	if err != nil {
@@ -209,7 +209,7 @@ func spawn(dir string, timeout time.Duration, stdin []byte, capture int, name st
 		return noStatus, nil
 	}
 	cmd.Dir = dir
-	// Un proceso nieto puede dejar abierta la salida: no se lo espera más que esto
+	// A grandchild process may leave the output open: it is not waited on longer than this
 	cmd.WaitDelay = time.Second
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
@@ -219,7 +219,7 @@ func spawn(dir string, timeout time.Duration, stdin []byte, capture int, name st
 		cmd.Stdout = out
 	}
 	_ = cmd.Run()
-	// En Windows un proceso cortado por tiempo sale con 1, que no se puede confundir con su propia respuesta
+	// On Windows a process cut off by time exits with 1, which cannot be confused with its own answer
 	if ctx.Err() != nil || cmd.ProcessState == nil || out.over {
 		return noStatus, nil
 	}

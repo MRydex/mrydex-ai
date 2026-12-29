@@ -1,9 +1,9 @@
-// Package jsonx lee y escribe JSON conservando el orden de las claves y el texto de los números.
+// Package jsonx reads and writes JSON keeping the order of the keys and the text of the numbers.
 //
-// Los archivos que edita el instalador (settings.json, mcp.json, hooks.json) también son de la persona:
-// con encoding/json sobre un map las claves saldrían ordenadas alfabéticamente y el archivo entero cambiaría
-// de forma. La salida es la de JSON.stringify de JavaScript (mismos escapes, misma sangría), así un archivo
-// que no cambia de contenido tampoco cambia de bytes.
+// The files the installer edits (settings.json, mcp.json, hooks.json) also belong to the person:
+// with encoding/json over a map the keys would come out alphabetically sorted and the whole file would change
+// shape. The output is that of JavaScript's JSON.stringify (same escapes, same indentation), so a file
+// whose content does not change does not change in bytes either.
 package jsonx
 
 import (
@@ -15,19 +15,19 @@ import (
 	"strings"
 )
 
-// Number es un número tal como estaba escrito en el archivo.
+// Number is a number exactly as it was written in the file.
 type Number string
 
-// Object es un objeto JSON con las claves en orden de inserción.
+// Object is a JSON object with the keys in insertion order.
 type Object struct {
 	keys []string
 	vals map[string]any
 }
 
-// NewObject devuelve un objeto vacío.
+// NewObject returns an empty object.
 func NewObject() *Object { return &Object{vals: map[string]any{}} }
 
-// Obj arma un objeto con pares clave, valor en ese orden.
+// Obj builds an object with key, value pairs in that order.
 func Obj(pairs ...any) *Object {
 	o := NewObject()
 	for i := 0; i+1 < len(pairs); i += 2 {
@@ -36,7 +36,7 @@ func Obj(pairs ...any) *Object {
 	return o
 }
 
-// Get devuelve el valor de la clave y si existe.
+// Get returns the key's value and whether it exists.
 func (o *Object) Get(key string) (any, bool) {
 	if o == nil {
 		return nil, false
@@ -45,19 +45,19 @@ func (o *Object) Get(key string) (any, bool) {
 	return v, ok
 }
 
-// Value devuelve el valor de la clave, o nil si no existe.
+// Value returns the key's value, or nil if it does not exist.
 func (o *Object) Value(key string) any {
 	v, _ := o.Get(key)
 	return v
 }
 
-// Has dice si la clave existe.
+// Has says whether the key exists.
 func (o *Object) Has(key string) bool {
 	_, ok := o.Get(key)
 	return ok
 }
 
-// Set pone el valor. Una clave que ya estaba conserva su lugar.
+// Set puts the value. A key that was already there keeps its place.
 func (o *Object) Set(key string, value any) {
 	if _, ok := o.vals[key]; !ok {
 		o.keys = append(o.keys, key)
@@ -65,7 +65,7 @@ func (o *Object) Set(key string, value any) {
 	o.vals[key] = value
 }
 
-// Delete quita la clave.
+// Delete removes the key.
 func (o *Object) Delete(key string) {
 	if o == nil {
 		return
@@ -82,7 +82,7 @@ func (o *Object) Delete(key string) {
 	}
 }
 
-// Keys devuelve las claves en orden.
+// Keys returns the keys in order.
 func (o *Object) Keys() []string {
 	if o == nil {
 		return nil
@@ -90,7 +90,7 @@ func (o *Object) Keys() []string {
 	return append([]string(nil), o.keys...)
 }
 
-// Len devuelve la cantidad de claves.
+// Len returns the number of keys.
 func (o *Object) Len() int {
 	if o == nil {
 		return 0
@@ -98,34 +98,34 @@ func (o *Object) Len() int {
 	return len(o.keys)
 }
 
-// Object devuelve el objeto de la clave, o nil si no existe o no es un objeto.
+// Object returns the key's object, or nil if it does not exist or is not an object.
 func (o *Object) Object(key string) *Object {
 	child, _ := o.Value(key).(*Object)
 	return child
 }
 
-// Array devuelve la lista de la clave y si lo es.
+// Array returns the key's list and whether it is one.
 func (o *Object) Array(key string) ([]any, bool) {
 	list, ok := o.Value(key).([]any)
 	return list, ok
 }
 
-// String devuelve el texto de la clave, o "" si no existe o no es texto.
+// String returns the key's text, or "" if it does not exist or is not text.
 func (o *Object) String(key string) string {
 	text, _ := o.Value(key).(string)
 	return text
 }
 
-// Bool devuelve si la clave es exactamente true.
+// Bool returns whether the key is exactly true.
 func (o *Object) Bool(key string) bool {
 	value, _ := o.Value(key).(bool)
 	return value
 }
 
-// Strings devuelve los textos de la lista de la clave (lo que no es texto se saltea).
+// Strings returns the texts of the key's list (what is not text is skipped).
 func (o *Object) Strings(key string) []string { return Strings(o.Value(key)) }
 
-// Strings devuelve los textos de una lista JSON.
+// Strings returns the texts of a JSON list.
 func Strings(value any) []string {
 	list, _ := value.([]any)
 	out := make([]string, 0, len(list))
@@ -137,7 +137,7 @@ func Strings(value any) []string {
 	return out
 }
 
-// List convierte textos en una lista JSON.
+// List converts texts into a JSON list.
 func List(items []string) []any {
 	out := make([]any, len(items))
 	for i, item := range items {
@@ -146,7 +146,7 @@ func List(items []string) []any {
 	return out
 }
 
-// Clone copia un valor JSON en profundidad.
+// Clone deep-copies a JSON value.
 func Clone(value any) any {
 	switch v := value.(type) {
 	case *Object:
@@ -169,7 +169,7 @@ func Clone(value any) any {
 	}
 }
 
-// Parse lee un documento JSON estricto (el mismo que acepta JSON.parse).
+// Parse reads a strict JSON document (the same one JSON.parse accepts).
 func Parse(text string) (any, error) {
 	dec := json.NewDecoder(strings.NewReader(text))
 	dec.UseNumber()
@@ -178,12 +178,12 @@ func Parse(text string) (any, error) {
 		return nil, err
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-		return nil, errors.New("hay contenido después del documento JSON")
+		return nil, errors.New("there is content after the JSON document")
 	}
 	return value, nil
 }
 
-// ParseObject lee un documento cuya raíz tiene que ser un objeto.
+// ParseObject reads a document whose root has to be an object.
 func ParseObject(text string) (*Object, error) {
 	value, err := Parse(text)
 	if err != nil {
@@ -191,7 +191,7 @@ func ParseObject(text string) (*Object, error) {
 	}
 	object, ok := value.(*Object)
 	if !ok || object == nil {
-		return nil, errors.New("la raíz del JSON no es un objeto")
+		return nil, errors.New("the root of the JSON is not an object")
 	}
 	return object, nil
 }
@@ -213,7 +213,7 @@ func parseValue(dec *json.Decoder) (any, error) {
 				}
 				key, ok := keyToken.(string)
 				if !ok {
-					return nil, fmt.Errorf("clave inesperada: %v", keyToken)
+					return nil, fmt.Errorf("unexpected key: %v", keyToken)
 				}
 				value, err := parseValue(dec)
 				if err != nil {
@@ -239,29 +239,29 @@ func parseValue(dec *json.Decoder) (any, error) {
 			}
 			return list, nil
 		}
-		return nil, fmt.Errorf("delimitador inesperado: %v", t)
+		return nil, fmt.Errorf("unexpected delimiter: %v", t)
 	case json.Number:
 		return Number(t), nil
 	default:
-		return token, nil // string, bool o nil
+		return token, nil // string, bool or nil
 	}
 }
 
-// Pretty serializa con sangría de dos espacios, como JSON.stringify(value, null, 2).
+// Pretty serializes with two-space indentation, like JSON.stringify(value, null, 2).
 func Pretty(value any) string {
 	var b strings.Builder
 	write(&b, value, true, 0)
 	return b.String()
 }
 
-// Compact serializa sin espacios, como JSON.stringify(value).
+// Compact serializes without spaces, like JSON.stringify(value).
 func Compact(value any) string {
 	var b strings.Builder
 	write(&b, value, false, 0)
 	return b.String()
 }
 
-// Quote devuelve el texto como literal JSON, igual que JSON.stringify de un string.
+// Quote returns the text as a JSON literal, the same as JSON.stringify of a string.
 func Quote(text string) string {
 	var b strings.Builder
 	writeString(&b, text)
@@ -334,7 +334,7 @@ func write(b *strings.Builder, value any, pretty bool, depth int) {
 		newline(b, pretty, depth)
 		b.WriteByte('}')
 	default:
-		panic(fmt.Sprintf("jsonx: tipo sin soporte %T", value))
+		panic(fmt.Sprintf("jsonx: unsupported type %T", value))
 	}
 }
 

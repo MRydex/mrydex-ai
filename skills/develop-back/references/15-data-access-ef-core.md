@@ -1,117 +1,117 @@
-## 15. Acceso a datos con Entity Framework Core y LINQ
+## 15. Data access with Entity Framework Core and LINQ
 
-`DbContext`, entidades y configuración, consultas LINQ, escrituras, transacciones, migraciones y
-errores con EF Core. Leer al tocar repositorios, consultas o migraciones en un repo que usa EF Core.
+`DbContext`, entities and configuration, LINQ queries, writes, transactions, migrations and
+errors with EF Core. Read when touching repositories, queries or migrations in a repo that uses EF Core.
 
-**Cuándo aplica.** Dapper es el default del equipo ([05-data-access-dapper.md](./05-data-access-dapper.md)).
-EF Core se usa **solo** en repos o bounded contexts que ya lo usan (hay un `DbContext` en
-Infrastructure). No migrar de Dapper a EF ni al revés sin pedido. No mezclar los dos en el mismo
-repositorio de un feature; si un caso puntual necesita SQL a mano dentro de un repo EF, usar
-`FromSql` / `SqlQuery` (§15.4) o Dapper sobre la conexión del mismo `DbContext`, documentado en el PR.
+**When it applies.** Dapper is the team default ([05-data-access-dapper.md](./05-data-access-dapper.md)).
+EF Core is used **only** in repos or bounded contexts that already use it (there is a `DbContext` in
+Infrastructure). Do not migrate from Dapper to EF or the other way around without a request. Do not mix the two in the same
+repository of a feature; if a specific case needs hand-written SQL inside an EF repo, use
+`FromSql` / `SqlQuery` (§15.4) or Dapper over the connection of the same `DbContext`, documented in the PR.
 
-Las reglas de la skill no cambian con EF: controllers delgados, handlers `internal`, validación con
-`Guard`, excepciones tipadas, `CancellationToken` de punta a punta y repositorios Command / Query.
+The rules of the skill do not change with EF: thin controllers, `internal` handlers, validation with
+`Guard`, typed exceptions, `CancellationToken` end to end and Command / Query repositories.
 
-Índice: [15.1](#151-versión-y-registro) Versión y registro ·
-[15.2](#152-entidades-y-configuración) Entidades y configuración ·
-[15.3](#153-consultas-linq) Consultas LINQ ·
-[15.4](#154-sql-a-mano-con-ef-equivalente-a-52) SQL a mano ·
-[15.5](#155-escrituras-y-transacciones) Escrituras y transacciones ·
-[15.6](#156-errores-y-concurrencia) Errores y concurrencia ·
-[15.7](#157-migraciones) Migraciones ·
-[15.8](#158-linq-en-memoria) LINQ en memoria ·
+Index: [15.1](#151-version-and-registration) Version and registration ·
+[15.2](#152-entities-and-configuration) Entities and configuration ·
+[15.3](#153-linq-queries) LINQ queries ·
+[15.4](#154-hand-written-sql-with-ef-equivalent-to-52) Hand-written SQL ·
+[15.5](#155-writes-and-transactions) Writes and transactions ·
+[15.6](#156-errors-and-concurrency) Errors and concurrency ·
+[15.7](#157-migrations) Migrations ·
+[15.8](#158-in-memory-linq) In-memory LINQ ·
 [15.9](#159-tests) Tests.
 
-### 15.1 Versión y registro
+### 15.1 Version and registration
 
-- **EF Core 10** (`Microsoft.EntityFrameworkCore.SqlServer` 10.x) sobre `net10.0`. En repos que
-  siguen en `net8.0`: EF Core 8.x, sin subir de versión mayor sin decisión explícita (`SKILL.md` §0).
-- EF Core 10 (solo sobre `net10.0`): `LeftJoin` / `RightJoin` en LINQ en vez de
-  `GroupJoin` + `SelectMany` + `DefaultIfEmpty`; `ExecuteUpdateAsync` acepta un lambda común (setters
-  condicionales sin armar expresiones); filtros de consulta con nombre (`HasQueryFilter("Nombre", ...)`)
-  para desactivar uno solo con `IgnoreQueryFilters(["Nombre"])`.
-- **Nada de EF Core 11 en un proyecto `net10.0`**: `FullJoin`, `MaxBy` / `MinBy` traducidos, `HasVectorIndex` y
-  `ExcludeForeignKeyFromMigrations()` exigen SDK y runtime de .NET 11; no compilan ni corren en EF Core 10. EF Core 11
-  además cambia el nivel de compatibilidad por defecto de `UseSqlServer` a 160 (SQL Server 2022): al migrar (solo con
-  pedido, [19](./19-migracion-dotnet.md)) se deja explícito el nivel del servidor real. Con PostgreSQL vale lo mismo:
-  `Npgsql.EntityFrameworkCore.PostgreSQL` 11.0.0 exige `net11.0` y EF Core 11; un proyecto `net10.0` sigue en la línea
-  10.0.x del provider. Al migrar a `net11.0`, Npgsql 11.0 rompe cuatro cosas: `Npgsql.DependencyInjection` pasa a venir
-  dentro de `Npgsql` (se quita la referencia al paquete); se quita el modo multiplexing y sus claves de connection
-  string (`Multiplexing`, `Write Coalescing Buffer Threshold Bytes`); se quitan `NpgsqlLargeObjectManager` y
-  `NpgsqlLargeObjectStream` (en su lugar, las funciones `lo_get` / `lo_put`); y la métrica del pool usa
-  `Application Name` como `db.client.connection.pool.name` si el data source no tiene nombre
-  (`NpgsqlDataSourceBuilder.Name` explícito si hay tableros sobre esa etiqueta).
-- Al migrar a EF Core 11 (solo con pedido, [19](./19-migracion-dotnet.md) §19.6), además:
-  - Trae la línea 7.x de `Microsoft.Data.SqlClient` (piso: 7.0.4 o 7.1.2, §11.8; la 8.0 sigue sin subirse sin
-    pedido, §11.4): con autenticación Entra ID se agrega el paquete `Microsoft.Data.SqlClient.Extensions.Azure`.
-  - Una split query que detecta escrituras concurrentes lanza `DbQueryConcurrencyException`; antes devolvía la
-    colección vacía en silencio. No se traga: se reintenta la consulta. Si el resultado tiene que ser consistente,
-    `AsSingleQuery()` o una transacción snapshot.
-  - `Migrate()` / `MigrateAsync()` lanzan si el ensamblado no tiene migraciones. Si el esquema se maneja por otro
-    medio, se quita la llamada.
-  - Con un snapshot creado por una mayor anterior, `Migrate()` registra `OldMigrationVersionWarning` en vez de
-    lanzar: después de subir de versión se agrega una migración para regenerar el snapshot, y su script se lee
-    entero (§15.7). En SQL Server el cambio de un índice puede salir como `DROP_EXISTING` en una sola sentencia.
-  - `ChangeTracker.GetEntriesForState(...)` no llama a `DetectChanges`: en una auditoría dentro de
-    `SaveChanges` no reemplaza a `Entries()` sin revisar quién detecta los cambios.
-  - Las clases de migración nuevas llevan el id en el nombre (`_20261118152232_AddBlog`): con CA1707 como error no
-    compilan. Se reporta; `.editorconfig` no se toca sin pedido.
-  - `Property()` ya no configura colecciones primitivas: va `PrimitiveCollection()`. `OwnsMany(...).ToJson()` sin
-    clave explícita queda obsoleto: va `ComplexCollection(b => b.Posts, b => b.ToJson())`.
-  - El snapshot del modelo guarda el id de la última migración (`LastMigrationId`): dos ramas con una migración
-    cada una chocan en esa línea al mergear. El conflicto no se resuelve eligiendo un lado: se descarta la migración
-    de una rama y se vuelve a generar sobre la otra (doc *Migrations in team environments*, 10/12/2026).
-  - `dotnet ef` acepta `--context "*"` en `database update`, `migrations script` y `database drop`. Nunca
-    `dotnet ef database drop --context "*" --force`: borra la base de cada contexto del proyecto sin confirmar y
-    `--dry-run` no lo previsualiza. Antes, `dotnet ef database drop --dry-run --context <Contexto>` por contexto.
-  - `ExcludeForeignKeyFromMigrations()` solo saca la constraint del esquema: una relación requerida sigue saliendo
-    con `INNER JOIN` y las filas huérfanas no aparecen. Si la base puede tener huérfanas, va `IsConstrained(false)`
-    (`LEFT JOIN`; el borrado en cascada de las entidades trackeadas no cambia).
-  - Tests que reemplazan el proveedor registrado en DI: `services.RemoveDbContext<TContext>()` antes del
-    `AddDbContext` del test (registrar un segundo proveedor no quita el primero).
-  - La misma instancia owned en dos navegaciones lanza. `EFOptimizeContext` se quitó (quedan `EFScaffoldModelStage`
-    y `EFPrecompileQueriesStage`). `Microsoft.EntityFrameworkCore.Tools` ya no trae
-    `Microsoft.EntityFrameworkCore.Design`: se referencia directo. Las propiedades `SqlVector<T>` no se cargan al
-    materializar la entidad: se leen con una proyección explícita, o se vuelve a la carga automática con
+- **EF Core 10** (`Microsoft.EntityFrameworkCore.SqlServer` 10.x) on `net10.0`. In repos that
+  stay on `net8.0`: EF Core 8.x, without moving up a major version without an explicit decision (`SKILL.md` §0).
+- EF Core 10 (only on `net10.0`): `LeftJoin` / `RightJoin` in LINQ instead of
+  `GroupJoin` + `SelectMany` + `DefaultIfEmpty`; `ExecuteUpdateAsync` accepts a regular lambda (conditional setters
+  without building expressions); named query filters (`HasQueryFilter("Name", ...)`)
+  to disable a single one with `IgnoreQueryFilters(["Name"])`.
+- **No EF Core 11 in a `net10.0` project**: `FullJoin`, translated `MaxBy` / `MinBy`, `HasVectorIndex` and
+  `ExcludeForeignKeyFromMigrations()` require the .NET 11 SDK and runtime; they do not compile or run on EF Core 10. EF Core 11
+  also changes the default compatibility level of `UseSqlServer` to 160 (SQL Server 2022): when migrating (only with a
+  request, [19](./19-migracion-dotnet.md)) the level of the real server is made explicit. The same holds with PostgreSQL:
+  `Npgsql.EntityFrameworkCore.PostgreSQL` 11.0.0 requires `net11.0` and EF Core 11; a `net10.0` project stays on the 10.0.x
+  line of the provider. When migrating to `net11.0`, Npgsql 11.0 breaks four things: `Npgsql.DependencyInjection` now ships
+  inside `Npgsql` (remove the reference to the package); multiplexing mode and its connection
+  string keys are removed (`Multiplexing`, `Write Coalescing Buffer Threshold Bytes`); `NpgsqlLargeObjectManager` and
+  `NpgsqlLargeObjectStream` are removed (use the `lo_get` / `lo_put` functions instead); and the pool metric uses
+  `Application Name` as `db.client.connection.pool.name` if the data source has no name
+  (explicit `NpgsqlDataSourceBuilder.Name` if there are dashboards on that label).
+- When migrating to EF Core 11 (only with a request, [19](./19-migracion-dotnet.md) §19.6), also:
+  - It brings the 7.x line of `Microsoft.Data.SqlClient` (floor: 7.0.4 or 7.1.2, §11.8; 8.0 is still not raised without a
+    request, §11.4): with Entra ID authentication the `Microsoft.Data.SqlClient.Extensions.Azure` package is added.
+  - A split query that detects concurrent writes throws `DbQueryConcurrencyException`; before, it silently returned the empty
+    collection. It is not swallowed: the query is retried. If the result has to be consistent,
+    `AsSingleQuery()` or a snapshot transaction.
+  - `Migrate()` / `MigrateAsync()` throw if the assembly has no migrations. If the schema is managed by other
+    means, the call is removed.
+  - With a snapshot created by an earlier major, `Migrate()` logs `OldMigrationVersionWarning` instead of
+    throwing: after raising the version, add a migration to regenerate the snapshot, and read its script
+    in full (§15.7). On SQL Server the change of an index can come out as `DROP_EXISTING` in a single statement.
+  - `ChangeTracker.GetEntriesForState(...)` does not call `DetectChanges`: in an audit inside
+    `SaveChanges` it does not replace `Entries()` without checking who detects the changes.
+  - New migration classes carry the id in the name (`_20261118152232_AddBlog`): with CA1707 as an error they do not
+    compile. Report it; do not touch `.editorconfig` without a request.
+  - `Property()` no longer configures primitive collections: use `PrimitiveCollection()`. `OwnsMany(...).ToJson()` without an
+    explicit key is obsolete: use `ComplexCollection(b => b.Posts, b => b.ToJson())`.
+  - The model snapshot stores the id of the last migration (`LastMigrationId`): two branches with one migration
+    each collide on that line when merging. The conflict is not resolved by picking a side: discard the migration
+    of one branch and generate it again on top of the other (doc *Migrations in team environments*, 10/12/2026).
+  - `dotnet ef` accepts `--context "*"` in `database update`, `migrations script` and `database drop`. Never
+    `dotnet ef database drop --context "*" --force`: it drops the database of every context of the project without confirming and
+    `--dry-run` does not preview it. First, `dotnet ef database drop --dry-run --context <Context>` per context.
+  - `ExcludeForeignKeyFromMigrations()` only removes the constraint from the schema: a required relationship is still emitted
+    with `INNER JOIN` and orphan rows do not show up. If the database can have orphans, use `IsConstrained(false)`
+    (`LEFT JOIN`; cascade delete of tracked entities does not change).
+  - Tests that replace the provider registered in DI: `services.RemoveDbContext<TContext>()` before the
+    `AddDbContext` of the test (registering a second provider does not remove the first).
+  - The same owned instance in two navigations throws. `EFOptimizeContext` was removed (`EFScaffoldModelStage`
+    and `EFPrecompileQueriesStage` remain). `Microsoft.EntityFrameworkCore.Tools` no longer brings
+    `Microsoft.EntityFrameworkCore.Design`: reference it directly. `SqlVector<T>` properties are not loaded when
+    materializing the entity: read them with an explicit projection, or go back to automatic loading with
     `Property(b => b.Embedding).Metadata.IsAutoLoaded = true`.
-- EF Core 10 cambia SQL y conexión respecto de 8 y 9. Al subir de versión (solo con pedido, [19](./19-migracion-dotnet.md)):
-  - **`Application Name` explícito** en la connection string si el repo mezcla EF con Dapper o ADO.NET, y una sola
-    string para todos. EF 10 lo agrega cuando falta (no pisa el que está): con strings distintas SqlClient usa otro
-    pool y un `TransactionScope` compartido puede escalar a transacción distribuida.
-  - Los parámetros pasan a llamarse `@city` (antes `@__city_0`): el deploy recompila casi todos los planes cacheados
-    (pico de CPU en la base). Avisarlo en el reporte y desplegar fuera de hora pico. Rompe tests e interceptors que
-    leen `CommandText` o `ParameterName`.
-  - `Contains` sobre una colección se traduce distinto y puede haber regresiones (§15.3).
-  - `Microsoft.Data.SqlClient` con versión explícita (§11.4, mínimos en §11.8).
-  - Migraciones: §15.7.
-- `DbContext` en `Infrastructure/Persistence/<Nombre>DbContext.cs`, `internal`, con primary
+- EF Core 10 changes SQL and connection compared to 8 and 9. When raising the version (only with a request, [19](./19-migracion-dotnet.md)):
+  - **Explicit `Application Name`** in the connection string if the repo mixes EF with Dapper or ADO.NET, and a single
+    string for all. EF 10 adds it when missing (it does not overwrite an existing one): with different strings SqlClient uses another
+    pool and a shared `TransactionScope` can escalate to a distributed transaction.
+  - Parameters are now named `@city` (before, `@__city_0`): the deploy recompiles almost all cached plans
+    (CPU spike on the database). Mention it in the report and deploy off peak hours. It breaks tests and interceptors that
+    read `CommandText` or `ParameterName`.
+  - `Contains` over a collection is translated differently and there can be regressions (§15.3).
+  - `Microsoft.Data.SqlClient` with an explicit version (§11.4, minimums in §11.8).
+  - Migrations: §15.7.
+- `DbContext` in `Infrastructure/Persistence/<Name>DbContext.cs`, `internal`, with a primary
   constructor (`(DbContextOptions<XDbContext> options) : DbContext(options)`).
-- Registro en `InfrastructureDependency.cs` con `AddDbContext<XDbContext>` (lifetime `Scoped`).
-  Connection string por nombre desde Key Vault ([08](./08-configuration-di-secrets.md)). Nunca en
+- Registration in `InfrastructureDependency.cs` with `AddDbContext<XDbContext>` (`Scoped` lifetime).
+  Connection string by name from Key Vault ([08](./08-configuration-di-secrets.md)). Never in
   `OnConfiguring`.
-- `EnableRetryOnFailure()` del proveedor SQL Server para errores transitorios. Con retry activo, las
-  transacciones explícitas van dentro de `Database.CreateExecutionStrategy().ExecuteAsync(...)`.
-- `EnableSensitiveDataLogging()` y `EnableDetailedErrors()` **solo** en Development. Nunca en otros
-  ambientes: loguean valores de parámetros (§11).
-- Sin lazy loading (`UseLazyLoadingProxies` prohibido): genera N+1 invisibles.
-- `AddDbContextPool`: solo con un problema de asignaciones medido. El contexto se reutiliza entre requests: nada
-  de estado por request en el `DbContext` (tenant, usuario) ni en `OnConfiguring`, que corre una vez. Si se abrió
-  la conexión o se cambió estado de ADO.NET a mano, se restaura antes de devolverlo. Un contexto con pooling
-  tiene un solo constructor público, que recibe `DbContextOptions`: con otro parámetro (un `ITenant`) falla al
-  resolverlo. Nunca `EnableThreadSafetyChecks(false)`.
+- `EnableRetryOnFailure()` of the SQL Server provider for transient errors. With retry on, explicit
+  transactions go inside `Database.CreateExecutionStrategy().ExecuteAsync(...)`.
+- `EnableSensitiveDataLogging()` and `EnableDetailedErrors()` **only** in Development. Never in other
+  environments: they log parameter values (§11).
+- No lazy loading (`UseLazyLoadingProxies` forbidden): it generates invisible N+1.
+- `AddDbContextPool`: only with a measured allocation problem. The context is reused across requests: no
+  per-request state in the `DbContext` (tenant, user) or in `OnConfiguring`, which runs once. If the connection was opened
+  or ADO.NET state was changed by hand, restore it before returning it. A pooled context
+  has a single public constructor, which receives `DbContextOptions`: with another parameter (an `ITenant`) it fails when
+  resolving it. Never `EnableThreadSafetyChecks(false)`.
 
   ```csharp
-  // DON'T: pooling + estado por request en el contexto (queda pegado al request siguiente)
+  // DON'T: pooling + per-request state in the context (it sticks to the next request)
   builder.Services.AddDbContextPool<AppDbContext>(o => o.UseSqlServer(cs));
   public sealed class AppDbContext(DbContextOptions<AppDbContext> o) : DbContext(o)
   {
-      public string? TenantId { get; set; }   // lo asigna un middleware; el pool no lo limpia
+      public string? TenantId { get; set; }   // assigned by a middleware; the pool does not clear it
   }
   ```
 
-- `DbContext` nunca se inyecta en controllers ni en handlers: solo en repositorios y en `UnitOfWork`.
+- `DbContext` is never injected into controllers or handlers: only into repositories and `UnitOfWork`.
 
-### 15.2 Entidades y configuración
+### 15.2 Entities and configuration
 
 ```csharp
 // Domain/Entities/Item.cs
@@ -139,19 +139,19 @@ internal class ItemConfiguration : IEntityTypeConfiguration<Item>
 }
 ```
 
-- `RowVersion` es lo que detecta el lost update, pero solo si el cliente la devuelve: ver §15.5 (el `Response` la lleva, el `PUT` la manda de vuelta). Una `RowVersion` releída en el handler siempre coincide.
-- Entidades en `Domain/Entities/` sin atributos de EF ni referencias a EF. El mapeo vive en
-  `Infrastructure/Persistence/Configurations/`, una `IEntityTypeConfiguration<T>` por entidad,
-  cargadas con `modelBuilder.ApplyConfigurationsFromAssembly(...)`.
-- Fluent API, no data annotations de mapeo. Esquema explícito (`dbo`), largo y `IsUnicode` en todo
-  string (evita `nvarchar(max)` y conversiones implícitas en índices). `decimal` con
-  `HasPrecision(p, s)` siempre.
-- Las entidades no salen del repositorio hacia el controller: el handler devuelve DTOs ([04](./04-mediator-handlers.md)).
-- Enums: `HasConversion<string>()` solo si la columna ya es texto; si no, el valor numérico.
-- JSON y table splitting en código nuevo sobre EF 10: complex types (`ComplexProperty(...).ToJson()`); owned entities
-  solo si el repo ya las usa. Una consulta con tracking que proyecta una entidad owned sin su dueño lanza
-  ("A tracking query projects owned entity without corresponding owner"): va `AsNoTracking()` o se proyecta el
-  dueño; proyectar propiedades sueltas no lo necesita. `ExecuteUpdateAsync` sobre JSON funciona con complex types, no con `OwnsOne(...).ToJson()`:
+- `RowVersion` is what detects the lost update, but only if the client sends it back: see §15.5 (the `Response` carries it, the `PUT` sends it back). A `RowVersion` re-read in the handler always matches.
+- Entities in `Domain/Entities/` without EF attributes or references to EF. The mapping lives in
+  `Infrastructure/Persistence/Configurations/`, one `IEntityTypeConfiguration<T>` per entity,
+  loaded with `modelBuilder.ApplyConfigurationsFromAssembly(...)`.
+- Fluent API, not mapping data annotations. Explicit schema (`dbo`), length and `IsUnicode` on every
+  string (avoids `nvarchar(max)` and implicit conversions in indexes). `decimal` always with
+  `HasPrecision(p, s)`.
+- Entities do not leave the repository toward the controller: the handler returns DTOs ([04](./04-mediator-handlers.md)).
+- Enums: `HasConversion<string>()` only if the column is already text; otherwise, the numeric value.
+- JSON and table splitting in new code on EF 10: complex types (`ComplexProperty(...).ToJson()`); owned entities
+  only if the repo already uses them. A tracking query that projects an owned entity without its owner throws
+  ("A tracking query projects owned entity without corresponding owner"): use `AsNoTracking()` or project the
+  owner; projecting individual properties does not need it. `ExecuteUpdateAsync` over JSON works with complex types, not with `OwnsOne(...).ToJson()`:
 
   ```csharp
   modelBuilder.Entity<Blog>().ComplexProperty(b => b.Details, d => d.ToJson());
@@ -159,7 +159,7 @@ internal class ItemConfiguration : IEntityTypeConfiguration<Item>
       s.SetProperty(b => b.Details.Views, b => b.Details.Views + 1), cancellationToken);
   ```
 
-### 15.3 Consultas LINQ
+### 15.3 LINQ queries
 
 ```csharp
 internal class ItemQueryRepository(AppDbContext dbContext) : IItemQueryRepository
@@ -190,22 +190,22 @@ internal class ItemQueryRepository(AppDbContext dbContext) : IItemQueryRepositor
 }
 ```
 
-- `CountAsync` y `ToListAsync` del paginado son dos lecturas sin snapshot: con datos que cambian, el total y la página pueden no coincidir (aceptable en un listado; no usarlo para cuadrar cuentas).
-- Entidad con `RowVersion` que se edita después: el `Response` la devuelve como `rowVersion` (`Convert.ToBase64String(x.RowVersion)` dentro del `Select`; se evalúa en el cliente sin problema porque va en la proyección final).
-- Lecturas **siempre** con `AsNoTracking()` y proyección con `Select` al `Response`. Nunca traer la entidad
-  entera para usar dos columnas.
-- Siempre la variante async con `CancellationToken` (`ToListAsync`, `FirstOrDefaultAsync`,
-  `AnyAsync`, `CountAsync`). Nunca `ToList()` / `First()` sincrónicos sobre un `IQueryable`.
-- `IQueryable` **no sale** del repositorio. La interfaz devuelve `Task<T>`, `Task<List<T>>` o
-  `Task<PagedResponse<T>>`, ya materializado.
-- Filtros dinámicos componiendo `Where` sobre el `IQueryable`. Orden dinámico solo desde una
-  whitelist (`switch` sobre un enum → `OrderBy` con la columna), nunca con el nombre de columna del
+- `CountAsync` and `ToListAsync` in the paging are two reads without a snapshot: with changing data, the total and the page may not match (acceptable in a listing; do not use it to reconcile accounts).
+- Entity with a `RowVersion` that is edited later: the `Response` returns it as `rowVersion` (`Convert.ToBase64String(x.RowVersion)` inside the `Select`; it is evaluated on the client without problem because it is in the final projection).
+- Reads **always** with `AsNoTracking()` and a `Select` projection to the `Response`. Never fetch the whole
+  entity to use two columns.
+- Always the async variant with `CancellationToken` (`ToListAsync`, `FirstOrDefaultAsync`,
+  `AnyAsync`, `CountAsync`). Never synchronous `ToList()` / `First()` over an `IQueryable`.
+- `IQueryable` **does not leave** the repository. The interface returns `Task<T>`, `Task<List<T>>` or
+  `Task<PagedResponse<T>>`, already materialized.
+- Dynamic filters by composing `Where` over the `IQueryable`. Dynamic ordering only from a
+  whitelist (`switch` over an enum → `OrderBy` with the column), never with the column name from the
   request (§11).
-- Paginado siempre con `OrderBy` estable + `Skip` / `Take` y `PageSize` máximo ([06](./06-validation.md)).
-- Paginado por keyset (seek): solo con pedido explícito o problema medido (tabla grande con páginas
-  profundas, scroll infinito, export por lotes). `Skip` hace que la base lea y descarte todas las filas
-  anteriores; keyset filtra desde la última fila vista. Requiere orden único (columna + `Id` de desempate)
-  y un índice con esas columnas en ese orden:
+- Paging always with a stable `OrderBy` + `Skip` / `Take` and a maximum `PageSize` ([06](./06-validation.md)).
+- Keyset (seek) paging: only with an explicit request or a measured problem (large table with deep pages,
+  infinite scroll, batch export). `Skip` makes the database read and discard all the previous rows; keyset filters
+  from the last row seen. It requires a unique order (column + `Id` as tiebreaker)
+  and an index with those columns in that order:
 
   ```csharp
   query
@@ -214,49 +214,49 @@ internal class ItemQueryRepository(AppDbContext dbContext) : IItemQueryRepositor
       .Take(request.PageSize)
   ```
 
-  No permite saltar a la página N ni devuelve total: no reemplaza a `PagedResponse<T>` en listados con
-  paginador (§17.7). El response lleva los ítems y la clave de la última fila (`CreatedAt` + `Id`), que el
-  cliente manda en el pedido siguiente.
-- Export o listado grande: no `ToListAsync` de todo. `AsAsyncEnumerable()` (con `AsNoTracking()` y orden estable) entrega fila a fila a la respuesta; mantiene la conexión abierta mientras el cliente lee, así que sin transacción alrededor y con un tope de filas acordado.
-- Nunca `ToAsyncEnumerable()` sobre una consulta de EF: es el método de `System.Linq.AsyncEnumerable` de .NET 10 para
-  cualquier `IEnumerable<T>`, compila sobre un `IQueryable` y la recorre **sincrónicamente**, bloqueando el hilo durante
-  la E/S de la base (doc de EF Core, *Asynchronous programming*, 10/12/2026). Va `AsAsyncEnumerable()`. EF Core 11 trae
-  el analyzer `EF1004` que lo marca; en EF Core 10 no avisa nadie: `grep -rn "ToAsyncEnumerable()"` en el repo.
+  It does not allow jumping to page N nor does it return a total: it does not replace `PagedResponse<T>` in listings with
+  a pager (§17.7). The response carries the items and the key of the last row (`CreatedAt` + `Id`), which the
+  client sends in the next request.
+- Export or large listing: no `ToListAsync` of everything. `AsAsyncEnumerable()` (with `AsNoTracking()` and a stable order) streams row by row to the response; it keeps the connection open while the client reads, so no transaction around it and with an agreed row cap.
+- Never `ToAsyncEnumerable()` over an EF query: it is the `System.Linq.AsyncEnumerable` method of .NET 10 for
+  any `IEnumerable<T>`, it compiles over an `IQueryable` and iterates it **synchronously**, blocking the thread during
+  the database I/O (EF Core doc, *Asynchronous programming*, 10/12/2026). Use `AsAsyncEnumerable()`. EF Core 11 brings
+  the `EF1004` analyzer that flags it; in EF Core 10 nobody warns: `grep -rn "ToAsyncEnumerable()"` in the repo.
 
   ```csharp
-  // DON'T: recorre la consulta en forma sincrónica
+  // DON'T: iterates the query synchronously
   await foreach (var item in db.Items.AsNoTracking().ToAsyncEnumerable().WithCancellation(ct)) { }
   // DO
   await foreach (var item in db.Items.AsNoTracking().AsAsyncEnumerable().WithCancellation(ct)) { }
   ```
 
-- Existencia con `AnyAsync`, no `CountAsync() > 0` ni `FirstOrDefaultAsync() != null`.
-- **N+1 prohibido**: nada de consultas dentro de un `foreach`. Usar `Select` con navegaciones
-  (EF arma el join), `Include` solo cuando se necesita la entidad para modificarla, y `Contains`
-  sobre una lista de ids (`ids.Contains(x.Id)`) para lotes.
-- `Contains` con una lista en EF 10: N parámetros escalares con padding (en 8 y 9, un array JSON + `OPENJSON`). En
-  listas chicas se deja el default. Si tras subir de versión una consulta con lista grande empeora, se elige el modo
-  **en esa consulta** (`EF.Parameter(ids)`: un parámetro JSON como antes; `EF.Constant(ids)`: valores inline;
-  `EF.MultipleParameters(ids)`) y se mide con `ToQueryString()` y el plan real. No cambiar el modo global
-  (`UseParameterizedCollectionMode`) sin medir.
+- Existence with `AnyAsync`, not `CountAsync() > 0` or `FirstOrDefaultAsync() != null`.
+- **N+1 forbidden**: no queries inside a `foreach`. Use `Select` with navigations
+  (EF builds the join), `Include` only when the entity is needed to modify it, and `Contains`
+  over a list of ids (`ids.Contains(x.Id)`) for batches.
+- `Contains` with a list in EF 10: N scalar parameters with padding (in 8 and 9, a JSON array + `OPENJSON`). With
+  small lists, leave the default. If after raising the version a query with a large list gets worse, pick the mode
+  **in that query** (`EF.Parameter(ids)`: a JSON parameter as before; `EF.Constant(ids)`: inline values;
+  `EF.MultipleParameters(ids)`) and measure with `ToQueryString()` and the real plan. Do not change the global mode
+  (`UseParameterizedCollectionMode`) without measuring.
 
   ```csharp
   .Where(x => EF.Parameter(ids).Contains(x.Id))
   ```
 
-- Varias colecciones incluidas en la misma consulta ⇒ `AsSplitQuery()` para evitar el producto
-  cartesiano.
-- Cuidado con la evaluación en cliente: métodos propios dentro de `Where` / `Select` no se traducen.
-  Si EF lanza `could not be translated`, reescribir la consulta; nunca `AsEnumerable()` antes del
-  filtro para "arreglarlo" (trae la tabla entera a memoria).
-- Consultas de solo lectura caras y repetidas: cache por decorator igual que en Dapper
+- Several collections included in the same query ⇒ `AsSplitQuery()` to avoid the Cartesian
+  product.
+- Careful with client evaluation: custom methods inside `Where` / `Select` are not translated.
+  If EF throws `could not be translated`, rewrite the query; never `AsEnumerable()` before the
+  filter to "fix" it (it pulls the whole table into memory).
+- Expensive, repeated read-only queries: cache through a decorator just like in Dapper
   ([05](./05-data-access-dapper.md) §5.3).
-- Revisar el SQL generado en consultas no triviales (`ToQueryString()` en Development o el log de EF).
-- `EF.CompileAsyncQuery`: solo en una consulta caliente y medida. La guía oficial la trata como micro-optimización:
-  la red y la base pesan más. Parámetros escalares simples, un solo modelo, delegate estático.
+- Review the generated SQL in non-trivial queries (`ToQueryString()` in Development or the EF log).
+- `EF.CompileAsyncQuery`: only on a hot, measured query. The official guide treats it as a micro-optimization:
+  the network and the database weigh more. Simple scalar parameters, a single model, static delegate.
 
   ```csharp
-  private static readonly Func<AppDbContext, string, CancellationToken, Task<ItemResponse?>> PorCodigo =
+  private static readonly Func<AppDbContext, string, CancellationToken, Task<ItemResponse?>> ByCode =
       EF.CompileAsyncQuery((AppDbContext db, string code, CancellationToken ct) =>
           db.Items.AsNoTracking()
               .Where(x => x.Code == code)
@@ -264,21 +264,21 @@ internal class ItemQueryRepository(AppDbContext dbContext) : IItemQueryRepositor
               .FirstOrDefault());
   ```
 
-### 15.4 SQL a mano con EF (equivalente a §5.2)
+### 15.4 Hand-written SQL with EF (equivalent to §5.2)
 
-**Primero, lo que ya hay.** Si el repo ya tiene su forma de ejecutar SQL o SPs con EF (extension
-method, repositorio base, helper de SPs, Dapper sobre la conexión del `DbContext`), el código nuevo
-la usa aunque esta sección lo haría distinto (§13.5). Lo de abajo aplica cuando no hay precedente.
-Excepción: si lo existente concatena input o no parametriza, eso no se copia: se reporta (§11.3) y
-el código nuevo parametriza.
+**First, what already exists.** If the repo already has its way of running SQL or SPs with EF (extension
+method, base repository, SP helper, Dapper over the `DbContext` connection), new code
+uses it even if this section would do it differently (§13.5). What follows applies when there is no precedent.
+Exception: if the existing code concatenates input or does not parameterize, that is not copied: it is reported (§11.3) and
+the new code parameterizes.
 
-**Cuándo.** LINQ primero (§15.3). SQL a mano cuando la lógica ya vive en un SP, se lee una vista o
-función, o el SQL que genera LINQ es malo y se midió (`ToQueryString()`).
+**When.** LINQ first (§15.3). Hand-written SQL when the logic already lives in an SP, a view or
+function is read, or the SQL that LINQ generates is bad and it was measured (`ToQueryString()`).
 
 ```csharp
 internal class ItemQueryRepository(AppDbContext dbContext) : IItemQueryRepository
 {
-    // SELECT: EF lo envuelve en subconsulta, se puede componer (FirstOrDefault, Where, paginado)
+    // SELECT: EF wraps it in a subquery, it can be composed (FirstOrDefault, Where, paging)
     public Task<ItemResponse?> GetByCodeAsync(string code, CancellationToken cancellationToken) =>
         dbContext.Database
             .SqlQuery<ItemResponse>($"""
@@ -288,7 +288,7 @@ internal class ItemQueryRepository(AppDbContext dbContext) : IItemQueryRepositor
                 """)
             .FirstOrDefaultAsync(cancellationToken);
 
-    // SP: no se compone. Materializar primero; el resto, en memoria
+    // SP: not composable. Materialize first; the rest, in memory
     public async Task<int> GetCountAsync(bool isActive, CancellationToken cancellationToken)
     {
         var rows = await dbContext.Database
@@ -321,55 +321,53 @@ internal class ItemCommandRepository(AppDbContext dbContext) : IItemCommandRepos
     }
 }
 
-// ❌ Inyección SQL: concatenación, o un string interpolado pasado a un método Raw
+// ❌ SQL injection: concatenation, or an interpolated string passed to a Raw method
 dbContext.Items.FromSqlRaw("SELECT * FROM dbo.Item WHERE Code = '" + code + "'");
 dbContext.Database.ExecuteSqlRaw($"DELETE FROM dbo.Item WHERE Code = '{code}'");
 ```
 
-- Texto: raw string literal (`"""`), esquema explícito (`dbo.`), columnas explícitas, nunca
-  `SELECT *` (igual que §5.2). Con interpolación el SQL va inline en el método; con `FromSqlRaw` /
-  `ExecuteSqlRaw`, en `const string`.
-- Parámetros: `FromSql` / `SqlQuery` / `ExecuteSql` con string interpolado convierten cada `{x}` en
-  `@p0`. `FromSqlRaw` / `ExecuteSqlRaw` solo con texto constante y `SqlParameter`. Nunca concatenar
-  input (§11). Tipo y largo cuando el índice importa (equivalente a `DbString` de Dapper): interpolar
-  un `SqlParameter` con `SqlDbType` y `Size`, como `codeParam` arriba.
-- EF 10 trae un analyzer que avisa por concatenación en `FromSqlRaw` / `ExecuteSqlRaw`: se trata como error y se
-  corrige, no se suprime. Datos sensibles no van por `EF.Constant(...)`: quedan inline en el SQL (EF 10 los redacta
-  en sus logs como `?`, pero viajan en el texto de la consulta).
-- Resultado: entidad mapeada ⇒ `dbContext.Items.FromSql(...)` + `AsNoTracking()`. `Response` sin
-  mapear ⇒ `Database.SqlQuery<ItemResponse>(...)` (EF Core 8+), columnas con el nombre de las
-  propiedades, como `QueryAsync<ItemResponse>` de Dapper (§1.2). Escalar ⇒ `SqlQuery<int>`; si se le
-  compone LINQ encima, la columna se llama `Value` (`SELECT COUNT(*) AS Value ...`).
-- Componer: sobre un `SELECT`, vista o función, `Where` / `OrderBy` / `Skip` / `Take` / `FirstOrDefaultAsync`
-  se traducen a SQL. Sobre un SP **no**: `FirstOrDefaultAsync`, `SingleAsync` o `CountAsync`
-  directo sobre un `EXEC` arman SQL inválido. Materializar con `ToListAsync` y seguir en memoria.
-- Filtros dinámicos y paginado: componer LINQ sobre la consulta base (en vez de `SqlBuilder`), con
-  `OFFSET`/`FETCH` que arma EF. Orden dinámico solo desde whitelist (§15.3). Si el texto SQL tiene
-  que variar, `FromSqlRaw` con fragmentos constantes elegidos de una whitelist + `SqlParameter`;
-  nunca un fragmento que venga del request.
-- Stored procedures: `SqlQuery<T>($"EXEC dbo.X @A = {a}")` o `ExecuteSqlAsync($"EXEC dbo.X @A = {a}")`,
-  parámetros con nombre. Parámetro de salida: `SqlParameter` con `Direction = ParameterDirection.Output`
-  y `ExecuteSqlRawAsync("EXEC dbo.X @A, @Total OUTPUT", [aParam, totalParam], cancellationToken)`.
-  No migrar un SP a LINQ ni al revés sin pedido.
-- Transacción: `ExecuteSql` y `SqlQuery` usan la conexión del `DbContext` y entran solos en la
-  transacción abierta por `IUnitOfWork` (§15.5). `ExecuteSql` corre en el momento, no espera a
-  `SaveChangesAsync` y no pasa por el change tracker: no modificar las mismas filas con entidades
-  trackeadas y con `ExecuteSql` en el mismo handler. Si afecta datos cacheados, invalidar a mano.
-- Dapper sobre el contexto (solo si el repo ya lo hace): `dbContext.Database.GetDbConnection()` +
-  `CommandDefinition` con `transaction: dbContext.Database.CurrentTransaction?.GetDbTransaction()`
-  y `cancellationToken:`. Las reglas de §5.2 aplican tal cual.
-- Bulk: `ids.Contains(x.Id)` en LINQ para listas (EF lo parametriza); TVP con
-  `SqlParameter { SqlDbType = SqlDbType.Structured, TypeName = "dbo.IdList" }`; miles de filas,
-  `SqlBulkCopy` sobre `GetDbConnection()` con la transacción actual. Nunca un `ExecuteSql` por fila en loop.
-- Timeout: global con `UseSqlServer(..., o => o.CommandTimeout(seconds))` desde Options (§8); una
-  consulta cara puntual, `dbContext.Database.SetCommandTimeout(...)` antes de ejecutarla.
-- Errores: `ExecuteSql` / `SqlQuery` / `FromSql` lanzan `SqlException` directo (no
-  `DbUpdateException`, que es de `SaveChangesAsync`, §15.6). Mismo mapeo que §5.2: 2627/2601 ⇒
-  `SystemValidationException`; la cancelación sube sin mapear (mismo filtro `when` que §5.2); resto de `SqlException`
-  ⇒ `CommandException` / `QueryException` con parámetros sin datos sensibles y la original como inner.
-- Unicidad y scripts `.sql` idempotentes: igual que §5.2.
-
-### 15.5 Escrituras y transacciones
+- Text: raw string literal (`"""`), explicit schema (`dbo.`), explicit columns, never
+  `SELECT *` (same as §5.2). With interpolation the SQL goes inline in the method; with `FromSqlRaw` /
+  `ExecuteSqlRaw`, in a `const string`.
+- Parameters: `FromSql` / `SqlQuery` / `ExecuteSql` with an interpolated string turn each `{x}` into
+  `@p0`. `FromSqlRaw` / `ExecuteSqlRaw` only with constant text and `SqlParameter`. Never concatenate
+  input (§11). Type and length when the index matters (equivalent to Dapper's `DbString`): interpolate
+  a `SqlParameter` with `SqlDbType` and `Size`, like `codeParam` above.
+- EF 10 brings an analyzer that warns about concatenation in `FromSqlRaw` / `ExecuteSqlRaw`: treat it as an error and
+  fix it, do not suppress it. Sensitive data does not go through `EF.Constant(...)`: it stays inline in the SQL (EF 10 redacts it
+  in its logs as `?`, but it travels in the query text).
+- Result: mapped entity ⇒ `dbContext.Items.FromSql(...)` + `AsNoTracking()`. Unmapped `Response` ⇒ `Database.SqlQuery<ItemResponse>(...)` (EF Core 8+), columns named like the
+  properties, like Dapper's `QueryAsync<ItemResponse>` (§1.2). Scalar ⇒ `SqlQuery<int>`; if LINQ is
+  composed on top of it, the column is called `Value` (`SELECT COUNT(*) AS Value ...`).
+- Composing: over a `SELECT`, view or function, `Where` / `OrderBy` / `Skip` / `Take` / `FirstOrDefaultAsync`
+  are translated to SQL. Over an SP they are **not**: `FirstOrDefaultAsync`, `SingleAsync` or `CountAsync`
+  directly over an `EXEC` build invalid SQL. Materialize with `ToListAsync` and continue in memory.
+- Dynamic filters and paging: compose LINQ over the base query (instead of `SqlBuilder`), with
+  the `OFFSET`/`FETCH` that EF builds. Dynamic ordering only from a whitelist (§15.3). If the SQL text has
+  to vary, `FromSqlRaw` with constant fragments chosen from a whitelist + `SqlParameter`;
+  never a fragment that comes from the request.
+- Stored procedures: `SqlQuery<T>($"EXEC dbo.X @A = {a}")` or `ExecuteSqlAsync($"EXEC dbo.X @A = {a}")`,
+  named parameters. Output parameter: `SqlParameter` with `Direction = ParameterDirection.Output`
+  and `ExecuteSqlRawAsync("EXEC dbo.X @A, @Total OUTPUT", [aParam, totalParam], cancellationToken)`.
+  Do not migrate an SP to LINQ or the other way around without a request.
+- Transaction: `ExecuteSql` and `SqlQuery` use the `DbContext` connection and join on their own the
+  transaction opened by `IUnitOfWork` (§15.5). `ExecuteSql` runs immediately, does not wait for
+  `SaveChangesAsync` and does not go through the change tracker: do not modify the same rows with tracked entities
+  and with `ExecuteSql` in the same handler. If it affects cached data, invalidate by hand.
+- Dapper over the context (only if the repo already does it): `dbContext.Database.GetDbConnection()` +
+  `CommandDefinition` with `transaction: dbContext.Database.CurrentTransaction?.GetDbTransaction()`
+  and `cancellationToken:`. The rules of §5.2 apply as they are.
+- Bulk: `ids.Contains(x.Id)` in LINQ for lists (EF parameterizes it); TVP with
+  `SqlParameter { SqlDbType = SqlDbType.Structured, TypeName = "dbo.IdList" }`; thousands of rows,
+  `SqlBulkCopy` over `GetDbConnection()` with the current transaction. Never an `ExecuteSql` per row in a loop.
+- Timeout: global with `UseSqlServer(..., o => o.CommandTimeout(seconds))` from Options (§8); a
+  specific expensive query, `dbContext.Database.SetCommandTimeout(...)` before running it.
+- Errors: `ExecuteSql` / `SqlQuery` / `FromSql` throw `SqlException` directly (not
+  `DbUpdateException`, which belongs to `SaveChangesAsync`, §15.6). Same mapping as §5.2: 2627/2601 ⇒
+  `SystemValidationException`; cancellation propagates unmapped (same `when` filter as §5.2); the rest of `SqlException`
+  ⇒ `CommandException` / `QueryException` with parameters without sensitive data and the original as inner.
+- Uniqueness and idempotent `.sql` scripts: same as §5.2.
+### 15.5 Writes and transactions
 
 ```csharp
 internal class CreateItemHandler(IValidator<CreateItemRequest> validator, IUnitOfWork unitOfWork)
@@ -380,37 +378,37 @@ internal class CreateItemHandler(IValidator<CreateItemRequest> validator, IUnitO
         await Guard.AgainstInvalidSpecification(validator, request);
 
         unitOfWork.ItemCommandRepository.Add(Item.Create(request.Code, request.Name));
-        await unitOfWork.SaveChangesAsync(cancellationToken);   // una transacción implícita
+        await unitOfWork.SaveChangesAsync(cancellationToken);   // one implicit transaction
         return new EmptyResult();
     }
 }
 ```
 
-- `IUnitOfWork` envuelve el `DbContext`: expone los repos de comando y `SaveChangesAsync`. Los repos
-  de comando **no** llaman a `SaveChangesAsync`; lo hace el handler una sola vez al final.
-- Un `SaveChangesAsync` ya es atómico. Transacción explícita (`BeginTransactionAsync` /
-  `CommitAsync`) solo si hay varios `SaveChangesAsync` o SQL a mano en el medio, dentro de la
+- `IUnitOfWork` wraps the `DbContext`: it exposes the command repos and `SaveChangesAsync`. The command
+  repos do **not** call `SaveChangesAsync`; the handler does it once at the end.
+- A single `SaveChangesAsync` is already atomic. Explicit transaction (`BeginTransactionAsync` /
+  `CommitAsync`) only if there are several `SaveChangesAsync` or hand-written SQL in between, inside the
   execution strategy (§15.1).
-- Updates y deletes masivos con `ExecuteUpdateAsync` / `ExecuteDeleteAsync` (una sentencia, sin
-  cargar entidades). Nunca un loop que carga, modifica y guarda fila por fila. Ojo: corren en el momento
-  y no pasan por el change tracker ni por `SaveChangesAsync`:
-  - No corre la auditoría de `SaveChangesAsync` ni de sus interceptores (abajo): las columnas de
-    auditoría van en el mismo `SetProperty`. Si cada fila tiene que auditarse en otra tabla o
-    despachar un evento de dominio (en un repo que los tiene), cargar las entidades y guardar.
-  - Las entidades de esas filas ya cargadas en el `DbContext` quedan con el valor viejo: no mezclar
-    las dos formas sobre las mismas filas en un handler (igual que `ExecuteSql`, §15.4).
-  - No esperan al `SaveChangesAsync`: si el handler además guarda entidades y todo tiene que ser
-    atómico, transacción explícita (arriba).
-  - No disparan la invalidación de cache: invalidar a mano.
+- Bulk updates and deletes with `ExecuteUpdateAsync` / `ExecuteDeleteAsync` (one statement, without
+  loading entities). Never a loop that loads, modifies and saves row by row. Careful: they run immediately
+  and do not go through the change tracker or `SaveChangesAsync`:
+  - The auditing of `SaveChangesAsync` and of its interceptors (below) does not run: the audit columns
+    go in the same `SetProperty`. If each row has to be audited in another table or
+    dispatch a domain event (in a repo that has them), load the entities and save.
+  - The entities of those rows already loaded in the `DbContext` keep the old value: do not mix
+    the two forms over the same rows in a handler (same as `ExecuteSql`, §15.4).
+  - They do not wait for `SaveChangesAsync`: if the handler also saves entities and everything has to be
+    atomic, use an explicit transaction (above).
+  - They do not trigger cache invalidation: invalidate by hand.
 
   ```csharp
   await dbContext.Subscriptions
       .Where(x => x.Status == SubscriptionStatus.Trial && x.EndsAt < now)
       .ExecuteUpdateAsync(s => s
           .SetProperty(x => x.Status, SubscriptionStatus.Expired)
-          .SetProperty(x => x.UpdatedAt, now), cancellationToken); // auditoría a mano: acá no corre el interceptor
+          .SetProperty(x => x.UpdatedAt, now), cancellationToken); // manual auditing: the interceptor does not run here
   ```
-- Contadores, stock y saldos: nunca cargar, calcular en C# y `SaveChangesAsync` (dos requests leen el mismo valor y uno pisa al otro). Una sentencia atómica con la condición en el `WHERE`, mirando las filas afectadas:
+- Counters, stock and balances: never load, compute in C# and `SaveChangesAsync` (two requests read the same value and one overwrites the other). One atomic statement with the condition in the `WHERE`, checking the affected rows:
 
   ```csharp
   var rows = await dbContext.Stocks
@@ -419,20 +417,20 @@ internal class CreateItemHandler(IValidator<CreateItemRequest> validator, IUnitO
   if (rows == 0) throw new SystemValidationException(ErrorMessage.InsufficientStock);
   ```
 
-  Numeradores con `SEQUENCE` o `IDENTITY` (nunca `Max() + 1`); upsert, locks de "verifico y escribo" y exports: [05](./05-data-access-dapper.md) §5.5 (con `ExecuteSql`, mismo SQL).
-- Altas masivas grandes (miles de filas): `AddRange` + un `SaveChangesAsync`; más que eso,
-  `SqlBulkCopy` como en Dapper ([05](./05-data-access-dapper.md)).
-- Update de una entidad: cargarla con tracking (sin `AsNoTracking`), modificar con métodos de la
-  entidad, `SaveChangesAsync`. Nunca `dbContext.Update(entidadDelRequest)`: es mass assignment
+  Numerators with `SEQUENCE` or `IDENTITY` (never `Max() + 1`); upsert, "check and write" locks and exports: [05](./05-data-access-dapper.md) §5.5 (with `ExecuteSql`, same SQL).
+- Large bulk inserts (thousands of rows): `AddRange` + a single `SaveChangesAsync`; beyond that,
+  `SqlBulkCopy` as in Dapper ([05](./05-data-access-dapper.md)).
+- Update of an entity: load it with tracking (without `AsNoTracking`), modify with methods of the
+  entity, `SaveChangesAsync`. Never `dbContext.Update(entityFromRequest)`: it is mass assignment
   (API3, §11.1).
-- **Concurrencia optimista (`RowVersion`)**: contrato con el front: el `Response` lleva `rowVersion` (base64 de la columna), el `Request` de `PUT` / `PATCH` la devuelve en el body y, si no coincide, la API responde **409** (`ConflictException`, §15.6). Con la entidad recién cargada EF compara contra la `RowVersion` que acaba de leer, que siempre coincide: el cliente que editó sobre una versión vieja pisa el cambio ajeno sin enterarse. Hay que pisar el valor **original** con el del request antes de guardar (el validador rechaza un base64 inválido, 400):
+- **Optimistic concurrency (`RowVersion`)**: contract with the front: the `Response` carries `rowVersion` (base64 of the column), the `PUT` / `PATCH` `Request` sends it back in the body and, if it does not match, the API responds **409** (`ConflictException`, §15.6). With a freshly loaded entity EF compares against the `RowVersion` it has just read, which always matches: the client that edited over an old version overwrites someone else's change without noticing. The **original** value has to be overwritten with the one from the request before saving (the validator rejects an invalid base64, 400):
 
   ```csharp
-  // repositorio de comando
+  // command repository
   public void SetRowVersion(Item item, string rowVersion) =>
       dbContext.Entry(item).Property(x => x.RowVersion).OriginalValue = Convert.FromBase64String(rowVersion);
 
-  // handler: existe (404) -> versión del request -> modificar -> guardar (el UnitOfWork mapea a ConflictException)
+  // handler: exists (404) -> request version -> modify -> save (the UnitOfWork maps to ConflictException)
   var item = await unitOfWork.ItemCommandRepository.GetByCodeAsync(request.Code, cancellationToken)
       ?? throw new NotFoundException(ErrorMessage.ItemNotFound);
   unitOfWork.ItemCommandRepository.SetRowVersion(item, request.RowVersion);
@@ -440,71 +438,71 @@ internal class CreateItemHandler(IValidator<CreateItemRequest> validator, IUnitO
   await unitOfWork.SaveChangesAsync(cancellationToken);
   ```
 
-- Auditoría (`CreatedAt`, `UpdatedBy`): en `SaveChangesAsync` del contexto o un interceptor, con
-  `TimeProvider`. No en cada handler.
-- Identidad del usuario hacia SQL (`sp_set_session_context` para SPs o triggers que auditan): un
-  `DbConnectionInterceptor` que la setea al abrir y la limpia al cerrar. Overridear los **cuatro**
-  métodos: `ConnectionOpened` / `ConnectionOpenedAsync` / `ConnectionClosing` / `ConnectionClosingAsync`.
-  Una apertura sincrónica (`Database.OpenConnection()`, `BeginTransaction()`) solo dispara los sync:
-  sin ellos el valor llega `NULL` de forma intermitente. Lee el usuario de `IHttpContextAccessor`
-  (registrarlo). Con varias bases, cada `DbContext` con las `DbContextOptions` de su propia base, o el
-  segundo contexto corre contra la primera. Una conexión que no pasa por el contexto (`new SqlConnection(...)`)
-  no lleva la identidad: en ese repo, prohibir el constructor en `BannedSymbols.txt` (§2)
-  (`M:Microsoft.Data.SqlClient.SqlConnection.#ctor(System.String)`), no el tipo:
-  `GetDbConnection()` y `SqlBulkCopy` lo siguen usando.
+- Auditing (`CreatedAt`, `UpdatedBy`): in the context's `SaveChangesAsync` or an interceptor, with
+  `TimeProvider`. Not in each handler.
+- User identity toward SQL (`sp_set_session_context` for SPs or triggers that audit): a
+  `DbConnectionInterceptor` that sets it on open and clears it on close. Override **all four**
+  methods: `ConnectionOpened` / `ConnectionOpenedAsync` / `ConnectionClosing` / `ConnectionClosingAsync`.
+  A synchronous open (`Database.OpenConnection()`, `BeginTransaction()`) only fires the sync ones:
+  without them the value arrives `NULL` intermittently. It reads the user from `IHttpContextAccessor`
+  (register it). With several databases, each `DbContext` gets the `DbContextOptions` of its own database, or the
+  second context runs against the first. A connection that does not go through the context (`new SqlConnection(...)`)
+  does not carry the identity: in that repo, ban the constructor in `BannedSymbols.txt` (§2)
+  (`M:Microsoft.Data.SqlClient.SqlConnection.#ctor(System.String)`), not the type:
+  `GetDbConnection()` and `SqlBulkCopy` keep using it.
 
-### 15.6 Errores y concurrencia
+### 15.6 Errors and concurrency
 
-- `DbUpdateException` con `SqlException` 2627/2601 interna (duplicado) ⇒ `SystemValidationException`. La unicidad la garantiza `HasIndex(...).IsUnique()`, no un `AnyAsync` previo: dos requests simultáneos lo pasan los dos (§5.2).
-- `DbUpdateConcurrencyException` (columna `RowVersion`, o la fila ya no existe) ⇒ `ConflictException` (409) con mensaje de
-  "el registro fue modificado por otro usuario" ([07](./07-errors-responses.md)). Tablas editables por varios usuarios llevan
-  `RowVersion` y el cliente la devuelve en el `PUT` (§15.5): sin eso, la excepción nunca se dispara.
-- Deadlock (`SqlException` 1205) o error transitorio de conexión: reintentar la operación completa
-  con `CreateExecutionStrategy()` (la misma de las transacciones explícitas de este archivo), 2 o 3
-  veces con espera corta; nunca reintentar un comando suelto dentro de una transacción ya abierta.
-  Agotados los intentos, `ConflictException` (409). Con Dapper, mismo criterio a mano: ejemplo en
+- `DbUpdateException` with an inner `SqlException` 2627/2601 (duplicate) ⇒ `SystemValidationException`. Uniqueness is guaranteed by `HasIndex(...).IsUnique()`, not by a previous `AnyAsync`: two simultaneous requests both pass it (§5.2).
+- `DbUpdateConcurrencyException` (`RowVersion` column, or the row no longer exists) ⇒ `ConflictException` (409) with the message
+  "el registro fue modificado por otro usuario" ([07](./07-errors-responses.md)). Tables editable by several users carry
+  `RowVersion` and the client sends it back in the `PUT` (§15.5): without that, the exception never fires.
+- Deadlock (`SqlException` 1205) or transient connection error: retry the whole operation
+  with `CreateExecutionStrategy()` (the same one as the explicit transactions in this file), 2 or 3
+  times with a short wait; never retry a single command inside an already open transaction.
+  Once the attempts are exhausted, `ConflictException` (409). With Dapper, same criterion by hand: example in
   [05](./05-data-access-dapper.md) §5.5.
-- `OperationCanceledException` ⇒ relanzar. Resto ⇒ `CommandException` / `QueryException` con
-  parámetros **sin datos sensibles** ([07](./07-errors-responses.md)).
-- El mapeo de excepciones de EF vive en el repositorio o en el `UnitOfWork`, nunca en el handler ni
-  en el controller.
+- `OperationCanceledException` ⇒ rethrow. The rest ⇒ `CommandException` / `QueryException` with
+  parameters **without sensitive data** ([07](./07-errors-responses.md)).
+- The mapping of EF exceptions lives in the repository or in the `UnitOfWork`, never in the handler or
+  in the controller.
 
-### 15.7 Migraciones
+### 15.7 Migrations
 
-- Migraciones en el proyecto Infrastructure (`Persistence/Migrations/`), nombre descriptivo
-  (`AddItemRowVersion`). Una migración por cambio lógico.
-- **Nunca** `Database.Migrate()` / `EnsureCreated()` al arrancar la app. Se despliegan como script:
-  `dotnet ef migrations script --idempotent` adjunto al PR, igual que los `.sql` de Dapper.
-- Otro proveedor que SQL Server: lo de este archivo que es propio de SQL Server (esquema `dbo`, `IsUnicode`,
-  `EnableRetryOnFailure`, números de `SqlException`) se traduce al proveedor. SQLite no genera script idempotente
-  (`NotSupportedException`): `dotnet ef database update`. El duplicado se reconoce por el código del proveedor
-  dentro de la `DbUpdateException`: SQLite `SqliteException.SqliteExtendedErrorCode == 2067`, PostgreSQL
+- Migrations in the Infrastructure project (`Persistence/Migrations/`), descriptive name
+  (`AddItemRowVersion`). One migration per logical change.
+- **Never** `Database.Migrate()` / `EnsureCreated()` at app startup. They are deployed as a script:
+  `dotnet ef migrations script --idempotent` attached to the PR, like the Dapper `.sql` files.
+- A provider other than SQL Server: what in this file is specific to SQL Server (`dbo` schema, `IsUnicode`,
+  `EnableRetryOnFailure`, `SqlException` numbers) is translated to the provider. SQLite does not generate an idempotent script
+  (`NotSupportedException`): `dotnet ef database update`. The duplicate is recognized by the provider code
+  inside the `DbUpdateException`: SQLite `SqliteException.SqliteExtendedErrorCode == 2067`, PostgreSQL
   `PostgresException.SqlState == "23505"`.
-- Revisar el SQL generado antes de commitear: renombres que EF interpreta como drop + add pierden
-  datos. Migración destructiva (drop de columna o tabla) ⇒ preguntar antes (§13.6).
-- Primera migración después de subir a EF 10: leer el script completo. Puede traer cambios que nadie pidió: columnas
-  de complex types renombradas al path completo (`Complex_NestedComplex_Property`), `nvarchar(max)` con JSON que pasa
-  a `json` (solo con `UseAzureSql` o compatibilidad 170 o superior; `UseSqlServer` on-prem usa 150 y no cambia) y
-  todos los default constraints renombrados si se activó `UseNamedDefaultConstraints`. No activar compatibilidad 170
-  ni `UseNamedDefaultConstraints` sin pedido. EF 10 ya no envuelve todas las migraciones en una sola transacción
-  (EF 9 sí): una falla a mitad deja aplicadas las anteriores.
-- Rollback: `Down()` implementado y probado, o script de vuelta en el PR.
-- Una migración ya aplicada en una base compartida (test, producción) no se borra ni se edita: la corrección va
-  en una migración nueva (doc de EF Core: las migraciones históricas siguen compilando y comportándose igual).
-  Borrarla impide revertirla en esas bases y puede romper las migraciones siguientes; editarla no cambia esas
-  bases, porque EF registra las aplicadas en `__EFMigrationsHistory` y aplica solo las nuevas.
-- **El script corre con la versión anterior de la API todavía atendiendo.** Tiene que ser compatible con el código
-  viejo y con el nuevo (expandir, migrar, contraer). `RenameColumn` o `DropColumn` en el mismo deploy que el código que
-  cambia de columna es un corte, aunque el script sea idempotente: las instancias viejas fallan hasta que termina el
-  rollout. En PRs separados:
-  1. Columna nueva nullable o con default constante. El código escribe en las dos y lee de la vieja.
-  2. Backfill por lotes, una transacción por lote ([05](./05-data-access-dapper.md) §5.4).
-  3. El código lee de la nueva. Después, en otro PR, `NOT NULL` y drop de la vieja (destructivo: se pregunta, §13.6).
-- **DDL sobre una tabla con tráfico**: el PR dice qué lock toma el script y cuánto tarda sobre volumen real; si no se
-  pudo medir, se dice. Lo que no puede ir en transacción: `migrationBuilder.Sql(sql, suppressTransaction: true)`.
-  - PostgreSQL: `CREATE INDEX` común bloquea escrituras durante todo el build. `CONCURRENTLY` no, pero no corre dentro
-    de una transacción y, si falla, deja un índice `INVALID` que `IF NOT EXISTS` da por creado: se busca, se borra con
-    `DROP INDEX CONCURRENTLY` y se vuelve a crear.
+- Review the generated SQL before committing: renames that EF interprets as drop + add lose
+  data. Destructive migration (drop of a column or table) ⇒ ask first (§13.6).
+- First migration after raising to EF 10: read the whole script. It can bring changes nobody asked for: complex type
+  columns renamed to the full path (`Complex_NestedComplex_Property`), `nvarchar(max)` with JSON that becomes
+  `json` (only with `UseAzureSql` or compatibility 170 or higher; on-prem `UseSqlServer` uses 150 and does not change) and
+  all default constraints renamed if `UseNamedDefaultConstraints` was enabled. Do not enable compatibility 170
+  or `UseNamedDefaultConstraints` without a request. EF 10 no longer wraps all migrations in a single transaction
+  (EF 9 did): a failure midway leaves the previous ones applied.
+- Rollback: `Down()` implemented and tested, or a rollback script in the PR.
+- A migration already applied to a shared database (test, production) is not deleted or edited: the fix goes
+  in a new migration (EF Core doc: historical migrations keep compiling and behaving the same).
+  Deleting it prevents reverting it in those databases and can break the following migrations; editing it does not change those
+  databases, because EF records the applied ones in `__EFMigrationsHistory` and applies only the new ones.
+- **The script runs with the previous version of the API still serving.** It has to be compatible with the old code
+  and the new (expand, migrate, contract). `RenameColumn` or `DropColumn` in the same deploy as the code that
+  changes the column is an outage, even if the script is idempotent: the old instances fail until the
+  rollout finishes. In separate PRs:
+  1. New column nullable or with a constant default. The code writes to both and reads from the old one.
+  2. Backfill in batches, one transaction per batch ([05](./05-data-access-dapper.md) §5.4).
+  3. The code reads from the new one. Then, in another PR, `NOT NULL` and drop of the old one (destructive: ask, §13.6).
+- **DDL on a table with traffic**: the PR says what lock the script takes and how long it takes on real volume; if it
+  could not be measured, say so. What cannot go in a transaction: `migrationBuilder.Sql(sql, suppressTransaction: true)`.
+  - PostgreSQL: a plain `CREATE INDEX` blocks writes during the whole build. `CONCURRENTLY` does not, but it does not run inside
+    a transaction and, if it fails, it leaves an `INVALID` index that `IF NOT EXISTS` treats as created: find it, drop it with
+    `DROP INDEX CONCURRENTLY` and create it again.
 
     ```csharp
     // DON'T: migrationBuilder.CreateIndex("ix_orders_customer_id", "orders", "customer_id");
@@ -514,54 +512,54 @@ internal class CreateItemHandler(IValidator<CreateItemRequest> validator, IUnitO
     ```
 
     ```sql
-    SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;   -- después del deploy: vacío
+    SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;   -- after the deploy: empty
     ```
 
-  - PostgreSQL: constraint en dos pasos y `lock_timeout` corto, para que el DDL falle rápido en vez de encolar a todos
-    los requests detrás de su lock. `NOT NULL` en tabla grande: `CHECK (col IS NOT NULL) NOT VALID`, `VALIDATE
-    CONSTRAINT`, `SET NOT NULL` (saltea el scan) y drop del check. `ADD COLUMN` con default volátil
-    (`clock_timestamp()`, `gen_random_uuid()`) reescribe la tabla entera: columna nullable y backfill.
+  - PostgreSQL: constraint in two steps and a short `lock_timeout`, so the DDL fails fast instead of queuing all
+    the requests behind its lock. `NOT NULL` on a large table: `CHECK (col IS NOT NULL) NOT VALID`, `VALIDATE
+    CONSTRAINT`, `SET NOT NULL` (skips the scan) and drop the check. `ADD COLUMN` with a volatile default
+    (`clock_timestamp()`, `gen_random_uuid()`) rewrites the whole table: nullable column and backfill.
 
     ```sql
     SET lock_timeout = '5s';
     ALTER TABLE orders ADD CONSTRAINT fk_orders_customer
         FOREIGN KEY (customer_id) REFERENCES customers (id) NOT VALID;
-    ALTER TABLE orders VALIDATE CONSTRAINT fk_orders_customer;   -- SHARE UPDATE EXCLUSIVE: no frena escrituras
+    ALTER TABLE orders VALIDATE CONSTRAINT fk_orders_customer;   -- SHARE UPDATE EXCLUSIVE: does not block writes
     ```
 
-  - SQL Server: `ONLINE = ON` no existe en todas las ediciones: se lee (`SELECT SERVERPROPERTY('EngineEdition'),
-    SERVERPROPERTY('Edition');`), no se asume. `RESUMABLE = ON` exige `ONLINE`, vale para `CREATE INDEX` desde SQL
-    Server 2019 y no soporta índices filtrados ni `SORT_IN_TEMPDB`. Nunca dentro de `BEGIN TRAN ... COMMIT`: los locks
-    finales se sostienen hasta el commit.
+  - SQL Server: `ONLINE = ON` does not exist in all editions: read it (`SELECT SERVERPROPERTY('EngineEdition'),
+    SERVERPROPERTY('Edition');`), do not assume it. `RESUMABLE = ON` requires `ONLINE`, applies to `CREATE INDEX` since SQL
+    Server 2019 and does not support filtered indexes or `SORT_IN_TEMPDB`. Never inside `BEGIN TRAN ... COMMIT`: the final
+    locks are held until the commit.
 
     ```sql
     CREATE NONCLUSTERED INDEX IX_Orders_CustomerId ON dbo.Orders (CustomerId)
         WITH (ONLINE = ON, RESUMABLE = ON);
     ```
 
-- Base sin migraciones de EF (tablas creadas por scripts): modelo con `ToTable` y sin migraciones,
-  scripts `.sql` como en Dapper. No introducir migraciones sobre una base existente sin pedido.
+- Database without EF migrations (tables created by scripts): model with `ToTable` and no migrations,
+  `.sql` scripts as in Dapper. Do not introduce migrations over an existing database without a request.
 
-### 15.8 LINQ en memoria
+### 15.8 In-memory LINQ
 
-Aplica a cualquier colección, con EF o sin EF.
+Applies to any collection, with or without EF.
 
-- Materializar una sola vez (`ToList()`) si se va a recorrer más de una vez. Nunca enumerar dos
-  veces un `IEnumerable` diferido.
-- `Any()` para existencia, no `Count() > 0`. `FirstOrDefault` / `SingleOrDefault` según la regla de
-  negocio: `Single` si más de uno es un error.
-- Búsquedas repetidas dentro de un loop ⇒ `ToDictionary` / `ToLookup` / `HashSet` antes del loop,
-  no `Where` / `First` en cada vuelta (O(n²)).
-- Sin efectos secundarios dentro de `Select` / `Where`. Para eso, `foreach`.
-- Consultas largas: un operador por línea. Si una cadena LINQ no se entiende de un vistazo, partirla
-  en variables con nombre, no en métodos de una línea usados una vez (§13.7.1).
+- Materialize only once (`ToList()`) if it will be traversed more than once. Never enumerate a deferred
+  `IEnumerable` twice.
+- `Any()` for existence, not `Count() > 0`. `FirstOrDefault` / `SingleOrDefault` according to the business
+  rule: `Single` if more than one is an error.
+- Repeated lookups inside a loop ⇒ `ToDictionary` / `ToLookup` / `HashSet` before the loop,
+  not `Where` / `First` on every iteration (O(n²)).
+- No side effects inside `Select` / `Where`. For that, `foreach`.
+- Long queries: one operator per line. If a LINQ chain is not understood at a glance, split it
+  into named variables, not into one-line methods used once (§13.7.1).
 
 ### 15.9 Tests
 
-- Handlers: mockear las interfaces de repositorio y `IUnitOfWork` con Moq, igual que con Dapper
-  ([10](./10-logging-tests.md) §10.2). No mockear `DbContext` ni `DbSet`.
-- Consultas LINQ no triviales de un repositorio: verificar con `ToQueryString()`. Test de integración
-  contra una base SQL Server de test solo si el usuario lo pide, como los E2E de §10.2; nunca con el
-  proveedor `InMemory` (no traduce SQL ni respeta restricciones).
-- Un test que compara el SQL o los nombres de parámetros textuales se rompe al subir a EF 10 (`@__city_0` → `@city`,
-  §15.1): se actualiza el valor esperado, no se borra el test.
+- Handlers: mock the repository interfaces and `IUnitOfWork` with Moq, same as with Dapper
+  ([10](./10-logging-tests.md) §10.2). Do not mock `DbContext` or `DbSet`.
+- Non-trivial LINQ queries of a repository: verify with `ToQueryString()`. Integration test
+  against a test SQL Server database only if the user asks for it, like the E2E of §10.2; never with the
+  `InMemory` provider (it does not translate SQL or enforce constraints).
+- A test that compares the SQL or the textual parameter names breaks when raising to EF 10 (`@__city_0` → `@city`,
+  §15.1): update the expected value, do not delete the test.

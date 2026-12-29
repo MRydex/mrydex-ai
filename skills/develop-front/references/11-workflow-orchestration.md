@@ -1,458 +1,456 @@
-## 11. Orquestación del flujo de trabajo
+## 11. Workflow orchestration
 
-Cómo encara el agente una tarea de principio a fin: qué mirar antes de tocar código, cuándo planificar,
-cómo verificar antes de decir "terminado" y cómo aprender de las correcciones. No repite [14-agent-efficiency.md](./14-agent-efficiency.md)
-(modo de comunicación, consulta a otros agentes, reparto orquestador/subagentes): eso vive ahí.
+How the agent tackles a task from start to finish: what to look at before touching code, when to plan,
+how to verify before saying "done" and how to learn from corrections. It does not repeat
+[14-agent-efficiency.md](./14-agent-efficiency.md) (communication mode, consulting other agents,
+orchestrator/subagent split): that lives there.
 
-Índice: [11.1](#111-explorar-antes-de-editar) Explorar antes de editar ·
-[11.2](#112-plan-para-tareas-no-triviales) Plan para tareas no triviales ·
-[11.3](#113-verificación-antes-de-dar-por-terminado) Verificación antes de "terminado" ·
-[11.4](#114-commits-pequeños-y-acotados) Commits pequeños ·
-[11.5](#115-no-ampliar-el-alcance) No ampliar el alcance ·
-[11.6](#116-preguntar-todo-lo-necesario-una-sola-vez-antes-de-empezar) Preguntar todo antes de empezar ·
-[11.7](#117-causa-raíz-y-simplicidad) Causa raíz, simplicidad y sin sobreingeniería ·
-[11.8](#118-ciclo-de-auto-mejora-taskslessonsmd) Ciclo de auto-mejora ·
-[11.9](#119-auditoría-de-calidad-legibilidad-escalabilidad-eficiencia-duplicado-y-sin-uso) Auditoría de calidad.
+Index: [11.1](#111-explore-before-editing) Explore before editing ·
+[11.2](#112-plan-for-non-trivial-tasks) Plan for non-trivial tasks ·
+[11.3](#113-verification-before-declaring-done) Verification before "done" ·
+[11.4](#114-small-bounded-commits) Small commits ·
+[11.5](#115-do-not-expand-the-scope) Do not expand the scope ·
+[11.6](#116-ask-everything-needed-once-before-starting) Ask everything before starting ·
+[11.7](#117-root-cause-and-simplicity) Root cause, simplicity and no over-engineering ·
+[11.8](#118-self-improvement-loop-taskslessonsmd) Self-improvement loop ·
+[11.9](#119-quality-audit-readability-scalability-efficiency-duplicates-and-unused-code) Quality audit.
 
-### 11.1 Explorar antes de editar
+### 11.1 Explore before editing
 
-- Un pedido de solo lectura (pregunta, explicación, revisión, "¿cómo funciona X?") **sigue siendo de
-  solo lectura**: se responde sin editar archivos. Si la respuesta sugiere un cambio, proponerlo en una
-  línea y esperar a que el usuario lo pida.
-- Antes de tocar un archivo: leer lo que se edita con su contexto (no solo la línea del pedido) y revisar quién lo usa
-  (callers, tipos relacionados). Editar a ciegas sobre un fragmento genera regresiones que el
-  diff no deja ver.
-- Quién lo usa se busca con `grep` por el símbolo **y** por el texto con que otros lo nombran: ruta, selector,
-  clave i18n, variable o token de CSS, símbolo exportado en `public-api.ts`. El grep por símbolo no ve strings
-  ni nombres armados en tiempo de ejecución. Si lo tocado es un contrato con el back o una librería que usa otra
-  app, y ese proyecto está en el workspace o en una carpeta hermana, se busca ahí también, solo leyendo y solo
-  por lo tocado. Si no está a mano, el reporte lo dice ("consumidores fuera de alcance: no verificados").
-- Buscar la convención ya usada en el módulo/feature (naming, estructura, forma de resolver un caso
-  parecido) antes de imponer un patrón propio nuevo.
-- Si el pedido es ambiguo sobre **qué** archivos toca, localizar primero (búsqueda por símbolo, grep) y
-  confirmar el alcance real antes de escribir una línea.
-- La exploración pesada (repos grandes, buscar en múltiples carpetas) se delega a un subagente barato;
-  ver [14-agent-efficiency.md](./14-agent-efficiency.md) §14.3.
+- A read-only request (question, explanation, review, "¿cómo funciona X?") **stays read-only**: answer it without
+  editing files. If the answer suggests a change, propose it in one line and wait for the user to ask for it.
+- Before touching a file: read what is being edited with its context (not only the line in the request) and check
+  who uses it (callers, related types). Editing blind on a fragment causes regressions that the
+  diff does not show.
+- Who uses it is found with `grep` for the symbol **and** for the text others use to name it: route, selector,
+  i18n key, CSS variable or token, symbol exported in `public-api.ts`. A grep by symbol does not see strings
+  or names built at runtime. If what is touched is a contract with the back end or a library used by another
+  app, and that project is in the workspace or in a sibling folder, search there too, read-only and only
+  for what is touched. If it is not at hand, the report says so ("consumers out of scope: not verified").
+- Look for the convention already used in the module/feature (naming, structure, way of solving a similar
+  case) before imposing a new pattern of your own.
+- If the request is ambiguous about **which** files it touches, locate them first (search by symbol, grep) and
+  confirm the real scope before writing a line.
+- Heavy exploration (large repos, searching across multiple folders) is delegated to a cheap subagent;
+  see [14-agent-efficiency.md](./14-agent-efficiency.md) §14.3.
 
-### 11.2 Plan para tareas no triviales
+### 11.2 Plan for non-trivial tasks
 
-**Protocolo** (ODD, el mismo de gentle-ai), en cada pedido:
+**Protocol** (ODD, the same as gentle-ai), on every request:
 
-1. **Autorizar**: ¿el pedido autoriza un cambio? Explicar, investigar o proponer queda en solo lectura.
-2. **Explorar** el código y los requisitos antes de escribir, en proporción al pedido (§11.1).
-3. **Resolver dudas**: las que cambian el resultado se preguntan juntas, una vez (§11.6). Sin decisión humana
-   pendiente, se sigue.
-4. **Clasificar** chica o grande (tabla de abajo).
-5. **Registrar antes de escribir**: en una tarea grande, el documento (y, con memoria instalada, su copia en Engram) existe antes del
-   primer cambio de código. Avisar en una línea la ruta y cuántas tasks tiene.
-6. **Implementar tarea por tarea** (abajo).
-7. **Cerrar**: reportar el resultado verificado, cada chequeo fallado o pendiente y el siguiente paso.
+1. **Authorize**: does the request authorize a change? Explaining, investigating or proposing stays read-only.
+2. **Explore** the code and the requirements before writing, in proportion to the request (§11.1).
+3. **Resolve doubts**: the ones that change the result are asked together, once (§11.6). With no human decision
+   pending, carry on.
+4. **Classify** small or large (table below).
+5. **Record before writing**: in a large task, the document (and, with memory installed, its copy in Engram) exists
+   before the first code change. Announce in one line the path and how many tasks it has.
+6. **Implement task by task** (below).
+7. **Close**: report the verified result, each failed or pending check and the next step.
 
-**Clasificar**: la pregunta es si la tarea se puede **retomar en otra sesión solo con el pedido y `git diff`**.
-La cantidad de archivos, comandos o arreglos no decide, ni que el usuario pida una lista de pasos.
+**Classify**: the question is whether the task can be **resumed in another session with only the request and `git diff`**.
+The number of files, commands or fixes does not decide, nor does the user asking for a list of steps.
 
-| Clase | Criterio | Cómo se trabaja |
+| Class | Criterion | How to work |
 | :--- | :--- | :--- |
-| **Chica** | Se entiende, el riesgo está acotado y se retoma con el pedido + `git diff` (un arreglo, un ajuste de un componente, un rename) | Directo, sin documento de tarea. Subagentes solo si cumplen §14.3.4 |
-| **Grande** | No se retoma sin más contexto: decisiones de diseño, varias etapas, pasos que dependen de otros, más de una sesión | Documento de tarea en `odd/tasks/<feature>.md` antes de programar |
+| **Small** | It is understood, the risk is bounded and it can be resumed with the request + `git diff` (a fix, a tweak to a component, a rename) | Directly, no task document. Subagents only if they meet §14.3.4 |
+| **Large** | It cannot be resumed without more context: design decisions, several stages, steps that depend on others, more than one session | Task document at `odd/tasks/<feature>.md` before coding |
 
-**Documento de tarea** (`odd/tasks/<feature>.md`, un archivo por feature con nombre en kebab-case: varias features
-en curso conviven sin pisarse). Es la especificación que leen los subagentes:
+**Task document** (`odd/tasks/<feature>.md`, one file per feature with a kebab-case name: several features
+in progress coexist without overwriting each other). It is the specification the subagents read:
 
 ```markdown
 # <feature>
-L1: <pedido del usuario, literal, sin resumir>
-Runner: <build y lint del repo, ej. `ng build` + `ng lint`>
-Rama: <rama de trabajo>
+L1: <user request, verbatim, not summarized>
+Runner: <repo build and lint, e.g. `ng build` + `ng lint`>
+Branch: <working branch>
 
 ## Specs
-- S1: <comportamiento esperado; textos, mensajes de error y ejemplos citados literal>
-  - Acepta: <criterio verificable> — Chequeo: <build, lint o prueba en el navegador que lo muestra>
+- S1: <expected behavior; texts, error messages and examples quoted verbatim>
+  - Accepts: <verifiable criterion> — Check: <build, lint or browser check that shows it>
 
 ## Tasks
-- [ ] T1 (S1) — ruta: inline | <subagente> — riesgo: trivial | medio | alto — commit: <hash o "sin commit">
+- [ ] T1 (S1) — route: inline | <subagent> — risk: trivial | medium | high — commit: <hash or "no commit">
 
 ## Log
-- <fecha> T1 hecho: <evidencia observada, decisión y su porqué, archivos tocados>
-- <fecha> Bloqueo: <qué falta y quién lo decide>
+- <date> T1 done: <observed evidence, decision and its reason, touched files>
+- <date> Blocker: <what is missing and who decides>
 ```
 
-- `L1` guarda el pedido literal: es la referencia para no ampliar el alcance (§11.5). Correcciones del usuario,
-  evidencia y motivos se agregan al `Log`; `Log` va siempre último.
-- Cada task apunta a sus specs y lleva su riesgo (§11.3). Unas 400 líneas escritas por task es una guía para
-  planificar, no un criterio de aceptación: la task se corta por comprensión, riesgo y facilidad de retomar.
-- Un cambio de requisito reescribe solo la spec afectada y reabre solo su task. Agregar o reabrir una task lleva
-  su motivo en el `Log`. La lista no se reescribe entera.
-- **Tarea por tarea**: terminar, verificar y anotar una antes de la siguiente. Cada task se define con su
-  criterio de hecho **antes** de programarla (un chequeo que se pueda correr o mirar), y no se cierra hasta
-  pasarlo. **Probar primero, sin archivos de test** (§8: ningún `*.spec.ts` ni `*.test.ts` salvo que el usuario
-  los pida, pero todo se prueba): antes de cambiar, el chequeo de la spec muestra el bug o la falta (en la app,
-  consola o red, §8.3); después, el mismo chequeo muestra lo esperado, con build y lint en verde. Es el RED y GREEN
-  de back sin guardar el test. Nunca inventar un runner.
-- Una task se marca solo con evidencia observada (el comando y su salida, o lo que se vio) y su línea guarda el
-  commit. El commit lo decide el usuario (§11.4): hasta entonces, `commit: sin commit`.
-- **Delegar una task**: el brief pasa la ruta del documento, el ID de la task y sus `S#`, nunca un resumen del
-  pedido. El subagente lee el documento hasta `## Log` antes de editar y reporta qué specs cubrió.
-- **Copia en Engram** (si el agente tiene la memoria instalada): `mem_save` con `topic_key: odd/<feature>/tasks`,
-  `type: decision` y como contenido la ruta del archivo y el documento completo. Se guarda al crear el documento,
-  cada vez que cambian specs o tasks (una task marcada, una spec reescrita) y antes de `/compact` o `/clear`. Releer
-  las dos escrituras: no son atómicas. El mismo `topic_key` actualiza la misma memoria y no cuenta como el `mem_save` del pedido. Al crear o
-  reabrir el documento, el título va sin `[CERRADA]`: una feature nueva con el nombre de una cerrada no se saltea. Viaja con `engram sync` como cualquier memoria y queda atada al proyecto. Sigue la regla de
-  no guardar secretos: en toda la copia, secretos, tokens, datos personales, hosts y nombres internos de clientes o
-  sistemas van como `[omitido]`, aunque el archivo los tenga literal en `L1` o en una spec; el resto queda igual. Sin Engram disponible: seguir con el archivo y avisar que
-  la copia quedó pendiente.
-- **Al retomar**: listar `odd/tasks/`. Un `tasks/todo.md` del formato anterior se mueve a
-  `odd/tasks/<feature>.md` y se avisa. Con más de una feature en curso, preguntar cuál sigue. Leer el archivo y la
-  copia completa de Engram (`mem_search "odd/"` y `mem_get_observation`). Una copia con `[CERRADA]` en el título
-  se saltea, salvo que su archivo siga en esta máquina: la feature se cerró en otra, se avisa y se pregunta antes de
-  borrarlo. Si falta el archivo (otra máquina, clon nuevo, worktree), recrearlo desde la copia: cada `[omitido]`
-  queda marcado como hueco y se completa con el usuario. Reconciliar con el código: el commit de cada task contra
-  `git log` / `git status`, y el build antes de seguir. Al comparar archivo y copia, un `[omitido]` no cuenta como
-  diferencia; si difieren en otra cosa, no pisar ninguna: lo que muestra el repo decide, y si no alcanza, se
-  muestran las dos versiones y se pregunta.
-- **Cerrar la feature**: cada spec con su veredicto y su evidencia; la copia de Engram se guarda por última vez con
-  `[CERRADA]` en el título, la línea `Estado: CERRADA` al principio del contenido y la decisión principal en una
-  línea (una búsqueda no la muestra como pendiente), y recién después se borra el archivo.
-- Un plan no trivial se relee de forma crítica (o se valida con el usuario cuando la tarea lo amerita)
-  antes de arrancar la implementación: cambiar de rumbo después de escribir código sale más caro que
-  ajustar el plan a tiempo.
-- Si a mitad de camino una asunción del plan resulta falsa (la API no se comporta como se pensaba, el
-  alcance real es otro), **parar y replanificar** en el momento, no seguir forzando el plan original.
+- `L1` keeps the literal request: it is the reference for not expanding the scope (§11.5). User corrections,
+  evidence and reasons are added to the `Log`; `Log` always goes last.
+- Each task points to its specs and carries its risk (§11.3). About 400 written lines per task is a guide for
+  planning, not an acceptance criterion: the task is cut by comprehension, risk and ease of resuming.
+- A requirement change rewrites only the affected spec and reopens only its task. Adding or reopening a task carries
+  its reason in the `Log`. The list is not rewritten whole.
+- **Task by task**: finish, verify and note one before the next. Each task is defined with its
+  done criterion **before** coding it (a check that can be run or looked at), and it is not closed until it
+  passes. **Test first, without test files** (§8: no `*.spec.ts` or `*.test.ts` unless the user asks for
+  them, but everything is tested): before changing, the spec's check shows the bug or the gap (in the app,
+  console or network, §8.3); afterwards, the same check shows the expected result, with build and lint green. It is the RED and GREEN
+  of the back end without saving the test. Never invent a runner.
+- A task is marked only with observed evidence (the command and its output, or what was seen) and its line keeps the
+  commit. The user decides the commit (§11.4): until then, `commit: sin commit`.
+- **Delegate a task**: the brief passes the path of the document, the task ID and its `S#`, never a summary of the
+  request. The subagent reads the document up to `## Log` before editing and reports which specs it covered.
+- **Copy in Engram** (if the agent has memory installed): `mem_save` with `topic_key: odd/<feature>/tasks`,
+  `type: decision` and as content the file path and the whole document. It is saved when the document is created,
+  every time specs or tasks change (a task marked, a spec rewritten) and before `/compact` or `/clear`. Re-read
+  the two writes: they are not atomic. The same `topic_key` updates the same memory and does not count as the request's `mem_save`. When creating or
+  reopening the document, the title goes without `[CLOSED]`: a new feature with the name of a closed one is not skipped. It travels with `engram sync` like any memory and stays tied to the project. It follows the rule of
+  not saving secrets: in the whole copy, secrets, tokens, personal data, hosts and internal names of customers or
+  systems go as `[omitted]`, even if the file has them literally in `L1` or in a spec; the rest stays the same. Without Engram available: carry on with the file and say that
+  the copy is pending.
+- **When resuming**: list `odd/tasks/`. A `tasks/todo.md` in the previous format is moved to
+  `odd/tasks/<feature>.md` and the user is told. With more than one feature in progress, ask which one is next. Read the file and the
+  complete Engram copy (`mem_search "odd/"` and `mem_get_observation`). A copy with `[CLOSED]` (or `[CERRADA]`, from an earlier version) in the title
+  is skipped, unless its file is still on this machine: the feature was closed on another one, say so and ask before
+  deleting it. If the file is missing (another machine, fresh clone, worktree), recreate it from the copy: each `[omitted]`
+  is marked as a gap and completed with the user. Reconcile with the code: each task's commit against
+  `git log` / `git status`, and the build before continuing. When comparing file and copy, an `[omitted]` (or `[omitido]`, from an earlier version) does not count as a
+  difference; if they differ in anything else, do not overwrite either: what the repo shows decides, and if that is not enough, the
+  two versions are shown and the user is asked.
+- **Close the feature**: each spec with its verdict and its evidence; the Engram copy is saved one last time with
+  `[CLOSED]` in the title, the line `Status: CLOSED` at the start of the content and the main decision in one
+  line (a search does not show it as pending), and only then is the file deleted.
+- A non-trivial plan is re-read critically (or validated with the user when the task warrants it)
+  before starting the implementation: changing course after writing code costs more than
+  adjusting the plan in time.
+- If midway an assumption of the plan turns out false (the API does not behave as thought, the
+  real scope is different), **stop and re-plan** right then; do not keep forcing the original plan.
 
-### 11.3 Verificación antes de dar por "terminado"
+### 11.3 Verification before declaring "done"
 
-- Nunca marcar una tarea como terminada sin probar que funciona: `ng build` y lint sin errores y, salvo en riesgo
-  trivial (§11.3), prueba manual del flujo en la app (ver [08-sin-tests.md](./08-sin-tests.md) §8.3). Sin archivos de test, pero siempre probado.
-- Releer el propio código no es verificar. El fallo más repetido en las trazas de un agente de código
-  ([LangChain, feb 2026](https://www.langchain.com/blog/improving-deep-agents-with-harness-engineering)): escribe la solución,
-  la relee, le parece bien y corta. Antes de reportar se corre el chequeo contra lo pedido (el pedido literal y
-  las specs de §11.2), no contra lo que se escribió.
-- Si el bug o la feature tiene un caso reproducible (error en consola, log de producción, pasos en la
-  UI), demostrar que ahora desaparece — no alcanza con "debería andar".
-- **Regresión: lo que ya andaba sigue andando.** Probar el caso nuevo no alcanza. Antes de editar se anota
-  quién usa lo que se toca (los callers de §11.1: otras pantallas que usan el componente, el servicio, el
-  pipe, el modelo o el estilo compartido; `grep -rl` del selector o del símbolo) y, salvo en riesgo trivial, al
-  terminar se vuelve a recorrer eso en la app, no solo el flujo del pedido. Cambio en `shared/`, en un interceptor, un guard, una
-  ruta o un estilo global: se prueba al menos una pantalla de cada feature que lo usa. También conectan una ruta
-  (deep links guardados y redirect de la ruta vieja), un provider (pasar de `providedIn: 'root'` a los
-  `providers` de un componente, o al revés, cambia cuántas instancias hay), la forma de un signal o un servicio
-  compartido, una clave i18n, un token de diseño y la API pública de una librería (se prueba una app que la
-  consume). Cambio en un `Request`, un `Response` o un mapper: se revisan todos los servicios y pantallas que
-  usan ese tipo y se contrasta con el back (campo, nulabilidad, enum). Sin archivos de test, la regresión es
-  manual (§8.3) y se compara contra el estado previo: antes de editar se anotan los pasos y el resultado actual
-  de una pantalla vecina (captura, si el agente maneja el navegador); al terminar se repite y se compara. El
-  reporte nombra qué pantallas y consumidores se volvieron a probar, cuáles no y por qué (sin acceso, sin
-  entorno, fuera de alcance).
-- **No bajar la vara para llegar a verde.** Un build o un lint que falla se arregla en el código, no en el
-  chequeo: nada de `eslint-disable`, `@ts-ignore` o `@ts-expect-error` nuevos para tapar el error, regla
-  apagada en `eslint.config.*`, `strict` o `strictTemplates` aflojado en `tsconfig`, ni `any` o `as` para
-  callar al compilador. Si la regla no aplica a ese caso, se dice en el reporte con el motivo.
-- **Reportar lo que no se verificó.** "Build OK" es falso si se salteó lint o la prueba manual: cada
-  chequeo que no se corrió o no se pudo correr se dice en el reporte, con el motivo.
-- Build que no corre por el entorno (no por el código): `npx ngc -p tsconfig.app.json --noEmit`
-  chequea tipos y templates; se reporta el bloqueo con el error exacto.
-- Un chequeo en verde prueba una sola cosa: el reporte dice qué cubrió y qué no (el build no prueba
-  el flujo en la UI; la prueba manual de un caso no prueba los demás). La evidencia va primero: el
-  comando que se corrió y su salida, después el resumen.
-- Errores preexistentes: el build y el lint se juzgan por los errores **nuevos** del cambio. Los
-  viejos se reportan en una línea, no se arreglan fuera de alcance (§11.5) y no sirven de excusa
-  para dejar uno nuevo.
-- Tope de reintentos: si el mismo error de build o lint sigue después de **3 intentos** de corrección, parar,
-  anotarlo como `Bloqueo` en el `Log` (§11.2; sin documento, en el reporte) con el error exacto y lo probado, y reportarlo. No seguir probando
-  variantes a ciegas. Girar en círculo corta igual, aunque el error cambie: el mismo archivo editado varias
-  veces sin que ningún chequeo avance pide releer el pedido y el plan y cambiar de enfoque, no otra variante.
-- Ante un arreglo que se siente parche: preguntarse si resuelve la causa raíz (§11.7) o solo tapa el
-  síntoma.
-- **Un arreglo cubre todas las entradas al estado que arregla.** Antes de escribirlo, listar por dónde
-  se llega a ese estado: alta y edición, carga inicial y recarga, URL directa y navegación interna,
-  valor que entra por `input()` y por servicio. Al revisar, leer la función entera y sus hermanas (la
-  otra rama del `@switch` o del `if`, el alta junto a la edición), no solo las líneas del diff.
-- **Estado derivado o guardado: qué lo invalida.** Por cada cache, `Map` o signal con un valor
-  calculado que el cambio agrega o usa: qué pasa cuando la entrada cambia y cuando desaparece (ítem
-  borrado, logout, cambio de ruta). Un `Map` indexado por algo que va y viene necesita su borrado.
-- **Un fallo silencioso pesa un nivel más.** Si el cambio puede fallar sin error a la vista (`catch`
-  vacío, valor por defecto que tapa un dato faltante), se revisa con el riesgo de arriba. Un script o
-  una automatización falla cerrado: salida cortada, timeout o comando fallido nunca se lee como "nada
-  que hacer".
-- Antes de reportar el cambio, releer el diff completo (no solo el archivo pedido): código muerto,
-  imports sin usar, `console.log` de depuración, HTML o código comentado, un tipo quitado o pasado
-  a `any` para que compile, o el error original sin resolver de fondo no deberían llegar a revisión.
-- Código muerto: borrar solo lo que el propio cambio dejó sin uso (imports, variables, métodos). El
-  código muerto que ya existía se reporta en una línea y no se toca (§11.5).
+- Never mark a task as done without proving it works: `ng build` and lint without errors and, except at trivial
+  risk (§11.3), manual test of the flow in the app (see [08-sin-tests.md](./08-sin-tests.md) §8.3). No test files, but always tested.
+- Re-reading your own code is not verifying. The most repeated failure in the traces of a coding agent
+  ([LangChain, Feb 2026](https://www.langchain.com/blog/improving-deep-agents-with-harness-engineering)): it writes the solution,
+  re-reads it, it looks fine and it stops. Before reporting, run the check against what was asked (the literal request and
+  the specs of §11.2), not against what was written.
+- If the bug or the feature has a reproducible case (console error, production log, steps in the
+  UI), show that it now disappears; "it should work" is not enough.
+- **Regression: what already worked keeps working.** Testing the new case is not enough. Before editing, note
+  who uses what is touched (the callers of §11.1: other screens that use the component, the service, the
+  pipe, the model or the shared style; `grep -rl` of the selector or the symbol) and, except at trivial risk, when
+  done go through that again in the app, not only the flow of the request. A change in `shared/`, in an interceptor, a guard, a
+  route or a global style: test at least one screen of each feature that uses it. Also connecting are a route
+  (saved deep links and redirect from the old route), a provider (going from `providedIn: 'root'` to a component's
+  `providers`, or the other way round, changes how many instances there are), the shape of a signal or a shared
+  service, an i18n key, a design token and the public API of a library (test an app that
+  consumes it). A change in a `Request`, a `Response` or a mapper: review all the services and screens that
+  use that type and compare with the back end (field, nullability, enum). Without test files, regression is
+  manual (§8.3) and is compared against the previous state: before editing, note the steps and the current result
+  of a neighboring screen (screenshot, if the agent drives the browser); when done, repeat and compare. The
+  report names which screens and consumers were tested again, which were not and why (no access, no
+  environment, out of scope).
+- **Do not lower the bar to get to green.** A build or lint that fails is fixed in the code, not in the
+  check: no new `eslint-disable`, `@ts-ignore` or `@ts-expect-error` to cover the error, no rule
+  turned off in `eslint.config.*`, no `strict` or `strictTemplates` loosened in `tsconfig`, no `any` or `as` to
+  silence the compiler. If the rule does not apply to that case, say so in the report with the reason.
+- **Report what was not verified.** "Build OK" is false if lint or the manual test was skipped: every
+  check that was not run or could not be run is stated in the report, with the reason.
+- A build that does not run because of the environment (not the code): `npx ngc -p tsconfig.app.json --noEmit`
+  checks types and templates; report the blocker with the exact error.
+- A green check proves only one thing: the report says what it covered and what it did not (the build does not prove
+  the flow in the UI; the manual test of one case does not prove the others). Evidence goes first: the
+  command that was run and its output, then the summary.
+- Pre-existing errors: the build and lint are judged by the **new** errors of the change. The
+  old ones are reported in one line, are not fixed out of scope (§11.5) and are no excuse
+  for leaving a new one.
+- Retry cap: if the same build or lint error persists after **3 attempts** at a fix, stop,
+  note it as `Blocker` in the `Log` (§11.2; with no document, in the report) with the exact error and what was tried, and report it. Do not keep trying
+  variants blindly. Going in circles also stops it, even if the error changes: the same file edited several
+  times without any check moving forward calls for re-reading the request and the plan and changing approach, not another variant.
+- Facing a fix that feels like a patch: ask whether it solves the root cause (§11.7) or only covers the
+  symptom.
+- **A fix covers all the entries to the state it fixes.** Before writing it, list the ways
+  that state is reached: create and edit, initial load and reload, direct URL and internal navigation,
+  a value that arrives through `input()` and through a service. When reviewing, read the whole function and its siblings (the
+  other branch of the `@switch` or the `if`, the create next to the edit), not only the lines of the diff.
+- **Derived or stored state: what invalidates it.** For each cache, `Map` or signal with a
+  computed value that the change adds or uses: what happens when the input changes and when it disappears (deleted
+  item, logout, route change). A `Map` indexed by something that comes and goes needs its deletion.
+- **A silent failure weighs one level more.** If the change can fail with no visible error (empty `catch`,
+  default value that covers a missing datum), review it with the risk above. A script or
+  an automation fails closed: cut-off output, timeout or failed command is never read as "nothing
+  to do".
+- Before reporting the change, re-read the whole diff (not only the requested file): dead code,
+  unused imports, debug `console.log`, commented-out HTML or code, a type removed or turned
+  into `any` to make it compile, or the original error not resolved at its root should not reach review.
+- Dead code: delete only what the change itself left unused (imports, variables, methods). Dead
+  code that already existed is reported in one line and not touched (§11.5).
 
-**Revisión según el riesgo**. El cambio se congela antes de
-revisarlo: la revisión no agrega features.
+**Review according to risk**. The change is frozen before
+reviewing it: the review adds no features.
 
-| Riesgo | Cuándo | Revisión |
+| Risk | When | Review |
 | :--- | :--- | :--- |
-| **Trivial** | No cambia comportamiento: textos visibles, estilos SCSS sin selectores ni mixins nuevos, HTML estático (sin bindings ni control flow), rename mecánico, comentarios, formato | Releer el diff + build/lint + tabla rápida de §15.2 |
-| **Medio** | Todo lo demás: lógica de componente o servicio, bindings, formularios, rutas, SCSS nuevo | Lo anterior + `ponytail-review` sobre el diff |
-| **Alto** | Auth, tokens, interceptores, permisos, datos sensibles, `package.json`, borrar o migrar datos | Lo anterior + revisor independiente (`revisor-checklist` o `/code-review`; en auth, también `revisor-auth`) + revisión ofensiva profunda con la skill del área (§15.14, tabla de skills) |
+| **Trivial** | It does not change behavior: visible texts, SCSS styles without new selectors or mixins, static HTML (no bindings or control flow), mechanical rename, comments, formatting | Re-read the diff + build/lint + quick table of §15.2 |
+| **Medium** | Everything else: component or service logic, bindings, forms, routes, new SCSS | The above + `ponytail-review` on the diff |
+| **High** | Auth, tokens, interceptors, permissions, sensitive data, `package.json`, deleting or migrating data | The above + independent reviewer (`revisor-checklist` or `/code-review`; in auth, also `revisor-auth`) + deep offensive review with the skill of the area (§15.14, skills table) |
 
-- El revisor independiente recibe el pedido (`L1`), las specs y el diff; no el razonamiento de quien
-  lo escribió. Así juzga contra lo pedido y no hereda sus supuestos.
+- The independent reviewer receives the request (`L1`), the specs and the diff; not the reasoning of whoever
+  wrote it. That way it judges against what was asked and does not inherit its assumptions.
 
-- **Doble juez**, solo en riesgo alto con mucho en juego (auth,
-  migración de datos, interceptor de tokens): dos revisores independientes en paralelo, que no ven el
-  resultado del otro, sobre el mismo diff. Hallazgo que marcan los dos: se corrige. Hallazgo de uno
-  solo: lo decide el orquestador leyendo el código. Después de corregir, un solo re-chequeo.
-- Una sola ronda de corrección por hallazgo. Si la corrección no cierra, reportarlo al usuario en vez
-  de iterar.
-- Commit, push y release los decide el usuario.
+- **Double judge**, only at high risk with a lot at stake (auth,
+  data migration, token interceptor): two independent reviewers in parallel, who do not see
+  each other's result, on the same diff. A finding that both flag: it is fixed. A finding from only
+  one: the orchestrator decides by reading the code. After fixing, a single re-check.
+- A single round of correction per finding. If the correction does not close it, report it to the user instead
+  of iterating.
+- Commit, push and release are decided by the user.
 
-**Sesiones largas o en la nube (Claude Code)**
+**Long or cloud sessions (Claude Code)**
 
-Cuando nadie aprueba cada paso, cada control pasa al harness o al entorno ([Anthropic, dic 2026](https://claude.dev/blog/rethinking-claude-code-best-practices/)):
+When nobody approves each step, each control moves to the harness or the environment ([Anthropic, Dec 2026](https://claude.dev/blog/rethinking-claude-code-best-practices/)):
 
-- Una regla que no se puede romper no queda solo en `CLAUDE.md`: ahí la cumple el modelo, y en una sesión larga la
-  instrucción se pierde en una compactación. Va a una regla `deny`, un hook o un chequeo del CI, y en `CLAUDE.md`
-  queda una oración con el motivo.
-- Regla `deny` para lo que no se deshace: descartar cambios sin commitear (`git reset --hard`, `git checkout -- .`,
-  `git clean`, `git stash drop`), mergear (`gh pr merge`), publicar y desplegar. Una regla `Bash(...)` compara el
-  texto del comando: `Bash(git checkout -- *)` no frena `git checkout .`. Código mal escrito se revierte: no pide regla.
-- "Terminado" es un chequeo que pasa o falla, definido antes de empezar: `ng build` y lint en verde, más la prueba en el navegador del flujo tocado (sin archivos de test: §8).
-- Hook de `Stop` que corre esos chequeos: salir con 2 y el detalle por stderr devuelve al agente a corregir; con 1,
-  Claude Code lo toma como hook roto y el agente termina igual. Con tope de 3 vueltas, para que un chequeo que no
-  puede pasar no retenga la sesión.
-- El merge lo deciden el CI y las reglas de la rama (PR obligatorio, job requerido por nombre, `CODEOWNERS` sobre los
-  archivos que deciden qué pasa), no la sesión: un hilo de Project en la nube no carga las reglas `deny` ni los hooks
-  del repo.
-- `.claude/` está en `.gitignore` (§10.9): compartir `.claude/settings.json` con el equipo pide una excepción, que
-  decide el usuario. Sin ella, las reglas van en el `settings.json` de cada persona.
+- A rule that cannot be broken does not stay only in `CLAUDE.md`: there the model is the one that complies, and in a long session the
+  instruction is lost in a compaction. It goes to a `deny` rule, a hook or a CI check, and in `CLAUDE.md`
+  one sentence with the reason remains.
+- `deny` rule for what cannot be undone: discarding uncommitted changes (`git reset --hard`, `git checkout -- .`,
+  `git clean`, `git stash drop`), merging (`gh pr merge`), publishing and deploying. A `Bash(...)` rule compares the
+  text of the command: `Bash(git checkout -- *)` does not stop `git checkout .`. Badly written code is reverted: it needs no rule.
+- "Done" is a check that passes or fails, defined before starting: `ng build` and lint green, plus the browser test of the touched flow (no test files: §8).
+- A `Stop` hook that runs those checks: exiting with 2 and the detail on stderr sends the agent back to fix; with 1,
+  Claude Code takes it as a broken hook and the agent ends anyway. With a cap of 3 rounds, so that a check that cannot
+  pass does not hold the session.
+- The merge is decided by CI and the branch rules (mandatory PR, job required by name, `CODEOWNERS` over the
+  files that decide what happens), not the session: a cloud Project thread does not load the repo's `deny` rules or hooks.
+- `.claude/` is in `.gitignore` (§10.9): sharing `.claude/settings.json` with the team needs an exception, which the
+  user decides. Without it, the rules go in each person's `settings.json`.
 
-### 11.4 Commits pequeños y acotados
+### 11.4 Small, bounded commits
 
-- Un commit = un cambio lógico coherente (una corrección, una feature chica, un refactor). No mezclar
-  refactor y feature en el mismo commit: dificulta el review y el revert selectivo.
-- Tamaño: unas **400 líneas escritas** por commit como máximo. Una tarea grande se parte en varios
-  commits, uno por tarea (o grupo de tareas) del documento de §11.2.
-- Un cambio de riesgo alto (§11.3) va en su propio commit, sin mezclar con el resto.
-- El mensaje describe el **por qué** del cambio; el **qué** ya lo muestra el diff.
-- Si una tarea terminó tocando módulos sin relación entre sí, separarlos en commits distintos aunque se
-  hayan hecho en la misma sesión de trabajo.
+- One commit = one coherent logical change (a fix, a small feature, a refactor). Do not mix
+  refactor and feature in the same commit: it makes review and selective revert harder.
+- Size: about **400 written lines** per commit at most. A large task is split into several
+  commits, one per task (or group of tasks) of the §11.2 document.
+- A high-risk change (§11.3) goes in its own commit, not mixed with the rest.
+- The message describes the **why** of the change; the **what** is already shown by the diff.
+- If a task ended up touching modules unrelated to each other, separate them into different commits even if they
+  were done in the same work session.
 
-#### 11.4.1 Nombre de ramas
+#### 11.4.1 Branch names
 
-Formato `tipo/nombre-tarea`, igual en front y back:
+Format `type/task-name`, the same in front end and back end:
 
-- `features/nombre-tarea`: funcionalidad nueva.
-- `bugs/nombre-tarea`: corrección de un error encontrado en desarrollo o pruebas.
-- `hotfix/nombre-tarea`: corrección urgente sobre producción.
-- Puede haber otros tipos: siguen el mismo formato `tipo/nombre-tarea`. Antes de inventar uno, mirar los
-  que ya usa el repo (`git branch -r`).
+- `features/task-name`: new functionality.
+- `bugs/task-name`: fix for an error found in development or testing.
+- `hotfix/task-name`: urgent fix on production.
+- There may be other types: they follow the same `type/task-name` format. Before inventing one, look at the
+  ones the repo already uses (`git branch -r`).
 
-Minúsculas, palabras separadas por guiones, sin espacios ni tildes, corto y descriptivo
-(`features/login-con-pin`). Si el repo ya usa otra convención, se sigue la del repo. Si una skill externa
-(`git-workflow-and-versioning`) propone otro formato, gana este.
+Lowercase, words separated by hyphens, no spaces or accents, short and descriptive
+(`features/login-with-pin`). If the repo already uses another convention, the repo's is followed. If an external skill
+(`git-workflow-and-versioning`) proposes another format, this one wins.
 
-### 11.5 No ampliar el alcance
+### 11.5 Do not expand the scope
 
-- Resolver exactamente lo pedido, aunque la skill prefiera otro enfoque: hacerlo y proponer la
-  alternativa en una línea. No reescribir la arquitectura por cuenta propia.
-- Respetar el estilo del archivo que se edita (nombres, formato, forma de los comentarios), aunque se
-  haría distinto. No reformatear ni "mejorar" líneas vecinas que la tarea no toca.
-- Si en el camino aparece otro problema (bug ajeno a la tarea, código
-  mejorable, TODO viejo), anotarlo y reportarlo — no arreglarlo de paso dentro del mismo cambio.
-- Un refactor "ya que estamos" que no hace falta para la tarea pedida se propone aparte, no se aplica
-  sin que el usuario lo pida.
-- Excepción: un cambio mínimo indispensable para que la tarea pedida compile o funcione (ej. ajustar un
-  tipo que rompe con el cambio) sí entra en el mismo commit, documentado en el mensaje.
-- Antes de reportar, el diff se recorre bloque por bloque y cada cambio tiene su razón: lo pide el pedido,
-  lo exige un error que se reprodujo (build, lint, consola, el bug del pedido o una regresión vista en la app
-  durante la prueba de §11.3), o lo exige otra regla de esta skill para que lo pedido funcione (provider,
-  ruta, contrato con la API; el reporte nombra la sección). Un test que ya existía también cuenta; no se crea uno para justificar un cambio
-  ([08](./08-sin-tests.md)). Un cambio sin razón no entra: se revierte o se propone aparte. Vale igual para
-  una implementación y para un fix.
+- Solve exactly what was asked, even if the skill prefers another approach: do it and propose the
+  alternative in one line. Do not rewrite the architecture on your own.
+- Respect the style of the file being edited (names, format, shape of comments), even if you
+  would do it differently. Do not reformat or "improve" neighboring lines the task does not touch.
+- If another problem shows up along the way (a bug unrelated to the task, improvable code, old
+  TODO), note it and report it; do not fix it in passing within the same change.
+- A "while we're at it" refactor that is not needed for the requested task is proposed separately, not applied
+  unless the user asks for it.
+- Exception: a minimal change indispensable for the requested task to compile or work (e.g. adjusting a
+  type that breaks with the change) does go in the same commit, documented in the message.
+- Before reporting, the diff is walked block by block and each change has its reason: the request asks for it,
+  a reproduced error demands it (build, lint, console, the bug in the request or a regression seen in the app
+  during the test of §11.3), or another rule of this skill demands it for what was asked to work (provider,
+  route, contract with the API; the report names the section). A test that already existed also counts; none is created to justify a change
+  ([08](./08-sin-tests.md)). A change without a reason does not go in: it is reverted or proposed separately. It applies equally to
+  an implementation and to a fix.
+### 11.6 Ask everything needed, once, before starting
 
-### 11.6 Preguntar todo lo necesario, una sola vez, antes de empezar
+- Before a non-trivial task (§11.2), identify **everything** that is missing to do it well:
+  scope, expected behavior, edge cases, constraints, preferences between valid paths.
+- Gather those doubts and ask them **in a single turn**, before writing code. Asking one at a time
+  midway interrupts the work several times and forces redoing what was already done.
+- Each question with concrete options and one **recommended** with its short reason. In Claude Code use
+  `AskUserQuestion` (up to 4 questions per call, with options).
+- If a new doubt appears during the task that changes the result, stop and ask. If it does not
+  change it, pick the reasonable option, carry on and mention it in the final report.
+- Assumptions are stated, not hidden: the ones made without asking go in one line at the
+  start (large task: in `Specs`). The final report also lists the decisions the agent made
+  that the request did not fix (defaults, what was left out of scope, which requirement it interpreted).
+- If two sources contradict each other (the request and the skill, two instruction files, the code and the
+  documentation), show both with their location and ask. Never average them or pick one in
+  silence.
+- Do not ask about something the agent can resolve alone with the repo's information: a convention already
+  used in a similar file, a type already defined, a pattern already applied in another module.
+- Bug report with evidence (error, log, steps in the UI, failing pipeline): go straight to
+  reproducing it and to the root cause (§11.7), without asking for guidance. Ask only if there is no way to
+  reproduce it. If the fix turns out large, it still carries the plan of §11.2.
+- Ask when: the decision is business or product (what the UI must show, what rule applies),
+  there is real ambiguity between two valid technical paths with no team convention to break the tie, or
+  the action is irreversible/risky (deleting data, `push --force`, breaking a public API contract).
+- When asking, propose a reasoned default option instead of an open question: "Do I use X or
+  keep Y? I recommend X because [short reason]" moves faster than "What do I do here?".
 
-- Antes de una tarea no trivial (§11.2), identificar **todo** lo que falta saber para hacerla bien:
-  alcance, comportamiento esperado, casos borde, restricciones, preferencias entre caminos válidos.
-- Juntar esas dudas y preguntarlas **en un solo turno**, antes de escribir código. Preguntar de a una
-  a mitad de camino corta el trabajo varias veces y obliga a rehacer lo ya hecho.
-- Cada pregunta con opciones concretas y una **recomendada** con su razón corta. En Claude Code usar
-  `AskUserQuestion` (hasta 4 preguntas por llamada, con opciones).
-- Si durante la tarea aparece una duda nueva que cambia el resultado, parar y preguntar. Si no lo
-  cambia, elegir la opción razonable, seguir y mencionarla en el reporte final.
-- Los supuestos se dicen, no se esconden: los que se tomaron sin preguntar van en una línea al
-  empezar (tarea grande: en `Specs`). El reporte final lista además las decisiones que tomó el
-  agente y el pedido no fijaba (defaults, qué quedó fuera de alcance, qué requisito interpretó).
-- Si dos fuentes se contradicen (el pedido y la skill, dos archivos de instrucciones, el código y la
-  documentación), mostrar las dos con su ubicación y preguntar. Nunca promediarlas ni elegir una en
-  silencio.
-- No preguntar por algo que el agente puede resolver solo con la información del repo: convención ya
-  usada en un archivo similar, tipo ya definido, patrón ya aplicado en otro módulo.
-- Reporte de bug con evidencia (error, log, pasos en la UI, pipeline que falla): ir directo a
-  reproducirlo y a la causa raíz (§11.7), sin pedir guía. Preguntar solo si no hay forma de
-  reproducirlo. Si el arreglo resulta grande, igual lleva el plan de §11.2.
-- Preguntar cuando: la decisión es de negocio o producto (qué debe mostrar la UI, qué regla aplica),
-  hay ambigüedad real entre dos caminos técnicos válidos sin una convención del equipo que desempate, o
-  la acción es irreversible/riesgosa (borrar datos, `push --force`, romper un contrato público de API).
-- Al preguntar, proponer una opción por defecto razonada en vez de una pregunta abierta: "¿Uso X o
-  dejo Y? Recomiendo X porque [razón corta]" avanza más rápido que "¿Qué hago acá?".
+### 11.7 Root cause and simplicity
 
-### 11.7 Causa raíz y simplicidad
+- Look for the root cause of the problem, not the patch that hides it. A temporary fix is accepted only if
+  it is documented as such (comment + reason) and is not presented as the definitive solution.
+- Minimum necessary change: touch only what the task requires. Rewriting around it "to leave it
+  tidy" is scope creep (§11.5), not a free improvement.
+- What a command can answer, the command answers: counting, finding usages, validating types,
+  formatting and comparing are solved by `grep`, `graphify query`, the compiler or a script; the
+  model is left for the judgment decisions.
+- File size limits and the anti-monolith rule (componentize instead of piling up
+  responsibilities) are already defined in [01-project-structure.md](./01-project-structure.md) §1.4: they are
+  not repeated here.
 
-- Buscar la causa raíz del problema, no el parche que lo esconde. Un arreglo temporal solo se acepta si
-  queda documentado como tal (comentario + motivo) y no se presenta como solución definitiva.
-- Cambio mínimo necesario: tocar solo lo que la tarea requiere. Reescribir alrededor "para dejarlo
-  prolijo" es scope creep (§11.5), no una mejora gratis.
-- Lo que un comando puede responder lo responde el comando: contar, buscar usos, validar tipos,
-  formatear y comparar los resuelven `grep`, `graphify query`, el compilador o un script; el
-  modelo queda para las decisiones de criterio.
-- Los límites de tamaño de archivo y la regla anti-monolito (componentizar en vez de acumular
-  responsabilidades) ya están definidos en [01-project-structure.md](./01-project-structure.md) §1.4: no
-  se repiten acá.
+#### 11.7.1 No over-engineering
 
-#### 11.7.1 Sin sobreingeniería
+**Rule**: the simplest solution that solves what is asked today. Nothing "just in case". Simple code is
+read, reviewed and changed faster than an abstraction.
 
-**Regla**: la solución más simple que resuelve lo pedido hoy. Nada "por si acaso". Código simple se
-lee, se revisa y se cambia más rápido que una abstracción.
+**Forbidden without a real case that asks for it:**
 
-**Prohibido sin un caso real que lo pida:**
-
-| ❌ Sobreingeniería | ✅ Simple |
+| ❌ Over-engineering | ✅ Simple |
 | :--- | :--- |
-| Interfaz + clase abstracta + factory para una sola implementación | Una clase o función |
-| `InjectionToken` / `useFactory` para un valor que nunca cambia | Una constante exportada |
-| Servicio "genérico" (`BaseCrudService<T>`) para un solo endpoint | El servicio concreto |
-| Componente configurable con 8 inputs para un único uso | El componente concreto |
-| Partir en subcomponentes un template chico o usado una sola vez | Dejarlo en el template del padre (§1.4) |
-| Capa de "adapters" o "repositories" sobre `HttpClient` / `httpResource` | Llamar directo desde el servicio |
-| Store propio (estilo NgRx) para estado de una pantalla | Signals en el componente o en su servicio |
-| Utilidades, tipos o helpers "para el futuro" | Nada. Se crean cuando aparece el segundo uso |
-| Librería nueva para algo que Angular o la plataforma ya resuelven | La API nativa |
+| Interface + abstract class + factory for a single implementation | One class or function |
+| `InjectionToken` / `useFactory` for a value that never changes | An exported constant |
+| "Generic" service (`BaseCrudService<T>`) for a single endpoint | The concrete service |
+| Configurable component with 8 inputs for a single use | The concrete component |
+| Splitting a small template, or one used only once, into subcomponents | Leave it in the parent's template (§1.4) |
+| Layer of "adapters" or "repositories" over `HttpClient` / `httpResource` | Call directly from the service |
+| Own store (NgRx style) for the state of one screen | Signals in the component or its service |
+| Utilities, types or helpers "for the future" | Nothing. They are created when the second use appears |
+| New library for something Angular or the platform already solves | The native API |
 
-**Cuándo sí abstraer:** cuando el mismo código aparece **por segunda vez** (§1.5, §7.10), o cuando el
-usuario lo pide. Nunca antes.
+**When to abstract:** when the same code appears **a second time** (§1.5, §7.10), or when the
+user asks for it. Never before.
 
-**Chequeo antes de entregar:**
+**Check before delivering:**
 
-- ¿Un dev nuevo entiende el cambio en 5 minutos?
-- ¿Cada archivo, clase, input y parámetro nuevo tiene un uso hoy?
-- ¿Se puede borrar algo y sigue funcionando? Entonces sobra: borrarlo.
-- ¿Hay una forma más simple o más clara, sabiendo ahora todo lo que se sabe? Solo en cambios no
-  triviales: un arreglo obvio no se rediseña.
-- ¿Lo aprobaría un staff engineer al revisar el diff?
-- ¿Qué se rompe primero (dato vacío o nulo, volumen x10, red o servicio caído)? Cubierto, o
-  avisado en una línea.
-- ¿Hubo una corrección del usuario que sirva a sesiones futuras? Entonces `tasks/lessons.md` actualizado (§11.8).
+- Does a new dev understand the change in 5 minutes?
+- Does each new file, class, input and parameter have a use today?
+- Can something be deleted and it still works? Then it is surplus: delete it.
+- Is there a simpler or clearer way, knowing now everything that is known? Only in non-trivial
+  changes: an obvious fix is not redesigned.
+- Would a staff engineer approve it when reviewing the diff?
+- What breaks first (empty or null data, 10x volume, network or service down)? Covered, or
+  flagged in one line.
+- Was there a user correction that helps future sessions? Then `tasks/lessons.md` updated (§11.8).
 
-Si la solución simple tiene un límite real (rendimiento, seguridad), elegir la simple igual y avisar
-el límite en una línea. El usuario decide si vale la complejidad extra.
+If the simple solution has a real limit (performance, security), choose the simple one anyway and flag
+the limit in one line. The user decides whether the extra complexity is worth it.
 
-### 11.8 Ciclo de auto-mejora: `tasks/lessons.md`
+### 11.8 Self-improvement loop: `tasks/lessons.md`
 
-- Después de una corrección del usuario (rechazó un enfoque, señaló un error, pidió deshacer algo),
-  registrar en `tasks/lessons.md` solo lo que ayudaría a sesiones futuras: qué se hizo mal y la regla
-  concreta. Un tropiezo puntual de esta sesión no se vuelve regla.
-- Formato de cada lección, 5 líneas cortas (más una opcional):
+- After a user correction (rejected an approach, pointed out an error, asked to undo something),
+  record in `tasks/lessons.md` only what would help future sessions: what was done wrong and the concrete
+  rule. A one-off stumble of this session does not become a rule.
+- Format of each lesson, 5 short lines (plus an optional one):
 
   ```markdown
-  ## <tema corto, estable: si el tema vuelve, se actualiza esta entrada>
-  - Qué: <lo que pasó>
-  - Por qué: <causa>
-  - Dónde: <archivo, comando o área>
-  - Regla: <qué hacer la próxima vez>
-  - Chequeo: <cómo detectarlo antes la próxima vez>
-  - Skill: <§ donde iría>  ← solo si vale para cualquier proyecto, no solo para este repo
+  ## <short, stable topic: if the topic comes back, this entry is updated>
+  - What: <what happened>
+  - Why: <cause>
+  - Where: <file, command or area>
+  - Rule: <what to do next time>
+  - Check: <how to detect it earlier next time>
+  - Skill: <§ where it would go>  ← only if it holds for any project, not only for this repo
   ```
 
-- La línea `Skill:` marca candidatas para subir a la skill del equipo. Buscarlas con
-  `grep -n "^- Skill:" tasks/lessons.md`; el usuario decide cuáles se suman.
-- Leer `tasks/lessons.md` al arrancar una sesión nueva sobre el mismo proyecto, antes de planificar. En
-  Claude Code lo carga automáticamente el hook `SessionStart` del instalador (también después de compactar); en
-  otros agentes, leerlo a mano.
-- Iterar sobre las lecciones ya escritas: si una regla no bajó la tasa de errores, reformularla en vez
-  de acumular reglas redundantes o contradictorias.
-- Falla que se repite: antes de escribir la regla, ubicar en la conversación qué le faltó al agente. Otra
-  instrucción solo arregla la última fila; las demás se arreglan fuera del texto de las reglas. "El modelo
-  falló" no es un diagnóstico.
+- The `Skill:` line marks candidates to promote to the team skill. Find them with
+  `grep -n "^- Skill:" tasks/lessons.md`; the user decides which ones are added.
+- Read `tasks/lessons.md` when starting a new session on the same project, before planning. In
+  Claude Code the installer's `SessionStart` hook loads it automatically (also after compacting); in
+  other agents, read it by hand.
+- Iterate on the lessons already written: if a rule did not lower the error rate, rephrase it instead
+  of piling up redundant or contradictory rules.
+- A failure that repeats: before writing the rule, locate in the conversation what the agent was missing. Another
+  instruction only fixes the last row; the rest are fixed outside the text of the rules. "The model
+  failed" is not a diagnosis.
 
-  | Lo que se ve | Qué faltó | Dónde se arregla |
+  | What is seen | What was missing | Where it is fixed |
   | :--- | :--- | :--- |
-  | Explica cómo se hace y no lo hace | La herramienta, el comando o el permiso | Dárselo; no otra instrucción |
-  | Se olvida de lo que ya hizo o decidió | Estado fuera del contexto | `odd/tasks/<feature>.md` y memoria (§11.2, §14.4) |
-  | Dice "listo" y no anda | Un chequeo que no dependa de su opinión | §11.3: comando definido antes de empezar, hook de `Stop` |
-  | Prueba variantes y no avanza | Un tope | §11.3: 3 intentos y reportar |
-  | Edita el archivo equivocado o ignora una convención | El dato no estaba a la vista, o quedó tapado por contexto de más | Mapa del proyecto en `CLAUDE.md` / `AGENTS.md`, regla en `tasks/lessons.md` |
+  | Explains how it is done and does not do it | The tool, the command or the permission | Provide it; not another instruction |
+  | Forgets what it already did or decided | State outside the context | `odd/tasks/<feature>.md` and memory (§11.2, §14.4) |
+  | Says "done" and it does not work | A check that does not depend on its opinion | §11.3: command defined before starting, `Stop` hook |
+  | Tries variants and makes no progress | A cap | §11.3: 3 attempts and report |
+  | Edits the wrong file or ignores a convention | The datum was not in view, or was buried by too much context | Project map in `CLAUDE.md` / `AGENTS.md`, rule in `tasks/lessons.md` |
 
-- Lección que vuelve aunque ya está escrita: proponer al usuario pasarla a un chequeo que falle
-  (regla de lint o paso del CI), con el arreglo escrito en el mensaje de error: el agente lo lee justo
-  cuando la rompe
-  ([OpenAI, feb 2026](https://openai.com/index/harness-engineering/)). El archivo de instrucciones queda como
-  mapa corto de dónde está cada cosa (el de ese equipo: unas 100 líneas): uno que acumula todo tapa la tarea y
-  envejece sin que nadie lo note.
+- A lesson that comes back even though it is already written: propose to the user turning it into a check that fails
+  (lint rule or CI step), with the fix written in the error message: the agent reads it right
+  when it breaks it
+  ([OpenAI, Feb 2026](https://openai.com/index/harness-engineering/)). The instructions file stays as a short
+  map of where everything is (that team's: about 100 lines): one that accumulates everything buries the task and
+  ages without anyone noticing.
 
 ---
 
-### 11.9 Auditoría de calidad: legibilidad, escalabilidad, eficiencia, duplicado y sin uso
+### 11.9 Quality audit: readability, scalability, efficiency, duplicates and unused code
 
-Todo pedido de auditoría que no sea solo de seguridad hace esta pasada completa y corrige lo que
-encuentra. Vale para la app completa, una feature, una carpeta o el diff. Sin alcance en el pedido: la
-app completa (`src/`; en un workspace de librerías, `projects/<lib>/src` y `tsconfig.lib.json` en lugar de
-`tsconfig.app.json`), sin preguntar.
+Every audit request that is not security-only does this complete pass and fixes what it
+finds. It applies to the whole app, a feature, a folder or the diff. With no scope in the request: the
+whole app (`src/`; in a library workspace, `projects/<lib>/src` and `tsconfig.lib.json` instead of
+`tsconfig.app.json`), without asking.
 
-**Qué corre según el pedido:**
+**What runs according to the request:**
 
-| Pedido | Corre |
+| Request | Runs |
 | :--- | :--- |
-| Auditoría a secas ("auditá", "auditá la app", "revisá todo") | Esta pasada completa + auditoría de seguridad completa red + blue + network (§15.14) |
-| Solo seguridad ("auditá la seguridad", "¿es segura la app?", "pentest", "hardening") | Solo §15.14; con "solo reportá", sin editar y con `security-audit` en modo guía (regla 8) |
-| Pregunta de seguridad sobre algo concreto ("¿es seguro X?") | Solo lectura: `security-audit` en modo guía, sin auditoría completa (§15.14 pasos 5 y 7), más la consulta de CVE en vivo (§15.10) |
-| Solo calidad ("optimizá", "limpiá", "qué sobra", "auditá la calidad / performance") | Esta pasada + seguridad base (tabla de §15.2 y `npm audit`, §15.10) |
-| Calidad y seguridad juntas ("auditá la calidad y la seguridad", con o sin alcance) | Esta pasada + §15.14, sobre el alcance pedido (igual que auditoría a secas) |
+| Plain audit ("auditá", "auditá la app", "revisá todo") | This complete pass + full security audit red + blue + network (§15.14) |
+| Security only ("auditá la seguridad", "¿es segura la app?", "pentest", "hardening") | Only §15.14; with "solo reportá", without editing and with `security-audit` in guide mode (rule 8) |
+| Security question about something specific ("¿es seguro X?") | Read-only: `security-audit` in guide mode, without a full audit (§15.14 steps 5 and 7), plus the live CVE lookup (§15.10) |
+| Quality only ("optimizá", "limpiá", "qué sobra", "auditá la calidad / performance") | This pass + base security (table of §15.2 and `npm audit`, §15.10) |
+| Quality and security together ("auditá la calidad y la seguridad", with or without scope) | This pass + §15.14, over the requested scope (same as a plain audit) |
 
-**Áreas.** Cada una termina en **OK** (con evidencia `archivo:línea`), **hallazgo** o **N/A** (con
-motivo). Ninguna se saltea en silencio.
+**Areas.** Each one ends in **OK** (with `file:line` evidence), **finding** or **N/A** (with
+reason). None is skipped in silence.
 
-| Área | Qué se busca | Herramienta |
+| Area | What to look for | Tool |
 | :--- | :--- | :--- |
-| Calidad | Bugs de lógica, errores sin manejar, convenciones de la skill ([checklists.md](./checklists.md)), sobreingeniería (§11.7.1) | `code-review-and-quality`, `ponytail-audit`, `revisor-checklist` |
-| Legibilidad y mantenimiento | Nombres que no dicen qué hacen, funciones largas o con más de 3 niveles de anidación, archivos fuera del límite de §1.4, `any` y tipos débiles, números mágicos, comentarios desactualizados o que repiten el código, imports circulares, features que importan internos de otra en vez de su API pública | `npx madge --circular --extensions ts src`; con ESLint en el proyecto: `npx eslint src --rule "complexity: [warn, 10]" --rule "max-depth: [warn, 3]"`; lectura del código |
-| Escalabilidad | Lo que se rompe cuando crecen los datos, los usuarios o el equipo: listas o tablas que traen todo sin paginar o sin virtual scroll (§9.9), algoritmos O(n²) sobre colecciones que crecen (§9.10), estado global para datos de una sola pantalla, polling donde hace falta push (§16), features no lazy que agrandan el bundle inicial (§9.6), límites entre microfrontends (§17) | `graphify query` sobre los flujos con más datos, budgets de `ng build` (§9.8), lectura del código |
-| Eficiencia | Bundle fuera de budget (§9.8), rutas no lazy (§9.6), falta de `@defer` (§9.3), `@for` sin `track` estable (§9.4), `computed` caro o funciones en el template (§9.10), leaks (§9.11), imágenes sin `NgOptimizedImage` (§9.5), requests repetidas o en cascada, búsquedas dentro de loops en caminos calientes (§9.10) | `performance-optimization`, `ng build --stats-json`, Lighthouse |
-| Código duplicado | Componentes, lógica, templates y estilos copiados | `npx jscpd src --min-tokens 50 --reporters console` |
-| Dependencias | Vulnerabilidades (runtime y dev), paquetes deprecados o sin uso | `npm audit --omit=dev`, `npm audit`, `npm outdated` (informativo), `npx knip` |
-| Código sin uso | Archivos, exports, componentes, servicios, dependencias, imports standalone, variables, parámetros, clases SCSS | `npx knip`, `ng build` (diagnóstico `unusedStandaloneImports`), `npx tsc --noEmit -p tsconfig.app.json --noUnusedLocals --noUnusedParameters`, `grep` de cada clase del `.scss` en su template |
-| Instrucciones de agentes | `CLAUDE.md`, `AGENTS.md`, `.claude/` (rules, skills, commands, agents): reglas pensadas para modelos viejos, referencias a archivos o comandos que no existen, instrucciones que se contradicen (el modelo elige una al azar), `CLAUDE.md` de más de 200 líneas. N/A si el repo no los tiene | `/claude-api prompt-audit` en Claude Code (informe + diff propuesto; aplica solo si se pide); en otros agentes, la misma revisión a mano |
+| Quality | Logic bugs, unhandled errors, skill conventions ([checklists.md](./checklists.md)), over-engineering (§11.7.1) | `code-review-and-quality`, `ponytail-audit`, `revisor-checklist` |
+| Readability and maintenance | Names that do not say what they do, long functions or ones with more than 3 levels of nesting, files over the §1.4 limit, `any` and weak types, magic numbers, outdated comments or ones that repeat the code, circular imports, features that import another's internals instead of its public API | `npx madge --circular --extensions ts src`; with ESLint in the project: `npx eslint src --rule "complexity: [warn, 10]" --rule "max-depth: [warn, 3]"`; reading the code |
+| Scalability | What breaks when data, users or the team grow: lists or tables that fetch everything without pagination or virtual scroll (§9.9), O(n²) algorithms over growing collections (§9.10), global state for the data of a single screen, polling where push is needed (§16), non-lazy features that enlarge the initial bundle (§9.6), boundaries between microfrontends (§17) | `graphify query` on the flows with the most data, `ng build` budgets (§9.8), reading the code |
+| Efficiency | Bundle over budget (§9.8), non-lazy routes (§9.6), missing `@defer` (§9.3), `@for` without a stable `track` (§9.4), expensive `computed` or functions in the template (§9.10), leaks (§9.11), images without `NgOptimizedImage` (§9.5), repeated or cascading requests, searches inside loops on hot paths (§9.10) | `performance-optimization`, `ng build --stats-json`, Lighthouse |
+| Duplicate code | Copied components, logic, templates and styles | `npx jscpd src --min-tokens 50 --reporters console` |
+| Dependencies | Vulnerabilities (runtime and dev), deprecated or unused packages | `npm audit --omit=dev`, `npm audit`, `npm outdated` (informational), `npx knip` |
+| Unused code | Files, exports, components, services, dependencies, standalone imports, variables, parameters, SCSS classes | `npx knip`, `ng build` (`unusedStandaloneImports` diagnostic), `npx tsc --noEmit -p tsconfig.app.json --noUnusedLocals --noUnusedParameters`, `grep` of each `.scss` class in its template |
+| Agent instructions | `CLAUDE.md`, `AGENTS.md`, `.claude/` (rules, skills, commands, agents): rules written for old models, references to files or commands that do not exist, instructions that contradict each other (the model picks one at random), a `CLAUDE.md` of more than 200 lines. N/A if the repo does not have them | `/claude-api prompt-audit` in Claude Code (report + proposed diff; applies only if asked); in other agents, the same review by hand |
 
-**Pasos:**
+**Steps:**
 
-1. **Orientar con `grep -rl`** para mapear usos (`graphify query` solo sin nombre conocido). Un símbolo sin
-   referencias es candidato, no prueba.
-2. **Correr las herramientas** (gratis, con `npx`, sin sumarlas al `package.json`) y revisar a mano lo
-   que no ven: calidad y eficiencia se leen en el código, no solo en el reporte de una herramienta.
-   Si el proyecto ya las tiene como script (`"knip": "knip"`, `"jscpd": "jscpd src"`), usar
-   `npm run knip` y `npm run jscpd`: corren la versión fijada en el lockfile y la configuración del
-   repo (`knip.json`, `.jscpd.json`).
-3. **Verificar cada candidato** antes de reportarlo o borrarlo. Uso dinámico que las herramientas no
-   ven: rutas lazy (`loadComponent`, `loadChildren`), `providers`, selectores en templates, `exposes`
-   de Native Federation (§17), claves de `environment`, API pública de una librería. Falso positivo:
-   se descarta, no se reporta.
-4. **Reporte** con la tabla de cobertura por área y una fila por hallazgo: categoría, `archivo:línea`,
-   evidencia, acción y riesgo. Orden: bugs, dependencias sin uso (bundle y supply chain), eficiencia
-   con impacto medible, lógica duplicada, el resto.
-5. **Corregir**, en tandas chicas (§11.4) y sin cambiar comportamiento:
-   - Vulnerabilidades: corregirlas siempre, primero las de runtime (§15.10). `ng update` de Angular
-     dentro de su major, `npm audit fix` y `overrides` para lo que siga; `--force`, cambio de major de
-     Angular, override que salta de major o reemplazar el paquete se pregunta antes. Después:
-     `npm ci`, build, prueba manual de lo que usa el paquete y `npm audit` de nuevo hasta que no quede
-     nada corregible. Lo que no tiene fix se reporta con la salida propuesta.
-   - Código sin uso verificado: borrarlo, no comentarlo. Dependencia sin uso: `npm uninstall` y
+1. **Orient with `grep -rl`** to map usages (`graphify query` only with no known name). A symbol with no
+   references is a candidate, not proof.
+2. **Run the tools** (free, with `npx`, without adding them to `package.json`) and review by hand what
+   they do not see: quality and efficiency are read in the code, not only in a tool's report.
+   If the project already has them as a script (`"knip": "knip"`, `"jscpd": "jscpd src"`), use
+   `npm run knip` and `npm run jscpd`: they run the version pinned in the lockfile and the repo's
+   configuration (`knip.json`, `.jscpd.json`).
+3. **Verify each candidate** before reporting or deleting it. Dynamic usage the tools do not
+   see: lazy routes (`loadComponent`, `loadChildren`), `providers`, selectors in templates, Native Federation
+   `exposes` (§17), `environment` keys, a library's public API. A false positive:
+   is discarded, not reported.
+4. **Report** with the coverage table by area and one row per finding: category, `file:line`,
+   evidence, action and risk. Order: bugs, unused dependencies (bundle and supply chain), efficiency
+   with measurable impact, duplicated logic, the rest.
+5. **Fix**, in small batches (§11.4) and without changing behavior:
+   - Vulnerabilities: always fix them, runtime ones first (§15.10). Angular `ng update`
+     within its major, `npm audit fix` and `overrides` for what remains; `--force`, an Angular
+     major change, an override that jumps a major or replacing the package is asked about first. Afterwards:
+     `npm ci`, build, manual test of what the package is used for and `npm audit` again until nothing
+     fixable remains. What has no fix is reported with the proposed way out.
+   - Verified unused code: delete it, do not comment it out. Unused dependency: `npm uninstall` and
      `npm audit`.
-   - Duplicados: unificar con la forma de §1.5 (componente, directiva, pipe, servicio o capa ITCSS),
-     reemplazar todas las copias y borrar las viejas.
-   - Eficiencia: aplicar la regla de §9 que corresponde, la solución más simple (§11.7.1). Medir antes
-     y después cuando se pueda (tamaño del bundle, Lighthouse). Priorizar por impacto medido
-     (camino caliente, tamaño, frecuencia); una micro-optimización que empeora la legibilidad sin
-     ganancia medible no se aplica.
-   - Legibilidad y mantenimiento: renombrar, aplanar anidación (early return) y partir solo lo que
-     supera el límite de §1.4, sin cambiar comportamiento. Imports circulares: mover lo
-     compartido a `shared/` (§1.1).
-   - Preguntar antes, todo junto y una sola vez (§11.6): cambios que el usuario ve, API pública de una
-     librería o `exposes` de un microfrontend, refactors de más de ~400 líneas.
-   - Pedido de solo lectura ("solo revisá", "no toques nada"): solo el reporte.
-   - Tras cada tanda: build, lint, `ponytail-review` y prueba manual de cada lugar tocado (§11.3).
-6. **Escala.** Barrido por área en subagentes en paralelo si cumple §14.3.4. 5+ unidades
-   independientes (ej. una feature por unidad): proponer `/batch <instrucción>`.
+   - Duplicates: unify with the form of §1.5 (component, directive, pipe, service or ITCSS layer),
+     replace all the copies and delete the old ones.
+   - Efficiency: apply the rule of §9 that corresponds, the simplest solution (§11.7.1). Measure before
+     and after when possible (bundle size, Lighthouse). Prioritize by measured impact
+     (hot path, size, frequency); a micro-optimization that worsens readability with no
+     measurable gain is not applied.
+   - Readability and maintenance: rename, flatten nesting (early return) and split only what
+     exceeds the §1.4 limit, without changing behavior. Circular imports: move what is
+     shared to `shared/` (§1.1).
+   - Ask first, all together and once (§11.6): changes the user sees, a library's public API
+     or a microfrontend's `exposes`, refactors of more than ~400 lines.
+   - Read-only request ("solo revisá", "no toques nada"): only the report.
+   - After each batch: build, lint, `ponytail-review` and manual test of each touched place (§11.3).
+6. **Scale.** Sweep by area in parallel subagents if it meets §14.3.4. 5+ independent
+   units (e.g. one feature per unit): propose `/batch <instruction>`.

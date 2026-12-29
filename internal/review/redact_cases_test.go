@@ -1,7 +1,7 @@
 package review
 
-// Casos de redact, uno por uno: el comando, lo que no puede quedar, lo que tiene que quedar y el resultado
-// exacto. Los valores son de prueba; las palabras que el hook de secretos reconoce van partidas.
+// Redact cases, one by one: the command, what cannot remain, what must remain and the exact
+// result. The values are test ones; the words the secrets hook recognizes go split.
 var redactCases = [][4]string{
 	{"x pass" + "word: valor-5 y", "valor-5", " y", "x pass" + "word: *** y"},
 	{"curl -H \"Authorization: Basic valor-6\" u", "valor-6", " u", "curl -H \"Authorization: Basic ***\" u"},
