@@ -8,8 +8,8 @@ import (
 	"github.com/MRydex/mrydex-ai/internal/jsonx"
 )
 
-// readJSONObject lee un archivo de configuración (settings.json, mcp.json, hooks.json): un objeto vacío si no
-// existe, nil si no es un objeto JSON válido.
+// readJSONObject reads a configuration file (settings.json, mcp.json, hooks.json): an empty object if it does not
+// exist, nil if it is not a valid JSON object.
 func readJSONObject(path string) *jsonx.Object {
 	if !exists(path) {
 		return jsonx.NewObject()
@@ -18,7 +18,7 @@ func readJSONObject(path string) *jsonx.Object {
 	if err != nil {
 		return nil
 	}
-	// Sin el BOM que agregan PowerShell 5 y algunos editores de Windows
+	// Without the BOM that PowerShell 5 and some Windows editors add
 	object, err := jsonx.ParseObject(strings.TrimPrefix(string(content), "\ufeff"))
 	if err != nil {
 		return nil
@@ -26,13 +26,13 @@ func readJSONObject(path string) *jsonx.Object {
 	return object
 }
 
-// writeJSON guarda el objeto con el formato de siempre (dos espacios y salto de línea final).
+// writeJSON saves the object with the usual format (two spaces and final line break).
 func writeJSON(path string, object *jsonx.Object) bool {
 	return writeTextSafe(path, jsonx.Pretty(object)+"\n")
 }
 
-// childObject devuelve el objeto de esa clave y lo crea si falta. Si la clave tiene otra cosa (un texto, una
-// lista), el archivo no tiene la forma que usa el agente: la corrida se corta sin tocarlo.
+// childObject returns the object of that key and creates it if missing. If the key holds something else (a text, a
+// list), the file does not have the shape the agent uses: the run is cut without touching it.
 func childObject(parent *jsonx.Object, key string) *jsonx.Object {
 	switch value := parent.Value(key).(type) {
 	case *jsonx.Object:
@@ -41,14 +41,14 @@ func childObject(parent *jsonx.Object, key string) *jsonx.Object {
 		}
 	case nil:
 	default:
-		panic(runError{fmt.Errorf("se esperaba un objeto en %q y hay otro tipo de valor", key)})
+		panic(runError{fmt.Errorf("expected an object in %q but found another type of value", key)})
 	}
 	child := jsonx.NewObject()
 	parent.Set(key, child)
 	return child
 }
 
-// childList devuelve la lista de esa clave (vacía si falta). Como childObject, corta si hay otro tipo de valor.
+// childList returns the list of that key (empty if missing). Like childObject, it cuts if there is another type of value.
 func childList(parent *jsonx.Object, key string) []any {
 	switch value := parent.Value(key).(type) {
 	case []any:
@@ -56,24 +56,24 @@ func childList(parent *jsonx.Object, key string) []any {
 	case nil:
 		return []any{}
 	}
-	panic(runError{fmt.Errorf("se esperaba una lista en %q y hay otro tipo de valor", key)})
+	panic(runError{fmt.Errorf("expected a list in %q but found another type of value", key)})
 }
 
-// dropIfEmpty quita la clave si es un objeto sin claves.
+// dropIfEmpty removes the key if it is an object with no keys.
 func dropIfEmpty(parent *jsonx.Object, key string) {
 	if child := parent.Object(key); child != nil && child.Len() == 0 {
 		parent.Delete(key)
 	}
 }
 
-// Reglas que agregó el instalador en corridas anteriores: `uninstall` quita solo esas
+// Rules the installer added in previous runs: `uninstall` removes only those
 func remember(settingsState *jsonx.Object, key string, values []string) {
 	if len(values) > 0 {
 		settingsState.Set(key, jsonx.List(unique(append(settingsState.Strings(key), values...))))
 	}
 }
 
-// listHas dice si la lista JSON tiene ese texto.
+// listHas says whether the JSON list has that text.
 func listHas(list []any, text string) bool {
 	for _, item := range list {
 		if item == text {

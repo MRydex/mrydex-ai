@@ -12,15 +12,15 @@ import (
 	"github.com/MRydex/mrydex-ai/internal/jsre"
 )
 
-// Hook SessionStart, uno solo para todas las skills. Carga `tasks/lessons.md` del proyecto (§13.8 de
-// develop-back, §11.8 de develop-front) como contexto, así las lecciones se aplican sin depender de que el
-// agente lo lea, y poda los snapshots diarios de graphify (§14.5).
+// SessionStart hook, a single one for all the skills. Loads the project's `tasks/lessons.md` (§13.8 of
+// develop-back, §11.8 of develop-front) as context, so the lessons apply without depending on the
+// agent reading it, and prunes graphify's daily snapshots (§14.5).
 
-// lessonsMaxChars es el tope de lessons.md, en unidades UTF-16 (el largo de un string de JavaScript).
+// lessonsMaxChars is the cap on lessons.md, in UTF-16 units (the length of a JavaScript string).
 const lessonsMaxChars = 12000
 
-// graphify copia graph.json entero a graphify-out/AAAA-MM-DD cada día y nunca lo borra (medido: 442 MB en
-// 27 carpetas en un repo de 12.600 nodos). Solo se borran carpetas con esos archivos y nada más.
+// graphify copies the whole graph.json to graphify-out/YYYY-MM-DD every day and never deletes it (measured: 442 MB in
+// 27 folders in a repo of 12,600 nodes). Only folders with those files and nothing else are deleted.
 const snapshotsKeep = 2
 
 var snapshotFiles = []string{"graph.json", "GRAPH_REPORT.md", "manifest.json", "cost.json", ".graphify_labels.json",
@@ -28,7 +28,7 @@ var snapshotFiles = []string{"graph.json", "GRAPH_REPORT.md", "manifest.json", "
 
 var snapshotName = jsre.Compile(`^\d{4}-\d{2}-\d{2}$`, "")
 
-// sessionCwd: Claude Code manda el evento por stdin (incluye `cwd`); sin stdin, el directorio actual.
+// sessionCwd: Claude Code sends the event on stdin (it includes `cwd`); without stdin, the current directory.
 func sessionCwd(stdin io.Reader) (string, bool) {
 	current := func() (string, bool) {
 		dir, err := os.Getwd()
@@ -51,21 +51,21 @@ func sessionCwd(stdin io.Reader) (string, bool) {
 	return cwd, ok
 }
 
-// isTrackedByGit: un tasks/lessons.md versionado vino con el repo (el instalador lo pone en .gitignore): puede
-// traer instrucciones de un tercero, así que no se carga solo.
+// isTrackedByGit: a versioned tasks/lessons.md came with the repo (the installer puts it in .gitignore): it may
+// carry third-party instructions, so it is not loaded on its own.
 func isTrackedByGit(cwd, file string) bool {
 	status, _ := spawn(cwd, 0, nil, 0, "git", "ls-files", "--error-unmatch", file)
 	return status == 0
 }
 
-// isLink: un enlace puede apuntar a un archivo que git no ve como versionado en esa ruta. Readlink responde
-// para un enlace simbólico y, en Windows, también para una unión de carpetas (junction).
+// isLink: a link may point to a file that git does not see as versioned at that path. Readlink answers
+// for a symbolic link and, on Windows, also for a folder junction.
 func isLink(file string) bool {
 	_, err := os.Readlink(file)
 	return err == nil
 }
 
-// cutUnits corta el texto en max unidades UTF-16 sin partir un carácter, y dice si cortó.
+// cutUnits cuts the text at max UTF-16 units without splitting a character, and says whether it cut.
 func cutUnits(content string, max int) (string, bool) {
 	units := 0
 	for i, r := range content {
@@ -94,14 +94,14 @@ func lessonsContext(cwd string) string {
 		return ""
 	}
 	if head, cut := cutUnits(lessons, lessonsMaxChars); cut {
-		lessons = head + "\n\n[recortado: leer el resto en tasks/lessons.md]"
+		lessons = head + "\n\n[trimmed: read the rest in tasks/lessons.md]"
 	}
-	return "Lecciones de este proyecto (tasks/lessons.md). Aplicarlas en esta sesión; " +
-		"si una no sirvió, reformularla ahí mismo:\n\n" + lessons
+	return "Lessons from this project (tasks/lessons.md). Apply them in this session; " +
+		"if one did not help, reword it right there:\n\n" + lessons
 }
 
-// pruneGraphifySnapshots devuelve cuántos snapshots borró. Quedan los snapshotsKeep más nuevos (el nombre es
-// la fecha).
+// pruneGraphifySnapshots returns how many snapshots it deleted. The newest snapshotsKeep stay (the name is
+// the date).
 func pruneGraphifySnapshots(cwd string) int {
 	out := filepath.Join(cwd, "graphify-out")
 	entries, err := os.ReadDir(out)
@@ -122,7 +122,7 @@ func pruneGraphifySnapshots(cwd string) int {
 		if err != nil || slices.ContainsFunc(files, func(file os.DirEntry) bool { return !slices.Contains(snapshotFiles, file.Name()) }) {
 			continue
 		}
-		// Si otro proceso lo tiene abierto, se reintenta en la próxima sesión
+		// If another process has it open, it is retried in the next session
 		if os.RemoveAll(dir) == nil {
 			removed++
 		}
@@ -140,7 +140,7 @@ func sessionStart(_ []string, stdin io.Reader, stdout io.Writer) int {
 		output.Set("hookSpecificOutput", jsonx.Obj("hookEventName", "SessionStart", "additionalContext", context))
 	}
 	if pruned := pruneGraphifySnapshots(cwd); pruned > 0 {
-		output.Set("systemMessage", fmt.Sprintf("graphify: %d snapshots diarios viejos borrados de graphify-out/ (quedan %d)", pruned, snapshotsKeep))
+		output.Set("systemMessage", fmt.Sprintf("graphify: %d old daily snapshots deleted from graphify-out/ (%d left)", pruned, snapshotsKeep))
 	}
 	if output.Len() > 0 {
 		io.WriteString(stdout, jsonx.Compact(output))

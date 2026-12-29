@@ -1,6 +1,6 @@
 package installer
 
-// Descargas y archivos comprimidos, con la biblioteca estándar: sin curl, tar ni unzip del sistema.
+// Downloads and compressed files, with the standard library: no curl, tar or unzip from the system.
 
 import (
 	"archive/tar"
@@ -17,12 +17,12 @@ import (
 	"strings"
 )
 
-// Comillas simples de PowerShell: una ruta con apóstrofo (usuario O'Brien) no corta el comando.
+// PowerShell single quotes: a path with an apostrophe (user O'Brien) does not break the command.
 func psQuote(text string) string { return "'" + strings.ReplaceAll(text, "'", "''") + "'" }
 
 var httpClient = &http.Client{Timeout: commandTimeout}
 
-// localPath es el archivo de una URL `file://` (un release copiado a una carpeta: sin red), o "" si no lo es.
+// localPath is the file of a `file://` URL (a release copied to a folder: no network), or "" if it is not one.
 func localPath(address string) string {
 	parsed, err := url.Parse(address)
 	if err != nil || parsed.Scheme != "file" {
@@ -36,7 +36,7 @@ func localPath(address string) string {
 	return filepath.FromSlash(local)
 }
 
-// fetchTo baja una URL a un archivo. Respeta HTTPS_PROXY y NO_PROXY.
+// fetchTo downloads a URL to a file. It honors HTTPS_PROXY and NO_PROXY.
 func fetchTo(url, outFile string) error {
 	if local := localPath(url); local != "" {
 		content, err := os.ReadFile(local)
@@ -64,8 +64,8 @@ func fetchTo(url, outFile string) error {
 	return file.Close()
 }
 
-// Baja un archivo. Si falla (proxy del sistema que este proceso no ve), prueba curl, wget y PowerShell:
-// alcanza con que uno exista.
+// Downloads a file. If it fails (system proxy this process does not see), tries curl, wget and PowerShell:
+// one existing is enough.
 func download(url, outFile string) bool {
 	if fetchTo(url, outFile) == nil {
 		return true
@@ -78,7 +78,7 @@ func download(url, outFile string) bool {
 		runCommand("powershell", "-NoProfile", "-Command", "Invoke-WebRequest -UseBasicParsing -Uri "+psQuote(url)+" -OutFile "+psQuote(outFile)).ok
 }
 
-// Extrae un archivo de un .tar.gz por su nombre, esté en la carpeta que esté. nil si no está.
+// Extracts a file from a .tar.gz by its name, wherever it is in the folder. nil if it is not there.
 func extractFromTarGz(archivePath, fileName string) []byte {
 	file, err := os.Open(archivePath)
 	if err != nil {
@@ -105,7 +105,7 @@ func extractFromTarGz(archivePath, fileName string) []byte {
 	}
 }
 
-// Descomprime un .zip en destDir. Una entrada que apunta fuera de la carpeta (`../`) o un enlace no se extraen.
+// Unzips a .zip into destDir. An entry that points outside the folder (`../`) or a link is not extracted.
 func extractZip(archivePath, destDir string) bool {
 	reader, err := zip.OpenReader(archivePath)
 	if err != nil {
@@ -147,7 +147,7 @@ func extractZipEntry(entry *zip.File, target string) error {
 	return file.Close()
 }
 
-// checksumOf es el SHA-256 publicado de un archivo en una lista `sha256sum` (`<hash>  <nombre>` o `<hash> *<nombre>`).
+// checksumOf is the published SHA-256 of a file in a `sha256sum` list (`<hash>  <name>` or `<hash> *<name>`).
 func checksumOf(sums, name string) string {
 	for _, line := range splitLines(sums) {
 		fields := strings.Fields(line)
@@ -158,7 +158,7 @@ func checksumOf(sums, name string) string {
 	return ""
 }
 
-// checksumMatches dice si el archivo tiene el SHA-256 que publica la lista de sumsPath.
+// checksumMatches says whether the file has the SHA-256 that the sumsPath list publishes.
 func checksumMatches(name, archivePath, sumsPath string) bool {
 	sums, err := os.ReadFile(sumsPath)
 	if err != nil {

@@ -1,24 +1,24 @@
-## 5. Interceptores HTTP — spinner, errores y concerns transversales
+## 5. HTTP interceptors — spinner, errors and cross-cutting concerns
 
-Índice: [5.1](#51-por-qué-no-el-patrón-effect-por-recurso-resourceerrorhandler) Por qué no `effect` por recurso ·
-[5.2](#52-spinner--interceptor--servicio-con-contador-de-peticiones) Spinner · [5.3](#53-errores--interceptor--fachada-de-modal-lib-agnóstica) Errores (§5.3.1 `ErrorHandler`, §5.3.2 telemetría de salida con `keepalive`) ·
-[5.4](#54-opt-out-por-request-con-httpcontext-tokens) `HttpContext` opt-out · [5.5](#55-registro-en-appconfigts-el-orden-importa) Registro y orden ·
-[5.6](#56-cómo-se-combina-con-la-resource-api) Combinación con Resource API · [5.7](#57-retries) Retries (§5.7.1 `Idempotency-Key`) ·
-[5.8](#58-funcionales-vs-basados-en-clase-di) Funcionales vs. basados en clase (DI) · [5.9](#59-withxhr-vs-fetch-y-progreso-de-subida) `withXhr` vs. fetch ·
-[5.10](#510-interceptor-de-fechas-solo-si-el-contrato-lo-pide) Interceptor de fechas
+Index: [5.1](#51-why-not-the-effect-per-resource-pattern-resourceerrorhandler) Why not `effect` per resource ·
+[5.2](#52-spinner--interceptor--service-with-a-request-counter) Spinner · [5.3](#53-errors--interceptor--library-agnostic-modal-facade) Errors (§5.3.1 `ErrorHandler`, §5.3.2 exit telemetry with `keepalive`) ·
+[5.4](#54-per-request-opt-out-with-httpcontext-tokens) `HttpContext` opt-out · [5.5](#55-registration-in-appconfigts-order-matters) Registration and order ·
+[5.6](#56-how-it-combines-with-the-resource-api) Combination with the Resource API · [5.7](#57-retries) Retries (§5.7.1 `Idempotency-Key`) ·
+[5.8](#58-functional-vs-class-based-di) Functional vs. class-based (DI) · [5.9](#59-withxhr-vs-fetch-and-upload-progress) `withXhr` vs. fetch ·
+[5.10](#510-date-interceptor-only-if-the-contract-asks-for-it) Date interceptor
 
-> **Regla del equipo:** spinner global, manejo global de errores, headers de auth, retries y logging
-> son **concerns transversales** y van en **interceptores funcionales** (`HttpInterceptorFn`),
-> registrados una sola vez. **No** se resuelven con `effect()` por recurso ni con lógica repetida en
-> cada servicio/componente.
+> **Team rule:** global spinner, global error handling, auth headers, retries and logging
+> are **cross-cutting concerns** and go in **functional interceptors** (`HttpInterceptorFn`),
+> registered only once. They are **not** solved with `effect()` per resource nor with logic repeated in
+> each service/component.
 
-### 5.1 Por qué NO el patrón "effect por recurso" (`resourceErrorHandler(...)`)
+### 5.1 Why NOT the "effect per resource" pattern (`resourceErrorHandler(...)`)
 
-El anti-patrón a erradicar es un helper que, por **cada** resource, monta un `effect` que mira
-`isLoading()` / `error()` y prende/apaga el spinner y abre el modal de error:
+The anti-pattern to eradicate is a helper that, for **each** resource, sets up an `effect` that watches
+`isLoading()` / `error()` and turns the spinner on/off and opens the error modal:
 
 ```ts
-// ❌ MAL — un effect por cada resource, llamado a mano en el constructor de cada servicio
+// ❌ BAD — one effect per resource, called by hand in each service's constructor
 resourceErrorHandler(service) {
   effect(() => {
     const error = service.error();
@@ -32,29 +32,29 @@ resourceErrorHandler(service) {
 }
 constructor() {
   this.utils.resourceErrorHandler(this.itemsResource);
-  this.utils.resourceErrorHandler(this.itemsResourceBusqueda);   // hay que acordarse SIEMPRE
+  this.utils.resourceErrorHandler(this.itemsResourceSearch);     // you must ALWAYS remember
 }
 ```
 
-Qué está **mal**:
+What is **wrong**:
 
-1. **Cableado manual y frágil:** hay que llamar al helper por cada resource. Si te olvidás de uno,
-   ese resource no tiene spinner ni manejo de error. No escala.
-2. **El spinner parpadea con peticiones concurrentes:** cada effect llama `hide()` por su cuenta. Si
-   el resource A termina mientras B sigue cargando, el `hide()` de A apaga el spinner. **Falta un
-   contador de peticiones activas.**
-3. **Concern transversal disperso:** spinner y errores quedan esparcidos en effects dentro de
-   servicios; cada servicio termina acoplado a `spinner` + `message`.
-4. **Mismo mensaje para todo:** siempre muestra `ERROR_500`, ignorando el status real (404, 403,
-   timeout). Mala UX.
-5. **No cubre el `HttpClient` "pelado":** un `http.post(...)` de una mutación queda sin spinner ni
-   manejo de error.
+1. **Manual, fragile wiring:** the helper must be called for each resource. If you forget one,
+   that resource has no spinner or error handling. It does not scale.
+2. **The spinner flickers with concurrent requests:** each effect calls `hide()` on its own. If
+   resource A finishes while B is still loading, A's `hide()` turns the spinner off. **An active-request
+   counter is missing.**
+3. **Scattered cross-cutting concern:** spinner and errors end up spread across effects inside
+   services; each service ends up coupled to `spinner` + `message`.
+4. **Same message for everything:** it always shows `ERROR_500`, ignoring the real status (404, 403,
+   timeout). Bad UX.
+5. **It does not cover the "bare" `HttpClient`:** an `http.post(...)` of a mutation is left without spinner or
+   error handling.
 
-Un **interceptor** resuelve los 5 puntos de una sola vez: aplica a **todas** las peticiones HTTP
-(incluidas las que hacen `httpResource`/`rxResource` por debajo, ver [04-resource-api.md](./04-resource-api.md)),
-con contador y con mapeo de status.
+An **interceptor** solves all 5 points at once: it applies to **all** HTTP requests
+(including those that `httpResource`/`rxResource` make underneath, see [04-resource-api.md](./04-resource-api.md)),
+with a counter and with status mapping.
 
-### 5.2 Spinner — interceptor + servicio con contador de peticiones
+### 5.2 Spinner — interceptor + service with a request counter
 
 ```ts
 // shared/services/spinner-state.ts
@@ -73,15 +73,15 @@ export class SpinnerState {
 export const spinnerInterceptor: HttpInterceptorFn = (req, next) => {
   const spinner = inject(SpinnerState);
 
-  if (req.context.get(SKIP_SPINNER)) return next(req);   // opt-out por request (§5.4)
+  if (req.context.get(SKIP_SPINNER)) return next(req);   // opt-out per request (§5.4)
 
   spinner.show();
-  return next(req).pipe(finalize(() => spinner.hide())); // finalize corre en éxito, error y cancelación
+  return next(req).pipe(finalize(() => spinner.hide())); // finalize runs on success, error and cancellation
 };
 ```
 
 ```html
-<!-- shared/components/spinner/spinner.html — overlay global montado una vez en app.html -->
+<!-- shared/components/spinner/spinner.html — global overlay mounted once in app.html -->
 @if (spinner.isVisible()) {
   <div class="spinner" role="status" aria-live="polite" aria-label="Cargando">
     <div class="spinner__circle"></div>
@@ -89,28 +89,28 @@ export const spinnerInterceptor: HttpInterceptorFn = (req, next) => {
 }
 ```
 
-### 5.3 Errores — interceptor + fachada de modal lib-agnóstica
+### 5.3 Errors — interceptor + library-agnostic modal facade
 
-El interceptor mapea el **status real** a un mensaje y delega la presentación en un servicio
-**fachada** (`ErrorNotifier`). **Qué librería de modal se usa depende del proyecto** (NzModal,
-SweetAlert2, `MatDialog`, un toast propio…): el interceptor **no debe conocerla**. Solo
-`ErrorNotifier` la importa; cambiar de librería es tocar un único archivo.
+The interceptor maps the **real status** to a message and delegates presentation to a **facade**
+service (`ErrorNotifier`). **Which modal library is used depends on the project** (NzModal,
+SweetAlert2, `MatDialog`, a custom toast…): the interceptor **must not know it**. Only
+`ErrorNotifier` imports it; changing library means touching a single file.
 
 ```ts
-// shared/services/error-notifier.ts — única clase que conoce la librería de UI
-const VENTANA_AVISO_MS = 5_000; // un mismo aviso no se repite dentro de esta ventana
+// shared/services/error-notifier.ts — the only class that knows the UI library
+const NOTICE_WINDOW_MS = 5_000; // the same notice is not repeated within this window
 
 @Service()
 export class ErrorNotifier {
-  private readonly _modal = inject(NzModalService);   // o MatDialog / MessageService / Swal...
-  private _ultimo = { titulo: '', en: 0 };
+  private readonly _modal = inject(NzModalService);   // or MatDialog / MessageService / Swal...
+  private _last = { title: '', at: 0 };
 
   handle(error: HttpErrorResponse): void {
     const { title, message } = this._mapError(error);
-    // Con la API caída, N requests fallan juntos: sin esto, N modales iguales apilados.
-    const ahora = Date.now();
-    if (this._ultimo.titulo === title && ahora - this._ultimo.en < VENTANA_AVISO_MS) return;
-    this._ultimo = { titulo: title, en: ahora };
+    // With the API down, N requests fail together: without this, N identical stacked modals.
+    const now = Date.now();
+    if (this._last.title === title && now - this._last.at < NOTICE_WINDOW_MS) return;
+    this._last = { title: title, at: now };
     this._modal.error({ nzTitle: title, nzContent: message });
   }
 
@@ -118,7 +118,7 @@ export class ErrorNotifier {
     switch (error.status) {
       case 0:   return { title: 'Sin conexión', message: 'No se pudo contactar al servidor.' };
       case 400: return { title: 'Solicitud inválida', message: error.error?.message ?? 'Revisá los datos.' };
-      // 401 no pasa por acá: lo resuelve el authInterceptor (renovar token o cerrar sesión, [15](./15-security.md) §15.5.3)
+      // 401 does not go through here: the authInterceptor handles it (renew token or sign out, [15](./15-security.md) §15.5.3)
       case 403: return { title: 'Sin permisos', message: 'No tenés acceso a este recurso.' };
       case 404: return { title: 'No encontrado', message: 'El recurso no existe.' };
       case 500: return { title: 'Error del servidor', message: 'Ocurrió un error inesperado.' };
@@ -130,304 +130,302 @@ export class ErrorNotifier {
 
 ```ts
 // interceptors/error-interceptor.ts
-// 401: lo maneja el authInterceptor, una sola vez por ráfaga (modal propio por request = N "Sesión expirada").
-// 409: conflicto de edición (`rowVersion`) o Idempotency-Key en curso: tiene que llegar a quien llamó,
-// que muestra "otro usuario modificó este registro". Un modal genérico lo taparía.
-const LOS_MANEJA_OTRO = [401, 409];
+// 401: handled by the authInterceptor, once per burst (own modal per request = N "Sesión expirada").
+// 409: edit conflict (`rowVersion`) or Idempotency-Key in progress: it must reach the caller,
+// who shows "otro usuario modificó este registro". A generic modal would cover it.
+const HANDLED_ELSEWHERE = [401, 409];
 
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const notifier = inject(ErrorNotifier);
 
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (!req.context.get(SKIP_ERROR_HANDLER) && !LOS_MANEJA_OTRO.includes(error.status)) notifier.handle(error);
-      return throwError(() => error);   // re-propaga: el resource sigue viendo error() para UI inline
+      if (!req.context.get(SKIP_ERROR_HANDLER) && !HANDLED_ELSEWHERE.includes(error.status)) notifier.handle(error);
+      return throwError(() => error);   // re-propagates: the resource still sees error() for inline UI
     }),
   );
 };
 ```
 
-Quien llama a un alta/edición con `rowVersion` ([04](./04-resource-api.md)) o `Idempotency-Key` (§5.7.1)
-atiende el `409` en su `error:` (`error.status === 409`); el `retryInterceptor` tampoco lo reintenta
-(no está en `REINTENTABLE`).
+The caller of a create/edit with `rowVersion` ([04](./04-resource-api.md)) or `Idempotency-Key` (§5.7.1)
+handles the `409` in its `error:` (`error.status === 409`); the `retryInterceptor` does not retry it either
+(it is not in `RETRYABLE`).
 
-#### 5.3.1 Errores fuera de HTTP: `ErrorHandler` global
+#### 5.3.1 Errors outside HTTP: global `ErrorHandler`
 
-El interceptor cubre HTTP. Lo demás (errores de render no atrapados por `@boundary`, promesas sin
-`catch`, scripts de terceros) llega al `ErrorHandler`. Un solo handler, filtrando por tipo:
+The interceptor covers HTTP. Everything else (render errors not caught by `@boundary`, promises without
+`catch`, third-party scripts) reaches the `ErrorHandler`. A single handler, filtering by type:
 
 ```ts
 // shared/services/app-error-handler.ts
 @Service({ autoProvided: false })
 export class AppErrorHandler implements ErrorHandler {
   handleError(error: unknown): void {
-    // HTTP ya lo notificó el errorInterceptor: no duplicar el modal
+    // HTTP was already notified by the errorInterceptor: do not duplicate the modal
     if (error instanceof HttpErrorResponse) return;
-    console.error(error); // o el logger del proyecto, si existe
+    console.error(error); // or the project logger, if any
   }
 }
 
 // app.config.ts
-provideBrowserGlobalErrorListeners(), // window.onerror + unhandledrejection al ErrorHandler (v20+)
+provideBrowserGlobalErrorListeners(), // window.onerror + unhandledrejection to the ErrorHandler (v20+)
 { provide: ErrorHandler, useClass: AppErrorHandler },
 ```
 
-- **Filtrar por tipo**: el handler recibe cualquier error. Sin filtro, un `HttpErrorResponse` ya
-  notificado muestra un segundo modal. Con `provideBrowserGlobalErrorListeners()` también llegan errores
-  de fuera de Angular (una imagen que no carga, errores inocuos de una librería): se filtran antes de
-  reportar o de avisarle al usuario.
-- Loguear sin PII ni tokens (§15). Nunca mostrar el stack al usuario.
-- API que responde 200 con `{ success: false }`: normalizar una sola vez en un interceptor que lance
-  `HttpErrorResponse`, para que el resto de la app vea un error real.
+- **Filter by type**: the handler receives any error. Without a filter, an already notified `HttpErrorResponse`
+  shows a second modal. With `provideBrowserGlobalErrorListeners()` errors from outside Angular also arrive
+  (an image that fails to load, harmless errors from a library): filter them before
+  reporting or notifying the user.
+- Log without PII or tokens (§15). Never show the stack to the user.
+- API that responds 200 with `{ success: false }`: normalize it only once in an interceptor that throws an
+  `HttpErrorResponse`, so the rest of the app sees a real error.
 
-#### 5.3.2 Telemetría de salida y reporte de crashes (`pagehide` + `keepalive`)
+#### 5.3.2 Exit telemetry and crash reporting (`pagehide` + `keepalive`)
 
-**Cuándo**: telemetría al salir de la página (tiempo en pantalla, última ruta), reporte de crashes
-desde el `ErrorHandler` de §5.3.1 y auditoría de uso. Un singleton `@Service()` registra el listener
-una sola vez y vive toda la app: no necesita `removeEventListener`.
+**When**: telemetry on leaving the page (time on screen, last route), crash reporting
+from the `ErrorHandler` of §5.3.1 and usage auditing. A singleton `@Service()` registers the listener
+only once and lives for the whole app: it does not need `removeEventListener`.
 
 ```ts
-// shared/services/telemetria.ts
+// shared/services/telemetry.ts
 @Service()
-export class Telemetria {
+export class Telemetry {
   private readonly http = inject(HttpClient);
-  private salidaEnviada = false;
+  private exitSent = false;
 
   constructor() {
     if (!('addEventListener' in globalThis)) return; // SSR
-    // pagehide: compatible con bfcache ([16](./16-websocket-signalr.md) §16.5). visibilitychange → hidden:
-    // lo último que se dispara de forma confiable en móvil cuando el SO mata el proceso.
-    globalThis.addEventListener('pagehide', () => this.avisarSalida());
+    // pagehide: bfcache compatible ([16](./16-websocket-signalr.md) §16.5). visibilitychange → hidden:
+    // the last thing that fires reliably on mobile when the OS kills the process.
+    globalThis.addEventListener('pagehide', () => this.reportExit());
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') this.avisarSalida();
-      else this.salidaEnviada = false; // volvió (pestaña o bfcache): puede salir otra vez
+      if (document.visibilityState === 'hidden') this.reportExit();
+      else this.exitSent = false; // came back (tab or bfcache): it can go out again
     });
   }
 
-  enviar(evento: string, datos: string): void {
-    // keepalive (v20.1+, solo con FetchBackend): la request sobrevive a la navegación. Body máximo 64 KiB.
-    // `error: () => {}`: si el POST falla NO lanza; si lanzara, ErrorHandler → enviar('crash') → falla → bucle.
+  send(event: string, data: string): void {
+    // keepalive (v20.1+, only with FetchBackend): the request survives navigation. Max body 64 KiB.
+    // `error: () => {}`: if the POST fails it does NOT throw; if it threw, ErrorHandler → send('crash') → fails → loop.
     this.http
-      .post<void>(`${environment.API_URL}telemetria`, { evento, datos }, { keepalive: true })
+      .post<void>(`${environment.API_URL}telemetry`, { event, data }, { keepalive: true })
       .subscribe({ error: () => {} });
   }
 
-  private avisarSalida(): void {
-    if (this.salidaEnviada) return;
-    this.salidaEnviada = true;
-    this.enviar('salida_pagina', location.pathname); // ruta sin query string: puede traer ids o tokens
+  private reportExit(): void {
+    if (this.exitSent) return;
+    this.exitSent = true;
+    this.send('page_exit', location.pathname); // route without query string: it may carry ids or tokens
   }
 }
 
-// shared/services/app-error-handler.ts (amplía §5.3.1)
-const MAX_CRASHES_POR_SESION = 10; // un error de render en bucle dispararía un POST por frame
+// shared/services/app-error-handler.ts (extends §5.3.1)
+const MAX_CRASHES_PER_SESSION = 10; // a render error in a loop would fire one POST per frame
 
 @Service({ autoProvided: false })
 export class AppErrorHandler implements ErrorHandler {
-  private readonly telemetria = inject(Telemetria);
-  private readonly _crashesEnviados = new Set<string>();
+  private readonly telemetry = inject(Telemetry);
+  private readonly _crashesSent = new Set<string>();
 
   handleError(error: unknown): void {
-    if (error instanceof HttpErrorResponse) return; // ya lo notificó el errorInterceptor
+    if (error instanceof HttpErrorResponse) return; // already notified by the errorInterceptor
     console.error(error);
-    const mensaje = (error instanceof Error ? `${error.name}: ${error.message}` : String(error)).slice(0, 2_000);
-    // el mismo mensaje se manda una vez, y con tope por sesión
-    if (this._crashesEnviados.has(mensaje) || this._crashesEnviados.size >= MAX_CRASHES_POR_SESION) return;
-    this._crashesEnviados.add(mensaje);
-    this.telemetria.enviar('crash', mensaje); // sin stack: suele traer URLs con datos
+    const message = (error instanceof Error ? `${error.name}: ${error.message}` : String(error)).slice(0, 2_000);
+    // the same message is sent once, and capped per session
+    if (this._crashesSent.has(message) || this._crashesSent.size >= MAX_CRASHES_PER_SESSION) return;
+    this._crashesSent.add(message);
+    this.telemetry.send('crash', message); // no stack: it often carries URLs with data
   }
 }
 ```
 
-- `keepalive` pasa por los interceptores (auth, XSRF): el endpoint de telemetría puede exigir auth.
-  Con `withXhr()` (§5.9) se ignora y avisa `NG02813`. No leer la respuesta: la página ya no está.
-- La entrega **no está garantizada** (`pagehide` no se dispara si el SO mata el proceso; por eso
-  también `visibilitychange`). El dato confiable de salida lo tiene el backend (sesión, `OnDisconnectedAsync`).
-- `navigator.sendBeacon` solo si el endpoint es anónimo y sin cabeceras (no pasa por interceptores
-  ni manda `Authorization` / XSRF). Con endpoint propio, `HttpClient` + `keepalive`.
-- Nunca `unload` (saca la página del bfcache) ni `beforeunload` como señal de salida
-  ([16](./16-websocket-signalr.md) §16.5). Nunca `effect()` para esto: es un listener del DOM en un servicio ([02](./02-typescript-signals.md) §2.13).
-- Seguridad ([15](./15-security.md) §15.8, §15.11): nunca PII, tokens, cuerpos de request ni stack
-  completo en el payload; endpoint del mismo origen, con auth y rate limit en el backend.
+- `keepalive` goes through the interceptors (auth, XSRF): the telemetry endpoint may require auth.
+  With `withXhr()` (§5.9) it is ignored and `NG02813` is raised. Do not read the response: the page is gone.
+- Delivery is **not guaranteed** (`pagehide` does not fire if the OS kills the process; that is why
+  `visibilitychange` too). The reliable exit data is held by the backend (session, `OnDisconnectedAsync`).
+- `navigator.sendBeacon` only if the endpoint is anonymous and headerless (it does not go through interceptors
+  nor send `Authorization` / XSRF). With your own endpoint, `HttpClient` + `keepalive`.
+- Never `unload` (takes the page out of the bfcache) nor `beforeunload` as an exit signal
+  ([16](./16-websocket-signalr.md) §16.5). Never `effect()` for this: it is a DOM listener in a service ([02](./02-typescript-signals.md) §2.13).
+- Security ([15](./15-security.md) §15.8, §15.11): never PII, tokens, request bodies or full stack
+  in the payload; same-origin endpoint, with auth and rate limit on the backend.
 
-### 5.4 Opt-out por request con `HttpContext` tokens
+### 5.4 Per-request opt-out with `HttpContext` tokens
 
-`HttpContextToken<T>` es la forma tipada de pasar metadata por-request a través de la cadena de
-interceptores, sin ensuciar headers ni la URL. Se declara con un valor por defecto (`() => T`):
+`HttpContextToken<T>` is the typed way to pass per-request metadata through the interceptor
+chain, without polluting headers or the URL. It is declared with a default value (`() => T`):
 
 ```ts
 // interceptors/http-context.ts
 export const SKIP_SPINNER = new HttpContextToken<boolean>(() => false);
 export const SKIP_ERROR_HANDLER = new HttpContextToken<boolean>(() => false);
-export const SKIP_AUTH = new HttpContextToken<boolean>(() => false); // login y renovación de token ([15](./15-security.md) §15.5.3)
+export const SKIP_AUTH = new HttpContextToken<boolean>(() => false); // login and token renewal ([15](./15-security.md) §15.5.3)
 
-// uso en una petición puntual (polling silencioso, error mostrado inline, etc.)
+// usage on a one-off request (silent polling, error shown inline, etc.)
 this._http.get<Data>('/api/poll', {
   context: new HttpContext().set(SKIP_SPINNER, true).set(SKIP_ERROR_HANDLER, true),
 });
 ```
 
-Pantalla que muestra el error inline (con Reintentar) en un repo cuyo interceptor ya abre un modal:
-si el token no existe, el error queda avisado dos veces. Proponer el token en una línea y no agregarlo
-sin pedido si toca un interceptor compartido.
+Screen that shows the error inline (with Retry) in a repo whose interceptor already opens a modal:
+if the token does not exist, the error gets notified twice. Propose the token in one line and do not add it
+unrequested if it touches a shared interceptor.
 
-### 5.5 Registro en `app.config.ts` (el orden importa)
+### 5.5 Registration in `app.config.ts` (order matters)
 
-Desde v21 `HttpClient` se inyecta sin registrar nada. `provideHttpClient(...)` solo hace falta para
-configurarlo: interceptores, `withXhr()`, XSRF. Con interceptores (este caso), siempre:
+Since v21 `HttpClient` is injected without registering anything. `provideHttpClient(...)` is only needed to
+configure it: interceptors, `withXhr()`, XSRF. With interceptors (this case), always:
 
 ```ts
 export const appConfig: ApplicationConfig = {
   providers: [
     provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(
-      // fetch es el backend por defecto de HttpClient: sin withFetch() (§5.9)
+      // fetch is HttpClient's default backend: no withFetch() (§5.9)
       withInterceptors([
-        authInterceptor,      // 1) agrega token a la request saliente
-        spinnerInterceptor,   // 2) prende/apaga el overlay durante TODO el ciclo, reintentos incluidos
-        errorInterceptor,     // 3) captura el fallo final (después de agotar reintentos)
-        retryInterceptor,     // 4) el más cercano al backend: reintenta antes de que nadie más se entere
+        authInterceptor,      // 1) adds the token to the outgoing request
+        spinnerInterceptor,   // 2) turns the overlay on/off during the WHOLE cycle, retries included
+        errorInterceptor,     // 3) catches the final failure (after retries are exhausted)
+        retryInterceptor,     // 4) the closest to the backend: retries before anyone else finds out
       ]),
     ),
   ],
 };
 ```
 
-> **Cómo se ejecuta la cadena.** Para la **request saliente**, los interceptores corren en el orden
-> configurado (`authInterceptor` primero). Para la **respuesta entrante** ocurre lo inverso: el
-> **último** interceptor de la lista es el más cercano al backend, así que es el **primero** en ver la
-> respuesta/error crudos, y cada interceptor anterior los ve después (porque su `next(req)` es,
-> literalmente, la llamada al siguiente interceptor envuelta en su propio `.pipe(...)`).
+> **How the chain runs.** For the **outgoing request**, interceptors run in the configured order
+> (`authInterceptor` first). For the **incoming response** the opposite happens: the
+> **last** interceptor in the list is the closest to the backend, so it is the **first** to see the raw
+> response/error, and each earlier interceptor sees them afterwards (because its `next(req)` is,
+> literally, the call to the next interceptor wrapped in its own `.pipe(...)`).
 >
-> Por eso el orden de arriba no es arbitrario:
+> That is why the order above is not arbitrary:
 >
-> - `retryInterceptor` va **al final** (el más cercano al backend): reintenta la petición fallida
->   antes de que `errorInterceptor` se entere, así el usuario no ve un modal de error por cada intento.
-> - `errorInterceptor` va **antes** que `retry`: solo actúa sobre el fallo **final**, una vez agotados
->   los reintentos.
-> - `spinnerInterceptor` va **antes** que ambos (más lejos del backend, más "afuera"): su
->   `finalize()` envuelve toda la secuencia de reintentos, así el spinner no parpadea entre intento e
->   intento.
-> - `authInterceptor` va primero: agrega el header a la request saliente y, al ser el más externo, ve el
->   401 **después** de `error` y `retry`. Ahí renueva el token y reintenta la request una vez
->   ([15](./15-security.md) §15.5.3); `errorInterceptor` ignora el 401 para no abrir un modal por request.
+> - `retryInterceptor` goes **last** (the closest to the backend): it retries the failed request
+>   before `errorInterceptor` finds out, so the user does not see an error modal for each attempt.
+> - `errorInterceptor` goes **before** `retry`: it only acts on the **final** failure, once the retries
+>   are exhausted.
+> - `spinnerInterceptor` goes **before** both (further from the backend, more "outside"): its
+>   `finalize()` wraps the whole retry sequence, so the spinner does not flicker between one attempt and
+>   the next.
+> - `authInterceptor` goes first: it adds the header to the outgoing request and, being the outermost, sees the
+>   401 **after** `error` and `retry`. There it renews the token and retries the request once
+>   ([15](./15-security.md) §15.5.3); `errorInterceptor` ignores the 401 so as not to open one modal per request.
 
-### 5.6 Cómo se combina con la Resource API
+### 5.6 How it combines with the Resource API
 
-Con los interceptores puestos, los `httpResource` / `rxResource` **ya tienen** spinner global y modal
-de error **sin** cablear nada. El `error()` del resource sigue disponible para **UI contextual /
-inline** (mostrar el error dentro de una sección concreta, con botón de reintento).
+With the interceptors in place, `httpResource` / `rxResource` **already have** a global spinner and error modal
+**without** wiring anything. The resource's `error()` is still available for **contextual /
+inline UI** (showing the error inside a specific section, with a retry button).
 
-| Concern                                            | Dónde se resuelve                                                    |
+| Concern                                            | Where it is solved                                                   |
 |----------------------------------------------------|------------------------------------------------------------------------|
-| Spinner overlay global                             | `spinnerInterceptor` + `SpinnerState`                              |
-| Modal/toast genérico de error inesperado           | `errorInterceptor` + `ErrorNotifier`                                 |
-| Error **inline** ("esta lista falló, reintentar")  | `resource.error()` / `resource.status()` en el template (ver [04-resource-api.md](./04-resource-api.md) §4.7) |
-| Solo inline, sin modal global                      | `SKIP_ERROR_HANDLER` + `resource.error()`                            |
-| Mutaciones (POST/PUT/DELETE)                       | `HttpClient` directo → spinner/errores vía interceptor, automáticos  |
+| Global spinner overlay                             | `spinnerInterceptor` + `SpinnerState`                              |
+| Generic modal/toast for an unexpected error        | `errorInterceptor` + `ErrorNotifier`                                 |
+| **Inline** error ("this list failed, retry")       | `resource.error()` / `resource.status()` in the template (see [04-resource-api.md](./04-resource-api.md) §4.7) |
+| Inline only, no global modal                       | `SKIP_ERROR_HANDLER` + `resource.error()`                            |
+| Mutations (POST/PUT/DELETE)                        | `HttpClient` directly → spinner/errors via interceptor, automatic    |
 
 ### 5.7 Retries
 
-Reintentar peticiones fallidas (timeouts, `502`/`503` puntuales) también es un concern transversal: va
-en un interceptor, no repetido con el operador `retry` de RxJS en cada servicio.
+Retrying failed requests (timeouts, one-off `502`/`503`) is also a cross-cutting concern: it goes
+in an interceptor, not repeated with RxJS's `retry` operator in each service.
 
 ```ts
 // interceptors/retry-interceptor.ts
-// Solo se reintenta lo que puede arreglarse solo: sin red (0), timeout (408), límite (429) y 5xx.
-// Un 400/401/403/404 no cambia esperando: falla enseguida.
-const REINTENTABLE = (status: number) => status === 0 || status === 408 || status === 429 || status >= 500;
-const MAX_ESPERA_MS = 10_000; // si el servidor pide esperar más, no se reintenta: el spinner no cuelga tanto
+// Only what can fix itself is retried: no network (0), timeout (408), limit (429) and 5xx.
+// A 400/401/403/404 does not change by waiting: fails right away.
+const RETRYABLE = (status: number) => status === 0 || status === 408 || status === 429 || status >= 500;
+const MAX_WAIT_MS = 10_000; // if the server asks to wait longer, no retry: the spinner does not hang that long
 
-// `Retry-After`: segundos ("120") o fecha HTTP ("Wed, 21 Oct 2026 07:28:00 GMT"). null si falta o no se entiende.
+// `Retry-After`: seconds ("120") or HTTP date ("Wed, 21 Oct 2026 07:28:00 GMT"). null if missing or not understood.
 const retryAfterMs = (error: HttpErrorResponse): number | null => {
-  const valor = error.headers?.get('Retry-After');
-  if (!valor) return null;
-  const ms = /^\d+$/.test(valor.trim()) ? Number(valor) * 1000 : Date.parse(valor) - Date.now();
+  const value = error.headers?.get('Retry-After');
+  if (!value) return null;
+  const ms = /^\d+$/.test(value.trim()) ? Number(value) * 1000 : Date.parse(value) - Date.now();
   return Number.isNaN(ms) ? null : Math.max(0, ms);
 };
 
 export const retryInterceptor: HttpInterceptorFn = (req, next) => {
-  // Reintentar solo métodos idempotentes seguros por defecto: GET (y HEAD, si aplica).
-  // PUT/DELETE son idempotentes en teoría, pero acá NO se reintentan: sumarlos a esta condición
-  // de forma explícita solo si el backend garantiza esa idempotencia real.
+  // Retry only safe idempotent methods by default: GET (and HEAD, if it applies).
+  // PUT/DELETE are idempotent in theory, but here they are NOT retried: add them to this condition
+  // explicitly only if the backend guarantees real idempotency.
   if (req.method !== 'GET') return next(req);
 
   return next(req).pipe(
     retry({
-      count: 3, // siempre acotado
+      count: 3, // always bounded
       delay: (error: HttpErrorResponse, attempt) => {
-        if (!REINTENTABLE(error.status)) return throwError(() => error);
-        const espera = retryAfterMs(error) ?? 2 ** attempt * 500; // backoff exponencial: 1 s, 2 s, 4 s
-        if (espera > MAX_ESPERA_MS) return throwError(() => error);
-        return timer(espera + Math.random() * 500); // jitter: sin él, los clientes sincronizados reintentan juntos
+        if (!RETRYABLE(error.status)) return throwError(() => error);
+        const wait = retryAfterMs(error) ?? 2 ** attempt * 500; // exponential backoff: 1 s, 2 s, 4 s
+        if (wait > MAX_WAIT_MS) return throwError(() => error);
+        return timer(wait + Math.random() * 500); // jitter: without it, synchronized clients retry together
       },
     }),
   );
 };
 ```
 
-> Cortar por `status < 500` deja sin reintento al `0` (sin red), que es justo el caso que más se arregla
-> solo: la lista de reintentables es explícita.
+> Cutting off at `status < 500` leaves `0` (no network) without a retry, which is exactly the case that most often
+> fixes itself: the list of retryable statuses is explicit.
 >
-> `Retry-After` manda sobre el backoff (el servidor sabe cuándo se libera). Entre origen distinto, el
-> navegador solo lo deja leer si el backend manda `Access-Control-Expose-Headers: Retry-After`.
+> `Retry-After` takes precedence over the backoff (the server knows when it frees up). Across a different origin, the
+> browser only lets it be read if the backend sends `Access-Control-Expose-Headers: Retry-After`.
 >
-> **Nunca** reintentar POST/PUT/PATCH/DELETE a ciegas: si la primera petición sí llegó a impactar en
-> el servidor pero la respuesta se perdió, un retry automático puede duplicar la operación (alta doble,
-> pago doble). Si hace falta reintentar una mutación, eso va explícito en el servicio, con una
-> idempotency key o confirmación del backend (§5.7.1), no en el interceptor global.
+> **Never** blindly retry POST/PUT/PATCH/DELETE: if the first request did reach the
+> server but the response was lost, an automatic retry can duplicate the operation (double create,
+> double payment). If a mutation must be retried, that goes explicitly in the service, with an
+> idempotency key or backend confirmation (§5.7.1), not in the global interceptor.
 
-#### 5.7.1 `Idempotency-Key` en altas que no admiten duplicado
+#### 5.7.1 `Idempotency-Key` on creates that do not admit duplicates
 
-**Solo** para altas donde un duplicado hace daño (pagos, pedidos, envíos de trámites). Un alta
-común, una edición o un borrado no la llevan: es complejidad sin motivo. Contrato con el backend:
-header `Idempotency-Key`; si la misma key sigue en curso responde `409`; si ya terminó, devuelve el
-resultado guardado (el reintento no crea nada nuevo).
+**Only** for creates where a duplicate does harm (payments, orders, procedure submissions). An ordinary
+create, an edit or a delete does not carry it: it is complexity for no reason. Contract with the backend:
+`Idempotency-Key` header; if the same key is still in progress it responds `409`; if it already finished, it returns the
+stored result (the retry creates nothing new).
 
-La key se genera **una vez por intención del usuario** (un envío del formulario), no por clic ni por
-request, y se **reutiliza** si esa misma intención se reintenta, también con el botón "Reintentar"
-tras un error de red. Una intención nueva lleva una key nueva.
+The key is generated **once per user intent** (one form submission), not per click nor per
+request, and is **reused** if that same intent is retried, also with the "Retry" button
+after a network error. A new intent carries a new key.
 
 ```ts
-export class NuevoPedido {
+export class NewOrder {
   private readonly _http = inject(HttpClient);
-  private _claveEnvio: string | null = null;   // una por intención; null = la próxima es intención nueva
+  private _submitKey: string | null = null;    // one per intent; null = the next one is a new intent
 
-  enviar(pedido: PedidoRequest): void {
-    const clave = (this._claveEnvio ??= crypto.randomUUID());   // el reintento reutiliza la misma
+  send(order: OrderRequest): void {
+    const key = (this._submitKey ??= crypto.randomUUID());      // the retry reuses the same one
     this._http
-      .post<PedidoResponse>(`${environment.API_URL}pedidos`, pedido, { headers: { 'Idempotency-Key': clave } })
+      .post<OrderResponse>(`${environment.API_URL}orders`, order, { headers: { 'Idempotency-Key': key } })
       .subscribe({
-        next: () => { this._claveEnvio = null; },   // cumplida: la siguiente intención usa otra key
+        next: () => { this._submitKey = null; },    // fulfilled: the next intent uses another key
         error: (e: HttpErrorResponse) => {
-          // se conserva la key: reintentar es la misma intención. 409 = ya se está procesando.
-          if (e.status === 409) this._avisarEnCurso();
+          // the key is kept: retrying is the same intent. 409 = already being processed.
+          if (e.status === 409) this._notifyInProgress();
         },
       });
   }
 }
 ```
 
-- Si el usuario **cambia los datos** después de un error, es otra intención: `this._claveEnvio = null`.
-  Mismo key con otro body es un error de uso (el backend puede rechazarlo).
-- `crypto.randomUUID()` solo en contexto seguro (HTTPS o `localhost`).
-- `errorInterceptor` deja pasar el `409` a quien llama (§5.3); el reintento automático sigue siendo solo `GET`.
+- If the user **changes the data** after an error, it is another intent: `this._submitKey = null`.
+  The same key with another body is a usage error (the backend may reject it).
+- `crypto.randomUUID()` only in a secure context (HTTPS or `localhost`).
+- `errorInterceptor` lets the `409` through to the caller (§5.3); automatic retry is still `GET` only.
+### 5.8 Functional vs. class-based (DI)
 
-### 5.8 Funcionales vs. basados en clase (DI)
+`HttpClient` supports two interceptor forms: **functional** (`HttpInterceptorFn`, with
+`withInterceptors([...])`) and **class-based** (`HttpInterceptor`, with
+`HTTP_INTERCEPTORS`/`withInterceptorsFromDi()`). The team **always uses functional**: they have a
+predictable execution order (the array order), while the order of class-based ones
+depends on the DI tree and is hard to predict in apps with hierarchical injection. Class
+`HttpInterceptor`s only appear if a third-party library that already ships that way must be integrated.
 
-`HttpClient` admite dos formas de interceptor: **funcionales** (`HttpInterceptorFn`, con
-`withInterceptors([...])`) y **basados en clase** (`HttpInterceptor`, con
-`HTTP_INTERCEPTORS`/`withInterceptorsFromDi()`). El equipo usa **siempre funcionales**: tienen un
-orden de ejecución predecible (el orden del array), mientras que el orden de los basados en clase
-depende del árbol de DI y es difícil de predecir en apps con inyección jerárquica. Los
-`HttpInterceptor` de clase solo aparecen si hay que integrar una librería de terceros que ya viene
-así.
+### 5.9 `withXhr` vs. fetch, and upload progress
 
-### 5.9 `withXhr` vs. fetch, y progreso de subida
-
-`HttpClient` usa **`fetch`** como backend por defecto (no hace falta `withFetch()`). Si el proyecto
-necesita **progreso de subida** de archivos (`reportUploadProgress`), hay que agregar `withXhr()`,
-porque `fetch` no soporta eventos de progreso de subida:
+`HttpClient` uses **`fetch`** as its default backend (no `withFetch()` needed). If the project
+needs file **upload progress** (`reportUploadProgress`), `withXhr()` must be added,
+because `fetch` does not support upload progress events:
 
 ```ts
 export const appConfig: ApplicationConfig = {
@@ -435,27 +433,27 @@ export const appConfig: ApplicationConfig = {
 };
 ```
 
-Para progreso de **bajada** alcanza `reportDownloadProgress` con el default (`fetch`), sin `withXhr()`.
+For **download** progress, `reportDownloadProgress` with the default (`fetch`) is enough, without `withXhr()`.
 
-Si el proyecto no sube archivos con barra de progreso, dejar el default (`fetch`): es la API más
-moderna y la que usan `httpResource`/`rxResource` internamente.
+If the project does not upload files with a progress bar, leave the default (`fetch`): it is the more
+modern API and the one `httpResource`/`rxResource` use internally.
 
-Con SSR, nunca `withXhr()` en el servidor: está deprecado y se elimina en v23 (puede reenviar el
-header `Authorization` en redirects cross-origin). Si hace falta progreso de subida, registrar
-`withXhr()` solo en el `app.config.ts` del navegador.
+With SSR, never `withXhr()` on the server: it is deprecated and removed in v23 (it may forward the
+`Authorization` header on cross-origin redirects). If upload progress is needed, register
+`withXhr()` only in the browser's `app.config.ts`.
 
-JSONP (`HttpClient.jsonp`, `HttpClientJsonpModule`) está deprecado desde v22.1: no usarlo en
-código nuevo, ni `withJsonpSupport()`, que solo sirve para eso. Una API de terceros que solo ofrece JSONP se consume a través
-del backend .NET, que la llama y expone JSON con CORS.
+JSONP (`HttpClient.jsonp`, `HttpClientJsonpModule`) is deprecated since v22.1: do not use it in
+new code, nor `withJsonpSupport()`, which is only good for that. A third-party API that only offers JSONP is consumed through
+the .NET backend, which calls it and exposes JSON with CORS.
 
-### 5.10 Interceptor de fechas (solo si el contrato lo pide)
+### 5.10 Date interceptor (only if the contract asks for it)
 
-**Aplica solo si** el contrato con el backend espera fechas **locales sin offset**
-(`yyyy-MM-ddTHH:mm:ss`), acordado con el equipo de backend. Si la API usa ISO UTC o `DateTimeOffset`
-(el `Date` se serializa solo con `toISOString()`), **no agregues este interceptor**.
+**Applies only if** the contract with the backend expects **local dates without offset**
+(`yyyy-MM-ddTHH:mm:ss`), agreed with the backend team. If the API uses ISO UTC or `DateTimeOffset`
+(the `Date` serializes by itself with `toISOString()`), **do not add this interceptor**.
 
-`JSON.stringify` convierte un `Date` a UTC (`toISOString()`), y el backend que espera hora local
-recibe un desfase. El interceptor convierte los `Date` del body **antes** de serializar:
+`JSON.stringify` converts a `Date` to UTC (`toISOString()`), and a backend that expects local time
+receives an offset. The interceptor converts the body's `Date`s **before** serializing:
 
 ```ts
 // interceptors/date-interceptor.ts
@@ -474,33 +472,33 @@ const convert = (value: unknown): unknown => {
   if (isPlain(value)) {
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, convert(v)]));
   }
-  return value;   // dayjs, Luxon, clases con toJSON, etc.: tal cual, JSON.stringify decide
+  return value;   // dayjs, Luxon, classes with toJSON, etc.: as is, JSON.stringify decides
 };
 
 const isPlainJsonBody = (body: unknown): boolean => Array.isArray(body) || isPlain(body);
-// solo objetos planos y arrays: saltea FormData, Blob, ArrayBuffer, typed arrays, streams,
-// HttpParams, URLSearchParams y strings
+// only plain objects and arrays: skips FormData, Blob, ArrayBuffer, typed arrays, streams,
+// HttpParams, URLSearchParams and strings
 
 export const dateInterceptor: HttpInterceptorFn = (req, next) => {
   const hasBody = req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH';
   if (!hasBody || !isPlainJsonBody(req.body)) return next(req);
-  return next(req.clone({ body: convert(req.body) }));   // copia: nunca muta el body original
+  return next(req.clone({ body: convert(req.body) }));   // copy: never mutates the original body
 };
 ```
 
-- **Solo POST / PUT / PATCH con body JSON.** Se saltean `FormData`, `Blob`, `ArrayBuffer`,
-  `HttpParams` y `URLSearchParams` (subidas, descargas, formularios `x-www-form-urlencoded`).
-- **Copia recursiva, sin mutar**: el objeto del componente (y el `model` de un Signal Forms) sigue con
-  sus `Date`.
-- **Posición en el orden** (§5.5): antes de los que miran el body (logging) y independiente del
-  resto; típicamente después de `authInterceptor`. Registrarlo en `withInterceptors([...])` como los
-  demás.
-- **`DateOnly` del backend (`yyyy-MM-dd`) viaja como `string`**, nunca como `Date`: el interceptor la
-  mandaría como `...T00:00:00` y `System.Text.Json` la rechaza. Tampoco `new Date('yyyy-MM-dd')`: es
-  medianoche UTC y en UTC-3 muestra el día anterior. Si hace falta un `Date` para mostrar, armarlo con
-  componentes: `new Date(y, m - 1, d)`. Solo si el contrato del backend usa `DateOnly`.
-- Solo toca el **envío**. Las fechas que llegan en la respuesta son `string`: convertirlas en el mapeo
-  Response a modelo ([02](./02-typescript-signals.md) §2.11), no en este interceptor.
-- Para `GET`, las fechas en query params se formatean donde se arma la URL, no acá.
+- **Only POST / PUT / PATCH with a JSON body.** `FormData`, `Blob`, `ArrayBuffer`,
+  `HttpParams` and `URLSearchParams` are skipped (uploads, downloads, `x-www-form-urlencoded` forms).
+- **Recursive copy, no mutation**: the component's object (and the `model` of a Signal Forms) keeps
+  its `Date`s.
+- **Position in the order** (§5.5): before the ones that look at the body (logging) and independent of the
+  rest; typically after `authInterceptor`. Register it in `withInterceptors([...])` like the
+  others.
+- **The backend's `DateOnly` (`yyyy-MM-dd`) travels as a `string`**, never as a `Date`: the interceptor
+  would send it as `...T00:00:00` and `System.Text.Json` rejects it. Neither `new Date('yyyy-MM-dd')`: it is
+  midnight UTC and in UTC-3 it shows the previous day. If a `Date` is needed for display, build it from
+  components: `new Date(y, m - 1, d)`. Only if the backend contract uses `DateOnly`.
+- It only touches **sending**. Dates arriving in the response are `string`: convert them in the Response-to-model
+  mapping ([02](./02-typescript-signals.md) §2.11), not in this interceptor.
+- For `GET`, dates in query params are formatted where the URL is built, not here.
 
 ---

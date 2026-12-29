@@ -1,9 +1,9 @@
 ---
 name: develop-game
 description: >
-  Convenciones del equipo para desarrollar juegos con Godot 4, Unity 6 o Unreal Engine 5 (simulación separada de la vista, contenido como datos, guardado con versión y migración, economía y balance, rendimiento, UI, audio, idiomas, tests headless, export y seguridad) y forma de trabajar del agente. Usar siempre, antes de la primera herramienta, en cualquier repo con project.godot, ProjectSettings/ProjectVersion.txt o *.uproject, en la raíz o en una subcarpeta, para cualquier pedido: preguntas, explicaciones, revisión, depuración, refactor o cambios. Incluye GDScript, C# de Unity, C++ y Blueprints; escenas, prefabs, nodos, actores y shaders; mecánicas, niveles, enemigos, tiendas, prestigio, progreso offline, diálogos y misiones; multijugador; diseño (GDD) y balance. No usar en APIs .NET ni en webs Angular.
+  Team conventions for developing games with Godot 4, Unity 6 or Unreal Engine 5 (simulation separated from the view, content as data, saves with version and migration, economy and balance, performance, 3D visual quality, UI, audio, languages, headless tests, export and security) and the agent's way of working. Use always, before the first tool, in any repo with project.godot, ProjectSettings/ProjectVersion.txt or *.uproject, at the root or in a subfolder, for any request: questions, explanations, review, debugging, refactor or changes. Includes GDScript, Unity C#, C++ and Blueprints; scenes, prefabs, nodes, actors and shaders; mechanics, levels, enemies, shops, prestige, offline progress, dialogues and quests; multiplayer; design (GDD) and balance. Do not use in .NET APIs or Angular webs.
 metadata:
-  version: 5.0.12
+  version: 5.0.13
   triggers:
     files:
       - "**/project.godot"
@@ -18,84 +18,96 @@ metadata:
       - gdscript
       - blueprint
       - juego
+      - game
       - escena
+      - scene
       - prefab
       - guardado
+      - save
       - balance
+      - pbr
+      - bloom
       - gdd
 ---
 
-# Desarrollo de Juegos — Buenas Prácticas del Equipo
+# Game Development — Team Best Practices
 
-Convenciones para Godot, Unity y Unreal. Este archivo alcanza para orientarse; el detalle vive en `references/`.
+Conventions for Godot, Unity and Unreal. This file is enough to get oriented; the detail lives in `references/`.
 
-## Primero: qué motor es
+## First: which engine
 
-| Archivo | Motor | Leer |
+| File | Engine | Read |
 | :--- | :--- | :--- |
 | `project.godot` | Godot 4 | [07-godot.md](./references/07-godot.md) |
 | `ProjectSettings/ProjectVersion.txt` | Unity 6 | [08-unity.md](./references/08-unity.md) |
 | `*.uproject` | Unreal 5 | [09-unreal.md](./references/09-unreal.md) |
 
-**Solo la del motor del repo**, nunca las tres. Si hay más de un proyecto, preguntar cuál es el activo. Proyecto nuevo sin
-motor elegido: proponer uno según plataforma, 2D o 3D, lenguaje que conoce el equipo y licencia; decide el usuario.
+**Only the one for the repo's engine**, never all three. If there is more than one project, ask which one is active. New
+project with no engine chosen: propose one based on platform, 2D or 3D, the language the team knows and license; the
+user decides.
 
-> **Alcance**:
+> **Scope**:
 >
-> - `develop-back` y `develop-front` no rigen los archivos del juego, aunque haya `.csproj` o `.sln` (los genera el
->   motor). Un servidor .NET o una web en el mismo repo sí tienen su skill, solo en su carpeta.
-> - Los ejemplos no son el código del proyecto. Responder con lo que existe en el repo (`archivo:línea`).
-> - Si el repo ya resuelve algo de otra manera, el código nuevo sigue su patrón. No bajan nunca: no perder partidas
->   (reglas 3 y 4) y la seguridad.
-> - Solo lectura (pregunta, revisión, "solo reportá"): no editar, no instalar, no escribir archivos.
-> - Ni el código ni sus comentarios citan esta skill.
+> - `develop-back` and `develop-front` do not govern the game's files, even if there is a `.csproj` or `.sln` (the
+>   engine generates them). A .NET server or a website in the same repo does have its skill, only in its own folder.
+> - The examples are not the project's code. Answer with what exists in the repo (`file:line`).
+> - If the repo already solves something another way, new code follows its pattern. These never give way: not losing
+>   saved games (rules 3 and 4), security and code in English.
+> - Read-only ("question", "review", "just report"): do not edit, do not install, do not write files.
+> - Neither the code nor its comments cite this skill.
+> - **Code in English, always.** Variables, functions, classes, nodes, signals, files, folders, content ids and code
+>   comments are written in English, also in a repo that already has Spanish names: no programming in Spanish. Only the
+>   texts the player sees go in the game's language (§4.5). Spanish in the code only if the user explicitly asks for it
+>   for something specific. What already exists is not renamed without a request; an id that is already in a saved game
+>   never changes (§2.3).
 
-## Las reglas que más se violan (leer siempre)
+## The most violated rules (always read)
 
-1. **La simulación no conoce la vista.** Reglas y estado en clases sin nodos; la escena muestra y pide. §1.1
-2. **Contenido como datos** con id estable, validado al cargar. Un enemigo nuevo no es un `match` nuevo. §1.2
-3. **Guardado que no se rompe**: archivo temporal y rename, número de versión, copia antes de migrar, tipos comprobados.
-   §2.2 a §2.4
-4. **Los tests y el agente nunca tocan la partida real de la persona.** §5.2
-5. **Nada depende de los FPS**: `delta` o paso fijo. Nada por frame que pueda ir por evento. §1.4, §4.2
-6. **Después de una espera, el objeto puede no existir** (cambio de escena, reinicio): comprobarlo. §5.2
-7. **El código de salida 0 no prueba nada**: leer la salida del motor y buscar errores. §5.3
-8. **Archivos del editor con cuidado**: `.uid` y `.import`, `.meta`, `.uasset`. Ids nunca inventados; avisar si el editor
-   está abierto. §5.3 y la referencia del motor
-9. **Nunca abrir datos ajenos con un formato que ejecuta código** (`.tres`, `BinaryFormatter`). En red, decide el
-   servidor. §6.1, §6.2
-10. **Medir antes de optimizar, jugable antes que lindo, sin sistemas "por si acaso".** §4.1, §10.2
+1. **The simulation does not know the view.** Rules and state in classes without nodes; the scene displays and requests.
+   §1.1
+2. **Content as data** with a stable id, validated on load. A new enemy is not a new `match`. §1.2
+3. **Saves that do not break**: temporary file and rename, version number, copy before migrating, checked types. §2.2 to
+   §2.4
+4. **Tests and the agent never touch the person's real saved game.** §5.2
+5. **Nothing depends on FPS**: `delta` or fixed step. Nothing per frame that could go per event. §1.4, §4.2
+6. **After a wait, the object may no longer exist** (scene change, restart): check it. §5.2
+7. **Exit code 0 proves nothing**: read the engine output and look for errors. §5.3
+8. **Editor files with care**: `.uid` and `.import`, `.meta`, `.uasset`. Ids never invented; warn if the editor is open.
+   §5.3 and the engine reference
+9. **Never open third-party data with a format that executes code** (`.tres`, `BinaryFormatter`). On the network, the
+   server decides. §6.1, §6.2
+10. **Measure before optimizing, playable before pretty, no "just in case" systems.** §4.1, §10.2
 
-## Modo de operación del agente
+## Agent operating mode
 
-- **Caveman**: respuestas cortas (qué cambió, qué falló, qué decide el usuario), con términos, código y errores exactos. Auditorías,
-  revisiones, hallazgos, seguridad y preguntas previas ocupan lo que necesiten. Prosa normal en seguridad, acciones
-  irreversibles, código, commits y docs.
-- **Preguntar todo antes** en tareas no triviales, de una vez y con una opción recomendada. §10.1
-- **Verificar**: importar, tests headless y prueba en pantalla. Lo que no se probó se dice. Lo divertido, difícil o lindo lo
-  juzga una persona jugando. §10.3
-- **Delegar solo si ahorra**: exploración de 3+ archivos, cambios mecánicos en 8+, revisión de un diff grande. §14.3
-- **Documentación del motor**: las APIs cambian entre versiones menores. Ante la duda, context7 o la doc de **esa**
-  versión, no la memoria. §14.2
-- **Búsqueda**: `grep` / Glob por nombre, también dentro de `.tscn`, `.tres`, `.prefab` y `.unity`. Excluir `.godot/`,
-  `Library/`, `Intermediate/` y `Saved/`.
-- **Commit, push y publicación**: solo a pedido.
+- **Caveman**: short answers (what changed, what failed, what the user decides), with exact terms, code and errors.
+  Audits, reviews, findings, security and prior questions take what they need. Normal prose in security, irreversible
+  actions, code, commits and docs.
+- **Ask everything first** in non-trivial tasks, all at once and with a recommended option. §10.1
+- **Verify**: import, headless tests and an on-screen check. What was not tested is said so. What is fun, hard or
+  pretty is judged by a person playing. §10.3
+- **Delegate only if it saves**: exploration of 3+ files, mechanical changes in 8+, review of a large diff. §14.3
+- **Engine documentation**: APIs change between minor versions. When in doubt, context7 or the docs of **that** version,
+  not memory. §14.2
+- **Search**: `grep` / Glob by name, also inside `.tscn`, `.tres`, `.prefab` and `.unity`. Exclude `.godot/`,
+  `Library/`, `Intermediate/` and `Saved/`.
+- **Commit, push and publishing**: only on request.
 
-## Índice de referencias
+## Reference index
 
-Leer solo la de la tarea.
+Read only the one for the task.
 
-| Archivo | Cuándo leerlo |
+| File | When to read it |
 | :--- | :--- |
-| [01-arquitectura.md](./references/01-arquitectura.md) | Sistema nuevo, carpetas, eventos, estados, singletons, GDD. |
-| [02-guardado.md](./references/02-guardado.md) | Todo lo que escribe o lee la partida. |
-| [03-economia-balance.md](./references/03-economia-balance.md) | **Solo** con monedas, mejoras, prestigio o ganancias offline. |
-| [04-rendimiento-ui-audio.md](./references/04-rendimiento-ui-audio.md) | Tirones, UI, accesibilidad, opciones, idiomas, audio. |
-| [05-tests-build.md](./references/05-tests-build.md) | Tests, verificación, build y entrega. |
-| [06-seguridad.md](./references/06-seguridad.md) | Red, mods, archivos externos, compras, claves, auditoría. |
-| [07-godot.md](./references/07-godot.md) | **Solo** en un repo Godot. |
-| [08-unity.md](./references/08-unity.md) | **Solo** en un repo Unity. |
-| [09-unreal.md](./references/09-unreal.md) | **Solo** en un repo Unreal. |
-| [10-flujo-de-trabajo.md](./references/10-flujo-de-trabajo.md) | Tarea grande, riesgo, auditoría. |
-| [14-agent-efficiency.md](./references/14-agent-efficiency.md) | Subagentes, documentación y skills externas. |
-| [checklists.md](./references/checklists.md) | Antes de entregar o al revisar un diff. |
+| [01-arquitectura.md](./references/01-arquitectura.md) | New system, folders, events, states, singletons, GDD. |
+| [02-guardado.md](./references/02-guardado.md) | Everything that writes or reads the saved game. |
+| [03-economia-balance.md](./references/03-economia-balance.md) | **Only** with currencies, upgrades, prestige or offline earnings. |
+| [04-rendimiento-ui-audio.md](./references/04-rendimiento-ui-audio.md) | Stutter, UI, accessibility, options, languages, audio, "más realista" or "mejor calidad". |
+| [05-tests-build.md](./references/05-tests-build.md) | Tests, verification, build and delivery. |
+| [06-seguridad.md](./references/06-seguridad.md) | Network, mods, external files, purchases, keys, audit. |
+| [07-godot.md](./references/07-godot.md) | **Only** in a Godot repo. |
+| [08-unity.md](./references/08-unity.md) | **Only** in a Unity repo. |
+| [09-unreal.md](./references/09-unreal.md) | **Only** in an Unreal repo. |
+| [10-flujo-de-trabajo.md](./references/10-flujo-de-trabajo.md) | Large task, risk, audit. |
+| [14-agent-efficiency.md](./references/14-agent-efficiency.md) | Subagents, documentation and external skills. |
+| [checklists.md](./references/checklists.md) | Before delivering or when reviewing a diff. |

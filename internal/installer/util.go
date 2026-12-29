@@ -1,6 +1,6 @@
-// Package installer es el instalador: copia las skills, escribe los subagentes y el bloque global de cada
-// agente, configura Claude Code y trae las herramientas de terceros. cli.go lee las opciones y decide el
-// comando; el estado de lo instalado vive en ~/.mrydex-ai/state.json (state.go).
+// Package installer is the installer: it copies the skills, writes the subagents and the global block of each
+// agent, configures Claude Code and brings the third-party tools. cli.go reads the options and decides the
+// command; the state of what is installed lives in ~/.mrydex-ai/state.json (state.go).
 package installer
 
 import (
@@ -34,22 +34,22 @@ const (
 	red     = "\x1b[31m"
 )
 
-// Opciones de la corrida. Las llena cli.go antes de llamar a cualquier otra función.
+// Run options. cli.go fills them in before calling any other function.
 var opts struct {
 	dryRun bool
-	// Saltea lo que baja y corre código de terceros: caveman, skills externas, plugins y el CLI de Claude Code
+	// Skips what downloads and runs third-party code: caveman, external skills, plugins and the Claude Code CLI
 	noExternal bool
-	// Modo de permisos de Claude Code que pidió la persona; modeSet = false: lo recordado
-	mode    string // "auto" | "bypassPermissions" | "" (ninguno, con modeSet)
+	// Claude Code permission mode the person asked for; modeSet = false: the remembered one
+	mode    string // "auto" | "bypassPermissions" | "" (none, with modeSet)
 	modeSet bool
-	// Advisor de Claude Code: "" = no tocar
+	// Claude Code advisor: "" = do not touch
 	advisor string
 }
 
 var (
 	pkgName    = mrydexai.Name
 	pkgVersion = mrydexai.Version
-	// Cómo se corre el instalador sin tenerlo instalado
+	// How the installer is run without having it installed
 	installCmd = "npx -y --allow-git=root github:MRydex/" + pkgName
 
 	stdout io.Writer = os.Stdout
@@ -63,8 +63,8 @@ func logWarn(format string, args ...any) { say("  "+yellow+"⚠"+reset+" "+forma
 func logDim(format string, args ...any)  { say(dim+format+reset, args...) }
 func title(name, rest string)            { say("\n%s%s%s:%s %s", bold, cyan, name, reset, rest) }
 
-// Avance de la corrida: un paso por fase, contado al terminarla, así el último llega siempre a 100%.
-// Son líneas planas (sin redibujar ni mover el cursor): sirven igual en pipes, CI y tests.
+// Run progress: one step per phase, counted when it finishes, so the last always reaches 100%.
+// They are plain lines (no redrawing or cursor moves): they work the same in pipes, CI and tests.
 var progress struct{ total, done int }
 
 const barWidth = 20
@@ -82,7 +82,7 @@ func stepDone(label string) {
 	say("\n%s%s%s %s%3d%%%s %s[%d/%d] %s%s", green, bar, reset, bold, int(math.Round(ratio*100)), reset, dim, progress.done, progress.total, label, reset)
 }
 
-// Cartel de la consola: MRYDEX-AI
+// Console banner: MRYDEX-AI
 const bannerText = `███╗   ███╗██████╗ ██╗   ██╗██████╗ ███████╗██╗  ██╗       █████╗ ██╗
 ████╗ ████║██╔══██╗╚██╗ ██╔╝██╔══██╗██╔════╝╚██╗██╔╝      ██╔══██╗██║
 ██╔████╔██║██████╔╝ ╚████╔╝ ██║  ██║█████╗   ╚███╔╝ █████╗███████║██║
@@ -94,51 +94,51 @@ func banner() { say("\n%s%s%s%s", bold, cyan, bannerText, reset) }
 
 var lineBreak = regexp.MustCompile(`\r?\n`)
 
-// splitLines corta en `\n` o `\r\n`.
+// splitLines splits on `\n` or `\r\n`.
 func splitLines(text string) []string { return lineBreak.Split(text, -1) }
 
-// lastLine es la última línea de una salida, sin los espacios de las puntas.
+// lastLine is the last line of an output, without the spaces at the ends.
 func lastLine(output string) string {
 	lines := splitLines(jsre.TrimSpace(output))
 	return lines[len(lines)-1]
 }
 
-// Últimas líneas de un error de instalación, en una sola línea
+// Last lines of an installation error, on a single line
 func errorTail(output string) string {
 	lines := splitLines(jsre.TrimSpace(output))
 	return strings.Join(lines[max(0, len(lines)-3):], " | ")
 }
 
-// --- Fallas ---
+// --- Failures ---
 
-// exitError corta el comando con ese código. El mensaje ya se mostró.
+// exitError cuts the command with that code. The message was already shown.
 type exitError struct{ code int }
 
-// fail muestra el mensaje y corta el comando.
+// fail shows the message and cuts the command.
 func fail(format string, args ...any) {
 	sayErr(red+"✖ "+format+reset, args...)
 	panic(exitError{1})
 }
 
-// runError es un error de archivos o de un paso que no se puede saltear: corta la corrida, que devuelve los
-// archivos de la persona a como estaban (ver apply en cli.go).
+// runError is an error of files or of a step that cannot be skipped: it cuts the run, which gives back the
+// person's files as they were (see apply in cli.go).
 type runError struct{ err error }
 
-// check corta la corrida si err no es nil.
+// check cuts the run if err is not nil.
 func check(err error) {
 	if err != nil {
 		panic(runError{err})
 	}
 }
 
-// must devuelve value, o corta la corrida si err no es nil.
+// must returns value, or cuts the run if err is not nil.
 func must[T any](value T, err error) T {
 	check(err)
 	return value
 }
 
-// errCode es el motivo corto de un error de archivos (`EBUSY`, `EPERM`...), como lo mostraba Node; si no es
-// uno de los conocidos, el mensaje entero.
+// errCode is the short reason of a file error (`EBUSY`, `EPERM`...), as Node showed it; if it is not
+// one of the known ones, the whole message.
 func errCode(err error) string {
 	switch {
 	case errors.Is(err, os.ErrNotExist):
@@ -153,7 +153,7 @@ func errCode(err error) string {
 	return err.Error()
 }
 
-// --- Archivos ---
+// --- Files ---
 
 func exists(path string) bool {
 	_, err := os.Stat(path)
@@ -165,13 +165,13 @@ func isDir(path string) bool {
 	return err == nil && info.IsDir()
 }
 
-// isSymlink dice si la ruta es un enlace. Cuenta también un junction de Windows, que Lstat no marca como symlink.
+// isSymlink says whether the path is a link. It also counts a Windows junction, which Lstat does not mark as a symlink.
 func isSymlink(path string) bool {
 	_, err := os.Readlink(path)
 	return err == nil
 }
 
-// dirNames son los nombres de una carpeta, o nil si no se puede leer.
+// dirNames are the names of a folder, or nil if it cannot be read.
 func dirNames(dir string) []string {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -184,7 +184,7 @@ func dirNames(dir string) []string {
 	return names
 }
 
-// absPath es la ruta absoluta y sin `..`, como path.resolve.
+// absPath is the absolute path without `..`, like path.resolve.
 func absPath(path string) string {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -193,17 +193,17 @@ func absPath(path string) string {
 	return abs
 }
 
-// slashed es la ruta con `/`, para escribirla en un comando o en un archivo de configuración.
+// slashed is the path with `/`, to write it in a command or in a configuration file.
 func slashed(path string) string { return strings.ReplaceAll(path, `\`, "/") }
 
 var home string
 
-// homeDir es la carpeta personal: HOME o USERPROFILE, como en Node.
+// homeDir is the home folder: HOME or USERPROFILE, as in Node.
 func homeDir() string {
 	if home == "" {
 		dir, err := os.UserHomeDir()
 		if err != nil || dir == "" {
-			sayErr("%s✖ No se pudo saber cuál es tu carpeta personal (HOME o USERPROFILE sin definir).%s", red, reset)
+			sayErr("%s✖ Could not find your home folder (HOME or USERPROFILE is not set).%s", red, reset)
 			panic(exitError{1})
 		}
 		home = dir
@@ -213,7 +213,7 @@ func homeDir() string {
 
 func pathList() []string { return filepath.SplitList(os.Getenv("PATH")) }
 
-// prependPath suma carpetas al principio del PATH de este proceso, sin repetir las que ya están.
+// prependPath adds folders to the start of this process's PATH, without repeating the ones already there.
 func prependPath(dirs ...string) {
 	current := pathList()
 	var missing []string
@@ -227,7 +227,7 @@ func prependPath(dirs ...string) {
 	}
 }
 
-// --- Listas ---
+// --- Lists ---
 
 func contains(list []string, item string) bool {
 	for _, each := range list {
@@ -238,7 +238,7 @@ func contains(list []string, item string) bool {
 	return false
 }
 
-// unique quita los repetidos y conserva el orden.
+// unique removes repeats and keeps the order.
 func unique(list []string) []string {
 	seen := make(map[string]bool, len(list))
 	out := make([]string, 0, len(list))
@@ -261,19 +261,19 @@ func filter(list []string, keep func(string) bool) []string {
 	return out
 }
 
-// formatNumber escribe un número como lo hace JavaScript: 2.5, 40, 7.000000000000001.
+// formatNumber writes a number the way JavaScript does: 2.5, 40, 7.000000000000001.
 func formatNumber(value float64) string { return strconv.FormatFloat(value, 'f', -1, 64) }
 
-// --- Comandos ---
+// --- Commands ---
 
-// Una red colgada (npx, pip, winget, claude) no deja el instalador esperando para siempre
+// A hung network (npx, pip, winget, claude) does not leave the installer waiting forever
 const commandTimeout = 10 * time.Minute
 
 type result struct {
 	ok     bool
-	output string // salida y errores del comando, en ese orden
-	stdout string // solo la salida
-	// Por qué el comando no arrancó (no está en el PATH) o se cortó por tiempo; "" si corrió
+	output string // output and errors of the command, in that order
+	stdout string // stdout only
+	// Why the command did not start (it is not on the PATH) or was cut by timeout; "" if it ran
 	err string
 }
 
@@ -281,13 +281,13 @@ type command struct {
 	name    string
 	args    []string
 	dir     string
-	env     []string      // nil: el de este proceso
-	timeout time.Duration // 0: commandTimeout; negativo: sin límite
-	live    bool          // muestra la salida en vivo en vez de devolverla
+	env     []string      // nil: this process's
+	timeout time.Duration // 0: commandTimeout; negative: no limit
+	live    bool          // shows the output live instead of returning it
 }
 
-// run corre un ejecutable sin shell. En Windows solo .exe y .com, buscados en el PATH y nunca en la carpeta
-// actual, que puede ser un repo ajeno: un .cmd se corre con runShell o con node (runNpm).
+// run runs an executable without a shell. On Windows only .exe and .com, searched in the PATH and never in the current folder,
+// which may be a foreign repo: a .cmd is run with runShell or with node (runNpm).
 func (c command) run() result {
 	path, err := lookExe(c.name)
 	if err != nil {
@@ -310,7 +310,7 @@ func (c command) run() result {
 func finish(ctx context.Context, cmd *exec.Cmd, c command) result {
 	cmd.Dir = c.dir
 	cmd.Env = c.env
-	// Un nieto que hereda la salida no deja colgado el Wait después del corte por tiempo
+	// A grandchild that inherits the output does not leave Wait hanging after the timeout cut
 	cmd.WaitDelay = 5 * time.Second
 	var out, errOut bytes.Buffer
 	if c.live {
@@ -324,7 +324,7 @@ func finish(ctx context.Context, cmd *exec.Cmd, c command) result {
 	switch {
 	case ctx.Err() != nil:
 		res.ok = false
-		res.err = "se cortó por tiempo de espera"
+		res.err = "timed out"
 	case err != nil && !errors.As(err, &exit):
 		res.err = err.Error()
 	}
@@ -337,7 +337,7 @@ func runIn(dir, name string, args ...string) result {
 	return command{name: name, args: args, dir: dir}.run()
 }
 
-// lookExe busca un ejecutable. Un nombre con carpeta se usa tal cual.
+// lookExe looks for an executable. A name with a folder is used as is.
 func lookExe(name string) (string, error) {
 	if runtime.GOOS != "windows" || strings.ContainsAny(name, `/\`) {
 		return exec.LookPath(name)
@@ -358,29 +358,29 @@ func lookExe(name string) (string, error) {
 			}
 		}
 	}
-	return "", fmt.Errorf("%s no está en el PATH", name)
+	return "", fmt.Errorf("%s is not in the PATH", name)
 }
 
-// runShell corre una línea con el shell del sistema: hace falta para los comandos que npm instala como .cmd
-// en Windows (claude, codex). Solo recibe líneas fijas; lo que varía (una ruta) va con shellQuote.
+// runShell runs a line with the system shell: needed for the commands npm installs as .cmd
+// on Windows (claude, codex). It only receives fixed lines; what varies (a path) goes with shellQuote.
 func runShell(line, dir string) result {
 	ctx, cancel := context.WithTimeout(context.Background(), commandTimeout)
 	defer cancel()
 	return finish(ctx, shellCommand(ctx, line), command{dir: dir})
 }
 
-// --- Node y npm ---
+// --- Node and npm ---
 
-// Mínimo que pide `skills@1.10.1`
+// Minimum that `skills@1.10.1` asks for
 const nodeMinMajor, nodeMinMinor = 22, 20
 
 var node struct {
 	checked bool
-	path    string // "" si no hay Node, o es más viejo que el mínimo
-	found   string // versión que hay, para el aviso
+	path    string // "" if there is no Node, or it is older than the minimum
+	found   string // version found, for the notice
 }
 
-// nodePath es la ruta de un Node que sirve para npm y npx, o "".
+// nodePath is the path of a Node that works for npm and npx, or "".
 func nodePath() string {
 	if node.checked {
 		return node.path
@@ -404,16 +404,16 @@ func nodePath() string {
 	return node.path
 }
 
-// nodeMissing dice por qué no se puede usar npm ni npx.
+// nodeMissing says why npm or npx cannot be used.
 func nodeMissing() string {
 	nodePath()
 	if node.found != "" {
-		return fmt.Sprintf("hace falta Node %d.%d o superior (tenés %s)", nodeMinMajor, nodeMinMinor, node.found)
+		return fmt.Sprintf("Node %d.%d or higher is required (you have %s)", nodeMinMajor, nodeMinMinor, node.found)
 	}
-	return fmt.Sprintf("hace falta Node %d.%d o superior en el PATH (nodejs.org)", nodeMinMajor, nodeMinMinor)
+	return fmt.Sprintf("Node %d.%d or higher is required in the PATH (nodejs.org)", nodeMinMajor, nodeMinMinor)
 }
 
-// runNpm corre npm o npx. Son .cmd en Windows y no se pueden lanzar sin shell: se corre su script con node.
+// runNpm runs npm or npx. They are .cmd on Windows and cannot be launched without a shell: their script is run with node.
 func runNpm(tool string, c command) result {
 	nodeExe := nodePath()
 	if nodeExe == "" {
@@ -437,5 +437,5 @@ func runNpx(dir string, args ...string) result {
 	return runNpm("npx", command{args: args, dir: dir})
 }
 
-// jsTrim quita los espacios de las puntas como String.prototype.trim de JavaScript.
+// jsTrim trims the spaces at the ends like JavaScript's String.prototype.trim.
 func jsTrim(text string) string { return jsre.TrimSpace(text) }

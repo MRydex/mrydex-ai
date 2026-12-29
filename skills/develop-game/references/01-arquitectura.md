@@ -1,113 +1,113 @@
-# 1. Arquitectura de un juego
+# 1. Game architecture
 
-Vale para los tres motores. Los nombres concretos de cada uno están en [07-godot.md](./07-godot.md),
-[08-unity.md](./08-unity.md) y [09-unreal.md](./09-unreal.md).
+Applies to all three engines. The concrete names for each are in [07-godot.md](./07-godot.md),
+[08-unity.md](./08-unity.md) and [09-unreal.md](./09-unreal.md).
 
-## 1.1 Simulación separada de la vista
+## 1.1 Simulation separated from the view
 
-La regla que más paga: las reglas del juego (economía, combate, turnos, progreso) no conocen nodos, escenas, sprites
-ni pantallas.
+The rule that pays off most: the game's rules (economy, combat, turns, progress) do not know nodes, scenes, sprites
+or screens.
 
-| Capa | Qué es | Godot | Unity | Unreal |
+| Layer | What it is | Godot | Unity | Unreal |
 | --- | --- | --- | --- | --- |
-| Definición | Dato fijo de diseño: costo, nombre, curva | `Resource` (`.tres`) o JSON | `ScriptableObject` | `UDataAsset` / `DataTable` |
-| Instancia | Estado que cambia en la partida | `RefCounted` | clase C# común | `USTRUCT` / `UObject` |
-| Sistema | Reglas que avanzan las instancias | autoload o `RefCounted` | clase C# común | subsistema / componente |
-| Vista | Muestra el estado y manda pedidos | `Node` + escena | `MonoBehaviour` + prefab | `AActor` / widget |
+| Definition | Fixed design data: cost, name, curve | `Resource` (`.tres`) or JSON | `ScriptableObject` | `UDataAsset` / `DataTable` |
+| Instance | State that changes during the game | `RefCounted` | plain C# class | `USTRUCT` / `UObject` |
+| System | Rules that advance the instances | autoload or `RefCounted` | plain C# class | subsystem / component |
+| View | Shows the state and sends requests | `Node` + scene | `MonoBehaviour` + prefab | `AActor` / widget |
 
-- La vista lee el estado y pide cambios; nunca escribe el estado en forma directa. "Comprar" es una función del
-  sistema que valida, cobra y avisa. El botón no resta monedas.
-- El estado de la partida no se guarda dentro de una definición: es compartida por todas las instancias, y en el
-  editor de Unity el cambio además queda escrito en el asset.
-- Lo que queda sin nodos se prueba sin abrir el juego (§5.1) y se guarda sin recorrer la escena (§2.1).
-- En un juego chico alcanza con separar funciones en el mismo archivo. No crear las cuatro capas para una mecánica de
-  30 líneas.
+- The view reads the state and requests changes; it never writes the state directly. "Buy" is a function of the
+  system that validates, charges and notifies. The button does not subtract coins.
+- Game state is not stored inside a definition: it is shared by all instances, and in the Unity editor the change is
+  also written to the asset.
+- What stays without nodes is tested without opening the game (§5.1) and saved without walking the scene (§2.1).
+- In a small game it is enough to separate functions in the same file. Do not create the four layers for a 30-line
+  mechanic.
 
 ```gdscript
-# ❌ DON'T: la vista decide, cobra y pinta
+# ❌ DON'T: the view decides, charges and paints
 func _on_buy_pressed() -> void:
     GameManager.gold -= 50
     gold_label.text = str(GameManager.gold)
 
-# ✅ DO: la vista pide; el sistema valida y avisa; la vista escucha
+# ✅ DO: the view asks; the system validates and notifies; the view listens
 func _on_buy_pressed() -> void:
-    Shop.buy(item_id)            # devuelve false si no alcanza
+    Shop.buy(item_id)            # returns false if it is not enough
 func _on_gold_changed(gold: float) -> void:
     gold_label.text = NumberFormatter.format_number(gold)
 ```
 
-## 1.2 Contenido como datos
+## 1.2 Content as data
 
-- Agregar un enemigo, una mejora o un diálogo es agregar un dato, no un `match` / `switch` nuevo.
-- **Un id estable por elemento** (`snake_case`). El id va al guardado: no se renombra ni se reutiliza sin migración
-  (§2.3). El nombre visible es otro campo, traducible (§4.5).
-- **Validar al cargar**, con el archivo y el id en el mensaje: campos obligatorios, ids duplicados y referencias a ids
-  que no existen. Una referencia rota es un **error que corta el test** (§5.2), no un aviso que se pierde en la consola.
-- **Una sola fuente de verdad.** Si un editor externo o un script genera los datos, escribe directo en la carpeta del
-  juego. Dos copias que se sincronizan a mano terminan distintas.
-- Formato: el nativo del motor si lo edita quien usa el motor; JSON / CSV si lo edita una herramienta externa o se
-  genera por script. No mantener los dos para el mismo dato.
+- Adding an enemy, an upgrade or a dialogue is adding a piece of data, not a new `match` / `switch`.
+- **One stable id per element** (`snake_case`). The id goes into the save: it is not renamed or reused without a
+  migration (§2.3). The display name is another field, translatable (§4.5).
+- **Validate on load**, with the file and the id in the message: required fields, duplicate ids and references to ids
+  that do not exist. A broken reference is an **error that stops the test** (§5.2), not a warning lost in the console.
+- **A single source of truth.** If an external editor or a script generates the data, it writes directly into the
+  game's folder. Two copies synchronized by hand end up different.
+- Format: the engine's native one if whoever uses the engine edits it; JSON / CSV if an external tool edits it or it
+  is generated by script. Do not maintain both for the same data.
 
-## 1.3 Eventos
+## 1.3 Events
 
-- **Directo hacia abajo, evento hacia arriba**: un padre llama a su hijo; el hijo avisa con una señal / evento / delegate.
-- Un bus global es para avisos que cruzan sistemas (`building_completed`, `language_changed`). Entre dos objetos que ya
-  se conocen, señal directa.
-- Nombres: hecho ocurrido en pasado (`gold_changed`); pedido de la UI aparte (`build_requested`).
-- Emitir solo si el valor cambió. Quien se suscribe se desuscribe al morir, salvo que el motor lo haga solo.
-- Con más de ~100 señales en un bus, dividirlo por dominio: nadie sabe ya quién escucha qué.
+- **Direct downward, event upward**: a parent calls its child; the child notifies with a signal / event / delegate.
+- A global bus is for notices that cross systems (`building_completed`, `language_changed`). Between two objects that
+  already know each other, a direct signal.
+- Names: a fact that occurred in the past tense (`gold_changed`); a UI request separately (`build_requested`).
+- Emit only if the value changed. Whoever subscribes unsubscribes on death, unless the engine does it on its own.
+- With more than ~100 signals on a bus, split it by domain: nobody knows anymore who listens to what.
 
-## 1.4 Orden de actualización
+## 1.4 Update order
 
-- Si un sistema depende de otro (producción, después consumo, después eventos), un solo lugar los llama en orden y un
-  comentario dice por qué. Suscribir cada sistema por su cuenta al mismo tick deja el orden librado a la carga.
-- Simulación de gestión o incremental: tick propio (día, semana, 0,1 s) con acumulador, no una cuenta por frame. La
-  UI se refresca una vez al final del tick, no una vez por cambio.
-- Todo lo que avanza con el tiempo usa el `delta`. El resultado no puede depender de los FPS.
-- Azar: un generador propio con semilla por partida si hay que reproducir un error o un nivel.
+- If one system depends on another (production, then consumption, then events), a single place calls them in order and
+  a comment says why. Subscribing each system on its own to the same tick leaves the order up to load order.
+- Management or incremental simulation: its own tick (day, week, 0.1 s) with an accumulator, not a per-frame count.
+  The UI is refreshed once at the end of the tick, not once per change.
+- Everything that advances with time uses `delta`. The result cannot depend on FPS.
+- Randomness: a dedicated generator with a per-game seed if an error or a level has to be reproduced.
 
-## 1.5 Estados
+## 1.5 States
 
-- Un `enum State` y una función de transición, en lugar de varios booleanos (`is_jumping`, `is_attacking`,
-  `is_dead`) que admiten combinaciones imposibles.
-- Subir a una clase o nodo por estado recién cuando los estados tienen lógica propia larga.
-- Pausa, pantalla de inicio y cinemática son estados del juego: definir qué sigue corriendo en cada uno.
+- An `enum State` and a transition function, instead of several booleans (`is_jumping`, `is_attacking`,
+  `is_dead`) that allow impossible combinations.
+- Move up to a class or node per state only when the states have long logic of their own.
+- Pause, start screen and cutscene are game states: define what keeps running in each one.
 
 ## 1.6 Singletons
 
-- Autoload / singleton solo para lo que vive toda la ejecución y es único: audio, guardado, opciones, bus.
-- Lo que nace y muere con la partida se puede reiniciar entero. Al empezar una partida nueva o volver al menú no queda
-  nada de la anterior: es un error típico, con test propio (§5.2).
-- El orden de carga de los singletons es parte del contrato: el que usa a otro va después.
-- Un manager que pasa de ~400 líneas se divide por dominio (tienda, prestigio, estadísticas), no por tipo de función.
+- Autoload / singleton only for what lives for the whole run and is unique: audio, save, options, bus.
+- What is born and dies with the game can be fully reset. When starting a new game or returning to the menu, nothing
+  from the previous one remains: it is a typical error, with its own test (§5.2).
+- The load order of singletons is part of the contract: the one that uses another goes after it.
+- A manager that goes over ~400 lines is split by domain (shop, prestige, statistics), not by kind of function.
 
-## 1.7 Estructura del repo
+## 1.7 Repo structure
 
 ```text
-juego/            proyecto del motor (solo lo que usa el juego)
-docs/ o gdd/      diseño
-arte/             fuentes editables (.blend, .psd, proyectos de audio)
-herramientas/     generadores y editores de datos, con un README que dice cómo correrlos
+game/             engine project (only what the game uses)
+docs/ or gdd/     design
+art/              editable sources (.blend, .psd, audio projects)
+tools/            data generators and editors, with a README that says how to run them
 ```
 
-- Las fuentes editables van fuera del proyecto del motor: si no, las importa y alargan cada apertura.
-- Dentro del proyecto, por feature (`tienda/` con su escena, su script y sus datos), no `scripts/` gigante.
-- Un repo, un proyecto activo. La versión vieja queda en el historial de git, no en una carpeta `old/`: el agente y las
-  búsquedas la confunden con la vigente. Si ya existe, preguntar cuál es la activa antes de editar.
-- Binarios grandes: Git LFS **antes** del primer commit de ese tipo de archivo.
-- Assets de terceros: origen y licencia en un archivo del repo. Sin licencia clara no entra.
+- Editable sources go outside the engine project: otherwise it imports them and every open takes longer.
+- Inside the project, by feature (`shop/` with its scene, its script and its data), not a giant `scripts/`.
+- One repo, one active project. The old version stays in git history, not in an `old/` folder: the agent and searches
+  confuse it with the current one. If it already exists, ask which one is active before editing.
+- Large binaries: Git LFS **before** the first commit of that kind of file.
+- Third-party assets: origin and license in a file in the repo. Without a clear license it does not go in.
 
-## 1.8 Documento de diseño (GDD)
+## 1.8 Design document (GDD)
 
-Un archivo por sistema, corto, que se lee antes de tocar ese sistema:
+One file per system, short, read before touching that system:
 
 ```markdown
-# Sistema de <nombre>
-## Propósito         qué decisión le da al jugador
-## Reglas            fórmulas y tablas, con unidades
-## Interacciones     qué otros sistemas lee o modifica
-## Estado actual     implementado / pendiente, con la ruta del código
+# <name> system
+## Purpose           what decision it gives the player
+## Rules             formulas and tables, with units
+## Interactions      which other systems it reads or modifies
+## Current state     implemented / pending, with the path of the code
 ```
 
-Si el código y el GDD no coinciden, mostrar las dos versiones y preguntar cuál vale. No elegir en silencio. Los números
-de balance viven en los datos (§1.2); el GDD explica la intención.
+If the code and the GDD do not match, show both versions and ask which one holds. Do not choose silently. The balance
+numbers live in the data (§1.2); the GDD explains the intent.

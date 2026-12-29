@@ -8,7 +8,7 @@ import (
 	"syscall"
 )
 
-// shellCommand arma `cmd.exe /d /s /c "<línea>"` con la línea tal cual: cmd la interpreta, no Go.
+// shellCommand builds `cmd.exe /d /s /c "<line>"` with the line as is: cmd interprets it, not Go.
 func shellCommand(line string) *exec.Cmd {
 	shell := os.Getenv("comspec")
 	if shell == "" {

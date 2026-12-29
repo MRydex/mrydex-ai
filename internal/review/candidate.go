@@ -21,11 +21,11 @@ const (
 	emptyTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 	maxLines  = 400
 	refuter   = "refutador"
-	// Un archivo sin trackear más grande que esto entra al hash por tamaño y fecha, sin leerlo
+	// An untracked file larger than this goes into the hash by size and date, without reading it
 	maxRead = 5 * 1024 * 1024
 )
 
-// Ítems de alto riesgo que un agente puede citar para subir el riesgo (`--escalate-item`)
+// High-risk items an agent may cite to raise the risk (`--escalate-item`)
 var items = []string{"datos o efectos irreversibles", "seguridad", "contratos que consumen otros", "concurrencia", "entrega o entorno", "ningún test lo detectaría"}
 
 func itemHelp() string {
@@ -36,10 +36,10 @@ func itemHelp() string {
 	return strings.Join(parts, ", ")
 }
 
-// Ruta de solo documentación: no se revisa
+// Documentation-only path: not reviewed
 var passive = jsre.Compile(`\.(md|mdx|rst|adoc|png|jpe?g|gif|svg|webp)$|(^|\/)(LICENSE|CHANGELOG)[^/]*$`, "i")
 
-// Archivos de entrega o entorno (una alternativa por pieza, para que cada una se lea sola)
+// Delivery or environment files (one alternative per piece, so each reads on its own)
 var deliveryFiles = []string{
 	`\.env[^/]*`,
 	`dockerfile[^/]*`,
@@ -56,11 +56,11 @@ var deliveryFiles = []string{
 
 var delivery = jsre.Compile(`(^|\/)(`+strings.Join(deliveryFiles, "|")+`)$|(^|\/)\.github\/workflows\/`, "i")
 
-// Alto riesgo por ruta: `words` (palabras del nombre, separando camelCase) o `path`. `lens`: el especialista que
-// lo revisa; `stack`: solo si ese stack está instalado; `notOnly`: con solo ese stack instalado, el especialista
-// no está; `skip`: rutas donde la palabra es otra cosa (design tokens). Un interceptor o un guard cuentan por su
-// nombre (auth, token), no por serlo: los hay de spinner o de logging, y `Guard.cs` suele ser validación de
-// argumentos. Las reglas nombran rutas de todos los stacks en una sola lista.
+// High risk by path: `words` (words of the name, splitting camelCase) or `path`. `lens`: the specialist that
+// reviews it; `stack`: only if that stack is installed; `notOnly`: with only that stack installed, the specialist
+// is not there; `skip`: paths where the word means something else (design tokens). An interceptor or a guard count by their
+// name (auth, token), not for being one: there are spinner or logging ones, and `Guard.cs` is usually argument
+// validation. The rules name paths of all stacks in a single list.
 type rule struct {
 	code, lens, stack, notOnly string
 	words                      []string
@@ -76,7 +76,7 @@ var rules = []rule{
 
 var concurrency = jsre.Compile(`\block\s*\(|\b(SemaphoreSlim|Interlocked\.|Parallel\.|Task\.WhenAll|Task\.Run|ConcurrentDictionary|Mutex|new Worker)\b`, "")
 
-// Líneas agregadas que abren o cierran una puerta, aunque el archivo no se llame auth
+// Added lines that open or close a door, even if the file is not called auth
 var security = jsre.Compile(`\[AllowAnonymous|\[Authorize|IgnoreAntiforgeryToken|DisableCors|ServerCertificateCustomValidationCallback|bypassSecurityTrust|\binnerHTML\b`, "")
 
 func sha(content string) string {
@@ -94,9 +94,9 @@ func homeDir() string {
 
 func reviewsDir() string { return filepath.Join(homeDir(), "reviews") }
 
-// lookPath busca un programa solo en el PATH. Windows (y Go con él) mira primero la carpeta actual, que puede
-// ser un repo ajeno. La variable vale solo durante la búsqueda: `run -- gradlew test` usa a propósito un script
-// de esa carpeta, y el comando que lanza `run` no tiene que heredarla.
+// lookPath looks for a program only on the PATH. Windows (and Go with it) looks first in the current folder, which may
+// be someone else's repo. The variable applies only during the search: `run -- gradlew test` deliberately uses a script
+// from that folder, and the command `run` launches must not inherit it.
 func lookPath(name string) string {
 	const key = "NoDefaultCurrentDirectoryInExePath"
 	previous, had := os.LookupEnv(key)
@@ -131,7 +131,7 @@ func git(cwd string, args ...string) (string, bool) {
 	return decodeUTF8(out), true
 }
 
-// gitLine devuelve la salida sin espacios alrededor, o "" si git falló o no dijo nada.
+// gitLine returns the output without surrounding spaces, or "" if git failed or said nothing.
 func gitLine(cwd string, args ...string) string {
 	out, _ := git(cwd, args...)
 	return jsre.TrimSpace(out)
@@ -154,8 +154,8 @@ type fileChange struct {
 	lines int
 }
 
-// candidate es el cambio a revisar: el working tree contra HEAD (con los archivos sin trackear), o <base>..HEAD.
-// `id` es el hash de ese contenido exacto; "" si no hay cambios. `head` es "" en un repo sin commits.
+// candidate is the change to review: the working tree against HEAD (with untracked files), or <base>..HEAD.
+// `id` is the hash of that exact content; "" if there are no changes. `head` is "" in a repo with no commits.
 type candidate struct {
 	id, head, base string
 	files          []fileChange
@@ -183,12 +183,12 @@ func readCandidate(root, baseRef string) candidate {
 	}
 	diff, ok := gitBytes(root, append([]string{"diff", "--binary", "--no-renames"}, span...)...)
 	if !ok {
-		refuse("git diff falló: no se pudo leer el cambio")
+		refuse("git diff failed: could not read the change")
 	}
 	hash := sha256.New()
 	headText := head
 	if head == "" {
-		headText = "null" // así lo escribía la versión anterior: el hash de un repo sin commits no cambia
+		headText = "null" // that is how the previous version wrote it: the hash of a repo with no commits does not change
 	}
 	hash.Write([]byte(headText + "\x00" + base + "\x00"))
 	hash.Write(diff)
@@ -220,12 +220,12 @@ func resolveBase(root, baseRef string) string {
 	}
 	base := gitLine(root, "rev-parse", "--verify", baseRef+"^{commit}")
 	if base == "" {
-		refuse("--base-ref: " + baseRef + " no es un commit de este repo")
+		refuse("--base-ref: " + baseRef + " is not a commit of this repo")
 	}
 	return base
 }
 
-// count lee una columna de --numstat: un número, o `-` en un binario (cuenta 0).
+// count reads a --numstat column: a number, or `-` in a binary (counts 0).
 func count(text string) int {
 	n, err := strconv.Atoi(jsre.TrimSpace(text))
 	if err != nil || n < 0 {
@@ -253,7 +253,7 @@ func changedFiles(root string, span []string) []fileChange {
 
 var diffHeader = jsre.Compile(`^\+\+\+ (?:b\/(.*)|\/dev\/null)$`, "")
 
-// Líneas agregadas en archivos de código (las de documentación no cuentan para el riesgo)
+// Lines added in code files (documentation ones do not count toward risk)
 func addedCodeLines(diff []byte) []string {
 	var added []string
 	inCode := false
@@ -271,21 +271,21 @@ func addedCodeLines(diff []byte) []string {
 	return added
 }
 
-// mtimeMs es la fecha de modificación en milisegundos con decimales, el número que da Node.
+// mtimeMs is the modification date in milliseconds with decimals, the number Node gives.
 func mtimeMs(info os.FileInfo) float64 {
 	modified := info.ModTime()
 	return float64(modified.Unix())*1e3 + float64(modified.Nanosecond())/1e6
 }
 
-// Un archivo sin trackear entra al hash, a la lista de archivos y (si es código) a las líneas agregadas.
-// Devuelve su texto y cuántas líneas tiene; ok es false si se borró mientras se leía.
+// An untracked file goes into the hash, the file list and (if it is code) the added lines.
+// Returns its text and how many lines it has; ok is false if it was deleted while being read.
 func readUntracked(root, file string, hash interface{ Write([]byte) (int, error) }) (text string, lines int, ok bool) {
 	full := filepath.Join(root, file)
 	info, err := os.Stat(full)
 	if err != nil {
 		return "", 0, false
 	}
-	// Un repo anidado (carpeta) o un archivo enorme: cuenta por nombre, tamaño y fecha
+	// A nested repo (folder) or a huge file: counts by name, size and date
 	var content []byte
 	readable := info.Mode().IsRegular() && info.Size() <= maxRead
 	if readable {
@@ -324,7 +324,7 @@ func contains(list []string, item string) bool {
 	return false
 }
 
-// Riesgo del cambio y lentes que le tocan. Determinista: mismas rutas y líneas, mismo resultado.
+// Risk of the change and the lenses that apply to it. Deterministic: same paths and lines, same result.
 func (r rule) hits(file string) bool {
 	if r.skip != nil && r.skip.MatchString(file) {
 		return false
@@ -363,7 +363,7 @@ func hasStack(stacks []any, name string) bool {
 	return false
 }
 
-// reason es un motivo de alto riesgo. Los que salen de una regla de ruta llevan la ruta (hasPath)
+// reason is a high-risk reason. Those that come from a path rule carry the path (hasPath)
 type reason struct {
 	code, path, detail string
 	hasPath            bool
@@ -482,7 +482,7 @@ func assess(root string, change candidate, escalated *escalation) assessment {
 			lenses = append(lenses, lens)
 		}
 	}
-	// Una razón por regla de ruta, con el lente que le toca
+	// One reason per path rule, with the lens that applies to it
 	hasSecurity := false
 	for _, each := range rules {
 		for _, file := range code {
@@ -494,7 +494,7 @@ func assess(root string, change candidate, escalated *escalation) assessment {
 			}
 		}
 	}
-	// Razones que salen del contenido del diff, del tamaño o del pedido del agente
+	// Reasons that come from the diff's content, its size or the agent's request
 	general := false
 	if !hasSecurity && security.MatchString(change.added) {
 		reasons = append(reasons, reason{code: "seguridad", detail: "el diff toca un atributo o una API de seguridad"})

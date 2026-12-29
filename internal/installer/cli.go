@@ -1,12 +1,12 @@
 package installer
 
 // mrydex-ai CLI
-// Instalador único de las skills del equipo (.NET 10 backend, Angular 22+ frontend y juegos) para
-// Antigravity, Claude Code, Cursor, Windsurf, GitHub Copilot, Codex y el estándar Agent Skills.
+// Single installer of the team skills (.NET 10 backend, Angular 22+ frontend and games) for
+// Antigravity, Claude Code, Cursor, Windsurf, GitHub Copilot, Codex and the Agent Skills standard.
 //
-// Comandos: install (por defecto), update, sync, uninstall, doctor, restore, review, usage, version. El estado de lo
-// instalado vive en ~/.mrydex-ai/state.json y cada corrida que cambia archivos del usuario deja un snapshot para
-// `restore`. `review <opción>` y `hook <nombre>` los atiende cmd/mrydex-ai antes de llegar acá.
+// Commands: install (default), update, sync, uninstall, doctor, restore, review, usage, version. The state of what is
+// installed lives in ~/.mrydex-ai/state.json and each run that changes user files leaves a snapshot for
+// `restore`. `review <option>` and `hook <name>` are handled by cmd/mrydex-ai before getting here.
 
 import (
 	"bufio"
@@ -25,11 +25,11 @@ var commands = []string{"install", "sync", "uninstall", "doctor", "restore", "re
 var (
 	agentNames     = []string{"all", "antigravity", "claude", "codex", "cursor", "windsurf", "universal", "copilot"}
 	advisorAliases = []string{"fable", "opus", "sonnet", "off"}
-	// Opciones que llevan un valor detrás
+	// Options that take a value after them
 	valued = []string{"-s", "--stack", "-a", "--agent", "-t", "--target", "--advisor"}
 )
 
-// Argumentos de la corrida, sin el comando
+// Run arguments, without the command
 var args []string
 
 func has(flags ...string) bool {
@@ -41,16 +41,16 @@ func has(flags ...string) bool {
 	return false
 }
 
-// Valor de una opción. ok = false si la opción no está.
+// Value of an option. ok = false if the option is not there.
 func argValue(flags ...string) (value string, ok bool) {
 	for _, flag := range flags {
 		for i, arg := range args {
 			if arg != flag {
 				continue
 			}
-			// `-a --global`: el valor falta; tomar el flag siguiente como valor instalaba otra cosa sin avisar
+			// `-a --global`: the value is missing; taking the next flag as a value installed something else without warning
 			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
-				fail("%s necesita un valor.", flag)
+				fail("%s needs a value.", flag)
 			}
 			return args[i+1], true
 		}
@@ -58,7 +58,7 @@ func argValue(flags ...string) (value string, ok bool) {
 	return "", false
 }
 
-// Primer argumento que no es una opción, o ""
+// First argument that is not an option, or ""
 func firstWord() string {
 	for _, arg := range args {
 		if !strings.HasPrefix(arg, "-") {
@@ -70,7 +70,7 @@ func firstWord() string {
 
 func isYes() bool { return has("-y", "--yes") }
 
-// Main corre el comando y devuelve el código de salida del proceso.
+// Main runs the command and returns the process exit code.
 func Main(argv []string) (code int) {
 	defer func() {
 		switch failure := recover().(type) {
@@ -78,10 +78,10 @@ func Main(argv []string) (code int) {
 		case exitError:
 			code = failure.code
 		case runError:
-			sayErr("%sError durante la ejecución:%s %v", red, reset, failure.err)
+			sayErr("%sError during execution:%s %v", red, reset, failure.err)
 			code = 1
 		default:
-			sayErr("%sError durante la ejecución:%s %v\n%s", red, reset, failure, debug.Stack())
+			sayErr("%sError during execution:%s %v\n%s", red, reset, failure, debug.Stack())
 			code = 1
 		}
 	}()
@@ -100,19 +100,19 @@ func Main(argv []string) (code int) {
 		return 0
 	}
 
-	// El comando va primero: detrás de una opción no se lee, y `--yes uninstall` instalaría
+	// The command goes first: after an option it is not read, and `--yes uninstall` would install
 	if len(argv) > 0 && strings.HasPrefix(argv[0], "-") {
 		for i := 1; i < len(argv); i++ {
 			if contains(commands, argv[i]) && !contains(valued, argv[i-1]) {
-				sayErr("%s✖ El comando va primero: %s %s [opciones]%s", red, pkgName, argv[i], reset)
+				sayErr("%s✖ The command goes first: %s %s [options]%s", red, pkgName, argv[i], reset)
 				return 1
 			}
 		}
 	}
 
-	// Una palabra suelta que no es un comando (un error de tipeo) no instala
+	// A loose word that is not a command (a typo) does not install
 	if len(argv) > 0 && !strings.HasPrefix(argv[0], "-") && !contains(commands, argv[0]) {
-		sayErr("%s✖ Comando desconocido: %s. Ver los comandos: %s help%s", red, argv[0], pkgName, reset)
+		sayErr("%s✖ Unknown command: %s. See the commands: %s help%s", red, argv[0], pkgName, reset)
 		return 1
 	}
 
@@ -131,11 +131,11 @@ func Main(argv []string) (code int) {
 	case has("--auto"):
 		opts.mode, opts.modeSet = permissionMode, true
 	}
-	// Advisor de Claude Code (§14.3.5): no se configura por defecto (medido: no mejora al ejecutor solo).
-	// `--advisor <modelo>` lo activa y el modelo decide cuándo consultarlo; `off` quita el que haya.
+	// Claude Code advisor (§14.3.5): not configured by default (measured: it does not improve the executor alone).
+	// `--advisor <model>` enables it and the model decides when to consult it; `off` removes the existing one.
 	opts.advisor, _ = argValue("--advisor")
 	if opts.advisor != "" && !contains(advisorAliases, opts.advisor) && !strings.HasPrefix(opts.advisor, "claude-") {
-		fail(`--advisor: valor inválido "%s". Usar %s o un id completo (claude-...).`, opts.advisor, strings.Join(advisorAliases, " | "))
+		fail(`--advisor: invalid value "%s". Use %s or a full id (claude-...).`, opts.advisor, strings.Join(advisorAliases, " | "))
 	}
 
 	switch command {
@@ -156,12 +156,12 @@ func Main(argv []string) (code int) {
 	case "version":
 		version()
 	case "review":
-		fail("review: assess | start | run -- <comando> | record | approve | status | mode on|off|status")
+		fail("review: assess | start | run -- <command> | record | approve | status | mode on|off|status")
 	}
 	return 0
 }
 
-// Stacks de --stack. given = false si la opción no está.
+// Stacks of --stack. given = false if the option is not there.
 func stacksArg() (keys []string, given bool) {
 	value, ok := argValue("-s", "--stack")
 	if !ok {
@@ -169,7 +169,7 @@ func stacksArg() (keys []string, given bool) {
 	}
 	keys = parseStacks(value)
 	if keys == nil {
-		fail("Stack desconocido: %s. Usar %s | all.", value, strings.Join(stackKeys, " | "))
+		fail("Unknown stack: %s. Use %s | all.", value, strings.Join(stackKeys, " | "))
 	}
 	return keys, true
 }
@@ -192,7 +192,7 @@ func agentList(value string) []string {
 	return names
 }
 
-// desiredState es cómo tiene que quedar la máquina.
+// desiredState is how the machine has to end up.
 type desiredState struct {
 	stacks            []string
 	agents            agentSet
@@ -200,16 +200,16 @@ type desiredState struct {
 	memory, memoryOff bool
 }
 
-// Deja la máquina en el estado pedido: skills, repos, subagentes, bloque global y settings de los
-// stacks de `desired`. Lo que el estado anterior tenía y ya no corresponde se borra. Sin stacks,
-// desinstala. `withExternal`: también instala/actualiza las herramientas de terceros y graphify.
+// Leaves the machine in the requested state: skills, repos, subagents, global block and settings of the
+// stacks in `desired`. What the previous state had and no longer applies is deleted. Without stacks,
+// it uninstalls. `withExternal`: also installs/updates the third-party tools and graphify.
 func apply(desired desiredState, prev *installState, withExternal bool) {
 	defer func() {
 		failure := recover()
 		if failure == nil {
 			return
 		}
-		// Corte a mitad de camino: tus archivos vuelven a como estaban antes de esta corrida
+		// Cut halfway: your files go back to how they were before this run
 		if _, isExit := failure.(exitError); !isExit && !opts.dryRun {
 			undoRun()
 		}
@@ -218,19 +218,19 @@ func apply(desired desiredState, prev *installState, withExternal bool) {
 	applyChanges(desired, prev, withExternal)
 }
 
-// undoRun devuelve los archivos de la persona que la corrida llegó a cambiar. Si eso también falla, queda dicho
-// dónde está el snapshot.
+// undoRun gives back the person's files that the run managed to change. If that also fails, it says
+// where the snapshot is.
 func undoRun() {
 	dir := snapshot.dir
 	defer func() {
 		if recover() != nil && dir != "" {
-			logWarn("La corrida falló y no se pudieron devolver todos los archivos: quedaron en %s", dir)
+			logWarn("The run failed and not all files could be given back: they are in %s", dir)
 		}
 	}()
 	if id := finishSnapshot(); id != "" {
 		restoreSnapshot(id)
 		finishSnapshot()
-		logWarn("La corrida falló: los archivos que había cambiado volvieron a como estaban (snapshot %s).", id)
+		logWarn("The run failed: the files it had changed went back to how they were (snapshot %s).", id)
 	}
 }
 
@@ -241,7 +241,7 @@ func installGlobalSkills(keys []string, dirs []skillDir) {
 	for _, key := range keys {
 		for _, target := range dirs {
 			if !installSkill(stacks[key], target.dir, target.label+" (global)") {
-				panic(runError{fmt.Errorf("no se pudo instalar %s en %s", stacks[key].skill, target.dir)})
+				panic(runError{fmt.Errorf("could not install %s in %s", stacks[key].skill, target.dir)})
 			}
 		}
 	}
@@ -254,7 +254,7 @@ func installRepoFiles(keys, repos []string) {
 	for _, root := range repos {
 		installWorkspace(root, keys)
 	}
-	// El binario que corren los hooks y la revisión con evidencia
+	// The binary that the hooks and the evidence-based review run
 	installBinary()
 }
 
@@ -266,12 +266,12 @@ func installExternalTools(keys, repos []string) {
 		setupGraphifyProject(root)
 	}
 	if opts.noExternal {
-		logDim("\n--no-external: sin caveman, skills externas ni plugins")
+		logDim("\n--no-external: no caveman, external skills or plugins")
 		return
 	}
-	// caveman, las skills externas y los CLIs de npm se bajan con npx
+	// caveman, the external skills and the npm CLIs are downloaded with npx
 	if !opts.dryRun && nodePath() == "" {
-		logWarn("Sin caveman, skills externas ni CLIs de npm: %s. Instalá Node y volvé a correr install", nodeMissing())
+		logWarn("No caveman, external skills or npm CLIs: %s. Install Node and run install again", nodeMissing())
 		return
 	}
 	installCaveman(repos)
@@ -286,9 +286,9 @@ func installExternalTools(keys, repos []string) {
 func prepareClaudeExternal() {
 	if opts.dryRun {
 		if !opts.noExternal {
-			logDim("[dry-run] Claude Code: activar %s y el MCP context7", strings.Join(pluginIDs(claudePlugins), ", "))
+			logDim("[dry-run] Claude Code: enable %s and the context7 MCP", strings.Join(pluginIDs(claudePlugins), ", "))
 		}
-		logDim("[dry-run] Claude Code: quitar restos de Headroom")
+		logDim("[dry-run] Claude Code: remove Headroom leftovers")
 		return
 	}
 	addUvBinToPath()
@@ -303,19 +303,19 @@ func configureClaude(keys []string, withExternal bool, settingsState *jsonx.Obje
 		cleanClaudeSettings(settingsState)
 		return
 	}
-	title("Claude Code", "hooks y configuración...")
+	title("Claude Code", "hooks and settings...")
 	if withExternal {
 		prepareClaudeExternal()
 	}
 	applyClaudeSettings(keys, settingsState)
 }
 
-// Memoria (por defecto): el binario y el MCP solo en install; el protocolo va en el bloque global.
-// sync y --no-external no bajan nada: ahí queda como estaba.
+// Memory (default): the binary and MCP only in install; the protocol goes in the global block.
+// sync and --no-external download nothing: there it stays as it was.
 func resolveMemory(desired desiredState, prev *installState, withExternal bool) bool {
 	had := prev != nil && prev.memory
 	withMemory := len(desired.stacks) > 0 && desired.memory
-	// Si la bajada falla (sin red), lo que ya estaba registrado no se quita: el próximo install reintenta
+	// If the download fails (no network), what was already registered is not removed: the next install retries
 	if withMemory && withExternal && !opts.noExternal {
 		withMemory = installMemory() || had
 	} else if withMemory {
@@ -327,50 +327,50 @@ func resolveMemory(desired desiredState, prev *installState, withExternal bool) 
 	return withMemory
 }
 
-// Ya no hay aviso de versión nueva al abrir sesión: se quita el hook que dejó una versión hasta la 4.0.37
+// There is no longer a new-version notice on opening a session: the hook that a version up to 4.0.37 left is removed
 func removeNoticeHooks(keys []string) {
 	changed, stuck := uninstallNoticeHooks()
 	removeUpdateStamps()
-	// En uninstall no queda nada propio: tampoco el script
+	// In uninstall nothing own remains: not the script either
 	if len(stuck) > 0 && len(keys) > 0 {
 		keepSilentScript()
 	}
 	if len(changed) > 0 {
-		logOk("Hook de aviso de versión nueva quitado: %s (la última versión se consulta con %s version)", strings.Join(changed, ", "), pkgName)
+		logOk("New-version warning hook removed: %s (check the latest version with %s version)", strings.Join(changed, ", "), pkgName)
 	}
 }
 
-// Quita un archivo propio del estado anterior que esta corrida ya no escribió
+// Removes an own file from the previous state that this run no longer wrote
 func pruneFile(file string, edited *[]string) {
 	if isDir(file) {
 		if !isOwnInstall(file) {
-			return // otra cosa ocupa esa carpeta: no se toca
+			return // something else occupies that folder: it is not touched
 		}
 		kept, err := keepEditedFolder(file)
 		if err != nil {
-			logWarn("%s tiene cambios tuyos y no se pudieron copiar (%s): no se quitó. Copiala a mano antes de volver a instalar", file, errCode(err))
-			// Sigue registrada con su hash anterior: la próxima corrida reintenta la copia
+			logWarn("%s has your changes and they could not be copied (%s): not removed. Copy it by hand before installing again", file, errCode(err))
+			// Still registered with its previous hash: the next run retries the copy
 			track(file)
 			carryFolder(file)
 			return
 		}
 		if kept != "" {
-			logWarn("%s tenía cambios tuyos: %s una copia en %s", file, pick(opts.dryRun, "quedaría", "quedó"), kept)
+			logWarn("%s had your changes: %s a copy in %s", file, pick(opts.dryRun, "would leave", "left"), kept)
 		}
 		if !opts.dryRun {
 			check(os.RemoveAll(file))
 		}
 	} else if isUserEdited(file) {
-		*edited = append(*edited, file) // lo editaste vos: deja de ser del paquete y queda donde está
+		*edited = append(*edited, file) // you edited it: it stops being the package's and stays where it is
 		return
 	} else {
 		removeFile(file)
 	}
 	removeEmptyParent(file)
-	logDim("  %s: %s", pick(opts.dryRun, "[dry-run] Quitar", "Quitado"), file)
+	logDim("  %s: %s", pick(opts.dryRun, "[dry-run] Remove", "Removed"), file)
 }
 
-// Poda: archivos propios del estado anterior que esta corrida ya no escribió. Devuelve los editados por el usuario
+// Pruning: own files of the previous state that this run no longer wrote. Returns the ones edited by the user
 func pruneStale(prev *installState, files []string) []string {
 	edited := append([]string{}, preserved...)
 	if prev == nil {
@@ -388,14 +388,14 @@ func reportEdited(edited []string) {
 	if len(edited) == 0 {
 		return
 	}
-	logWarn("%d archivos del paquete tienen cambios tuyos: no se pisaron ni se borraron.", len(edited))
+	logWarn("%d package files have your changes: they were not overwritten or deleted.", len(edited))
 	for _, file := range edited {
 		logDim("    %s", file)
 	}
-	logDim("    Para volver a la versión del paquete, borrá el archivo y corré sync.")
+	logDim("    To go back to the package version, delete the file and run sync.")
 }
 
-// Fases de applyChanges que llaman a stepDone: el total sale de acá, así el último paso es siempre 100%
+// Phases of applyChanges that call stepDone: the total comes from here, so the last step is always 100%
 const applySteps = 7
 
 func applyChanges(desired desiredState, prev *installState, withExternal bool) {
@@ -414,8 +414,8 @@ func applyChanges(desired desiredState, prev *installState, withExternal bool) {
 	installGlobalSkills(keys, firstDirs)
 	installRepoFiles(keys, repos)
 
-	// Subagentes y bloque global se escriben al final: `graphify install` reescribe ~/.claude/CLAUDE.md y
-	// borraría el bloque si corriera después. Los bloques que ya estaban se guardan antes y se devuelven después.
+	// Subagents and global block are written last: `graphify install` rewrites ~/.claude/CLAUDE.md and
+	// would delete the block if it ran afterwards. The blocks that were already there are saved before and returned afterwards.
 	var saved []savedBlocks
 	if !opts.dryRun {
 		saved = snapshotBlocks()
@@ -425,33 +425,33 @@ func applyChanges(desired desiredState, prev *installState, withExternal bool) {
 			ensureAiGitignore(root)
 		}
 	}
-	stepDone("Skills y archivos del repo")
+	stepDone("Skills and repo files")
 
 	if withExternal {
 		installExternalTools(keys, repos)
-		// Una herramienta de terceros puede crear la carpeta de un agente que está en el PATH (visto: ~/.gemini).
-		// Sus skills van en esta misma corrida: si no, doctor las marca en falta hasta el próximo install
+		// A third-party tool may create the folder of an agent that is on the PATH (seen: ~/.gemini).
+		// Its skills go in this same run: otherwise doctor marks them missing until the next install
 		installGlobalSkills(keys, lateSkillDirs(agents, firstDirs))
 	} else if len(keys) > 0 {
-		// sync no corre `graphify install`, pero alguien pudo correrlo a mano: su SKILL.md vuelve a quedar parchado
+		// sync does not run `graphify install`, but someone may have run it by hand: its SKILL.md is patched again
 		patchGraphifySkills()
 	}
-	stepDone("Herramientas de terceros")
+	stepDone("Third-party tools")
 	configureClaude(keys, withExternal, settingsState)
 	stepDone("Claude Code")
 	withMemory := resolveMemory(desired, prev, withExternal)
-	stepDone("Memoria")
+	stepDone("Memory")
 	removeNoticeHooks(keys)
-	stepDone("Avisos de versión")
+	stepDone("Version warnings")
 
 	if !opts.dryRun {
 		restoreBlocks(saved)
 	}
 	installSubagents(keys, agents, settingsState, pick(withMemory, memoryBlock, ""), mcpAgents)
-	stepDone("Subagentes y bloque global")
+	stepDone("Subagents and global block")
 
 	reportEdited(pruneStale(prev, trackedFiles()))
-	// Carpeta de hooks de Claude Code: si la poda sacó de ahí los scripts de las versiones hasta la 4.2.9 y quedó vacía
+	// Claude Code hooks folder: if pruning removed from there the scripts of versions up to 4.2.9 and it was left empty
 	removeEmptyParent(legacyHookDir())
 
 	if len(keys) > 0 {
@@ -460,25 +460,25 @@ func applyChanges(desired desiredState, prev *installState, withExternal bool) {
 	} else {
 		removeState()
 	}
-	stepDone("Limpieza y estado")
+	stepDone("Cleanup and state")
 	if opts.dryRun {
 		return
 	}
 	if id := finishSnapshot(); id != "" {
-		logDim("\nSnapshot %s guardado. Deshacer los cambios en tus archivos: %s restore %s", id, pkgName, id)
+		logDim("\nSnapshot %s saved. Undo the changes in your files: %s restore %s", id, pkgName, id)
 	}
 }
 
-func cancelInstall() { say("%sInstalación cancelada.%s", yellow, reset) }
+func cancelInstall() { say("%sInstall cancelled.%s", yellow, reset) }
 
-// Devuelve los stacks elegidos, o nil si se canceló
+// Returns the chosen stacks, or nil if cancelled
 func askStacks() []string {
-	say("%s¿Qué querés instalar?%s", bold, reset)
-	say("  %s1)%s %sTodo%s", green, reset, bold, reset)
+	say("%sWhat do you want to install?%s", bold, reset)
+	say("  %s1)%s %sAll%s", green, reset, bold, reset)
 	for i, key := range stackKeys {
 		say("  %s%d)%s %s", green, i+2, reset, stacks[key].label)
 	}
-	answer := ask(fmt.Sprintf("%sOpción [1-%d], o varias con coma: 2,3 (default 1): %s", cyan, len(stackKeys)+1, reset))
+	answer := ask(fmt.Sprintf("%sOption [1-%d], or several with a comma: 2,3 (default 1): %s", cyan, len(stackKeys)+1, reset))
 	if answer == "" {
 		answer = "1"
 	}
@@ -486,7 +486,7 @@ func askStacks() []string {
 	for _, item := range strings.Split(answer, ",") {
 		number, err := strconv.Atoi(jsTrim(item))
 		if err != nil {
-			number = 0 // no es una opción
+			number = 0 // it is not an option
 		}
 		if number == 1 {
 			return append([]string{}, stackKeys...)
@@ -504,19 +504,19 @@ func askStacks() []string {
 	return filter(stackKeys, func(key string) bool { return contains(picked, key) })
 }
 
-// Devuelve el agente elegido, o "" si se canceló
+// Returns the chosen agent, or "" if cancelled
 func askAgent(repoRoot string) string {
-	projectHint := "Global (no estás en un repo)"
+	projectHint := "Global (you are not in a repo)"
 	if repoRoot != "" {
 		projectHint = "Global + repo " + repoRoot
 	}
-	say("\n%s¿Dónde?%s", bold, reset)
-	say("  %s1)%s %sTodos los agentes instalados%s %s(Claude Code, Codex, Cursor, Copilot, Gemini CLI y los demás. %s)%s", green, reset, bold, reset, dim, projectHint, reset)
+	say("\n%sWhere?%s", bold, reset)
+	say("  %s1)%s %sAll installed agents%s %s(Claude Code, Codex, Cursor, Copilot, Gemini CLI and the rest. %s)%s", green, reset, bold, reset, dim, projectHint, reset)
 	say("  %s2)%s Antigravity global %s(~/.gemini/config/skills/)%s", green, reset, dim, reset)
 	say("  %s3)%s Claude Code global %s(~/.claude/skills/)%s", green, reset, dim, reset)
 	say("  %s4)%s Codex global %s(~/.agents/skills/)%s", green, reset, dim, reset)
-	say("  %s5)%s Cancelar\n", green, reset)
-	answer := ask(fmt.Sprintf("%sOpción [1-5] (default 1): %s", cyan, reset))
+	say("  %s5)%s Cancel\n", green, reset)
+	answer := ask(fmt.Sprintf("%sOption [1-5] (default 1): %s", cyan, reset))
 	if answer == "" {
 		answer = "1"
 	}
@@ -529,7 +529,7 @@ func askAgent(repoRoot string) string {
 	return options[number-1]
 }
 
-// Primera vez, sin opciones y con alguien delante: se pregunta
+// First time, without options and with someone in front: it asks
 func shouldPrompt(explicit bool, prev *installState) bool {
 	explicit = explicit || has("-g", "--global", "-w", "--workspace", "-b", "--bridge") || isYes() ||
 		has("--memory", "--no-memory", "--auto", "--no-auto", "--bypass", "--no-bypass")
@@ -538,7 +538,7 @@ func shouldPrompt(explicit bool, prev *installState) bool {
 
 func installCustomTarget(customTarget, agentArg string, keys []string, cwd string) {
 	if agentArg != "" {
-		logDim("Aviso: --target tiene prioridad; se ignora --agent %s.", agentArg)
+		logDim("Warning: --target takes priority; --agent %s is ignored.", agentArg)
 	}
 	targetDir := customTarget
 	if !filepath.IsAbs(targetDir) {
@@ -548,14 +548,14 @@ func installCustomTarget(customTarget, agentArg string, keys []string, cwd strin
 		keys = stackKeys
 	}
 	for _, key := range keys {
-		if !installSkill(stacks[key], targetDir, "directorio personalizado") {
+		if !installSkill(stacks[key], targetDir, "custom directory") {
 			panic(exitError{1})
 		}
 	}
 }
 
-// Agentes que quedan instalados: los de antes más los pedidos. Sin --agent, la primera vez (o con --yes) son
-// todos; el agentArg que devuelve ya lo dice.
+// Agents that stay installed: the previous ones plus the requested. Without --agent, the first time (or with --yes) it is
+// all of them; the agentArg it returns already says so.
 func resolveAgents(prev *installState, agentArg string) (string, agentSet) {
 	if agentArg == "" && (prev == nil || isYes()) {
 		agentArg = "all"
@@ -567,7 +567,7 @@ func resolveAgents(prev *installState, agentArg string) (string, agentSet) {
 	if agentArg == "" {
 		return agentArg, agents
 	}
-	// cursor, windsurf, universal y copilot no tienen carpeta propia de skills: usan las de todos
+	// cursor, windsurf, universal and copilot have no skills folder of their own: they use everyone's
 	picked := agentList(agentArg)
 	for _, name := range picked {
 		if _, ok := coreSkillDir(name); !ok {
@@ -580,7 +580,7 @@ func resolveAgents(prev *installState, agentArg string) (string, agentSet) {
 	return agentArg, agentSet{list: unique(append(append([]string{}, agents.list...), picked...))}
 }
 
-// Agentes que también reciben la skill y los archivos puente en el repo actual
+// Agents that also receive the skill and the bridge files in the current repo
 var repoAgents = []string{"all", "cursor", "windsurf", "universal", "codex", "copilot"}
 
 func resolveRepos(prev *installState, repoRoot, agentArg string, agents agentSet) []string {
@@ -602,8 +602,8 @@ func resolveRepos(prev *installState, repoRoot, agentArg string, agents agentSet
 	return unique(repos)
 }
 
-// install suma: nunca achica lo que ya estaba (para quitar, uninstall). Sin --stack van todos los stacks, también con
-// estado previo: `update` corre este install, y así un stack nuevo llega solo, aun desde un `update` de una versión vieja
+// install adds: it never shrinks what was already there (to remove, uninstall). Without --stack all stacks go, also with a
+// previous state: `update` runs this install, and this way a new stack arrives on its own, even from an `update` of an old version
 func buildDesired(prev *installState, keys []string, agentArg, repoRoot string) desiredState {
 	if keys == nil {
 		keys = stackKeys
@@ -614,7 +614,7 @@ func buildDesired(prev *installState, keys []string, agentArg, repoRoot string) 
 		stacks: filter(stackKeys, func(key string) bool { return contains(keys, key) || (prev != nil && contains(prev.stacks, key)) }),
 		agents: agents,
 		repos:  resolveRepos(prev, repoRoot, agentArg, agents),
-		// Activa por defecto. --no-memory la quita y se recuerda; --memory la vuelve a poner
+		// On by default. --no-memory removes it and is remembered; --memory puts it back
 		memory:    !memoryOff,
 		memoryOff: memoryOff,
 	}
@@ -632,23 +632,23 @@ func printInstallDone(desired desiredState) {
 	if len(desired.repos) > 0 {
 		repos = " " + dim + "· repos: " + strings.Join(desired.repos, ", ") + reset
 	}
-	say("\n%s%s✔ ¡Configuración completada!%s %sStacks: %s%s\n\n%sSkills en:%s %s%s\n%sSe cargan solas en un repo de su stack. A mano: %s%s\n",
-		bold, green, reset, dim, strings.Join(desired.stacks, ", "), reset, bold, reset, strings.Join(where, ", "), repos, dim, strings.Join(skills, " y "), reset)
-	// Con npx el paquete corre desde una carpeta temporal: el comando no queda en el PATH si no se instala
+	say("\n%s%s✔ Setup complete!%s %sStacks: %s%s\n\n%sSkills in:%s %s%s\n%sThey load on their own in a repo of their stack. By hand: %s%s\n",
+		bold, green, reset, dim, strings.Join(desired.stacks, ", "), reset, bold, reset, strings.Join(where, ", "), repos, dim, strings.Join(skills, " and "), reset)
+	// With npx the package runs from a temporary folder: the command is not left on the PATH if it is not installed
 	switch status, installed := installGlobalCommand(npm); {
 	case status == globalInstalled:
-		say("%s✔%s Comando %s%s%s v%s instalado. Chequear la instalación: %s%s doctor%s\n%sSi la terminal no lo reconoce, abrí una nueva. Los demás comandos: %s help%s\n",
+		say("%s✔%s Command %s%s%s v%s installed. Check the installation: %s%s doctor%s\n%sIf the terminal does not recognize it, open a new one. The other commands: %s help%s\n",
 			green, reset, cyan, pkgName, reset, installed, cyan, pkgName, reset, dim, pkgName, reset)
 	case status == globalMissing:
-		say("%sEl comando \"%s\" no quedó instalado (npx no deja el comando): escribirlo a secas da \"no se reconoce\".%s\n  Chequear la instalación:      %s%s doctor%s\n  Dejar el comando %s:   %snpm install -g --allow-git=root %s%s\n%ssync, restore y uninstall se corren igual que doctor.%s\n",
+		say("%sThe command \"%s\" was not installed (npx does not leave the command): typing it alone gives \"not recognized\".%s\n  Check the installation:       %s%s doctor%s\n  Install the command %s:   %snpm install -g --allow-git=root %s%s\n%ssync, restore and uninstall are run the same way as doctor.%s\n",
 			yellow, pkgName, reset, cyan, installCmd, reset, pkgName, cyan, npmRepo, reset, dim, reset)
 	case !opts.dryRun && !inPath(binDir()) && !commandInPath():
-		// Binario suelto que no quedó en el PATH: el comando es el que dejó install en su carpeta
-		say("%sEl comando quedó en %s. Para escribir \"%s\" a secas en cualquier terminal, sumá %s al PATH.%s\n", dim, binPath(), pkgName, binDir(), reset)
+		// Standalone binary that was not left on the PATH: the command is the one install left in its folder
+		say("%sThe command is in %s. To type \"%s\" alone in any terminal, add %s to the PATH.%s\n", dim, binPath(), pkgName, binDir(), reset)
 	}
 }
 
-// commandInPath dice si escribir `mrydex-ai` a secas encuentra un comando.
+// commandInPath says whether typing a bare `mrydex-ai` finds a command.
 func commandInPath() bool {
 	_, err := lookExe(pkgName)
 	return err == nil
@@ -656,11 +656,11 @@ func commandInPath() bool {
 
 func install() {
 	banner()
-	say("\n%s%s=== %s v%s: skills del equipo para agentes de IA ===%s", bold, magenta, pkgName, pkgVersion, reset)
-	logDim("Compatible con Antigravity, Claude Code, Cursor, Windsurf, Copilot & Codex\n")
+	say("\n%s%s=== %s v%s: team skills for AI agents ===%s", bold, magenta, pkgName, pkgVersion, reset)
+	logDim("Compatible with Antigravity, Claude Code, Cursor, Windsurf, Copilot & Codex\n")
 
 	cwd := must(os.Getwd())
-	// Fuera de un repo git todo se instala global; dentro, además en la raíz del repo.
+	// Outside a git repo everything is installed globally; inside, also at the repo root.
 	repoRoot := getRepoRoot(cwd)
 	prev := readState()
 	keys, stacksGiven := stacksArg()
@@ -670,11 +670,11 @@ func install() {
 		picked := agentList(agentArg)
 		for _, name := range picked {
 			if !contains(agentNames, name) {
-				fail("Agente desconocido: %s. Ver --help.", name)
+				fail("Unknown agent: %s. See --help.", name)
 			}
 		}
 		if len(picked) == 0 {
-			fail("Agente desconocido: %s. Ver --help.", pick(agentArg != "", agentArg, "(vacío)"))
+			fail("Unknown agent: %s. See --help.", pick(agentArg != "", agentArg, "(empty)"))
 		}
 	}
 
@@ -697,7 +697,7 @@ func install() {
 	printInstallDone(desired)
 }
 
-// Las opciones que siguen a `update` pasan tal cual al `install` de la versión nueva
+// The options that follow `update` pass as they are to the new version's `install`
 func update() {
 	installArgs := filter(args, func(arg string) bool { return arg != "--dry-run" })
 	updated := false
@@ -707,31 +707,31 @@ func update() {
 		updated = updateByRelease(installArgs)
 	}
 	if !updated {
-		fail("No se pudo actualizar. A mano: %s install", installCmd)
+		fail("Could not update. By hand: %s install", installCmd)
 	}
 }
 
-// Solo lectura: versión de este comando, la de lo instalado y la última publicada (consulta la red cada vez)
+// Read-only: this command's version, the installed one's and the latest published (queries the network every time)
 func version() {
 	prev := readState()
 	say("%s%s v%s%s", bold, pkgName, pkgVersion, reset)
 	if prev == nil {
-		logDim("Sin instalación registrada. Instalar: %s install", pkgName)
+		logDim("No installation registered. Install: %s install", pkgName)
 	} else if prev.version != pkgVersion {
-		logWarn("Lo instalado quedó en v%s. Ponerlo al día: %s install", prev.version, pkgName)
+		logWarn("What is installed stayed at v%s. Bring it up to date: %s install", prev.version, pkgName)
 	}
 	latest := publishedVersion()
 	switch {
 	case latest == "":
-		logDim("No se pudo consultar la última versión (sin red, sin acceso al repo o consulta apagada).")
+		logDim("Could not check the latest version (no network, no access to the repo or check turned off).")
 	case isNewer(latest, pkgVersion):
-		logWarn("Hay una versión nueva: v%s. Actualizar: %s update", latest, pkgName)
+		logWarn("There is a new version: v%s. Update: %s update", latest, pkgName)
 	default:
-		logOk("Estás en la última versión (publicada: v%s).", latest)
+		logOk("You are on the latest version (published: v%s).", latest)
 	}
 }
 
-// desired es lo instalado, como pedido: lo que reaplica `sync`.
+// desired is what is installed, as requested: what `sync` reapplies.
 func (state *installState) desired() desiredState {
 	return desiredState{stacks: state.stacks, agents: state.agents, repos: state.repos, memory: state.memory, memoryOff: state.memoryOff}
 }
@@ -739,28 +739,28 @@ func (state *installState) desired() desiredState {
 func syncInstalled() {
 	prev := readState()
 	if prev == nil {
-		fail("No hay una instalación de %s registrada. Correr primero: %s install", pkgName, pkgName)
+		fail("There is no %s installation registered. Run first: %s install", pkgName, pkgName)
 	}
 	say("\n%s%s=== %s sync ===%s %s%s%s", bold, magenta, pkgName, reset, dim, strings.Join(prev.stacks, ", "), reset)
 	apply(prev.desired(), prev, false)
-	say("\n%s%s✔ Sincronizado.%s %sHerramientas de terceros (caveman, skills externas, plugins, graphify): %s install%s", bold, green, reset, dim, pkgName, reset)
+	say("\n%s%s✔ Synced.%s %sThird-party tools (caveman, external skills, plugins, graphify): %s install%s", bold, green, reset, dim, pkgName, reset)
 }
 
-// Con --yes o --dry-run no pregunta; sin terminal no hay a quién preguntar
+// With --yes or --dry-run it does not ask; without a terminal there is no one to ask
 func confirmUninstall() bool {
 	if isYes() || opts.dryRun {
 		return true
 	}
 	if !isTerminal() {
-		fail("Sin terminal interactiva: confirmar con --yes.")
+		fail("No interactive terminal: confirm with --yes.")
 	}
-	return contains([]string{"s", "si", "sí", "y", "yes"}, strings.ToLower(ask(cyan+"¿Continuar? [s/N]: "+reset)))
+	return contains([]string{"s", "si", "sí", "y", "yes"}, strings.ToLower(ask(cyan+"Continue? [y/N]: "+reset)))
 }
 
 func uninstall() {
 	prev := readState()
 	if prev == nil {
-		fail("No hay una instalación de %s registrada (%s). Los paquetes anteriores (skills-backend-mrydex, skills-frontend-mrydex) no dejaban estado: no se quitan desde acá.", pkgName, stateDir())
+		fail("There is no %s installation registered (%s). The earlier packages (skills-backend-mrydex, skills-frontend-mrydex) left no state: they are not removed from here.", pkgName, stateDir())
 	}
 	wanted, given := stacksArg()
 	if !given {
@@ -768,24 +768,24 @@ func uninstall() {
 	}
 	removed := filter(wanted, func(key string) bool { return contains(prev.stacks, key) })
 	if len(removed) == 0 {
-		fail("Ese stack no está instalado. Instalado: %s", strings.Join(prev.stacks, ", "))
+		fail("That stack is not installed. Installed: %s", strings.Join(prev.stacks, ", "))
 	}
 	remaining := filter(prev.stacks, func(key string) bool { return !contains(removed, key) })
 	withExternal := has("--all")
-	// Sin poder leerlo no se pueden quitar los hooks: borrar el resto los dejaría corriendo sin nada instalado
+	// Without being able to read it the hooks cannot be removed: deleting the rest would leave them running with nothing installed
 	if settingsPath := claudeSettingsPath(); exists(settingsPath) && readJSONObject(settingsPath) == nil {
-		fail("%s no es JSON válido: no se quitó nada. Corregilo y volvé a correr uninstall.", settingsPath)
+		fail("%s is not valid JSON: nothing was removed. Fix it and run uninstall again.", settingsPath)
 	}
 
 	say("\n%s%s=== %s uninstall ===%s", bold, magenta, pkgName, reset)
 	remainingNote := ""
 	if len(remaining) > 0 {
-		remainingNote = " (queda " + strings.Join(remaining, ", ") + ")"
+		remainingNote = " (" + strings.Join(remaining, ", ") + " kept)"
 	}
-	say("Se quita: %s%s%s%s", bold, strings.Join(labelsOf(removed), ", "), reset, remainingNote)
-	say("%sSkills, subagentes, bloque global, hooks y la configuración que agregó este instalador%s.%s", dim, pick(withExternal, ", más skills externas, plugins y context7", ""), reset)
+	say("Removing: %s%s%s%s", bold, strings.Join(labelsOf(removed), ", "), reset, remainingNote)
+	say("%sSkills, subagents, global block, hooks and the settings this installer added%s.%s", dim, pick(withExternal, ", plus external skills, plugins and context7", ""), reset)
 	if !confirmUninstall() {
-		say("%sCancelado.%s", yellow, reset)
+		say("%sCancelled.%s", yellow, reset)
 		return
 	}
 
@@ -796,15 +796,15 @@ func uninstall() {
 		uninstallExternal(removed, remaining)
 	}
 
-	say("\n%s%s✔ %s%s", bold, green, pick(opts.dryRun, "[dry-run] Nada se quitó.", "Desinstalado."), reset)
-	logDim("No se tocan: graphify (uv tool uninstall graphifyy / pip uninstall graphifyy), caveman (claude plugin uninstall caveman@caveman)%s.", pick(withExternal, "", ", skills externas y plugins (--all los quita)"))
-	// El comando no se quita solo: borrarse a sí mismo mientras corre no es seguro
+	say("\n%s%s✔ %s%s", bold, green, pick(opts.dryRun, "[dry-run] Nothing was removed.", "Uninstalled."), reset)
+	logDim("Left alone: graphify (uv tool uninstall graphifyy / pip uninstall graphifyy), caveman (claude plugin uninstall caveman@caveman)%s.", pick(withExternal, "", ", external skills and plugins (--all removes them)"))
+	// The command is not removed on its own: deleting itself while running is not safe
 	if len(remaining) == 0 {
-		logDim("Para quitar también el comando %s: borrar %s (y, si lo instalaste con npm, npm uninstall -g %s)", pkgName, binDir(), pkgName)
+		logDim("To also remove the %s command: delete %s (and, if you installed it with npm, npm uninstall -g %s)", pkgName, binDir(), pkgName)
 	}
 }
 
-// Skills externas que ya no usa ningún stack instalado; plugins y context7 solo si no queda ninguno
+// External skills that no installed stack uses anymore; plugins and context7 only if none remains
 func uninstallExternal(removed, remaining []string) {
 	home := homeDir()
 	kept := skillNames(externalFor(remaining))
@@ -813,7 +813,7 @@ func uninstallExternal(removed, remaining []string) {
 		ponytail = append(ponytail, filter(dirNames(filepath.Join(home, dir, "skills")), func(name string) bool { return strings.HasPrefix(name, "ponytail") })...)
 	}
 	ponytail = unique(ponytail)
-	// Sin stacks instalados se quitan las de todos: las de un stack quitado antes sin --all siguen ahí
+	// Without installed stacks those of all of them are removed: those of a stack removed earlier without --all are still there
 	from := removed
 	if len(remaining) == 0 {
 		from = stackKeys
@@ -828,22 +828,22 @@ func uninstallExternal(removed, remaining []string) {
 			names = append(names, name)
 		}
 	}
-	title("Skills externas", fmt.Sprintf("%d a quitar", len(names)))
+	title("External skills", fmt.Sprintf("%d to remove", len(names)))
 	if len(names) > 0 {
 		removeArgs := removeSkillsArgs(names)
 		switch {
 		case opts.dryRun:
 			logDim("[dry-run] npx %s", strings.Join(removeArgs, " "))
 		case runNpx(home, removeArgs...).ok:
-			logOk("quitadas: %s", strings.Join(names, ", "))
+			logOk("removed: %s", strings.Join(names, ", "))
 		default:
-			logWarn("no se pudieron quitar. Correr a mano: npx %s", strings.Join(removeArgs, " "))
+			logWarn("could not be removed. Run by hand: npx %s", strings.Join(removeArgs, " "))
 		}
 	}
 	if len(remaining) > 0 {
 		return
 	}
-	// Cada plugin está activo con el id del marketplace desde el que se instaló (el oficial cambió de nombre)
+	// Each plugin is active with the id of the marketplace it was installed from (the official one changed its name)
 	var lines []string
 	enabled := readJSONObject(claudeSettingsPath()).Object("enabledPlugins").Keys()
 	for _, plugin := range claudePlugins {
@@ -863,23 +863,23 @@ func uninstallExternal(removed, remaining []string) {
 		case runShell(line, home).ok:
 			logOk("%s", line)
 		default:
-			logWarn("falló: %s", line)
+			logWarn("failed: %s", line)
 		}
 	}
 }
 
 func printSnapshots(snapshots []snapshotInfo) {
 	if len(snapshots) == 0 {
-		say("Sin snapshots todavía.")
+		say("No snapshots yet.")
 		return
 	}
 	for _, item := range snapshots {
-		say("%s%s%s %sv%s, %d archivos%s", bold, item.id, reset, dim, item.version, len(item.entries), reset)
+		say("%s%s%s %sv%s, %d files%s", bold, item.id, reset, dim, item.version, len(item.entries), reset)
 		for _, entry := range item.entries {
-			say("  %s%s: %s%s", dim, pick(entry.existed, "vuelve a como estaba", "se borra (no existía)"), entry.path, reset)
+			say("  %s%s: %s%s", dim, pick(entry.existed, "goes back to how it was", "is deleted (did not exist)"), entry.path, reset)
 		}
 	}
-	say("\nRestaurar: %s restore latest | <id>", pkgName)
+	say("\nRestore: %s restore latest | <id>", pkgName)
 }
 
 func restore() {
@@ -901,43 +901,43 @@ func restore() {
 		changed = restoreSnapshot(target)
 	}
 	if changed < 0 {
-		fail("No existe el snapshot %s. Ver: %s restore --list", id, pkgName)
+		fail("Snapshot %s does not exist. See: %s restore --list", id, pkgName)
 	}
 	undo := ""
 	if !opts.dryRun {
 		undo = finishSnapshot()
 	}
-	logOk("%sSnapshot %s: %d archivos restaurados", pick(opts.dryRun, "[dry-run] ", ""), target, changed)
+	logOk("%sSnapshot %s: %d files restored", pick(opts.dryRun, "[dry-run] ", ""), target, changed)
 	if undo != "" {
-		logDim("Estado anterior guardado en el snapshot %s.", undo)
+		logDim("Previous state saved in snapshot %s.", undo)
 	}
-	logDim("restore devuelve tus archivos (settings.json, CLAUDE.md, AGENTS.md, .gitignore...). Las skills y subagentes propios se reponen con: %s sync (o %s install, si habías desinstalado)", pkgName, pkgName)
+	logDim("restore gives back your files (settings.json, CLAUDE.md, AGENTS.md, .gitignore...). The package's own skills and subagents are put back with: %s sync (or %s install, if you had uninstalled)", pkgName, pkgName)
 }
 
-// Prende o apaga el mod del uso del plan. No reinstala nada más: conserva la versión del estado
+// Turns the plan usage mod on or off. It reinstalls nothing else: it keeps the state's version
 func usage() {
 	action := firstWord()
 	if action == "" {
 		action = "status"
 	}
 	if !contains([]string{"on", "off", "status"}, action) {
-		fail(`usage: opción desconocida "%s". Usar on | off | status`, action)
+		fail(`usage: unknown option "%s". Use on | off | status`, action)
 	}
 	prev := readState()
 	if action == "status" {
-		say("Uso del plan en Claude Code: %s. Cambiarlo: %s usage on | off", pick(prev != nil && prev.settings.Bool("usageMod"), "activado", "desactivado"), pkgName)
+		say("Plan usage in Claude Code: %s. Change it: %s usage on | off", pick(prev != nil && prev.settings.Bool("usageMod"), "on", "off"), pkgName)
 		return
 	}
 	if prev == nil {
-		fail("No hay una instalación de %s registrada. Correr primero: %s install", pkgName, pkgName)
+		fail("There is no %s installation registered. Run first: %s install", pkgName, pkgName)
 	}
 	settingsPath := claudeSettingsPath()
 	settings := readJSONObject(settingsPath)
 	if settings == nil {
-		fail("%s no es JSON válido: no se cambió nada.", settingsPath)
+		fail("%s is not valid JSON: nothing was changed.", settingsPath)
 	}
 	if !exists(filepath.Dir(settingsPath)) {
-		fail("Claude Code no está instalado (falta ~/.claude).")
+		fail("Claude Code is not installed (~/.claude is missing).")
 	}
 
 	isOn := action == "on"
@@ -953,5 +953,5 @@ func usage() {
 	if !opts.dryRun {
 		finishSnapshot()
 	}
-	logOk("%sUso del plan %s. Vale para las sesiones nuevas de Claude Code", pick(opts.dryRun, "[dry-run] ", ""), pick(isOn, "activado", "desactivado"))
+	logOk("%sPlan usage %s. Applies to new Claude Code sessions", pick(opts.dryRun, "[dry-run] ", ""), pick(isOn, "on", "off"))
 }

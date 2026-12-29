@@ -8,16 +8,16 @@ import (
 	"syscall"
 )
 
-// platformInit prepara el proceso para los comandos del instalador.
+// platformInit prepares the process for the installer's commands.
 func platformInit() {
-	// Windows busca un ejecutable primero en la carpeta actual, que puede ser un repo ajeno: así cmd.exe y los
-	// procesos hijos solo usan el PATH. `review run` corre con el valor que traía la terminal (ver Main).
+	// Windows looks for an executable first in the current folder, which may be a foreign repo: this way cmd.exe and the
+	// child processes use only the PATH. `review run` runs with the value the terminal brought (see Main).
 	os.Setenv("NoDefaultCurrentDirectoryInExePath", "1")
 	enableColors()
 }
 
-// shellCommand arma `cmd.exe /d /s /c "<línea>"`. La línea va entera y sin volver a escapar, como la escribiría
-// la persona en la terminal.
+// shellCommand builds `cmd.exe /d /s /c "<line>"`. The line goes whole and without re-escaping, as the person would write it in
+// the terminal.
 func shellCommand(ctx context.Context, line string) *exec.Cmd {
 	shell := os.Getenv("ComSpec")
 	if shell == "" {
@@ -28,17 +28,17 @@ func shellCommand(ctx context.Context, line string) *exec.Cmd {
 	return cmd
 }
 
-// shellQuote deja un texto como un solo argumento de la línea de runShell.
+// shellQuote leaves a text as a single argument of the runShell line.
 func shellQuote(text string) string { return `"` + text + `"` }
 
-// Otro proceso tiene abierto el archivo (un editor que mira la carpeta, el antivirus)
+// Another process has the file open (an editor watching the folder, the antivirus)
 func isBusy(err error) bool {
 	const sharingViolation, lockViolation = syscall.Errno(32), syscall.Errno(33)
 	return errors.Is(err, sharingViolation) || errors.Is(err, lockViolation)
 }
 
-// enableColors prende las secuencias ANSI de la consola de Windows: sin esto una consola vieja (conhost)
-// muestra los códigos de color como texto. Node lo hacía solo.
+// enableColors turns on the ANSI sequences of the Windows console: without this an old console (conhost)
+// shows the color codes as text. Node did it on its own.
 func enableColors() {
 	const virtualTerminal = 0x0004
 	setMode := syscall.NewLazyDLL("kernel32.dll").NewProc("SetConsoleMode")

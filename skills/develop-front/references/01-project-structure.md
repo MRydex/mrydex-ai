@@ -1,126 +1,126 @@
-## 1. Estructura de Carpetas
+## 1. Folder Structure
 
-**Índice**: [1.1](#11-regla-de-ubicación-por-alcance-servicios-y-modelos) Regla de ubicación por
-alcance · [1.2](#12-reglas-clave-de-estructura) Reglas clave de estructura ·
-[1.3](#13-naming-oficial-angular-2022) Naming oficial · [1.4](#14-componentización-modularidad-y-regla-anti-monolitos-dividir-con-sentido)
-Componentización, modularidad y regla anti-monolitos ([1.4.1](#141-cómo-descomponer-un-componente-y-template-monolítico-smart-vs-dumb)
-Componente/template, [1.4.2](#142-cómo-descomponer-un-servicio-monolítico) Servicio).
+**Index**: [1.1](#11-placement-rule-by-scope-services-and-models) Placement rule by
+scope · [1.2](#12-key-structure-rules) Key structure rules ·
+[1.3](#13-official-naming-angular-2022) Official naming · [1.4](#14-componentization-modularity-and-anti-monolith-rule-split-sensibly)
+Componentization, modularity and anti-monolith rule ([1.4.1](#141-how-to-break-down-a-monolithic-component-and-template-smart-vs-dumb)
+Component/template, [1.4.2](#142-how-to-break-down-a-monolithic-service) Service).
 
-Estructura **por zona de acceso** (la del proyecto base del equipo):
+Structure **by access zone** (the one from the team's base project):
 
-- **`protected/`**: lo que se ve **antes** de entrar a la app: auth OpenID, login y páginas de error.
-- **`private/`**: las pantallas de la app, detrás del `authGuard`. Una carpeta por **módulo** de
-  negocio (vertical slice). En esta guía, "feature" y "módulo" son lo mismo: una carpeta dentro de
+- **`protected/`**: what is seen **before** entering the app: OpenID auth, login and error pages.
+- **`private/`**: the app screens, behind the `authGuard`. One folder per business **module**
+  (vertical slice). In this guide, "feature" and "module" are the same thing: a folder inside
   `private/`.
-- **`interceptors/`**: concerns HTTP transversales y providers globales (locale).
-- **`shared/`**: lo que usan **varios** módulos, sin lógica de negocio de ninguno ("Scope Rule": lo que usa un solo módulo vive en ese módulo).
+- **`interceptors/`**: cross-cutting HTTP concerns and global providers (locale).
+- **`shared/`**: what **several** modules use, with no business logic from any of them ("Scope Rule": what only one module uses lives in that module).
 
-Los módulos no dependen entre sí; usan `shared/`. **Las dependencias van de `private/` → `shared/`,
-nunca al revés.**
+Modules do not depend on each other; they use `shared/`. **Dependencies go from `private/` → `shared/`,
+never the other way around.**
 
 ```text
 src/
-├── main.ts                    # bootstrap (siempre en src/, nombre fijo)
-├── index.html                 # incluye el splash de carga previo al bootstrap
-├── appsettings.json           # versión publicada; se lee en runtime (ver §10.4)
+├── main.ts                    # bootstrap (always in src/, fixed name)
+├── index.html                 # includes the loading splash before the bootstrap
+├── appsettings.json           # published version; read at runtime (see §10.4)
 ├── app/
-│   ├── app.config.ts          # providers de root
-│   ├── app.routes.ts          # rutas raíz con lazy loading
-│   ├── app.ts                 # componente raíz standalone (sin sufijo .component)
+│   ├── app.config.ts          # root providers
+│   ├── app.routes.ts          # root routes with lazy loading
+│   ├── app.ts                 # standalone root component (no .component suffix)
 │   ├── app.html
 │   ├── app.scss
 │   │
-│   ├── interceptors/          # Interceptores funcionales transversales (ver §5)
+│   ├── interceptors/          # Cross-cutting functional interceptors (see §5)
 │   │   ├── spinner-interceptor.ts
 │   │   ├── error-interceptor.ts
 │   │   ├── date-interceptor.ts
 │   │   ├── http-context.ts            # HttpContextTokens: SKIP_SPINNER, SKIP_ERROR_HANDLER
-│   │   └── locale-providers.ts        # provideLocale(): es-AR para pipes de fecha y número
+│   │   └── locale-providers.ts        # provideLocale(): es-AR for date and number pipes
 │   │
-│   ├── protected/             # Antes de entrar: auth, login, errores
+│   ├── protected/             # Before entering: auth, login, errors
 │   │   ├── auth/
-│   │   │   ├── auth-config.ts         # AuthConfig de angular-oauth2-oidc
-│   │   │   ├── service/auth.ts        # Auth — sin sufijo .service
-│   │   │   ├── guard/auth-guard.ts    # guards mantienen el sufijo: authGuard
+│   │   │   ├── auth-config.ts         # AuthConfig from angular-oauth2-oidc
+│   │   │   ├── service/auth.ts        # Auth — no .service suffix
+│   │   │   ├── guard/auth-guard.ts    # guards keep the suffix: authGuard
 │   │   │   ├── interceptor/auth-error-interceptor.ts
 │   │   │   └── models/auth.ts
 │   │   ├── login/
 │   │   │   ├── login.ts
 │   │   │   ├── login.html
 │   │   │   └── login.scss
-│   │   └── error/                     # 401, 403, 404, IdP caído
+│   │   └── error/                     # 401, 403, 404, IdP down
 │   │       ├── error.ts
 │   │       └── models/error.ts
 │   │
-│   ├── private/               # Las pantallas de la app (detrás de authGuard)
+│   ├── private/               # The app screens (behind authGuard)
 │   │   ├── private.routes.ts
-│   │   └── [modulo]/                  # Ejemplo: items/
-│   │       ├── [modulo].routes.ts
-│   │       ├── [modulo]-lista/        # Componente de ruta (smart), directo en el módulo
-│   │       │   ├── [modulo]-lista.ts
-│   │       │   ├── [modulo]-lista.html
-│   │       │   └── [modulo]-lista.scss
+│   │   └── [module]/                  # Example: items/
+│   │       ├── [module].routes.ts
+│   │       ├── [module]-list/         # Route component (smart), directly in the module
+│   │       │   ├── [module]-list.ts
+│   │       │   ├── [module]-list.html
+│   │       │   └── [module]-list.scss
 │   │       │
-│   │       ├── detalle/               # Otro componente de ruta
-│   │       │   ├── detalle.ts
-│   │       │   ├── detalle.html
-│   │       │   ├── detalle.scss
-│   │       │   ├── detalle.routes.ts  # solo si tiene rutas hijas (pestañas)
-│   │       │   ├── pages/             # una carpeta por ruta hija (ver §1.2)
-│   │       │   │   ├── [pagina]/      # página simple: un componente con lo suyo
-│   │       │   │   │   ├── [pagina].ts
-│   │       │   │   │   ├── [pagina].html
-│   │       │   │   │   ├── [pagina].scss
-│   │       │   │   │   ├── services/  # opcional: solo los usa esta página
-│   │       │   │   │   └── models/    # opcional: solo los usa esta página
-│   │       │   │   └── [submodulo]/   # página que es un módulo completo
-│   │       │   │       ├── [submodulo].routes.ts # si tiene rutas propias (si no: [submodulo].ts/.html/.scss)
-│   │       │   │       ├── [submodulo]-lista/
-│   │       │   │       ├── [submodulo]-alta/
+│   │       ├── detail/                # Another route component
+│   │       │   ├── detail.ts
+│   │       │   ├── detail.html
+│   │       │   ├── detail.scss
+│   │       │   ├── detail.routes.ts   # only if it has child routes (tabs)
+│   │       │   ├── pages/             # one folder per child route (see §1.2)
+│   │       │   │   ├── [page]/        # simple page: one component with its own pieces
+│   │       │   │   │   ├── [page].ts
+│   │       │   │   │   ├── [page].html
+│   │       │   │   │   ├── [page].scss
+│   │       │   │   │   ├── services/  # optional: only used by this page
+│   │       │   │   │   └── models/    # optional: only used by this page
+│   │       │   │   └── [submodule]/   # page that is a full module
+│   │       │   │       ├── [submodule].routes.ts # if it has its own routes (if not: [submodule].ts/.html/.scss)
+│   │       │   │       ├── [submodule]-list/
+│   │       │   │       ├── [submodule]-create/
 │   │       │   │       ├── services/
 │   │       │   │       └── models/
-│   │       │   ├── services/          # SOLO si los usa este componente (ver §1.1)
-│   │       │   ├── models/            # SOLO si los usa este componente (ver §1.1)
+│   │       │   ├── services/          # ONLY if used by this component (see §1.1)
+│   │       │   ├── models/            # ONLY if used by this component (see §1.1)
 │   │       │   │
-│   │       │   └── subdetalle/        # Subcomponente anidado directamente (sin carpeta components/)
-│   │       │       ├── subdetalle.ts
-│   │       │       ├── subdetalle.html
-│   │       │       ├── subdetalle.scss
+│   │       │   └── subdetail/         # Child component nested directly (no components/ folder)
+│   │       │       ├── subdetail.ts
+│   │       │       ├── subdetail.html
+│   │       │       ├── subdetail.scss
 │   │       │       │
-│   │       │       └── subdetalle-cabecera/ # Nieto anidado dentro de subdetalle
-│   │       │           ├── subdetalle-cabecera.ts
-│   │       │           ├── subdetalle-cabecera.html
-│   │       │           └── subdetalle-cabecera.scss
+│   │       │       └── subdetail-header/ # Grandchild nested inside subdetail
+│   │       │           ├── subdetail-header.ts
+│   │       │           ├── subdetail-header.html
+│   │       │           └── subdetail-header.scss
 │   │       │
-│   │       ├── services/              # compartidos por todo el módulo
-│   │       │   ├── [modulo].ts             # Lógica/orquestación, signals derivados
-│   │       │   └── [modulo]-http.ts        # Acceso HTTP puro
-│   │       ├── models/                # compartidos por todo el módulo
-│   │       │   └── dtos/              # Request / Response del back, uno por operación (§2.11)
+│   │       ├── services/              # shared by the whole module
+│   │       │   ├── [module].ts             # Logic/orchestration, derived signals
+│   │       │   └── [module]-http.ts        # Pure HTTP access
+│   │       ├── models/                # shared by the whole module
+│   │       │   └── dtos/              # Request / Response from the back, one per operation (§2.11)
 │   │       ├── guards/
 │   │       ├── pipes/
 │   │       └── utils/
 │   │
-│   └── shared/                # Reutilizable por varios módulos, sin lógica de negocio
+│   └── shared/                # Reusable by several modules, no business logic
 │       ├── components/
-│       │   ├── dashboard/             # dashboard de la librería (header, sidebar, footer)
+│       │   ├── dashboard/             # library dashboard (header, sidebar, footer)
 │       │   │   ├── dashboard.ts
 │       │   │   ├── dashboard.html
 │       │   │   └── dashboard.scss
-│       │   └── spinner/               # overlay global del spinner (ver §5.2)
+│       │   └── spinner/               # global spinner overlay (see §5.2)
 │       ├── directives/
 │       ├── pipes/
 │       ├── validators/
 │       ├── utils/
-│       ├── models/                    # modelos de varios módulos (ej: response-api.ts)
+│       ├── models/                    # models shared by several modules (e.g. response-api.ts)
 │       └── services/
-│           ├── appsettings/           # AppSettings (lee appsettings.json) y VersionCheck (aviso de deploy)
-│           ├── user/                  # usuario logueado: user-context.ts + user-context-http.ts
-│           ├── libreria/              # implementaciones de los servicios abstractos de la librería
+│           ├── appsettings/           # AppSettings (reads appsettings.json) and VersionCheck (deploy notice)
+│           ├── user/                  # logged-in user: user-context.ts + user-context-http.ts
+│           ├── library/               # implementations of the library's abstract services
 │           │   ├── user/concrete-user.ts
 │           │   └── sidebar/concrete-main-sidebar.ts
-│           ├── spinner-state.ts       # estado del spinner (signal contador, ver §5.2)
-│           └── error-notifier.ts      # fachada lib-agnóstica del modal de error (ver §5.3)
+│           ├── spinner-state.ts       # spinner state (counter signal, see §5.2)
+│           └── error-notifier.ts      # lib-agnostic facade of the error modal (see §5.3)
 │
 ├── environments/
 │   ├── environment.ts
@@ -130,340 +130,339 @@ src/
 │
 ├── assets/
 │   ├── images/
-│   └── styles/                # styles.scss (entrada global) + partials ITCSS: settings/, tools/, components/, utilities/, <modulo>/ (ver §7.10)
+│   └── styles/                # styles.scss (global entry) + ITCSS partials: settings/, tools/, components/, utilities/, <module>/ (see §7.10)
 │
-├── proxy/                     # proxy del dev server por ambiente
-└── certificates/              # certificado HTTPS local para ng serve
+├── proxy/                     # dev server proxy per environment
+└── certificates/              # local HTTPS certificate for ng serve
 ```
 
-**Imports con alias `@/`**: `tsconfig.json` declara `"paths": { "@/*": ["./src/*"] }`, sin `baseUrl` (en TS 6 está deprecado y `ngc` corta con `TS5101`) y se importa
-`@/app/shared/services/user/user-context` o `@/environments/environment`, nunca
-`../../../..`. Entre archivos de la misma carpeta (o de una subcarpeta propia) se usa `./`.
+**Imports with the `@/` alias**: `tsconfig.json` declares `"paths": { "@/*": ["./src/*"] }`, without `baseUrl` (in TS 6 it is deprecated and `ngc` stops with `TS5101`) and you import
+`@/app/shared/services/user/user-context` or `@/environments/environment`, never
+`../../../..`. Between files of the same folder (or of its own subfolder) use `./`.
 
-### 1.1 Regla de ubicación por alcance (servicios y modelos)
+### 1.1 Placement rule by scope (services and models)
 
-**El archivo vive en el nivel más bajo que lo contiene a todos sus consumidores.** Esta regla aplica
-igual a `services/`, `models/`, `pipes/`, `validators/` y `guards/`:
+**The file lives at the lowest level that contains all its consumers.** This rule applies
+equally to `services/`, `models/`, `pipes/`, `validators/` and `guards/`:
 
-| ¿Quién lo usa?                             | Dónde va                                                        |
+| Who uses it?                               | Where it goes                                                   |
 |--------------------------------------------|-----------------------------------------------------------------|
-| **Un solo componente**                     | `services/` o `models/` **dentro de la carpeta de ese componente** |
-| **Varios componentes del mismo módulo**    | `services/` o `models/` **del módulo** (un nivel más arriba)     |
-| **Varios módulos**                         | `shared/services/` o `shared/models/`                           |
-| **Auth, login, páginas de error**          | `protected/…`                                                   |
-| **Interceptor HTTP o provider global**     | `interceptors/`                                                 |
+| **A single component**                     | `services/` or `models/` **inside that component's folder**     |
+| **Several components of the same module**  | `services/` or `models/` **of the module** (one level up)       |
+| **Several modules**                        | `shared/services/` or `shared/models/`                          |
+| **Auth, login, error pages**               | `protected/…`                                                   |
+| **HTTP interceptor or global provider**    | `interceptors/`                                                 |
 
-- Cuando un segundo componente empieza a necesitar un servicio o modelo local, **se sube un nivel**
-  en el mismo commit; no se duplica ni se importa "cruzado" desde la carpeta de otro componente.
-- **Nunca** importar desde `private/a/**` hacia `private/b/**`. Si dos módulos lo necesitan, sube
-  a `shared/`.
+- When a second component starts to need a local service or model, **move it up one level**
+  in the same commit; do not duplicate it or import it "crosswise" from another component's folder.
+- **Never** import from `private/a/**` into `private/b/**`. If two modules need it, move it up
+  to `shared/`.
 
-### 1.2 Reglas clave de estructura
+### 1.2 Key structure rules
 
-- **Modelos** siempre en una carpeta `models/`. **Nunca** declarados dentro de un componente.
-- **Contrato con el back** en `models/dtos/`: `<Accion><Entidad>Request` lo que se envía y `<Entidad>Response` lo que vuelve, uno por operación. Ver §2.11.
-- **Servicios divididos por responsabilidad**:
-  - `[modulo].ts` → lógica de negocio, orquestación, signals derivados, validaciones.
-  - `concrete-[tema].ts` → implementación de un servicio abstracto de la librería,
-    siempre y cuando tenga llamadas HTTP; si no, el servicio de lógica de negocio oficia de
-    implementación del contrato abstracto (registrado con `useExisting`, §18.5.1). Si la usa toda la app (usuario, sidebar, routing) va en
-    `shared/services/libreria/[tema]/`; si la usa un solo módulo, en `services/` de ese módulo. Ejemplo mínimo:
+- **Models** always in a `models/` folder. **Never** declared inside a component.
+- **Contract with the back** in `models/dtos/`: `<Action><Entity>Request` for what is sent and `<Entity>Response` for what comes back, one per operation. See §2.11.
+- **Services split by responsibility**:
+  - `[module].ts` → business logic, orchestration, derived signals, validations.
+  - `concrete-[theme].ts` → implementation of an abstract service of the library,
+    only when it makes HTTP calls; if not, the business logic service acts as the
+    implementation of the abstract contract (registered with `useExisting`, §18.5.1). If the whole app uses it (user, sidebar, routing) it goes in
+    `shared/services/library/[theme]/`; if only one module uses it, in that module's `services/`. Minimal example:
 
     ```ts
-    // en la librería: clase abstracta que define el contrato
-    export abstract class ExportadorPdf { abstract exportar(datos: unknown): Promise<void>; }
+    // in the library: abstract class that defines the contract
+    export abstract class PdfExporter { abstract export(data: unknown): Promise<void>; }
 
-    // concrete-exportador-pdf.ts: implementación concreta con la llamada HTTP real
-    // con @Service() a secas, useClass crea una segunda instancia (§18.5.1); antes de v22, @Injectable() sin providedIn
+    // concrete-pdf-exporter.ts: concrete implementation with the real HTTP call
+    // with a bare @Service(), useClass creates a second instance (§18.5.1); before v22, @Injectable() without providedIn
     @Service({ autoProvided: false })
-    export class ConcreteExportadorPdf extends ExportadorPdf { /* ... */ }
+    export class ConcretePdfExporter extends PdfExporter { /* ... */ }
 
-    // se registra en providers: { provide: ExportadorPdf, useClass: ConcreteExportadorPdf }
+    // registered in providers: { provide: PdfExporter, useClass: ConcretePdfExporter }
     ```
 
-  - `[modulo]-http.ts` → solo llamadas HTTP / `httpResource`. Sin lógica de presentación.
-- **Concerns transversales** (spinner, manejo global de errores, headers de auth, retries, logging)
-  van en **interceptores funcionales** dentro de `interceptors/`, **no** dispersos en cada servicio o
-  componente (ver §5).
-- **Componentes de ruta vs shared components**:
-  - Componentes de ruta (smart, inyectan servicios) → directo en la carpeta del módulo
-    (`private/[modulo]/detalle/`). Si un componente de ruta tiene rutas hijas (pestañas), los
-    componentes de esas rutas van en su `pages/`, una carpeta por ruta hija. Cada carpeta de
-    `pages/` es una de dos formas:
-    - **Página simple**: un componente (`[pagina].ts`, `.html`, `.scss`) con sus `services/` y
-      `models/` propios si los necesita (`private/[modulo]/detalle/pages/[pagina]/`).
-    - **Módulo completo**: varias pantallas con sus `services/` y `models/` compartidos, igual que un
-      módulo de `private/` (`private/[modulo]/detalle/pages/[submodulo]/`). Lleva `[submodulo].routes.ts`
-      solo si tiene rutas propias. Si no tiene rutas propias, un componente raíz
-      (`[submodulo].ts`, `.html`, `.scss`) muestra sus pantallas.
+  - `[module]-http.ts` → only HTTP calls / `httpResource`. No presentation logic.
+- **Cross-cutting concerns** (spinner, global error handling, auth headers, retries, logging)
+  go in **functional interceptors** inside `interceptors/`, **not** scattered across each service or
+  component (see §5).
+- **Route components vs shared components**:
+  - Route components (smart, inject services) → directly in the module folder
+    (`private/[module]/detail/`). If a route component has child routes (tabs), the
+    components of those routes go in its `pages/`, one folder per child route. Each folder of
+    `pages/` takes one of two forms:
+    - **Simple page**: one component (`[page].ts`, `.html`, `.scss`) with its own `services/` and
+      `models/` if it needs them (`private/[module]/detail/pages/[page]/`).
+    - **Full module**: several screens with their shared `services/` and `models/`, just like a
+      `private/` module (`private/[module]/detail/pages/[submodule]/`). It has `[submodule].routes.ts`
+      only if it has its own routes. If it has no routes of its own, a root component
+      (`[submodule].ts`, `.html`, `.scss`) shows its screens.
 
-    Dentro de `pages/` valen las mismas reglas que en un módulo: §1.1 para ubicar servicios y
-    modelos, y anidación directa de subcomponentes, sin carpeta `components/`.
-  - `shared/components/` → la **única** carpeta `components/` de todo el proyecto: componentes
-    presentacionales reutilizados por **varios** módulos (reciben `input()`, emiten `output()`).
-  - Un componente presentacional usado por **un solo** módulo **no** va a `shared/components/`: se
-    anida directamente donde lo consume (ver regla de anidación más abajo y §1.1).
-- A partir de **5 o más archivos** del mismo tipo (directives, pipes, validators, interceptors),
-  agrupar por subcarpeta temática.
-- **No usar barrel files (`index.ts`)** salvo en librerías publicadas: generan ciclos de imports y
-  degradan el tree-shaking.
-- **Nunca archivos de test** (`*.spec.ts`, carpeta `tests/`). Ver [08-sin-tests.md](./08-sin-tests.md).
-- **Anidación jerárquica de subcomponentes (sin carpeta `components/`)**:
-  - Los componentes asociados a rutas viven en la carpeta del módulo (ej: `detalle/`).
-  - Todo subcomponente hijo vive **directamente anidado** dentro de la carpeta del componente que lo
-    consume (`detalle/subdetalle/`).
-  - Si un subcomponente a su vez tiene partes más chicas, se anidan en su interior
-    (`detalle/subdetalle/subdetalle-cabecera/`).
-  - **Prohibido crear carpetas genéricas llamadas `components/`** dentro de un módulo o página para
-    meter subcomponentes: la relación de pertenencia debe ser clara en el árbol de carpetas.
+    Inside `pages/` the same rules as in a module apply: §1.1 to place services and
+    models, and direct nesting of subcomponents, with no `components/` folder.
+  - `shared/components/` → the **only** `components/` folder in the whole project: presentational
+    components reused by **several** modules (they receive `input()`, emit `output()`).
+  - A presentational component used by **a single** module does **not** go in `shared/components/`: it is
+    nested directly where it is consumed (see the nesting rule below and §1.1).
+- From **5 or more files** of the same type (directives, pipes, validators, interceptors),
+  group them by thematic subfolder.
+- **Do not use barrel files (`index.ts`)** except in published libraries: they create import cycles and
+  degrade tree-shaking.
+- **Never test files** (`*.spec.ts`, `tests/` folder). See [08-sin-tests.md](./08-sin-tests.md).
+- **Hierarchical nesting of subcomponents (no `components/` folder)**:
+  - Components tied to routes live in the module folder (e.g. `detail/`).
+  - Every child subcomponent lives **directly nested** inside the folder of the component that
+    consumes it (`detail/subdetail/`).
+  - If a subcomponent in turn has smaller parts, they are nested inside it
+    (`detail/subdetail/subdetail-header/`).
+  - **It is forbidden to create generic folders called `components/`** inside a module or page to
+    stuff subcomponents into: the ownership relation must be clear in the folder tree.
 
-> **Divergencia consciente con el style guide oficial**: angular.dev recomienda no agrupar por tipo
-> de archivo. El equipo **sí** agrupa así `services/`, `models/`, `pipes/`, `validators/` y `guards/`
-> dentro de cada módulo o componente, porque facilita la navegación en proyectos grandes; la regla
-> de alcance de §1.1 evita que degenere en un "type-first" global. La excepción es `components/`: ahí
-> el equipo va **más allá** de lo que pide el style guide oficial y la elimina directamente de
-> cualquier feature o componente — solo sobrevive en `shared/components/` (ver más arriba y §1.4).
+> **Conscious divergence from the official style guide**: angular.dev recommends not grouping by file
+> type. The team **does** group `services/`, `models/`, `pipes/`, `validators/` and `guards/` that way
+> inside each module or component, because it eases navigation in large projects; the scope rule
+> of §1.1 keeps it from degenerating into a global "type-first". The exception is `components/`: there
+> the team goes **further** than the official style guide asks and removes it outright from
+> any feature or component — it only survives in `shared/components/` (see above and §1.4).
 
-### 1.3 Naming oficial (Angular 20+/22)
+### 1.3 Official naming (Angular 20+/22)
 
-> Componentes, servicios y directivas van **sin** sufijo (`.component`, `.service`, `.directive`) en
-> archivos y clases. Pipes, guards, resolvers e interceptors **mantienen** el sufijo. Es lo que genera
-> el CLI desde el style guide de Angular 20.
+> Components, services and directives go **without** a suffix (`.component`, `.service`, `.directive`) in
+> files and classes. Pipes, guards, resolvers and interceptors **keep** the suffix. This is what the
+> CLI generates from the Angular 20 style guide.
 
-| Tipo            | Archivo                  | Clase / función         |
+| Type            | File                     | Class / function        |
 |-----------------|--------------------------|-------------------------|
 | Component       | `user-list.ts`           | `UserList`              |
 | Service         | `auth.ts`                | `Auth`                  |
 | Directive       | `highlight.ts`           | `Highlight`             |
 | Pipe            | `currency-format-pipe.ts`| `CurrencyFormatPipe`    |
-| Guard           | `auth-guard.ts`          | `authGuard` (función)   |
+| Guard           | `auth-guard.ts`          | `authGuard` (function)  |
 | Resolver        | `user-resolver.ts`       | `userResolver` (fn)     |
 | Interceptor     | `session-interceptor.ts` | `sessionInterceptor`    |
 | Model/Interface | `user.ts`                | `User`                  |
 
-- Archivos en **kebab-case**, separados por `-`.
-- El nombre del archivo **coincide** con el identificador principal que contiene. Evitar nombres
-  genéricos (`utils.ts`, `helpers.ts`, `common.ts`).
+- Files in **kebab-case**, separated by `-`.
+- The file name **matches** the main identifier it contains. Avoid generic
+  names (`utils.ts`, `helpers.ts`, `common.ts`).
 
-### 1.4 Componentización, Modularidad y Regla Anti-Monolitos (Dividir con sentido)
+### 1.4 Componentization, Modularity and Anti-Monolith Rule (Split sensibly)
 
-> **Regla de oro de modularidad:** ningún componente de TS, template HTML o servicio supera los
-> límites de la lista de abajo. **Dividir solo cuando hace falta** (ver "Cuándo dividir"). Un archivo
-> dentro del límite y fácil de leer **no se divide**: componentizar de más complica lo simple.
+> **Golden rule of modularity:** no TS component, HTML template or service exceeds the
+> limits in the list below. **Split only when needed** (see "When to split"). A file
+> within the limit and easy to read **is not split**: over-componentizing complicates what is simple.
 
-#### Cuándo dividir y cuándo NO
+#### When to split and when NOT to
 
-Crear un subcomponente **solo** si se cumple al menos una:
+Create a subcomponent **only** if at least one of these holds:
 
-1. El archivo **supera el límite** de la lista de abajo.
-2. El bloque se **usa en 2 o más lugares** (§1.5).
-3. El bloque tiene **estado o lógica propia** que ensucia al padre: modal con su Signal Form, panel
-   cargado con `@defer`, wizard.
+1. The file **exceeds the limit** in the list below.
+2. The block is **used in 2 or more places** (§1.5).
+3. The block has **its own state or logic** that clutters the parent: a modal with its Signal Form, a panel
+   loaded with `@defer`, a wizard.
 
-**No dividir** si no se cumple ninguna:
+**Do not split** if none holds:
 
-- Bloques chicos de solo markup (título, cabecera, filtro de 2 campos, fila de botones): quedan en el
-  template del padre.
-- Un subcomponente que solo reenvía `input()` al hijo siguiente (*prop drilling*) sobra.
-- Nunca un componente de pocas líneas de template usado una sola vez.
-- Ante la duda, dejarlo junto. Separar después, cuando crezca, es fácil.
+- Small markup-only blocks (title, header, a 2-field filter, a row of buttons): they stay in the
+  parent's template.
+- A subcomponent that only forwards `input()` to the next child (*prop drilling*) is redundant.
+- Never a component with a few lines of template used only once.
+- When in doubt, keep it together. Splitting later, when it grows, is easy.
 
-#### Límites máximos por archivo
+#### Maximum limits per file
 
-- **Componente (`.ts`)**: 200 líneas.
-- **Template (`.html`)**: 200 líneas.
-- **Servicio (`.ts`)**: 250 líneas.
-- **Estilos (`.scss`)**: 150 líneas.
+- **Component (`.ts`)**: 200 lines.
+- **Template (`.html`)**: 200 lines.
+- **Service (`.ts`)**: 250 lines.
+- **Styles (`.scss`)**: 150 lines.
 
-Superar el límite indica **responsabilidades mezcladas**: al tocar ese archivo, dividirlo; no relajar el número. Si está fuera del alcance, reportarlo (§11.5).
+Exceeding the limit signals **mixed responsibilities**: when touching that file, split it; do not relax the number. If it is out of scope, report it (§11.5).
 
-#### 1.4.1 Cómo descomponer un Componente y Template Monolítico (Smart vs Dumb)
+#### 1.4.1 How to break down a monolithic Component and Template (Smart vs Dumb)
 
-- **El componente de ruta (el contenedor) debe ser delgado**: solo orquesta estado de alto nivel, rutas y llamadas a servicios.
-- **Cuando corresponda dividir** (ver arriba), extraer bloques visuales a subcomponentes anidados directamente (nunca a una carpeta `components/`, ver más abajo). Candidatos típicos en pantallas grandes:
-  - Filtros y barras de búsqueda → subcomponente presentacional.
-  - Tablas o listados → subcomponente con `input()` para los datos y `output()` para acciones (click, ordenar, paginar).
-  - Modales de creación/edición → subcomponente independiente con su propio Signal Form.
-  - Drawers o paneles laterales de detalle → subcomponente cargado bajo demanda con `@defer`.
-- **Sin carpeta `components/`** (regla de §1.2): los subcomponentes se anidan dentro de la carpeta del componente que los usa, reflejando la jerarquía real de la vista:
-  - `detalle/` (componente principal)
-    - → `subdetalle/` (subcomponente hijo, anidado directamente dentro de `detalle/`)
-      - → `subdetalle-cabecera/` (subcomponente nieto, anidado directamente dentro de `subdetalle/`)
-  - No crear jamás contenedores artificiales como `private/usuarios/components/`: la jerarquía de carpetas debe ser idéntica a la jerarquía de composición de los componentes.
+- **The route component (the container) must be thin**: it only orchestrates high-level state, routes and service calls.
+- **When splitting applies** (see above), extract visual blocks into directly nested subcomponents (never into a `components/` folder, see below). Typical candidates in large screens:
+  - Filters and search bars → presentational subcomponent.
+  - Tables or listings → subcomponent with `input()` for the data and `output()` for actions (click, sort, paginate).
+  - Create/edit modals → independent subcomponent with its own Signal Form.
+  - Drawers or detail side panels → subcomponent loaded on demand with `@defer`.
+- **No `components/` folder** (rule of §1.2): subcomponents are nested inside the folder of the component that uses them, reflecting the real hierarchy of the view:
+  - `detail/` (main component)
+    - → `subdetail/` (child subcomponent, nested directly inside `detail/`)
+      - → `subdetail-header/` (grandchild subcomponent, nested directly inside `subdetail/`)
+  - Never create artificial containers like `private/users/components/`: the folder hierarchy must be identical to the component composition hierarchy.
 
-##### ❌ Ejemplo monolítico o mal agrupado (archivos gigantes, muy por encima de los límites de §1.4)
+##### ❌ Monolithic or badly grouped example (giant files, far above the limits of §1.4)
 
 ```text
-private/usuarios/
+private/users/
 └── users/
-    ├── users.ts      # 650 líneas: lógica de tabla, filtros, 3 modales, cálculos, validaciones
-    ├── users.html    # 580 líneas: tabla + toolbar + modal alta + modal baja + drawer permisos
-    └── users.scss    # 400 líneas
+    ├── users.ts      # 650 lines: table logic, filters, 3 modals, calculations, validations
+    ├── users.html    # 580 lines: table + toolbar + create modal + delete modal + permissions drawer
+    └── users.scss    # 400 lines
 
-private/usuarios/
-└── users-detalle/
-    ├── users-detalle.ts      # 650 líneas: todo mezclado en un archivo gigante
-    ├── users-detalle.html    # 580 líneas kilométricas
-    └── users-detalle.scss    # 400 líneas
+private/users/
+└── users-detail/
+    ├── users-detail.ts       # 650 lines: everything mixed in one giant file
+    ├── users-detail.html     # 580 lines, endless
+    └── users-detail.scss     # 400 lines
 ```
 
-##### ✅ Ejemplo componentizado (anidación directa, sin carpeta `components/`)
+##### ✅ Componentized example (direct nesting, no `components/` folder)
 
 ```text
-private/usuarios/
+private/users/
 └── users/
-    ├── users.ts                       # ~80 líneas: orquesta signals principales y eventos
-    ├── users.html                     # ~35 líneas: composición limpia de subcomponentes
-    ├── users.scss                     # ~30 líneas: layout base
+    ├── users.ts                       # ~80 lines: orchestrates main signals and events
+    ├── users.html                     # ~35 lines: clean composition of subcomponents
+    ├── users.scss                     # ~30 lines: base layout
     ├── services/
-    │   ├── users.ts                   # Fachada / Estado local con signals
-    │   └── users-http.ts              # Llamadas HTTP / resources aislados
+    │   ├── users.ts                   # Facade / local state with signals
+    │   └── users-http.ts              # Isolated HTTP calls / resources
     ├── models/
     │   └── user.ts
-    ├── user-filters/                  # ~60 líneas: barra de búsqueda y dropdowns
+    ├── user-filters/                  # ~60 lines: search bar and dropdowns
     │   ├── user-filters.ts
     │   ├── user-filters.html
     │   └── user-filters.scss
-    ├── user-table/                    # ~120 líneas: tabla pura con inputs/outputs
+    ├── user-table/                    # ~120 lines: pure table with inputs/outputs
     │   ├── user-table.ts
     │   ├── user-table.html
     │   └── user-table.scss
-    ├── user-form-modal/               # ~140 líneas: modal con Signal Form aislado
+    ├── user-form-modal/               # ~140 lines: modal with isolated Signal Form
     │   ├── user-form-modal.ts
     │   ├── user-form-modal.html
     │   └── user-form-modal.scss
-    └── user-permissions-drawer/       # ~90 líneas: panel cargado con @defer
+    └── user-permissions-drawer/       # ~90 lines: panel loaded with @defer
         ├── user-permissions-drawer.ts
         ├── user-permissions-drawer.html
         └── user-permissions-drawer.scss
 
-private/usuarios/
-└── users-detalle/                     # Componente principal (~80 líneas)
-    ├── users-detalle.ts
-    ├── users-detalle.html
-    ├── users-detalle.scss
-    ├── services/                      # Servicios locales, solo de este detalle
-    │   └── users-detalle-http.ts
-    └── subdetalle/                    # Hijo directo (sin carpeta "components/")
-        ├── subdetalle.ts              # ~70 líneas
-        ├── subdetalle.html            # ~50 líneas
-        ├── subdetalle.scss
+private/users/
+└── users-detail/                      # Main component (~80 lines)
+    ├── users-detail.ts
+    ├── users-detail.html
+    ├── users-detail.scss
+    ├── services/                      # Local services, only for this detail
+    │   └── users-detail-http.ts
+    └── subdetail/                     # Direct child (no "components/" folder)
+        ├── subdetail.ts               # ~70 lines
+        ├── subdetail.html             # ~50 lines
+        ├── subdetail.scss
         │
-        └── subdetalle-cabecera/       # Nieto anidado dentro de subdetalle
-            ├── subdetalle-cabecera.ts     # ~40 líneas (presentacional puro)
-            ├── subdetalle-cabecera.html   # ~30 líneas
-            └── subdetalle-cabecera.scss
+        └── subdetail-header/          # Grandchild nested inside subdetail
+            ├── subdetail-header.ts        # ~40 lines (pure presentational)
+            ├── subdetail-header.html      # ~30 lines
+            └── subdetail-header.scss
 ```
 
-> Los subcomponentes de `users/` (`user-filters/`, `user-table/`, …) están al mismo nivel que
-> `users.ts` porque son exclusivos de esa página; si mañana los necesitara otro módulo, suben a
-> `shared/components/` (regla de alcance de §1.1).
+> The subcomponents of `users/` (`user-filters/`, `user-table/`, …) are at the same level as
+> `users.ts` because they are exclusive to that page; if another module needs them tomorrow, they move up to
+> `shared/components/` (scope rule of §1.1).
 
-#### 1.4.2 Cómo descomponer un Servicio Monolítico
+#### 1.4.2 How to break down a Monolithic Service
 
-Si un servicio acumula cientos de líneas porque gestiona endpoints HTTP, mapeos de datos complejos, validaciones y estado en memoria, **dividirlo en 3 capas**:
+If a service accumulates hundreds of lines because it handles HTTP endpoints, complex data mappings, validations and in-memory state, **split it into 3 layers**:
 
-1. **HTTP / Resource puro (`[feature]-http.ts`)**: únicamente definición de endpoints, queries y mutations. Sin lógica de UI.
-2. **Mappers y funciones puras (`[feature]-mappers.ts`)**: `to<Destino>()` puras que pasan un `Response` al modelo del front, o un form a su `Request`. Solo cuando la forma cambia (§2.11).
-3. **Estado y Lógica de Negocio (`[feature].ts`)**: fachada inyectable con `signal()`, `computed()` y `linkedSignal()` que consumen los componentes.
+1. **Pure HTTP / Resource (`[feature]-http.ts`)**: only the definition of endpoints, queries and mutations. No UI logic.
+2. **Mappers and pure functions (`[feature]-mappers.ts`)**: pure `to<Destination>()` functions that turn a `Response` into the front's model, or a form into its `Request`. Only when the shape changes (§2.11).
+3. **State and Business Logic (`[feature].ts`)**: injectable facade with `signal()`, `computed()` and `linkedSignal()` that components consume.
+### 1.5 Reuse: a single component for what repeats
 
-### 1.5 Reutilización: un solo componente para lo repetido
+**Rule**: if the same UI or the same behavior appears **a second time** (user selector,
+table for a data type, search box, paginator, confirmation modal, status badge), create
+**a single component** and reuse it in all places. Never copy and adapt.
 
-**Regla**: si la misma UI o el mismo comportamiento aparece **por segunda vez** (selector de usuario,
-tabla de un tipo de dato, buscador, paginador, modal de confirmación, badge de estado), se crea
-**un solo componente** y se reutiliza en todos los lugares. Nunca copiar y adaptar.
+**Before creating a component**, look for an existing one that solves the same thing:
 
-**Antes de crear un componente**, buscar si ya existe uno que resuelve lo mismo:
+1. `grep -ril "select" src/app --include=*.ts` or `Glob` by name; with no known name, `graphify query "componente que selecciona usuario" --budget 800` (§14.5).
+2. `shared/components/` and the feature folders.
+3. Search by name or selector (`selector-usuario`, `usuario-select`, `user-picker`).
 
-1. `grep -ril "select" src/app --include=*.ts` o `Glob` por nombre; sin nombre conocido, `graphify query "componente que selecciona usuario" --budget 800` (§14.5).
-2. `shared/components/` y las carpetas de la feature.
-3. Búsqueda por nombre o selector (`selector-usuario`, `usuario-select`, `user-picker`).
+If one exists, reuse it. If it lacks a variant, add it with an `input()` instead of creating another.
 
-Si existe, reutilizarlo. Si le falta una variante, agregarla con un `input()` en vez de crear otro.
+**Placement** (same rule as §1.1): the component lives at the lowest level that contains all
+its consumers.
 
-**Ubicación** (misma regla que §1.1): el componente vive en el nivel más bajo que contiene a todos
-sus consumidores.
-
-| ¿Quién lo usa? | Dónde va |
+| Who uses it? | Where it goes |
 | :--- | :--- |
-| Varios hijos del mismo padre | Carpeta del padre común |
-| Varias pantallas del mismo módulo | Carpeta raíz del módulo |
-| Varios módulos | `shared/components/<nombre>/` |
+| Several children of the same parent | Folder of the common parent |
+| Several screens of the same module | Root folder of the module |
+| Several modules | `shared/components/<name>/` |
 
 ```text
-❌ MAL — 4 componentes que hacen lo mismo
-private/items/alta/alta-selector-usuario/
-private/items/editar/editar-selector-usuario/
-private/agenda/evento/evento-usuario-select/
-private/admin/permisos/permisos-usuario-picker/
+❌ BAD — 4 components that do the same
+private/items/create/create-user-selector/
+private/items/edit/edit-user-selector/
+private/agenda/event/event-user-select/
+private/admin/permissions/permissions-user-picker/
 
-✅ BIEN — uno solo, reutilizado en los 4 lugares
-shared/components/selector-usuario/
-├── selector-usuario.ts
-├── selector-usuario.html
-└── selector-usuario.scss
+✅ GOOD — a single one, reused in the 4 places
+shared/components/user-selector/
+├── user-selector.ts
+├── user-selector.html
+└── user-selector.scss
 ```
 
-**Diseño del componente reutilizable:**
+**Design of the reusable component:**
 
-- **Presentacional**: recibe datos por `input()`, emite por `output()` / `model()`. No inyecta
-  servicios de una feature concreta.
-- Las variantes se resuelven con `input()` con default, **content projection** (`<ng-content>`) o
-  `TemplateRef` para partes personalizables (ej. celdas de una tabla). No con un flag booleano por
-  cada pantalla que lo usa.
-- **Genérico con tipos** cuando el dato cambia (`TablaDatos<T>`).
-- Si para cubrir todos los casos hacen falta más de 4–5 flags condicionales, son dos componentes
-  distintos o falta composición. No crear un "componente Dios".
+- **Presentational**: receives data through `input()`, emits through `output()` / `model()`. It does not inject
+  services of a specific feature.
+- Variants are solved with `input()` with a default, **content projection** (`<ng-content>`) or
+  `TemplateRef` for customizable parts (e.g. table cells). Not with a boolean flag for
+  each screen that uses it.
+- **Generic with types** when the data changes (`DataTable<T>`).
+- If covering all cases takes more than 4–5 conditional flags, they are two different
+  components or composition is missing. Do not create a "God component".
 
 ```ts
-// shared/components/selector-usuario/selector-usuario.ts
+// shared/components/user-selector/user-selector.ts
 @Component({
-  selector: 'app-selector-usuario',
-  templateUrl: './selector-usuario.html',
-  styleUrl: './selector-usuario.scss',
+  selector: 'app-user-selector',
+  templateUrl: './user-selector.html',
+  styleUrl: './user-selector.scss',
 })
-export class SelectorUsuario {
-  readonly usuarios = input.required<readonly Usuario[]>();
+export class UserSelector {
+  readonly users = input.required<readonly User[]>();
   readonly placeholder = input('Seleccionar usuario');
-  readonly deshabilitado = input(false);
-  readonly seleccionado = model<Usuario['id'] | null>(null);
+  readonly disabled = input(false);
+  readonly selected = model<User['id'] | null>(null);
 }
 ```
 
 ```ts
-// shared/components/tabla-datos/tabla-datos.ts — tabla genérica con celdas personalizables
-export interface Columna<T> {
-  readonly clave: keyof T & string;
-  readonly titulo: string;
+// shared/components/data-table/data-table.ts — generic table with customizable cells
+export interface Column<T> {
+  readonly key: keyof T & string;
+  readonly title: string;
 }
 
 @Component({
-  selector: 'app-tabla-datos',
-  templateUrl: './tabla-datos.html',
+  selector: 'app-data-table',
+  templateUrl: './data-table.html',
   imports: [NgTemplateOutlet],
 })
-export class TablaDatos<T extends { id: string | number }> {
-  readonly filas = input.required<readonly T[]>();
-  readonly columnas = input.required<readonly Columna<T>[]>();
-  readonly celda = contentChild<TemplateRef<{ $implicit: T; columna: Columna<T> }>>('celda');
+export class DataTable<T extends { id: string | number }> {
+  readonly rows = input.required<readonly T[]>();
+  readonly columns = input.required<readonly Column<T>[]>();
+  readonly cell = contentChild<TemplateRef<{ $implicit: T; column: Column<T> }>>('cell');
 }
 ```
 
-**Lógica repetida que no es UI:**
+**Repeated logic that is not UI:**
 
-| Qué se repite | Forma |
+| What repeats | Form |
 | :--- | :--- |
-| Comportamiento sobre un elemento (foco, tooltip, overflow) | Directiva |
-| Transformación de un valor para mostrar | Pipe puro |
-| Lógica o estado | Servicio o función pura (§1.1) |
-| Estilos | Capa ITCSS ([07-styles-scss.md](./07-styles-scss.md) §7.10) |
+| Behavior on an element (focus, tooltip, overflow) | Directive |
+| Transformation of a value for display | Pure pipe |
+| Logic or state | Service or pure function (§1.1) |
+| Styles | ITCSS layer ([07-styles-scss.md](./07-styles-scss.md) §7.10) |
 
-**Alcance** (§11.5):
+**Scope** (§11.5):
 
-- Duplicados dentro de lo que toca la tarea: unificar en el mismo cambio, reemplazar todas las
-  copias y borrar los componentes viejos.
-- Duplicados fuera del alcance: reportarlos con la lista de archivos y proponer la unificación.
-  Aplicarla si el usuario acepta.
-- Probar a mano en la app cada lugar donde se reemplazó (§11.3).
+- Duplicates within what the task touches: unify in the same change, replace all
+  the copies and delete the old components.
+- Duplicates out of scope: report them with the list of files and propose the unification.
+  Apply it if the user accepts.
+- Test by hand in the app every place where something was replaced (§11.3).
 
 ---

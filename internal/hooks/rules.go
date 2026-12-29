@@ -16,13 +16,13 @@ import (
 	"github.com/MRydex/mrydex-ai/internal/jsre"
 )
 
-// Hook Stop: revisa lo que cambió en el turno contra las reglas de la skill que más se violan. Solo en repos
-// Angular (`@angular/core` en el `package.json` de la raíz) y solo sobre líneas agregadas (`git diff HEAD`) y
-// archivos nuevos: el código legacy que no se editó no se toca, ni la carpeta de una API NestJS
-// (`nest-cli.json`) del mismo repo. Si encuentra algo devuelve `{"decision":"block"}` con la lista, una sola
-// vez por turno (`stop_hook_active`). Sin hallazgos no imprime nada ni gasta tokens.
+// Stop hook: checks what changed in the turn against the most violated rules of the skill. Only in Angular
+// repos (`@angular/core` in the root `package.json`) and only on added lines (`git diff HEAD`) and
+// new files: legacy code that was not edited is left alone, as is the folder of a NestJS API
+// (`nest-cli.json`) in the same repo. If it finds something it returns `{"decision":"block"}` with the list, only once
+// per turn (`stop_hook_active`). Without findings it prints nothing and spends no tokens.
 //
-// Manual, otros agentes o CI: con `--reporte` imprime los hallazgos y sale con 1.
+// Manual, other agents or CI: with `--reporte` it prints the findings and exits with 1.
 
 var ruleExtensions = []string{".ts", ".html", ".scss"}
 
@@ -35,13 +35,13 @@ const (
 	limitSCSS      = 150
 )
 
-const formsMessage = "usar Signal Forms (06)"
+const formsMessage = "use Signal Forms (06)"
 
-// gitMaxOutput es el tope de salida de git; pasado ese tamaño se toma como sin respuesta.
+// gitMaxOutput is the cap on git's output; past that size it is treated as no answer.
 const gitMaxOutput = 64 << 20
 
-// lineRule es una regla por línea agregada: extensiones, condición, mensaje, versión mínima de Angular y alcance.
-// Alcance: "app" no corre en una librería, "lib" corre solo en una librería; sin alcance, siempre.
+// lineRule is a rule per added line: extensions, condition, message, minimum Angular version and scope.
+// Scope: "app" does not run in a library, "lib" runs only in a library; without scope, always.
 type lineRule struct {
 	exts     []string
 	match    func(string) bool
@@ -59,27 +59,27 @@ var (
 )
 
 var lineRules = []lineRule{
-	{ts, matches(`(^|[^\w.])effect\s*\(`), "effect(): computed / linkedSignal / resource, salvo las excepciones de 02 §2.7", 0, ""},
-	{ts, matches(`new\s+BehaviorSubject\b`), "BehaviorSubject como estado: usar signal (02)", 0, ""},
+	{ts, matches(`(^|[^\w.])effect\s*\(`), "effect(): computed / linkedSignal / resource, except the exceptions in 02 §2.7", 0, ""},
+	{ts, matches(`new\s+BehaviorSubject\b`), "BehaviorSubject as state: use signal (02)", 0, ""},
 	{ts, matches(`\b(FormGroup|FormControl|FormBuilder|UntypedForm\w*|ReactiveFormsModule|FormsModule)\b`), "Reactive Forms / FormsModule: " + formsMessage, 22, ""},
-	{ts, matches(`\b(ControlValueAccessor|NG_VALUE_ACCESSOR)\b`), "ControlValueAccessor propio: usar FormValueControl / FormCheckboxControl (06 §6.9)", 22, ""},
-	{html, matches(`\[\(?ngModel\)?\]|\(ngModelChange\)|formControlName|\[formGroup\]`), "ngModel / Reactive Forms en el template: " + formsMessage, 22, ""},
-	{html, matches(`\*ng(If|For|Switch)\b|\[ng(Class|Style)\]`), "Directiva legacy: @if / @for / @switch y [class.x] / [style.x] (03)", 17, ""},
-	{ts, matches(`@(Input|Output)\s*\(`), "@Input / @Output: usar input() / output() (02)", 17, ""},
-	{html, matches(`\sstyle="`), "style inline: va en el SCSS del componente con BEM (07)", 0, ""},
-	// En JavaScript termina en `(?=[\s"])`: acá ese carácter se consume, que para saber si hay coincidencia es lo mismo
-	{html, matches(`class="(?:[^"]*\s)?(row|col(-(xs|sm|md|lg|xl))?-\d{1,2})[\s"]`), "Grilla utilitaria (row / col-*): BEM + CSS Grid en el SCSS (07)", 0, ""},
-	{scss, matches(`::ng-deep`), "::ng-deep: theming o clases globales con prefijo (07)", 0, ""},
-	{scss, matches(`\bfont-size:\s*[\d.]+px\b`), "font-size en px: rem o token clamp() (07 §7.2)", 0, "app"},
-	{scss, matches(`(^|[\s:(,])[\d.]+rem\b`), "rem en una librería: px, depende del html de cada app consumidora (07 §7.2)", 0, "lib"},
-	{scss, matches(`\bline-height:\s*[\d.]+px\b`), "line-height en px: valor sin unidad (07 §7.2)", 0, ""},
-	{ts, matches(`standalone:\s*true`), "standalone: true sobra desde v19", 19, ""},
-	{ts, matches(`ChangeDetectionStrategy\.OnPush`), "OnPush es el default desde v22: no declararlo", 22, ""},
+	{ts, matches(`\b(ControlValueAccessor|NG_VALUE_ACCESSOR)\b`), "Own ControlValueAccessor: use FormValueControl / FormCheckboxControl (06 §6.9)", 22, ""},
+	{html, matches(`\[\(?ngModel\)?\]|\(ngModelChange\)|formControlName|\[formGroup\]`), "ngModel / Reactive Forms in the template: " + formsMessage, 22, ""},
+	{html, matches(`\*ng(If|For|Switch)\b|\[ng(Class|Style)\]`), "Legacy directive: @if / @for / @switch and [class.x] / [style.x] (03)", 17, ""},
+	{ts, matches(`@(Input|Output)\s*\(`), "@Input / @Output: use input() / output() (02)", 17, ""},
+	{html, matches(`\sstyle="`), "Inline style: goes in the component's SCSS with BEM (07)", 0, ""},
+	// In JavaScript it ends in `(?=[\s"])`: here that character is consumed, which is the same for knowing whether there is a match
+	{html, matches(`class="(?:[^"]*\s)?(row|col(-(xs|sm|md|lg|xl))?-\d{1,2})[\s"]`), "Utility grid (row / col-*): BEM + CSS Grid in the SCSS (07)", 0, ""},
+	{scss, matches(`::ng-deep`), "::ng-deep: theming or prefixed global classes (07)", 0, ""},
+	{scss, matches(`\bfont-size:\s*[\d.]+px\b`), "font-size in px: use rem or a clamp() token (07 §7.2)", 0, "app"},
+	{scss, matches(`(^|[\s:(,])[\d.]+rem\b`), "rem in a library: use px, it depends on the html of each consuming app (07 §7.2)", 0, "lib"},
+	{scss, matches(`\bline-height:\s*[\d.]+px\b`), "line-height in px: use a unitless value (07 §7.2)", 0, ""},
+	{ts, matches(`standalone:\s*true`), "standalone: true is redundant since v19", 19, ""},
+	{ts, matches(`ChangeDetectionStrategy\.OnPush`), "OnPush is the default since v22: do not declare it", 22, ""},
 	// Naming (02 §2.3)
-	{html, handlerWithoutOn, "Handler de evento sin prefijo on: onClickGuardar() (02 §2.3)", 0, ""},
-	// En JavaScript lleva `(?!_)` antes del nombre: sobra, el nombre ya no puede empezar con `_`
-	{ts, matches(`^\s*private\s+(?:static\s+)?(?:readonly\s+)?[A-Za-z$][\w$]*\s*[=:(<;]`), "Miembro private sin prefijo _ (02 §2.3)", 0, ""},
-	{html, privateInTemplate, "Miembro _privado leído en el template: lo que lee el template es protected (02 §2.3)", 0, ""},
+	{html, handlerWithoutOn, "Event handler without the on prefix: onClickSave() (02 §2.3)", 0, ""},
+	// In JavaScript it has `(?!_)` before the name: it is redundant, the name can no longer start with `_`
+	{ts, matches(`^\s*private\s+(?:static\s+)?(?:readonly\s+)?[A-Za-z$][\w$]*\s*[=:(<;]`), "private member without _ prefix (02 §2.3)", 0, ""},
+	{html, privateInTemplate, "_private member read in the template: what the template reads is protected (02 §2.3)", 0, ""},
 }
 
 var (
@@ -87,8 +87,8 @@ var (
 	handlerCall  = jsre.Compile(`^[A-Za-z_$][\w$]*\(`, "")
 )
 
-// handlerWithoutOn es la regla
-// /\((?:click|…|focus)\)="\s*(?!on[A-Z])[A-Za-z_$][\w$]*\(/: un handler que no empieza con `on` y mayúscula.
+// handlerWithoutOn is the rule
+// /\((?:click|…|focus)\)="\s*(?!on[A-Z])[A-Za-z_$][\w$]*\(/: a handler that does not start with `on` and an uppercase letter.
 func handlerWithoutOn(line string) bool {
 	for _, start := range handlerStart.FindAllStringIndex(line, -1) {
 		rest := line[start[1]:]
@@ -104,8 +104,8 @@ func handlerWithoutOn(line string) bool {
 
 func isLetter(c byte) bool { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') }
 
-// bindingEndsAt dice si en line[:at] termina el comienzo de un binding del template: `{{`, `]="`, `)="` o un
-// bloque `@if`, `@for`, `@switch`, `@let`.
+// bindingEndsAt says whether the start of a template binding ends in line[:at]: `{{`, `]="`, `)="` or an
+// `@if`, `@for`, `@switch`, `@let` block.
 func bindingEndsAt(line string, at int) bool {
 	head := line[:at]
 	if strings.HasSuffix(head, "{{") || strings.HasSuffix(head, `]="`) || strings.HasSuffix(head, `)="`) {
@@ -122,9 +122,9 @@ func bindingEndsAt(line string, at int) bool {
 	return false
 }
 
-// privateInTemplate es la regla
-// /(?:\{\{|[\])]="|@(?:if|for|switch|let)\b)(?:_|[^\n]*?(?<![\w$.'"-])_)[A-Za-z][\w$]*/: después de un binding,
-// en la misma línea, un nombre que empieza con `_` y no es parte de otro nombre, de un texto ni de una propiedad.
+// privateInTemplate is the rule
+// /(?:\{\{|[\])]="|@(?:if|for|switch|let)\b)(?:_|[^\n]*?(?<![\w$.'"-])_)[A-Za-z][\w$]*/: after a binding,
+// on the same line, a name that starts with `_` and is not part of another name, of a text or of a property.
 func privateInTemplate(line string) bool {
 	afterBinding := false
 	for at := 0; at < len(line); at++ {
@@ -142,7 +142,7 @@ func privateInTemplate(line string) bool {
 	return false
 }
 
-// joinsName dice si el carácter anterior a un `_` lo hace parte de otra cosa: [\w$.'"-]
+// joinsName says whether the character before a `_` makes it part of something else: [\w$.'"-]
 func joinsName(c byte) bool {
 	return isWord(c) || c == '$' || c == '.' || c == '\'' || c == '"' || c == '-'
 }
@@ -157,7 +157,7 @@ func git(dir string, args ...string) string {
 
 var firstNumber = regexp.MustCompile(`[0-9]+`)
 
-// angularMajor devuelve la versión mayor de `@angular/core` del package.json de la raíz, y si la hay.
+// angularMajor returns the major version of `@angular/core` from the root package.json, and whether there is one.
 func angularMajor(root string) (int, bool) {
 	data, err := os.ReadFile(filepath.Join(root, "package.json"))
 	if err != nil {
@@ -187,7 +187,7 @@ type addedLine struct {
 	text string
 }
 
-// changeSet son las líneas agregadas por archivo, en el orden en que aparecieron los archivos.
+// changeSet is the lines added per file, in the order the files appeared.
 type changeSet struct {
 	files []string
 	lines map[string][]addedLine
@@ -209,7 +209,7 @@ func (c *changeSet) set(file string, lines []addedLine) {
 
 var hunkHeader = jsre.Compile(`^@@ -\d+(?:,\d+)? \+(\d+)`, "")
 
-// diffChanges devuelve las líneas agregadas respecto de HEAD.
+// diffChanges returns the lines added with respect to HEAD.
 func diffChanges(root string) *changeSet {
 	changes := &changeSet{lines: map[string][]addedLine{}}
 	file := ""
@@ -238,7 +238,7 @@ func splitLines(content string) []string {
 	return strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n")
 }
 
-// addedLines devuelve las líneas agregadas más los archivos nuevos enteros, y cuáles son los nuevos.
+// addedLines returns the added lines plus entire new files, and which ones are new.
 func addedLines(root string) (*changeSet, map[string]bool) {
 	changes := diffChanges(root)
 	untracked := map[string]bool{}
@@ -264,9 +264,9 @@ func addedLines(root string) (*changeSet, map[string]bool) {
 	return changes, untracked
 }
 
-// libraryRoots devuelve las carpetas de las librerías del workspace (`projectType: "library"` en angular.json).
-// Una librería se renderiza dentro de apps cuyo html no controla: sus tamaños van en px y no en rem.
-// Un angular.json con una forma inesperada no da ninguna.
+// libraryRoots returns the folders of the workspace's libraries (`projectType: "library"` in angular.json).
+// A library is rendered inside apps whose html it does not control: its sizes go in px and not in rem.
+// An angular.json with an unexpected shape gives none.
 func libraryRoots(root string) []string {
 	data, err := os.ReadFile(filepath.Join(root, "angular.json"))
 	if err != nil {
@@ -311,8 +311,8 @@ func libraryRoots(root string) []string {
 	return roots
 }
 
-// inNestProject dice si el archivo es de una API NestJS dentro del workspace: entre su carpeta y la raíz
-// aparece `nest-cli.json` antes que `angular.json`. Las reglas de Angular no le aplican (su `.ts` es backend).
+// inNestProject says whether the file belongs to a NestJS API inside the workspace: between its folder and the root
+// `nest-cli.json` appears before `angular.json`. The Angular rules do not apply to it (its `.ts` is backend).
 func inNestProject(root, file string) bool {
 	for dir := path.Dir(file); ; {
 		if exists(filepath.Join(root, filepath.FromSlash(dir), "angular.json")) {
@@ -341,22 +341,22 @@ var (
 	componentClass    = jsre.Compile(`@Component\(`, "")
 	serviceClass      = jsre.Compile(`@(Injectable|Service)\(`, "")
 	reportFlag        = "--reporte"
-	blockIntroduction = "guard-rules (develop-front): el cambio rompe reglas de la skill."
-	blockClosing      = "Corregí cada uno. Si alguno es una excepción que pidió el usuario o una convención que el repo ya tenía, decilo en la respuesta final."
+	blockIntroduction = "guard-rules (develop-front): the change breaks skill rules."
+	blockClosing      = "Fix each one. If one is an exception the user asked for or a convention the repo already had, say so in the final answer."
 )
 
 func newFileFindings(file string, repoUsesSuffixes bool) []string {
 	var found []string
 	if !repoUsesSuffixes && suffixedName.MatchString(file) {
-		found = append(found, finding(file, 1, "Sufijo en el nombre: user-list.ts exporta UserList (01)"))
+		found = append(found, finding(file, 1, "Suffix in the name: user-list.ts exports UserList (01)"))
 	}
 	if componentsFolder.MatchString(file) && !sharedComponents.MatchString(file) {
-		found = append(found, finding(file, 1, "Carpeta components/ fuera de shared/: anidar en la carpeta del padre (01)"))
+		found = append(found, finding(file, 1, "components/ folder outside shared/: nest it in the parent's folder (01)"))
 	}
 	return found
 }
 
-// lineContext es dónde está la línea: extensión del archivo, versión de Angular y alcance ("app" o "lib").
+// lineContext is where the line is: file extension, Angular version and scope ("app" or "lib").
 type lineContext struct {
 	ext     string
 	angular int
@@ -377,7 +377,7 @@ func lineFindings(file string, lines []addedLine, context lineContext) []string 
 	return found
 }
 
-// sizeLimit devuelve el máximo de líneas del archivo, o 0 si no tiene.
+// sizeLimit returns the file's maximum number of lines, or 0 if it has none.
 func sizeLimit(ext, content string) int {
 	switch {
 	case ext == ".html":
@@ -392,7 +392,7 @@ func sizeLimit(ext, content string) int {
 	return 0
 }
 
-// sizeFindings mira el tamaño del archivo completo, solo si se tocó.
+// sizeFindings looks at the size of the whole file, only if it was touched.
 func sizeFindings(root, file, ext string) []string {
 	data, err := os.ReadFile(filepath.Join(root, file))
 	if err != nil {
@@ -404,13 +404,13 @@ func sizeFindings(root, file, ext string) []string {
 	if limit == 0 || total <= limit {
 		return nil
 	}
-	return []string{finding(file, total, fmt.Sprintf("%d líneas, máximo %d: dividir por responsabilidad (01 §1.4)", total, limit))}
+	return []string{finding(file, total, fmt.Sprintf("%d lines, maximum %d: split by responsibility (01 §1.4)", total, limit))}
 }
 
 func reviewRules(root string, angular int) []string {
 	libraries := libraryRoots(root)
 	changes, untracked := addedLines(root)
-	// Repo que ya usa sufijos: se respeta su convención (SKILL.md, "Versión y forma del repo")
+	// Repo that already uses suffixes: its convention is respected (SKILL.md, "Version and form of the repo")
 	repoUsesSuffixes := suffixedInRepo.MatchString(jsre.LineNorm(git(root, "ls-files", "*.component.ts", "*.service.ts")))
 
 	var found []string
@@ -458,7 +458,7 @@ func guardRules(args []string, stdin io.Reader, stdout io.Writer) int {
 
 	if reportMode {
 		if len(findings) == 0 {
-			fmt.Fprintln(stdout, "Sin hallazgos.")
+			fmt.Fprintln(stdout, "No findings.")
 			return 0
 		}
 		fmt.Fprintln(stdout, strings.Join(findings, "\n"))
@@ -471,8 +471,8 @@ func guardRules(args []string, stdin io.Reader, stdout io.Writer) int {
 	return 0
 }
 
-// extname es path.extname de Node: la extensión del último tramo de la ruta, sin contar un punto inicial
-// (`.gitignore` no tiene extensión). filepath.Ext no sirve: para `.ts` devuelve `.ts`.
+// extname is Node's path.extname: the extension of the last segment of the path, not counting a leading dot
+// (`.gitignore` has no extension). filepath.Ext does not work: for `.ts` it returns `.ts`.
 func extname(name string) string {
 	start := 0
 	windows := runtime.GOOS == "windows"
@@ -481,7 +481,7 @@ func extname(name string) string {
 	}
 	startDot, startPart, end := -1, start, -1
 	matchedSlash := true
-	// 0: todavía sin caracteres; 1: solo puntos; -1: hay algo más que puntos antes del último punto
+	// 0: no characters yet; 1: only dots; -1: there is something besides dots before the last dot
 	preDotState := 0
 	for i := len(name) - 1; i >= start; i-- {
 		c := name[i]

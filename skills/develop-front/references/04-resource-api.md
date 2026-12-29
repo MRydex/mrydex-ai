@@ -1,67 +1,67 @@
-## 4. Datos asíncronos — Resource API (`httpResource` / `rxResource` / `resource`)
+## 4. Async data — Resource API (`httpResource` / `rxResource` / `resource`)
 
-Índice: [4.1](#41-cuándo-usar-cada-uno) Cuándo usar cada uno · [4.2](#42-estados-y-miembros-del-resource) Estados y miembros ·
-[4.3](#43-httpresource--get-reactivo-por-url) `httpResource` · [4.4](#44-rxresource--envolviendo-un-observable-del-servicio-params--stream) `rxResource` ·
-[4.5](#45-fetch-condicional-undefined--idle) Fetch condicional · [4.6](#46-derivar--mapear-el-value-con-computed) Derivar con `computed` ·
-[4.7](#47-en-el-template) En el template · [4.8](#48-migración-desde-subject--switchmap--rxresource) Migración desde `Subject` ·
-[4.9](#49-reglas-de-oro-de-resource) Reglas de oro · [4.10](#410-composición-de-resources-snapshot--resourcefromsnapshots) Composición con `snapshot` ·
-[4.11](#411-resource--loader-custom-no-http-y-cancelación-con-abortsignal) `resource()` custom y cancelación ·
-[4.12](#412-mutaciones-httpclient--reloadupdate-nunca-resource-para-escribir) Mutaciones · [4.13](#413-debounce-de-params) Debounce de `params` ·
-[4.14](#414-sondeo-de-un-trabajo-largo-exportación-importación-reporte) Sondeo de un trabajo largo
+Index: [4.1](#41-when-to-use-each) When to use each · [4.2](#42-states-and-members-of-the-resource) States and members ·
+[4.3](#43-httpresource--reactive-get-by-url) `httpResource` · [4.4](#44-rxresource--wrapping-a-service-observable-params--stream) `rxResource` ·
+[4.5](#45-conditional-fetch-undefined--idle) Conditional fetch · [4.6](#46-deriving--mapping-the-value-with-computed) Deriving with `computed` ·
+[4.7](#47-in-the-template) In the template · [4.8](#48-migration-from-subject--switchmap--rxresource) Migration from `Subject` ·
+[4.9](#49-golden-rules-of-resource) Golden rules · [4.10](#410-composing-resources-snapshot--resourcefromsnapshots) Composition with `snapshot` ·
+[4.11](#411-resource--custom-loader-no-http-and-cancellation-with-abortsignal) Custom `resource()` and cancellation ·
+[4.12](#412-mutations-httpclient--reloadupdate-never-a-resource-for-writing) Mutations · [4.13](#413-params-debounce) Debounce of `params` ·
+[4.14](#414-polling-a-long-job-export-import-report) Polling a long job
 
-La **Resource API es estable desde Angular 22** (`resource`, `rxResource`, `httpResource`). Es la
-**única** forma admitida de incorporar lecturas asíncronas al modelo de signals: un resource toma un
-**signal de entrada (params)**, ejecuta un **loader** cuando ese signal cambia, **cancela
-automáticamente** la petición anterior en vuelo (mismo efecto que `switchMap`, pero sin streams a
-mano) y expone el resultado como signals de estado. Diferencias de API por versión: §20.8.
+The **Resource API is stable since Angular 22** (`resource`, `rxResource`, `httpResource`). It is the
+**only** accepted way to bring async reads into the signals model: a resource takes an
+**input signal (params)**, runs a **loader** when that signal changes, **automatically cancels**
+the previous in-flight request (same effect as `switchMap`, but without hand-written streams) and
+exposes the result as state signals. API differences by version: §20.8.
 
-### 4.1 Cuándo usar cada uno
+### 4.1 When to use each
 
-| Caso                                            | API recomendada                       |
+| Case                                            | Recommended API                       |
 |-------------------------------------------------|---------------------------------------|
-| GET reactivo simple (por URL)                   | `httpResource()`                      |
-| GET con method/headers/body/params reactivos    | `httpResource()` en forma de objeto   |
-| Tu servicio ya devuelve un `Observable`         | `rxResource()` (`params` + `stream`)  |
-| Dato que la ruta carga antes del componente (ex resolver) | `resources` en la `Route` + `nonBlocking()` para lo secundario ([09](./09-performance-zoneless.md) §9.6.2) |
-| Lógica custom de fetch (no HTTP, ej. IndexedDB) | `resource()` (`loader` async, §4.11)  |
-| **POST / PUT / DELETE / PATCH (mutaciones)**    | **`HttpClient` directo**, NO resource (§4.12) |
+| Simple reactive GET (by URL)                    | `httpResource()`                      |
+| GET with reactive method/headers/body/params    | `httpResource()` in object form       |
+| Your service already returns an `Observable`    | `rxResource()` (`params` + `stream`)  |
+| Data the route loads before the component (ex resolver) | `resources` in the `Route` + `nonBlocking()` for the secondary ([09](./09-performance-zoneless.md) §9.6.2) |
+| Custom fetch logic (non-HTTP, e.g. IndexedDB)   | `resource()` (async `loader`, §4.11)  |
+| **POST / PUT / DELETE / PATCH (mutations)**     | **`HttpClient` directly**, NOT resource (§4.12) |
 
-> `httpResource` y `rxResource` usan `HttpClient` por debajo ⇒ **heredan automáticamente los
-> interceptores** (spinner, errores, auth). Esto es clave: el spinner y el manejo global de errores
-> de [05-http-interceptors.md](./05-http-interceptors.md) cubren a los resources **sin** cablear nada por recurso.
+> `httpResource` and `rxResource` use `HttpClient` underneath ⇒ they **automatically inherit the
+> interceptors** (spinner, errors, auth). This is key: the spinner and the global error handling
+> of [05-http-interceptors.md](./05-http-interceptors.md) cover the resources **without** wiring anything per resource.
 
-### 4.2 Estados y miembros del resource
+### 4.2 States and members of the resource
 
-| Miembro          | Tipo                          | Para qué                                                                    |
+| Member           | Type                          | What for                                                                    |
 |------------------|--------------------------------|-----------------------------------------------------------------------------|
-| `isLoading()`    | `Signal<boolean>`              | Hay una petición en vuelo (`loading` o `reloading`).                        |
-| `error()`        | `Signal<Error \| undefined>`   | Error de la última carga. En `httpResource` suele ser un `HttpErrorResponse` (subclase de `Error`); en `resource`/`rxResource` es lo que lance el `loader`/`stream`. |
-| `value()`        | `Signal<T>`                    | El valor. **Lanza** si el resource está en error → leer tras `hasValue()`.  |
-| `hasValue()`     | `Signal<boolean>`              | Guarda segura antes de `value()`. También actúa como *type guard* (`this is ResourceRef<Exclude<T, undefined>>`). |
+| `isLoading()`    | `Signal<boolean>`              | A request is in flight (`loading` or `reloading`).                          |
+| `error()`        | `Signal<Error \| undefined>`   | Error of the last load. In `httpResource` it is usually an `HttpErrorResponse` (subclass of `Error`); in `resource`/`rxResource` it is whatever the `loader`/`stream` throws. |
+| `value()`        | `Signal<T>`                    | The value. **Throws** if the resource is in error → read after `hasValue()`. |
+| `hasValue()`     | `Signal<boolean>`              | Safe guard before `value()`. It also acts as a *type guard* (`this is ResourceRef<Exclude<T, undefined>>`). |
 | `status()`       | `Signal<ResourceStatus>`       | `'idle' \| 'loading' \| 'reloading' \| 'resolved' \| 'error' \| 'local'`.   |
-| `snapshot()`     | `Signal<ResourceSnapshot<T>>`  | Estado completo (status + value/error) como objeto, para composición (§4.10). |
-| `reload()`       | `() => boolean`                | Re-ejecuta el loader manualmente. Devuelve `false` si no había una request válida para recargar (p. ej. el resource está `idle`). |
-| `set(valor)`     | `(value: T) => void`           | Fija el valor **localmente**, sin pasar por el loader. El resource pasa a `status() === 'local'`. |
-| `update(fn)`     | `(updater: (value: T) => T) => void` | Igual que `set`, pero a partir del valor anterior (update local tras una mutación, §4.12). |
+| `snapshot()`     | `Signal<ResourceSnapshot<T>>`  | Full state (status + value/error) as an object, for composition (§4.10).    |
+| `reload()`       | `() => boolean`                | Re-runs the loader manually. Returns `false` if there was no valid request to reload (e.g. the resource is `idle`). |
+| `set(value)`     | `(value: T) => void`           | Sets the value **locally**, without going through the loader. The resource goes to `status() === 'local'`. |
+| `update(fn)`     | `(updater: (value: T) => T) => void` | Same as `set`, but from the previous value (local update after a mutation, §4.12). |
 
-`defaultValue` evita que el componente vea `undefined` al arranque:
+`defaultValue` keeps the component from seeing `undefined` at startup:
 
 ```ts
 readonly flights = httpResource<Flight[]>(() => `${environment.API_URL}flight`, { defaultValue: [] });
 ```
 
-### 4.3 `httpResource` — GET reactivo por URL
+### 4.3 `httpResource` — reactive GET by URL
 
 ```ts
 export class UserDetail {
   readonly userId = input.required<number>();
 
-  // Reactivo: cuando userId() cambia, se re-fetchea y se cancela el request anterior.
+  // Reactive: when userId() changes, it re-fetches and the previous request is canceled.
   protected readonly user = httpResource<User>(() => `${environment.API_URL}users/${this.userId()}`);
 }
 ```
 
-Forma **objeto** (método, headers, body o params reactivos):
+**Object** form (reactive method, headers, body or params):
 
 ```ts
 protected readonly results = httpResource<Result[]>(() => ({
@@ -71,37 +71,37 @@ protected readonly results = httpResource<Result[]>(() => ({
 }));
 ```
 
-**Desde v22.3**: método HTTP `QUERY` (RFC 10008, junio
-2026). Es una lectura como `GET` (segura, idempotente, cacheable) que lleva los filtros en el body: reemplaza al
-`POST` de búsqueda de arriba cuando los filtros no entran en la URL. En el servicio, `this._http.query<Result[]>(url,
-filtros)`; en `httpResource`, `method: 'QUERY'` (con `body`; compila en 22.3.0, sin probar contra un backend).
-Usarlo solo si se cumplen las tres:
+**Since v22.3**: HTTP method `QUERY` (RFC 10008, June
+2026). It is a read like `GET` (safe, idempotent, cacheable) that carries the filters in the body: it replaces the
+search `POST` above when the filters do not fit in the URL. In the service, `this._http.query<Result[]>(url,
+filtros)`; in `httpResource`, `method: 'QUERY'` (with `body`; it compiles in 22.3.0, untested against a backend).
+Use it only if all three hold:
 
-- el `@angular/common` instalado trae `HttpClient.query()` (si no, no compila);
-- el backend ya expone ese endpoint con `QUERY` (en .NET 10 no hay `[HttpQuery]` ni sale en el OpenAPI: se acuerda
-  con el back, no se asume);
-- IIS, el proxy y CORS lo dejan pasar: `QUERY` dispara preflight y necesita `Access-Control-Allow-Methods: QUERY`.
+- the installed `@angular/common` has `HttpClient.query()` (otherwise it does not compile);
+- the backend already exposes that endpoint with `QUERY` (in .NET 10 there is no `[HttpQuery]` and it does not show up in the OpenAPI: agree
+  it with the back, do not assume it);
+- IIS, the proxy and CORS let it through: `QUERY` triggers a preflight and needs `Access-Control-Allow-Methods: QUERY`.
 
-Si falta alguna, se sigue con `GET` + query params, o `POST` si los filtros no entran en la URL.
+If any is missing, keep using `GET` + query params, or `POST` if the filters do not fit in the URL.
 
-**Parseo de la respuesta.** Por defecto `httpResource` parsea la respuesta como **JSON**. Para otros
-formatos existen las variantes `httpResource.text()`, `httpResource.blob()` y
-`httpResource.arrayBuffer()`, con la misma firma (`url`/`request`, `options`):
+**Response parsing.** By default `httpResource` parses the response as **JSON**. For other
+formats there are the variants `httpResource.text()`, `httpResource.blob()` and
+`httpResource.arrayBuffer()`, with the same signature (`url`/`request`, `options`):
 
 ```ts
-protected readonly reporteCsv = httpResource.text(() => `${environment.API_URL}reportes/export`);
-protected readonly avatar = httpResource.blob(() => `${environment.API_URL}usuarios/${this.userId()}/foto`);
+protected readonly reportCsv = httpResource.text(() => `${environment.API_URL}reports/export`);
+protected readonly avatar = httpResource.blob(() => `${environment.API_URL}users/${this.userId()}/photo`);
 ```
 
-**Opciones (`HttpResourceOptions`)**:
+**Options (`HttpResourceOptions`)**:
 
-| Opción        | Para qué                                                                              |
+| Option        | What for                                                                              |
 |---------------|-----------------------------------------------------------------------------------------|
-| `parse`       | Transforma/valida el `raw` antes de exponerlo (Zod/Valibot, o mapear `Response`→modelo).        |
-| `defaultValue`| Valor mientras está `idle`/`loading`, en vez de `undefined`.                             |
-| `equal`       | Función de igualdad custom: evita recomputar `computed()`/re-renderizar si el nuevo valor es "igual" al anterior (útil con arrays/objetos grandes). |
-| `injector`    | Injector explícito si el resource se crea fuera de un contexto de inyección.             |
-| `debugName`   | Nombre visible en Angular DevTools.                                                       |
+| `parse`       | Transforms/validates the `raw` before exposing it (Zod/Valibot, or mapping `Response`→model).        |
+| `defaultValue`| Value while `idle`/`loading`, instead of `undefined`.                                   |
+| `equal`       | Custom equality function: avoids recomputing `computed()`/re-rendering if the new value is "equal" to the previous one (useful with large arrays/objects). |
+| `injector`    | Explicit injector if the resource is created outside an injection context.              |
+| `debugName`   | Name visible in Angular DevTools.                                                         |
 
 ```ts
 readonly user = httpResource<User>(
@@ -110,12 +110,12 @@ readonly user = httpResource<User>(
 );
 ```
 
-### 4.4 `rxResource` — envolviendo un `Observable` del servicio (`params` + `stream`)
+### 4.4 `rxResource` — wrapping a service `Observable` (`params` + `stream`)
 
-Cuando el servicio ya devuelve un `Observable` (lo normal con `HttpClient`), `rxResource` es lo que
-mejor calza: `params` declara **qué se observa** y `stream` produce el Observable. Cambia el params →
-cancela el request anterior y dispara uno nuevo. **Reemplaza al patrón `Subject` + `switchMap` +
-`subscribe`/`unsubscribe`.**
+When the service already returns an `Observable` (the norm with `HttpClient`), `rxResource` is the
+best fit: `params` declares **what is observed** and `stream` produces the Observable. When the params change →
+it cancels the previous request and fires a new one. **It replaces the `Subject` + `switchMap` +
+`subscribe`/`unsubscribe` pattern.**
 
 ```ts
 @Service()
@@ -123,108 +123,108 @@ export class Items {
   private readonly _http = inject(HttpClient);
   private readonly _GET_ITEMS = `${environment.API_URL}items`;
 
-  // Entrada reactiva: la "bandeja" / filtro seleccionado.
-  private readonly _dato = signal<string | undefined>(undefined);
+  // Reactive input: the selected "tray" / filter.
+  private readonly _data = signal<string | undefined>(undefined);
 
   readonly itemsResource = rxResource({
-    params: () => ({ dato: 0 }),
+    params: () => ({ data: 0 }),
     stream: ({ params }) =>
       this._http
-        .get<ApiResponse<ItemResponse[]>>(`${this._GET_ITEMS}/${params.dato}`)
+        .get<ApiResponse<ItemResponse[]>>(`${this._GET_ITEMS}/${params.data}`)
         .pipe(map((res) => res.data ?? [])),
   });
 
-  // Fetch CONDICIONAL: si no hay dato, params devuelve undefined ⇒ el loader NO corre (idle).
-  readonly itemsResourceBusqueda = rxResource({
+  // CONDITIONAL fetch: if there is no data, params returns undefined ⇒ the loader does NOT run (idle).
+  readonly itemsResourceSearch = rxResource({
     params: () => {
-      const dato = this._dato();
-      return dato ? { dato } : undefined;      // undefined => idle
+      const data = this._data();
+      return data ? { data } : undefined;      // undefined => idle
     },
     stream: ({ params }) =>
       this._http
-        .get<ApiResponse<ItemResponse[]>>(`${this._GET_ITEMS}/${params.dato}`)
+        .get<ApiResponse<ItemResponse[]>>(`${this._GET_ITEMS}/${params.data}`)
         .pipe(map((res) => res.data ?? [])),
   });
 
-  buscar(dato: string): void { this._dato.set(dato); }
+  search(data: string): void { this._data.set(data); }
 }
 ```
 
-> **Error frecuente**: olvidarse de **invocar** el signal dentro de `params` (escribir
-> `this._dato` en vez de `this._dato()`). Sin la invocación no hay dependencia reactiva y el resource
-> nunca se vuelve a disparar.
+> **Frequent mistake**: forgetting to **invoke** the signal inside `params` (writing
+> `this._data` instead of `this._data()`). Without the invocation there is no reactive dependency and the resource
+> never fires again.
 
-> El `Observable` de `stream` **debe** emitir al menos un valor o un error antes de completar. Si
-> completa sin emitir nada (p. ej. `catchError(() => EMPTY)`), Angular lanza `NG0991`
-> (`RESOURCE_COMPLETED_BEFORE_PRODUCING_VALUE`): no tiene qué mostrar. Dejá que el error se propague
-> (`catchError(() => throwError(() => err))`) y manejalo con `error()` o con el interceptor de errores.
+> The `stream` `Observable` **must** emit at least one value or an error before completing. If it
+> completes without emitting anything (e.g. `catchError(() => EMPTY)`), Angular throws `NG0991`
+> (`RESOURCE_COMPLETED_BEFORE_PRODUCING_VALUE`): it has nothing to show. Let the error propagate
+> (`catchError(() => throwError(() => err))`) and handle it with `error()` or with the error interceptor.
 
-> **SSR**: `rxResource`/`resource` aceptan un `id` (string) para cachear el resultado en el
-> `TransferState` y no repetir la petición al hidratar en el navegador. Debe ser el mismo valor en
-> servidor y cliente (p. ej. derivado del `userId`, no un `Math.random()`).
+> **SSR**: `rxResource`/`resource` accept an `id` (string) to cache the result in the
+> `TransferState` and not repeat the request when hydrating in the browser. It must be the same value on
+> server and client (e.g. derived from the `userId`, not a `Math.random()`).
 
-### 4.5 Fetch condicional: `undefined` ⇒ `idle`
+### 4.5 Conditional fetch: `undefined` ⇒ `idle`
 
-Si el `params` (o el callback de `httpResource`) devuelve `undefined`, el loader **no corre** y el
-resource queda en `idle`. Es el patrón estándar para "no pedir hasta que haya un valor válido".
+If the `params` (or the `httpResource` callback) returns `undefined`, the loader **does not run** and the
+resource stays `idle`. It is the standard pattern for "do not request until there is a valid value".
 
 ```ts
-readonly estados = httpResource(() => {
-  const perfilId = this.mainSidebar.perfilSeleccionado()?.id;
-  if (perfilId === 0) return undefined;        // sin perfil ⇒ idle (no pega)
-  return `${environment.API_URL}Items/GetEstados/${perfilId}`;
+readonly statuses = httpResource(() => {
+  const profileId = this.mainSidebar.selectedProfile()?.id;
+  if (profileId === 0) return undefined;       // no profile ⇒ idle (does not hit)
+  return `${environment.API_URL}Items/GetStatuses/${profileId}`;
 }, {
-  parse: (raw) => (raw as ApiResponse<EstadoResponse[]>).data ?? [],   // envelope ⇒ se desenvuelve acá (§2.11)
+  parse: (raw) => (raw as ApiResponse<StatusResponse[]>).data ?? [],   // envelope ⇒ unwrapped here (§2.11)
 });
 ```
 
-**Resource que depende de otro resource** (v22+): `chain()`, que llega en el contexto de `params` y
-del callback de `httpResource`. Devuelve el valor del otro resource solo cuando ya resolvió y, si no,
-le pasa su estado a este: `idle` ⇒ `idle`, cargando ⇒ `loading` (sin request), error ⇒ `error()` con
-`ResourceDependencyError`. Reemplaza leer `otro.value()` a mano y devolver `undefined`, que deja al
-dependiente en `idle` mientras el otro carga y no propaga su error.
+**Resource that depends on another resource** (v22+): `chain()`, which arrives in the context of `params` and
+of the `httpResource` callback. It returns the other resource's value only once it has resolved and, otherwise,
+passes its state to this one: `idle` ⇒ `idle`, loading ⇒ `loading` (no request), error ⇒ `error()` with
+`ResourceDependencyError`. It replaces reading `other.value()` by hand and returning `undefined`, which leaves the
+dependent in `idle` while the other loads and does not propagate its error.
 
 ```ts
-readonly usuario = httpResource<Usuario>(() => `${environment.API_URL}usuarios/yo`);
+readonly user = httpResource<User>(() => `${environment.API_URL}users/me`);
 
-readonly pedidos = httpResource<Pedido[]>(
+readonly orders = httpResource<Order[]>(
   ({ chain }) => {
-    const usuario = chain(this.usuario); // solo devuelve cuando `usuario` ya resolvió
-    return usuario ? `${environment.API_URL}usuarios/${usuario.id}/pedidos` : undefined;
+    const user = chain(this.user); // only returns when `user` has already resolved
+    return user ? `${environment.API_URL}users/${user.id}/orders` : undefined;
   },
   { defaultValue: [] },
 );
 ```
 
-El `usuario ?` no sobra: sin `defaultValue`, el tipo de `value()` incluye `undefined` y `chain()` lo
-conserva. Si el dato ya viene en la misma respuesta, no se encadena: un solo request.
+The `usuario ?` is not redundant: without `defaultValue`, the type of `value()` includes `undefined` and `chain()` keeps
+it. If the data already comes in the same response, do not chain: a single request.
 
-En los `resources` de una ruta ([09](./09-performance-zoneless.md) §9.6), una ruta hija encadena con el
-resource de una ruta ancestro igual, tomándolo de `ctx.resources()`. Viene tipado como
-`Resource<unknown>`, así que se castea; y se lee dentro de `params` o del callback, no en el cuerpo de
-`resources`, porque el ancestro puede estar inicializando todavía:
+In the `resources` of a route ([09](./09-performance-zoneless.md) §9.6), a child route chains with the
+resource of an ancestor route the same way, taking it from `ctx.resources()`. It comes typed as
+`Resource<unknown>`, so it is cast; and it is read inside `params` or the callback, not in the body of
+`resources`, because the ancestor may still be initializing:
 
 ```ts
 resources: (ctx) => ({
-  pedidos: httpResource<Pedido[]>(({ chain }) => {
-    const usuario = chain(ctx.resources()['usuario'] as Resource<Usuario>);
-    return usuario ? `${environment.API_URL}usuarios/${usuario.id}/pedidos` : undefined;
+  orders: httpResource<Order[]>(({ chain }) => {
+    const user = chain(ctx.resources()['user'] as Resource<User>);
+    return user ? `${environment.API_URL}users/${user.id}/orders` : undefined;
   }),
 }),
 ```
 
-### 4.6 Derivar / mapear el `value()` con `computed`
+### 4.6 Deriving / mapping the `value()` with `computed`
 
-Para transformar la respuesta (mapear `Response`→modelo, filtrar, ordenar) se usa un `computed` que
-lee `value()` con `?.` y un fallback, en el servicio de la feature. **Nunca un `effect`.** Cuándo
-mapear y con qué nombres: §2.11.
+To transform the response (map `Response`→model, filter, sort) use a `computed` that
+reads `value()` with `?.` and a fallback, in the feature's service. **Never an `effect`.** When to
+map and with which names: §2.11.
 
 ```ts
-// ✅ BIEN — mapeo derivado del resource (una sola fuente de verdad); toItem vive en items-mappers.ts
+// ✅ GOOD — mapping derived from the resource (single source of truth); toItem lives in items-mappers.ts
 readonly items = computed<Item[]>(() => this.itemsResource.value()?.map(toItem) ?? []);
 ```
 
-### 4.7 En el template
+### 4.7 In the template
 
 ```html
 @if (user.isLoading()) {
@@ -236,7 +236,7 @@ readonly items = computed<Item[]>(() => this.itemsResource.value()?.map(toItem) 
 }
 ```
 
-Sobre un `value()` ya mapeado con `computed` (§4.6) se itera directo:
+Over a `value()` already mapped with `computed` (§4.6) you iterate directly:
 
 ```html
 @for (item of items(); track item.id) {
@@ -246,104 +246,104 @@ Sobre un `value()` ya mapeado con `computed` (§4.6) se itera directo:
 }
 ```
 
-### 4.8 Migración desde `Subject` + `switchMap` → `rxResource`
+### 4.8 Migration from `Subject` + `switchMap` → `rxResource`
 
-| Lo que hacías a mano                               | Lo que te da `rxResource` gratis                                 |
+| What you did by hand                               | What `rxResource` gives you for free                               |
 |----------------------------------------------------|--------------------------------------------------------------------|
-| `switchMap` para cancelar                          | Cancelación automática del request anterior al cambiar el signal |
-| `isLoading`, `errorMsg` manuales                   | `isLoading()`, `error()`, `value()`, `hasValue()`, `status()`    |
-| `subscribe` / `unsubscribe` / `takeUntilDestroyed` | El resource se limpia solo al destruirse el contexto             |
-| Re-fetch imperativo                                | `resource.reload()`                                               |
-| `debounceTime`                                     | Debounce del signal de entrada (§4.13)                             |
+| `switchMap` to cancel                              | Automatic cancellation of the previous request when the signal changes |
+| Manual `isLoading`, `errorMsg`                     | `isLoading()`, `error()`, `value()`, `hasValue()`, `status()`    |
+| `subscribe` / `unsubscribe` / `takeUntilDestroyed` | The resource cleans itself up when its context is destroyed       |
+| Imperative re-fetch                                | `resource.reload()`                                               |
+| `debounceTime`                                     | Debounce of the input signal (§4.13)                               |
 
-> **Nota de refactor**: migrar un servicio grande que hoy mezcla filtros + mensajes + spinner +
-> estado imperativo es un cambio mayor; no hace falta hacerlo para arreglar un bug puntual. Para
-> modernizar el flujo entero, `rxResource` + interceptores ([05-http-interceptors.md](./05-http-interceptors.md)) es el camino.
+> **Refactor note**: migrating a large service that today mixes filters + messages + spinner +
+> imperative state is a major change; it is not needed to fix a one-off bug. To
+> modernize the whole flow, `rxResource` + interceptors ([05-http-interceptors.md](./05-http-interceptors.md)) is the way.
 
-### 4.9 Reglas de oro de Resource
+### 4.9 Golden rules of Resource
 
-- **Leer `value()` siempre detrás de `hasValue()`** (o del bloque `@else if (hasValue())`):
-  `value()` **lanza** si el resource está en error. Con `defaultValue` el riesgo baja, pero la guarda
-  sigue siendo la regla.
-- **No usar resources para mutaciones.** POST/PUT/DELETE van por `HttpClient`; después se recarga con
-  `.reload()` o se ajusta el signal de `params` (ver §4.12 para el patrón completo).
-- **No derivar estado con `effect`**: mapear/filtrar el `value()` va en un `computed` (§4.6).
-- **Mismo valor de `params` ⇒ no recarga.** Un signal con el mismo id (volver a un detalle ya
-  abierto, re-seleccionar la misma fila) no dispara el loader. Para datos frescos: `reload()`
-  explícito; nunca `set(undefined)` + `set(id)` para "forzarlo".
-- **Refresco periódico** (badge, contador, lista que cambian otros usuarios) cuando no hay hub
-  ([16](./16-websocket-signalr.md) §16.1): en el **servicio**, un `timer` con `takeUntilDestroyed()` que
-  llama a `reload()`; intervalo como constante nombrada. Nunca `setInterval` suelto ni polling desde el
-  componente: se duplica por cada instancia y sigue vivo al navegar. Tres detalles: el primer tick
-  espera el intervalo más un desfase al azar (con `interval` todos los clientes pegan a la vez); un
-  tick con la pestaña oculta se salta (al volver, el refresco de abajo recarga); y el resource lleva
-  `SKIP_SPINNER` ([05](./05-http-interceptors.md) §5.4) en su `context`, porque un refresco de fondo no
-  debe abrir el overlay global (para eso usa `isLoading()` local).
-- **Refresco al volver a la pestaña** (datos que quedan viejos con la pestaña en segundo plano):
-  `visibilitychange` + `reload()`, con un mínimo entre recargas como constante nombrada. Va donde se
-  declara el resource. Sin `effect()` sobre un signal de visibilidad: ese `effect` corre también en
-  el primer render y duplica la carga inicial.
+- **Always read `value()` behind `hasValue()`** (or the `@else if (hasValue())` block):
+  `value()` **throws** if the resource is in error. With `defaultValue` the risk drops, but the guard
+  is still the rule.
+- **Do not use resources for mutations.** POST/PUT/DELETE go through `HttpClient`; then reload with
+  `.reload()` or adjust the `params` signal (see §4.12 for the full pattern).
+- **Do not derive state with `effect`**: mapping/filtering the `value()` goes in a `computed` (§4.6).
+- **Same `params` value ⇒ no reload.** A signal with the same id (going back to a detail that is
+  already open, re-selecting the same row) does not fire the loader. For fresh data: explicit
+  `reload()`; never `set(undefined)` + `set(id)` to "force it".
+- **Periodic refresh** (badge, counter, list that other users change) when there is no hub
+  ([16](./16-websocket-signalr.md) §16.1): in the **service**, a `timer` with `takeUntilDestroyed()` that
+  calls `reload()`; interval as a named constant. Never a loose `setInterval` or polling from the
+  component: it gets duplicated per instance and stays alive when navigating. Three details: the first tick
+  waits the interval plus a random offset (with `interval` all clients hit at once); a
+  tick with the tab hidden is skipped (on return, the refresh below reloads); and the resource carries
+  `SKIP_SPINNER` ([05](./05-http-interceptors.md) §5.4) in its `context`, because a background refresh must not
+  open the global overlay (use the local `isLoading()` for that).
+- **Refresh on returning to the tab** (data that goes stale with the tab in the background):
+  `visibilitychange` + `reload()`, with a minimum between reloads as a named constant. It goes where the
+  resource is declared. No `effect()` on a visibility signal: that `effect` also runs on the
+  first render and duplicates the initial load.
 
 ```ts
-const PEDIDOS_POLL_MS = 5 * 60_000;
-const REFRESCO_MIN_MS = 60_000;
-const SIN_SPINNER = new HttpContext().set(SKIP_SPINNER, true);
+const ORDERS_POLL_MS = 5 * 60_000;
+const REFRESH_MIN_MS = 60_000;
+const NO_SPINNER_CONTEXT = new HttpContext().set(SKIP_SPINNER, true);
 
-readonly pedidos = httpResource<Pedido[]>(
-  () => ({ url: `${environment.API_URL}pedidos`, context: SIN_SPINNER }),
+readonly orders = httpResource<Order[]>(
+  () => ({ url: `${environment.API_URL}orders`, context: NO_SPINNER_CONTEXT }),
   { defaultValue: [] },
 );
 
 constructor() {
-  this.refrescarPeriodico();
-  this.refrescarAlVolver();
+  this.refreshPeriodically();
+  this.refreshOnReturn();
 }
 
-private refrescarPeriodico(): void {
-  // timer, no interval: el primer tick espera el intervalo + un desfase al azar, y cada cliente queda con el suyo
-  timer(PEDIDOS_POLL_MS + Math.random() * PEDIDOS_POLL_MS * 0.2, PEDIDOS_POLL_MS)
+private refreshPeriodically(): void {
+  // timer, not interval: the first tick waits the interval + a random offset, and each client gets its own
+  timer(ORDERS_POLL_MS + Math.random() * ORDERS_POLL_MS * 0.2, ORDERS_POLL_MS)
     .pipe(
-      filter(() => this._document.visibilityState === 'visible'), // oculta: se salta; al volver recarga el de abajo
-      takeUntilDestroyed(), // sin argumento: solo dentro del constructor
+      filter(() => this._document.visibilityState === 'visible'), // hidden: skipped; on return it reloads the one below
+      takeUntilDestroyed(), // no argument: only inside the constructor
     )
-    .subscribe(() => this.pedidos.reload());
+    .subscribe(() => this.orders.reload());
 }
 
-private refrescarAlVolver(): void {
+private refreshOnReturn(): void {
   fromEvent(this._document, 'visibilitychange') // _document = inject(DOCUMENT)
     .pipe(
       filter(() => this._document.visibilityState === 'visible'),
-      throttleTime(REFRESCO_MIN_MS), // ir y volver varias veces seguidas recarga una sola vez
-      takeUntilDestroyed(), // sin argumento: solo dentro del constructor
+      throttleTime(REFRESH_MIN_MS), // going back and forth several times in a row reloads only once
+      takeUntilDestroyed(), // no argument: only inside the constructor
     )
-    .subscribe(() => this.pedidos.reload());
+    .subscribe(() => this.orders.reload());
 }
 ```
 
-- **Tabla paginada sin parpadeo**: mientras carga la página siguiente, conservar la anterior con
-  `linkedSignal` en vez de mostrar vacío:
+- **Paginated table without flicker**: while the next page loads, keep the previous one with
+  `linkedSignal` instead of showing empty:
 
 ```ts
-readonly pagina = linkedSignal<PagedResult<Item> | undefined, PagedResult<Item>>({
+readonly page = linkedSignal<PagedResult<Item> | undefined, PagedResult<Item>>({
   source: () => (this.itemsResource.hasValue() ? this.itemsResource.value() : undefined),
-  computation: (nueva, previa) => nueva ?? previa?.value ?? PAGINA_VACIA,
+  computation: (next, previous) => next ?? previous?.value ?? EMPTY_PAGE,
 });
 ```
 
-- **La cancelación es automática**: al cambiar `params`/la URL, el resource cancela la petición en
-  vuelo (vía `AbortSignal` internamente) antes de lanzar la siguiente. No hace falta `switchMap` ni
-  banderas manuales (§4.11 muestra cómo aprovechar ese `AbortSignal` en un `resource()` custom).
-- Validar el shape con `parse:` (Zod / Valibot) cuando corresponda (§4.3).
-- En SSR, los resources precargados en el servidor se integran con el **HTTP Transfer State**: no se
-  repite la petición en el primer render del navegador (usar `id` en `rxResource`/`resource`, §4.4).
-  Requests con `Authorization` o POST no se cachean por defecto; ajustes en
+- **Cancellation is automatic**: when `params`/the URL change, the resource cancels the in-flight request
+  (via `AbortSignal` internally) before launching the next one. `switchMap` or manual flags are not
+  needed (§4.11 shows how to use that `AbortSignal` in a custom `resource()`).
+- Validate the shape with `parse:` (Zod / Valibot) when it applies (§4.3).
+- In SSR, resources preloaded on the server integrate with the **HTTP Transfer State**: the request is
+  not repeated on the browser's first render (use `id` in `rxResource`/`resource`, §4.4).
+  Requests with `Authorization` or POST are not cached by default; adjustments in
   [09-performance-zoneless.md](./09-performance-zoneless.md) §9.7.1.
 
-### 4.10 Composición de resources: `snapshot` + `resourceFromSnapshots`
+### 4.10 Composing resources: `snapshot` + `resourceFromSnapshots`
 
-Para **derivar un resource de otro** (filtrar, transformar, o conservar el valor anterior mientras
-recarga) sin tocar la lógica de carga original, se usa el `snapshot()` del resource y
-`resourceFromSnapshots()` (**experimental** en v22; `snapshot()` es estable). `ResourceSnapshot<T>` es una unión discriminada por `status`:
+To **derive one resource from another** (filter, transform, or keep the previous value while
+reloading) without touching the original loading logic, use the resource's `snapshot()` and
+`resourceFromSnapshots()` (**experimental** in v22; `snapshot()` is stable). `ResourceSnapshot<T>` is a union discriminated by `status`:
 
 ```ts
 type ResourceSnapshot<T> =
@@ -353,11 +353,11 @@ type ResourceSnapshot<T> =
   | { readonly status: 'error'; readonly error: Error };
 ```
 
-> Solo la rama `'error'` tiene `error`; el resto tiene `value` (en `loading`/`reloading` es el valor
-> anterior, si lo hay). Por eso el código de composición siempre chequea `status` antes de leer.
+> Only the `'error'` branch has `error`; the rest have `value` (in `loading`/`reloading` it is the previous
+> value, if any). That is why composition code always checks `status` before reading.
 
 ```ts
-// Filtrar el resultado de un resource sin duplicar la carga
+// Filter a resource's result without duplicating the load
 export function withMinWeight(
   input: Resource<Luggage[]>,
   minWeight: Signal<number>,
@@ -376,12 +376,12 @@ export function withMinWeight(
   return resourceFromSnapshots(derived);
 }
 
-// Mantener el último valor cargado mientras recarga (en vez de mostrar undefined)
+// Keep the last loaded value while reloading (instead of showing undefined)
 export function withPreviousValue<T>(input: Resource<T>): Resource<T> {
   const derived = linkedSignal<ResourceSnapshot<T>, ResourceSnapshot<T>>({
     source: input.snapshot,
     computation: (snap, previous) => {
-      // `previous` es { source, value } del linkedSignal: previous.value es el ResourceSnapshot anterior.
+      // `previous` is { source, value } of the linkedSignal: previous.value is the previous ResourceSnapshot.
       if (snap.status === 'loading' && previous && previous.value.status !== 'error') {
         return { status: 'loading' as const, value: previous.value.value };
       }
@@ -398,14 +398,13 @@ export function withPreviousValue<T>(input: Resource<T>): Resource<T> {
 export class AwesomeProfile {
   userId = input.required<number>();
   user = withPreviousValue(httpResource(() => `/user/${this.userId()}`));
-  // Al cambiar userId, user.value() conserva el usuario anterior hasta que llega el nuevo.
+  // When userId changes, user.value() keeps the previous user until the new one arrives.
 }
 ```
+### 4.11 `resource()` — custom loader (no HTTP) and cancellation with `AbortSignal`
 
-### 4.11 `resource()` — loader custom (no HTTP) y cancelación con `AbortSignal`
-
-`resource()` es la base de `httpResource`/`rxResource`: se usa cuando la fuente de datos no es HTTP
-(IndexedDB, un SDK propio, `localStorage` asíncrono, etc.). Su `loader` recibe `{ params, previous,
+`resource()` is the base of `httpResource`/`rxResource`: use it when the data source is not HTTP
+(IndexedDB, a custom SDK, async `localStorage`, etc.). Its `loader` receives `{ params, previous,
 abortSignal }`:
 
 ```ts
@@ -414,267 +413,267 @@ const userId: Signal<string> = getUserId();
 const userResource = resource({
   params: () => ({ id: userId() }),
   loader: ({ params, abortSignal }): Promise<User> => {
-    // `fetch` cancela la petición HTTP en curso cuando `abortSignal` se dispara
-    // (el resource lo dispara solo al cambiar `params` o destruirse).
+    // `fetch` cancels the in-flight HTTP request when `abortSignal` fires
+    // (the resource fires it on its own when `params` change or on destroy).
     return fetch(`users/${params.id}`, { signal: abortSignal }).then((r) => r.json());
   },
 });
 ```
 
-Si la fuente async **no** es de una sola vez (WebSocket, Server-Sent Events, `onSnapshot` de
-Firestore), se usa `stream` en vez de `loader`: `stream` devuelve un signal que puede seguir
-actualizándose, en lugar de resolver una sola vez.
+If the async source is **not** one-shot (WebSocket, Server-Sent Events, Firestore `onSnapshot`), use
+`stream` instead of `loader`: `stream` returns a signal that can keep updating, instead of resolving
+once.
 
-### 4.12 Mutaciones: `HttpClient` + `reload()`/`update()` (nunca resource para escribir)
+### 4.12 Mutations: `HttpClient` + `reload()`/`update()` (never a resource for writing)
 
-Las mutaciones se hacen con `HttpClient` directo en el servicio (ver
-[02-typescript-signals.md](./02-typescript-signals.md) para el patrón de suscripción única). Después
-de que la mutación resuelve, hay dos formas de reflejarla en la UI:
+Mutations are done with `HttpClient` directly in the service (see
+[02-typescript-signals.md](./02-typescript-signals.md) for the single-subscription pattern). After
+the mutation resolves, there are two ways to reflect it in the UI:
 
 ```ts
 @Service()
-export class Usuarios {
+export class Users {
   private readonly _http = inject(HttpClient);
-  private readonly _BASE = `${environment.API_URL}usuarios`;
+  private readonly _BASE = `${environment.API_URL}users`;
 
-  readonly usuarios = httpResource<Usuario[]>(() => this._BASE, { defaultValue: [] });
+  readonly users = httpResource<User[]>(() => this._BASE, { defaultValue: [] });
 
-  private readonly _guardando = signal<ReadonlySet<number>>(new Set());
-  readonly guardando = this._guardando.asReadonly();
-  private readonly _conflicto = signal<number | undefined>(undefined); // id con 409 sin resolver
-  readonly conflicto = this._conflicto.asReadonly();
+  private readonly _saving = signal<ReadonlySet<number>>(new Set());
+  readonly saving = this._saving.asReadonly();
+  private readonly _conflict = signal<number | undefined>(undefined); // id with unresolved 409
+  readonly conflict = this._conflict.asReadonly();
 
-  // Opción A — recarga simple: vuelve a pegarle al backend, fuente de verdad = servidor.
-  eliminar(id: number): Promise<void> {
-    return this._conBloqueo(id, async () => {
+  // Option A — simple reload: hit the backend again, source of truth = server.
+  delete(id: number): Promise<void> {
+    return this._withLock(id, async () => {
       await firstValueFrom(this._http.delete<void>(`${this._BASE}/${id}`));
-      this.usuarios.reload();
+      this.users.reload();
     });
   }
 
-  // Opción B — update local con lo que devolvió la mutación: sin un GET extra al servidor.
-  // El resource pasa a status() === 'local' hasta el próximo reload/cambio de params.
-  renombrar(usuario: Usuario, nombre: string): Promise<void> {
-    return this._modificar(usuario, { nombre });
+  // Option B — local update with what the mutation returned: no extra GET to the server.
+  // The resource goes to status() === 'local' until the next reload/params change.
+  rename(user: User, name: string): Promise<void> {
+    return this._modify(user, { name });
   }
 
-  cambiarActivo(usuario: Usuario, activo: boolean): Promise<void> {
-    return this._modificar(usuario, { activo });
+  changeActive(user: User, active: boolean): Promise<void> {
+    return this._modify(user, { active });
   }
 
-  recargar(): void {  // el usuario aceptó perder lo editado
-    this._conflicto.set(undefined);
-    this.usuarios.reload();
+  reload(): void {    // the user accepted losing what was edited
+    this._conflict.set(undefined);
+    this.users.reload();
   }
 
-  seguirEditando(): void {
-    this._conflicto.set(undefined);
+  keepEditing(): void {
+    this._conflict.set(undefined);
   }
 
-  // rowVersion = el que vino en el Response, tal cual. 409 = otro usuario guardó antes (ver "Conflictos de edición").
-  private _modificar(usuario: Usuario, cambios: Partial<Pick<Usuario, 'nombre' | 'activo'>>): Promise<void> {
-    return this._conBloqueo(usuario.id, async () => {
+  // rowVersion = the one that came in the Response, as is. 409 = another user saved first (see "Edit conflicts").
+  private _modify(user: User, changes: Partial<Pick<User, 'name' | 'active'>>): Promise<void> {
+    return this._withLock(user.id, async () => {
       try {
-        const actualizado = await firstValueFrom(
-          this._http.patch<Usuario>(`${this._BASE}/${usuario.id}`, { ...cambios, rowVersion: usuario.rowVersion }),
+        const updated = await firstValueFrom(
+          this._http.patch<User>(`${this._BASE}/${user.id}`, { ...changes, rowVersion: user.rowVersion }),
         );
-        this.usuarios.update((lista) => lista.map((u) => (u.id === usuario.id ? actualizado : u)));
+        this.users.update((list) => list.map((u) => (u.id === user.id ? updated : u)));
       } catch (error) {
-        if (error instanceof HttpErrorResponse && error.status === 409) this._conflicto.set(usuario.id);
+        if (error instanceof HttpErrorResponse && error.status === 409) this._conflict.set(user.id);
         else throw error;
       }
     });
   }
 
-  // Una mutación por ítem a la vez: si ya hay una en vuelo, la llamada se ignora.
-  private async _conBloqueo(id: number, mutacion: () => Promise<void>): Promise<void> {
-    if (this._guardando().has(id)) return;
-    this._guardando.update((ids) => new Set(ids).add(id));
+  // One mutation per item at a time: if one is already in flight, the call is ignored.
+  private async _withLock(id: number, mutation: () => Promise<void>): Promise<void> {
+    if (this._saving().has(id)) return;
+    this._saving.update((ids) => new Set(ids).add(id));
     try {
-      await mutacion();
+      await mutation();
     } finally {
-      this._guardando.update((ids) => new Set([...ids].filter((otro) => otro !== id)));
+      this._saving.update((ids) => new Set([...ids].filter((other) => other !== id)));
     }
   }
 }
 ```
 
-Usar **update local** solo cuando el backend devuelve el recurso actualizado (o se puede derivar
-sin ambigüedad); ante la duda, `reload()` es más simple y menos propenso a desincronizarse.
+Use a **local update** only when the backend returns the updated resource (or it can be derived
+unambiguously); when in doubt, `reload()` is simpler and less prone to going out of sync.
 
-`set` / `update` con una carga en curso (`loading` o `reloading`, p. ej. el sondeo de §4.9 o el refresco
-por visibilidad) **cancelan esa carga**: el resource aborta el request y descarta su respuesta
-(verificado en v22.2). La respuesta vieja no pisa el
-cambio local, pero tampoco llega: el dato que traía se pierde hasta el próximo `reload()`.
+`set` / `update` while a load is in progress (`loading` or `reloading`, e.g. the polling of §4.9 or the
+refresh on visibility) **cancel that load**: the resource aborts the request and discards its response
+(verified in v22.2). The old response does not overwrite the local change, but it does not arrive
+either: the data it carried is lost until the next `reload()`.
 
-**Mutación repetida sobre el mismo ítem** (me gusta, activar / desactivar, favorito, renombrar,
-eliminar). Cada llamada es un request propio, así que la de un ítem nunca cancela la de otro. El
-problema son dos clics seguidos sobre el **mismo** ítem: salen dos requests y el orden en que llegan al
-servidor no está garantizado (dos renombres: gana el último en llegar; dos `eliminar`: el segundo da
-404). Se resuelve bloqueando ese ítem mientras su request está en vuelo, con los ids en un signal:
-`_conBloqueo` del ejemplo, que usan **todas** las mutaciones del servicio.
+**Repeated mutation on the same item** (like, activate / deactivate, favorite, rename, delete). Each
+call is its own request, so one item's call never cancels another's. The problem is two consecutive
+clicks on the **same** item: two requests go out and the order in which they reach the server is not
+guaranteed (two renames: the last to arrive wins; two `delete`: the second gets a 404). It is solved by
+locking that item while its request is in flight, with the ids in a signal: the example's `_withLock`,
+which **all** the service's mutations use.
 
 ```html
-@for (usuario of usuarios.usuarios.value(); track usuario.id) {
+@for (user of users.users.value(); track user.id) {
   <button
     type="button"
-    [disabled]="usuarios.guardando().has(usuario.id)"
-    (click)="usuarios.cambiarActivo(usuario, !usuario.activo)"
+    [disabled]="users.saving().has(user.id)"
+    (click)="users.changeActive(user, !user.active)"
   >
-    {{ usuario.activo ? 'Desactivar' : 'Activar' }}
+    {{ user.active ? 'Desactivar' : 'Activar' }}
   </button>
 }
 ```
 
-- El body lleva el valor final (`{ activo: true }`), no "invertir": repetirlo da el mismo resultado.
-- Una escritura no se cancela: abortar el request en el navegador no deshace lo que el servidor ya
-  aplicó. Por eso acá no va `switchMap`, ni `Subject` + `groupBy` + `mergeMap` para cancelar por ítem.
-- El `finally` libera el ítem también si el request falla; el error sigue hasta quien llamó.
+- The body carries the final value (`{ active: true }`), not "invert": repeating it gives the same result.
+- A write is not canceled: aborting the request in the browser does not undo what the server already
+  applied. That is why there is no `switchMap` here, nor `Subject` + `groupBy` + `mergeMap` to cancel per item.
+- The `finally` releases the item also if the request fails; the error keeps going to the caller.
 
-**Conflictos de edición (dos usuarios sobre el mismo registro).** Sin control, el segundo en guardar
-pisa al primero sin enterarse. El backend manda `rowVersion` (string base64) en el Response (campo `rowVersion: string` del modelo); el front
-lo guarda **tal cual** (no lo parsea ni lo modifica) y lo devuelve en el **body** del PUT / PATCH, como
-`_modificar`. Si no coincide, el backend responde **409**. Ante un 409:
+**Edit conflicts (two users on the same record).** Without control, the second to save overwrites the
+first without knowing. The backend sends `rowVersion` (base64 string) in the Response (field `rowVersion: string` of the model); the front
+stores it **as is** (does not parse or modify it) and returns it in the **body** of the PUT / PATCH, like
+`_modify`. If it does not match, the backend responds **409**. On a 409:
 
-- **No** reintentar solo ni reenviar con el `rowVersion` nuevo: eso pisaría el cambio del otro.
-- Avisar "otro usuario modificó este registro" y ofrecer **recargar** (se pierde lo editado) o
-  **seguir editando**; decide el usuario. El servicio expone el `conflicto` como signal y no conoce la
+- **Do not** retry on its own or resend with the new `rowVersion`: that would overwrite the other's change.
+- Warn "otro usuario modificó este registro" and offer to **reload** (what was edited is lost) or
+  **keep editing**; the user decides. The service exposes the `conflict` as a signal and does not know the
   UI (§2.10).
-- El `errorInterceptor` deja pasar el 409 sin modal ([05](./05-http-interceptors.md) §5.3): el aviso
-  es este, uno solo. Si el del repo muestra modal para todo error, `SKIP_ERROR_HANDLER` en esa request
+- The `errorInterceptor` lets the 409 through without a modal ([05](./05-http-interceptors.md) §5.3): the notice
+  is this one, only one. If the repo's one shows a modal for every error, `SKIP_ERROR_HANDLER` on that request
   (§5.4).
-- Al recargar, el formulario se reinicia con el valor nuevo; el `rowVersion` viejo no se reutiliza.
+- On reload, the form resets with the new value; the old `rowVersion` is not reused.
 
 ```html
-@if (usuarios.conflicto()) {
+@if (users.conflict()) {
   <p role="alert">Otro usuario modificó este registro. Si recargás, se pierde lo que editaste.</p>
-  <button type="button" (click)="usuarios.recargar()">Recargar</button>
-  <button type="button" (click)="usuarios.seguirEditando()">Seguir editando</button>
+  <button type="button" (click)="users.reload()">Recargar</button>
+  <button type="button" (click)="users.keepEditing()">Seguir editando</button>
 }
 ```
 
-**Update optimista** (mostrar el cambio antes de la respuesta). El default sigue siendo bloquear el
-ítem hasta que el request termina. El optimista se justifica solo en acciones de un clic que casi nunca
-fallan y donde la espera se nota (favorito, me gusta, activar): guardar el valor anterior, aplicar el
-`update` local ya, **seguir bloqueando el ítem** mientras está en vuelo y, en el `catch`, restaurar el
-valor guardado (no "invertir") y dejar que el error siga. No usarlo en registros con `rowVersion`
-editables ni cuando el backend puede rechazar por reglas de negocio: el 409 o la validación harían
-parpadear el valor falso. Sin una razón concreta, no se agrega.
+**Optimistic update** (show the change before the response). The default is still to lock the item until
+the request finishes. The optimistic one is justified only for one-click actions that almost never fail
+and where the wait is noticeable (favorite, like, activate): save the previous value, apply the local
+`update` right away, **keep locking the item** while it is in flight and, in the `catch`, restore the
+saved value (do not "invert") and let the error keep going. Do not use it on records with editable
+`rowVersion` nor when the backend may reject for business rules: the 409 or the validation would make
+the false value flicker. Without a concrete reason, do not add it.
 
-### 4.13 Debounce de `params`
+### 4.13 `params` debounce
 
-El resource **no** debouncea por sí mismo: si `params` cambia en cada tecla, el loader corre en cada
-tecla (se cancela el anterior, pero igual sale un request por letra). El debounce se aplica **al
-signal de entrada**, antes de que llegue a `params`, con `debounced()` de `@angular/core` (experimental en v22; devuelve un `Resource`, leer con `.value()`; ver
+The resource does **not** debounce by itself: if `params` changes on every keystroke, the loader runs on every
+keystroke (the previous one is canceled, but one request per letter still goes out). Debounce is applied **to the
+input signal**, before it reaches `params`, with `debounced()` from `@angular/core` (experimental in v22; it returns a `Resource`, read with `.value()`; see
 [02-typescript-signals.md](./02-typescript-signals.md) §2.5):
 
 ```ts
-protected readonly termino = signal('');
-protected readonly terminoDebounced = debounced(this.termino, 300);
+protected readonly term = signal('');
+protected readonly termDebounced = debounced(this.term, 300);
 
-protected readonly resultados = httpResource<Resultado[]>(() => {
-  const t = this.terminoDebounced.value();
-  return t ? `${environment.API_URL}buscar?q=${encodeURIComponent(t)}` : undefined;
+protected readonly results = httpResource<Result[]>(() => {
+  const t = this.termDebounced.value();
+  return t ? `${environment.API_URL}search?q=${encodeURIComponent(t)}` : undefined;
 });
 ```
 
-No mezclar el debounce con lógica de carga dentro del `loader`/callback de `httpResource`: el resource
-debe reaccionar a un signal ya estable, no decidir cuándo dispararse. En v21 o menor no hay `debounced()`: §20.8.
+Do not mix the debounce with load logic inside the `loader`/callback of `httpResource`: the resource
+must react to an already stable signal, not decide when to fire. In v21 or lower there is no `debounced()`: §20.8.
 
-**Buscador suelto (un solo control, sin formulario)**: variable de template y handler; no hace falta un
-Signal Form para un único `<input>`. Para que la lista no parpadee en cada búsqueda, se muestra el resultado
-anterior con `linkedSignal` (§4.9) y `isLoading()` como aviso aparte, no en lugar de la lista:
+**Standalone search box (a single control, no form)**: template variable and handler; a Signal Form is not
+needed for a single `<input>`. So that the list does not flicker on every search, show the previous
+result with `linkedSignal` (§4.9) and `isLoading()` as a separate notice, not in place of the list:
 
 ```html
-<label for="buscador">Buscar</label>
-<input #buscador id="buscador" type="search" [value]="termino()" (input)="onInputBuscar(buscador.value)" />
-@if (resultadosRes.isLoading()) { <p role="status">Buscando...</p> }
+<label for="searchInput">Buscar</label>
+<input #searchInput id="searchInput" type="search" [value]="term()" (input)="onInputSearch(searchInput.value)" />
+@if (resultsRes.isLoading()) { <p role="status">Buscando...</p> }
 <ul>
-  @for (r of resultados(); track r.id) { <li>{{ r.nombre }}</li> } @empty { <li>Sin resultados.</li> }
+  @for (r of results(); track r.id) { <li>{{ r.name }}</li> } @empty { <li>Sin resultados.</li> }
 </ul>
 ```
 
 ```ts
-protected readonly resultadosRes = httpResource<Resultado[]>(() => {
-  const q = this.terminoDebounced.value().trim();
-  return { url: `${environment.API_URL}buscar`, params: q ? { q } : undefined }; // sin texto no manda `q`
+protected readonly resultsRes = httpResource<Result[]>(() => {
+  const q = this.termDebounced.value().trim();
+  return { url: `${environment.API_URL}search`, params: q ? { q } : undefined }; // without text it does not send `q`
 });
 
-// Mientras llega la búsqueda nueva se sigue viendo la anterior
-protected readonly resultados = linkedSignal<Resultado[] | undefined, Resultado[]>({
-  source: () => (this.resultadosRes.hasValue() ? this.resultadosRes.value() : undefined),
-  computation: (nuevos, previos) => nuevos ?? previos?.value ?? [],
+// While the new search arrives the previous one stays visible
+protected readonly results = linkedSignal<Result[] | undefined, Result[]>({
+  source: () => (this.resultsRes.hasValue() ? this.resultsRes.value() : undefined),
+  computation: (incoming, previous) => incoming ?? previous?.value ?? [],
 });
 
-onInputBuscar(valor: string): void {
-  this.termino.set(valor);
+onInputSearch(value: string): void {
+  this.term.set(value);
 }
 ```
 
-### 4.14 Sondeo de un trabajo largo (exportación, importación, reporte)
+### 4.14 Polling a long job (export, import, report)
 
-El backend arranca el trabajo con un POST y devuelve un id; el front consulta el estado hasta que
-termina. Si hay hub de SignalR, el avance llega por push y no se sondea ([16](./16-websocket-signalr.md)).
+The backend starts the job with a POST and returns an id; the front queries the status until it
+finishes. If there is a SignalR hub, progress arrives by push and there is no polling ([16](./16-websocket-signalr.md)).
 
-- El POST es una mutación: `HttpClient` y, al responder, se guarda el id en un signal (§4.12).
-- El sondeo es una lectura: `rxResource` con ese id en `params` (`undefined` ⇒ `idle`, §4.5). Cada
-  emisión del `stream` actualiza `value()`.
-- El `Observable` del sondeo vive en el servicio HTTP, no en el componente.
+- The POST is a mutation: `HttpClient` and, on response, the id is stored in a signal (§4.12).
+- The polling is a read: `rxResource` with that id in `params` (`undefined` ⇒ `idle`, §4.5). Each
+  emission of the `stream` updates `value()`.
+- The polling `Observable` lives in the HTTP service, not in the component.
 
 ```ts
-// exportaciones-http.ts
-const EXPORTACION_POLL_MS = 2_000;
-const EXPORTACION_POLL_MAX = 150; // 5 min: siempre acotado
-// Sin overlay global en cada vuelta (§5.4): el avance se muestra en la pantalla
-const SIN_SPINNER = new HttpContext().set(SKIP_SPINNER, true);
+// exports-http.ts
+const EXPORT_POLL_MS = 2_000;
+const EXPORT_POLL_MAX = 150; // 5 min: always bounded
+// No global overlay on every round (§5.4): progress is shown on the screen
+const NO_SPINNER_CONTEXT = new HttpContext().set(SKIP_SPINNER, true);
 
-seguir(id: string): Observable<Exportacion> {
-  return timer(0, EXPORTACION_POLL_MS).pipe(
-    take(EXPORTACION_POLL_MAX),
-    // exhaustMap: si un GET tarda más que el intervalo, no se cancela ni se apila otro.
+follow(id: string): Observable<Export> {
+  return timer(0, EXPORT_POLL_MS).pipe(
+    take(EXPORT_POLL_MAX),
+    // exhaustMap: if a GET takes longer than the interval, no other is canceled or queued.
     exhaustMap(() =>
-      this._http.get<Exportacion>(`${environment.API_URL}exportaciones/${id}`, { context: SIN_SPINNER }),
+      this._http.get<Export>(`${environment.API_URL}exports/${id}`, { context: NO_SPINNER_CONTEXT }),
     ),
-    // true (inclusive): emite también el estado final, que es el que trae el link o el error.
-    takeWhile((exportacion) => exportacion.estado === 'en-curso', true),
+    // true (inclusive): also emits the final state, which is the one carrying the link or the error.
+    takeWhile((job) => job.status === 'in-progress', true),
   );
 }
 
-// exportar.ts
-private readonly _idExportacion = signal<string | undefined>(undefined);
+// export.ts
+private readonly _exportId = signal<string | undefined>(undefined);
 
-protected readonly exportacion = rxResource({
-  params: () => this._idExportacion(),
-  stream: ({ params: id }) => this._exportacionesHttp.seguir(id),
+protected readonly exportJob = rxResource({
+  params: () => this._exportId(),
+  stream: ({ params: id }) => this._exportsHttp.follow(id),
 });
 
-protected readonly iniciando = signal(false);
+protected readonly starting = signal(false);
 
-protected async exportar(): Promise<void> {
-  if (this.iniciando()) return; // doble clic: sin esto salen dos exportaciones y el id del sondeo salta al segundo
-  this.iniciando.set(true);
+protected async startExport(): Promise<void> {
+  if (this.starting()) return; // double click: without this two exports go out and the polling id jumps to the second
+  this.starting.set(true);
   try {
-    const { id } = await firstValueFrom(this._exportacionesHttp.iniciar());
-    this._idExportacion.set(id);
+    const { id } = await firstValueFrom(this._exportsHttp.start());
+    this._exportId.set(id);
   } finally {
-    this.iniciando.set(false); // también si el POST falla: el botón no queda trabado
+    this.starting.set(false); // also if the POST fails: the button does not stay stuck
   }
 }
 ```
 
 ```html
-<button type="button" [disabled]="iniciando() || exportacion.value()?.estado === 'en-curso'" (click)="exportar()">
+<button type="button" [disabled]="starting() || exportJob.value()?.status === 'in-progress'" (click)="startExport()">
   Exportar
 </button>
 ```
 
-- **No** `switchMap` dentro del `timer`: con un GET más lento que el intervalo, cada tick cancela el
-  anterior y el estado no llega hasta que corta el tope.
-- **No** `Subject` + `toSignal` para todo el flujo: un error del POST o de un GET mata el stream y el
-  botón deja de responder. Con el resource, el fallo queda en `error()` y se reintenta con `reload()`.
-- Sin `takeWhile` inclusivo se pierde el último valor (`listo` / `fallido`) y la UI queda en "en curso".
-- El POST (`iniciar()`) **no** lleva `SKIP_SPINNER`: es la acción del usuario. Si falla, el error llega a
-  quien llamó (el interceptor de errores ya avisa; ver §4.12); el `finally` solo libera el botón.
-- Si el tope corta con el trabajo todavía `en-curso`: avisar que sigue en proceso y ofrecer `reload()`.
+- **No** `switchMap` inside the `timer`: with a GET slower than the interval, each tick cancels the
+  previous one and the status does not arrive until the cap cuts it off.
+- **No** `Subject` + `toSignal` for the whole flow: an error from the POST or from a GET kills the stream and the
+  button stops responding. With the resource, the failure stays in `error()` and is retried with `reload()`.
+- Without an inclusive `takeWhile` the last value (`done` / `failed`) is lost and the UI stays on "in progress".
+- The POST (`start()`) does **not** carry `SKIP_SPINNER`: it is the user's action. If it fails, the error reaches
+  the caller (the error interceptor already notifies; see §4.12); the `finally` only releases the button.
+- If the cap cuts off with the job still `in-progress`: warn that it is still in process and offer `reload()`.
 
 ---

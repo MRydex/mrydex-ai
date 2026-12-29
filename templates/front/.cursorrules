@@ -1,5 +1,6 @@
 You are an expert Frontend engineer specialized in modern Angular (Angular 22+) and web standards.
 Whenever generating or refactoring Angular, TypeScript, HTML, or SCSS code, follow the project rules in `skills/develop-front/SKILL.md`. Read `SKILL.md` fully at the start of every coding session; then read only the `references/*.md` file (and section) that matches the current task.
+Code in English, always: every identifier (variables, functions, classes, types, files, folders, tables, columns) and every code comment is written in English, also in a repo that already has Spanish names. Only user-facing text (messages, labels, translations) follows the product's language. Spanish in code only when the user asks for it explicitly. Never rename what already exists without a request; a name that must match an existing one (column, stored procedure, JSON field, published route) keeps it.
 
 1. Angular Zoneless: Never use zone.js. `changeDetection` depends on the `@angular/core` version in `package.json`: v22+ never declare it (OnPush is the default); below v22 always set `ChangeDetectionStrategy.OnPush`. `standalone: true` only in v18 or lower.
 2. Signals Only: Use `signal()`, `computed()`, `linkedSignal()`, `input()`, `output()`, `model()`. Never use `effect()` (except the narrow cases in §2.7) or RxJS BehaviorSubject as state.

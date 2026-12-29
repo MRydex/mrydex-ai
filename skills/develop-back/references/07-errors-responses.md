@@ -1,28 +1,28 @@
-## 7. Errores y respuestas
+## 7. Errors and responses
 
-Excepciones tipadas, `IExceptionHandler` y `ProblemDetails`. Leer al manejar errores o definir respuestas.
+Typed exceptions, `IExceptionHandler` and `ProblemDetails`. Read when handling errors or defining responses.
 
-> Forma Clean. En un repo MVC (§23.1): `CorpException` + `try/catch` con `CorpErrorResult`, §23.4 y §23.5.
+> Clean form. In an MVC repo (§23.1): `CorpException` + `try/catch` with `CorpErrorResult`, §23.4 and §23.5.
 
-- Excepciones de `Application/Exceptions`: `SystemValidationException` (400), `NotFoundException` (404), `ConflictException` (409: el recurso ya está en el estado pedido o hubo un conflicto de concurrencia: `RowVersion` que no coincide, deadlock con reintentos agotados; un duplicado es validación, 400), `LoginException` / `ClaimException` (401/403), `ExternalApiException` (502/503/504 según la falla, §9), `CommandException` / `QueryException` (500), `KeyVaultException` (500).
-- Cada excepción tiene su `IExceptionHandler` en `Exceptions/Handlers/`, registrado con `AddExceptionHandler<T>()` en orden de lo específico a lo general; `UnhandledExceptionHandler` último.
-- **Cada `IExceptionHandler` loguea él.** Desde .NET 10, si `TryHandleAsync` devuelve `true` el middleware ya no escribe el diagnóstico de la excepción: sin log propio, un 500 no deja rastro. Loguear dentro del handler (5xx y 401/403 con `traceId`, §11.3) antes de devolver `true`.
+- Exceptions of `Application/Exceptions`: `SystemValidationException` (400), `NotFoundException` (404), `ConflictException` (409: the resource is already in the requested state or there was a concurrency conflict: `RowVersion` mismatch, deadlock with retries exhausted; a duplicate is validation, 400), `LoginException` / `ClaimException` (401/403), `ExternalApiException` (502/503/504 depending on the failure, §9), `CommandException` / `QueryException` (500), `KeyVaultException` (500).
+- Each exception has its own `IExceptionHandler` in `Exceptions/Handlers/`, registered with `AddExceptionHandler<T>()` in order from the specific to the general; `UnhandledExceptionHandler` last.
+- **Each `IExceptionHandler` logs by itself.** Since .NET 10, if `TryHandleAsync` returns `true` the middleware no longer writes the exception diagnostic: without its own log, a 500 leaves no trace. Log inside the handler (5xx and 401/403 with `traceId`, §11.3) before returning `true`.
 
   ```csharp
   public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellationToken)
   {
       logger.LogError(exception, "Error no controlado. traceId={TraceId}", Activity.Current?.Id ?? context.TraceIdentifier);
-      // armar el ProblemDetails y escribirlo
+      // build the ProblemDetails and write it
       return true;
   }
-  // Volver al comportamiento anterior, solo si hace falta:
+  // Back to the previous behavior, only if needed:
   // app.UseExceptionHandler(new ExceptionHandlerOptions { SuppressDiagnosticsCallback = _ => false });
   ```
 
-- Respuesta de error: `ProblemDetails` (`type` RFC 9110, `title`/`detail` desde `ExceptionMessages.resx` si el repo lo tiene (repo nuevo: `Domain/Structs/ErrorMessage.cs`), `status`, `traceId`). Mismo formato siempre: el frontend depende de él.
-- Excepción nueva ⇒ clase + handler + mensaje (entrada `.resx` o `ErrorMessage.cs`, según el repo). Un `code` o campo nuevo en el error es contrato: se documenta donde el repo documenta la integración y se avisa al front (§17.8). No agregar `catch` en controllers ni filtros para mapear errores.
-- Éxito: endpoint nuevo devuelve el `Response` directo (`ItemResponse`, §1.2), sin envelope `{ success, data }`. Listas paginadas: `PagedResponse<T>`. Una API que ya responde con envelope lo mantiene en sus endpoints, nuevos incluidos: cambiarlo rompe a los clientes. El front soporta las dos formas (skill de frontend §2.11).
-- Error de binding (`?page=abc`, JSON mal formado): MVC responde con su propio `ValidationProblemDetails`, otro formato. Para que salga igual que una validación propia, en `Program.cs`:
+- Error response: `ProblemDetails` (`type` RFC 9110, `title`/`detail` from `ExceptionMessages.resx` if the repo has it (new repo: `Domain/Structs/ErrorMessage.cs`), `status`, `traceId`). Always the same format: the frontend depends on it.
+- New exception ⇒ class + handler + message (`.resx` entry or `ErrorMessage.cs`, depending on the repo). A new `code` or field in the error is a contract: document it where the repo documents the integration and notify the front (§17.8). Do not add `catch` in controllers or filters to map errors.
+- Success: a new endpoint returns the `Response` directly (`ItemResponse`, §1.2), with no `{ success, data }` envelope. Paged lists: `PagedResponse<T>`. An API that already responds with an envelope keeps it in its endpoints, new ones included: changing it breaks the clients. The front supports both forms (frontend skill §2.11).
+- Binding error (`?page=abc`, malformed JSON): MVC responds with its own `ValidationProblemDetails`, a different format. To make it come out the same as a validation of its own, in `Program.cs`:
 
   ```csharp
   builder.Services.AddControllers()
@@ -30,7 +30,7 @@ Excepciones tipadas, `IExceptionHandler` y `ProblemDetails`. Leer al manejar err
           _ => throw new SystemValidationException(ErrorMessage.RequestInvalid));
   ```
 
-  El mensaje es fijo: el de MVC no se devuelve, porque ante un JSON mal formado trae el nombre completo del tipo C#.
+  The message is fixed: the MVC one is not returned, because with a malformed JSON it carries the full name of the C# type.
 
-  Si la API ya responde errores de binding con el formato de MVC y el front los consume, no se cambia sin pedido: es contrato.
-- Nunca usar excepciones para flujo normal (ej. "no hay datos" en una búsqueda ⇒ lista vacía / `204`, no excepción).
+  If the API already responds binding errors in the MVC format and the front consumes them, do not change it without a request: it is a contract.
+- Never use exceptions for normal flow (e.g. "no data" in a search ⇒ empty list / `204`, not an exception).

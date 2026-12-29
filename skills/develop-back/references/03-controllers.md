@@ -1,8 +1,8 @@
 ## 3. Controllers
 
-Forma de los controllers, rutas, roles y códigos de respuesta. Leer al crear o modificar un endpoint.
+Shape of controllers, routes, roles and response codes. Read when creating or modifying an endpoint.
 
-> Forma Clean. En un repo MVC (§23.1): §23.4.
+> Clean form. In an MVC repo (§23.1): §23.4.
 
 ```csharp
 [ApiController]
@@ -42,24 +42,24 @@ public class ItemController(IMediator mediator) : ControllerBase
 }
 ```
 
-- Base `ControllerBase`. Atributos de clase: `[ApiController]`, `[Route(...)]`, `[ApiVersion]`, `[ProducesResponseType]` de 401/403/400/500.
-- Ruta por `[action]`: el nombre del action = nombre del request sin `Request` (`CreateItem` ↔ `CreateItemRequest`).
-- Prefijo de ruta: el que ya usa la API (`api/v{version:apiVersion}/...` o `v{version:apiVersion}/...`). No cambiarlo en una API existente: rompe al frontend. Si el pedido fija una ruta literal (`/api/usuarios`) que difiere de la convención versionada, gana el pedido y el reporte lo dice.
-- Versión nueva de un endpoint: carpeta `Controllers/V2/`, request y handler con sufijo `V2` (`GetItemsRequestV2`, `GetItemsV2Handler`). La V1 queda intacta.
-- **Todo action lleva `[RoleAuthorization(...)]`** con roles de `Domain/Structs/Roles.cs`. Endpoint anónimo = decisión explícita, documentada en el PR (único caso hoy: health check). Sin la librería Corp: `[Authorize(Roles = Roles.X)]` (§11.2). Si el repo usa otro esquema de auth, el del repo, y el endpoint nuevo nunca queda menos protegido que sus vecinos.
-- Retorno `Task<ActionResult<T>>` / `Task<ActionResult>`. Códigos: `200 Ok`, `201 CreatedAtAction` (apuntando al GET del recurso creado: `CreatedAtAction(nameof(GetItem), ...)`; con `null` el `Location` queda apuntando al mismo POST; si todavía no hay GET del recurso, `StatusCode(StatusCodes.Status201Created, body)` sin `Location`), `204 NoContent` en listados vacíos, `404` por `NotFoundException` en un recurso puntual (§4). Errores **solo** por excepción → `ProblemDetails`.
-- `[ProducesResponseType]` por action con el tipo real: Swagger es el contrato con el frontend.
-- Endpoint tocado en un refactor ⇒ comparar `swagger.json` antes y después: rutas, verbos, nombres y
-  casing de propiedades, nulabilidad. La forma del JSON no cambia sin coordinar con el front, y un
-  campo que pasa de `null` a ausente (o al revés) también rompe.
-- Verbos: `GET` lectura, `POST` alta, `PUT` reemplazo, `PATCH` cambio parcial o de estado (reactivar, aprobar), `DELETE` baja. Nunca `GET` con efectos.
-- Idempotencia por verbo: `GET` y `DELETE` siempre (borrar lo ya borrado no es error de contrato: documentar si devuelve `204` o `404`). `PUT` reemplaza el recurso entero: lo que el cliente no manda se pisa. `PATCH` cambia solo lo enviado; diseñarlo idempotente ("estado = X", nunca "incrementar"). `POST` no lo es: si el cliente puede reintentar (timeout, red) y un duplicado hace daño (pagos, pedidos, transferencias), el alta acepta el header `Idempotency-Key` (detalle abajo). Solo los idempotentes se reintentan ([09](./09-http-integrations.md)).
-- **`Idempotency-Key`** (solo en altas donde un duplicado hace daño; no en todo `POST`). Contrato con el front: header `Idempotency-Key` con un UUID que el front genera **una vez por intención del usuario** y repite en cada reintento de esa misma intención (otra intención, otra key). Backend: la key se **reserva de forma atómica con el `INSERT`**, no con un `SELECT` previo (dos `POST` simultáneos con la misma key: la restricción `UNIQUE` deja ganar a uno):
+- Base `ControllerBase`. Class attributes: `[ApiController]`, `[Route(...)]`, `[ApiVersion]`, `[ProducesResponseType]` for 401/403/400/500.
+- Route by `[action]`: the action name = the request name without `Request` (`CreateItem` ↔ `CreateItemRequest`).
+- Route prefix: the one the API already uses (`api/v{version:apiVersion}/...` or `v{version:apiVersion}/...`). Do not change it in an existing API: it breaks the frontend. If the request fixes a literal route (`/api/users`) that differs from the versioned convention, the request wins and the report says so.
+- New version of an endpoint: folder `Controllers/V2/`, request and handler with the `V2` suffix (`GetItemsRequestV2`, `GetItemsV2Handler`). V1 stays untouched.
+- **Every action carries `[RoleAuthorization(...)]`** with roles from `Domain/Structs/Roles.cs`. Anonymous endpoint = explicit decision, documented in the PR (only case today: health check). Without the Corp library: `[Authorize(Roles = Roles.X)]` (§11.2). If the repo uses another auth scheme, the repo's own, and the new endpoint is never less protected than its neighbors.
+- Return `Task<ActionResult<T>>` / `Task<ActionResult>`. Codes: `200 Ok`, `201 CreatedAtAction` (pointing to the GET of the created resource: `CreatedAtAction(nameof(GetItem), ...)`; with `null` the `Location` ends up pointing to the same POST; if there is no GET of the resource yet, `StatusCode(StatusCodes.Status201Created, body)` without `Location`), `204 NoContent` on empty lists, `404` by `NotFoundException` on a single resource (§4). Errors **only** by exception → `ProblemDetails`.
+- `[ProducesResponseType]` per action with the real type: Swagger is the contract with the frontend.
+- Endpoint touched in a refactor ⇒ compare `swagger.json` before and after: routes, verbs, names and
+  casing of properties, nullability. The JSON shape does not change without coordinating with the front, and a
+  field that goes from `null` to absent (or the other way round) also breaks it.
+- Verbs: `GET` read, `POST` create, `PUT` replace, `PATCH` partial or state change (reactivate, approve), `DELETE` remove. Never `GET` with effects.
+- Idempotency by verb: `GET` and `DELETE` always (deleting what is already deleted is not a contract error: document whether it returns `204` or `404`). `PUT` replaces the whole resource: what the client does not send is overwritten. `PATCH` changes only what is sent; design it idempotent ("state = X", never "increment"). `POST` is not: if the client can retry (timeout, network) and a duplicate does harm (payments, orders, transfers), the create accepts the `Idempotency-Key` header (detail below). Only idempotent ones are retried ([09](./09-http-integrations.md)).
+- **`Idempotency-Key`** (only on creates where a duplicate does harm; not on every `POST`). Contract with the front: header `Idempotency-Key` with a UUID that the front generates **once per user intention** and repeats on every retry of that same intention (another intention, another key). Backend: the key is **reserved atomically with the `INSERT`**, not with a prior `SELECT` (two simultaneous `POST`s with the same key: the `UNIQUE` constraint lets one win):
 
   ```sql
   CREATE TABLE dbo.IdempotencyKey (
       UserId nvarchar(64) NOT NULL, [Key] uniqueidentifier NOT NULL, BodyHash binary(32) NOT NULL,
-      Estado tinyint NOT NULL,                                   -- 0 en curso, 1 terminada
+      Status tinyint NOT NULL,                                   -- 0 in progress, 1 finished
       StatusCode int NULL, ResponseBody nvarchar(max) NULL,
       CreatedAt datetime2 NOT NULL, ExpiresAt datetime2 NOT NULL,
       CONSTRAINT UQ_IdempotencyKey UNIQUE (UserId, [Key]));
@@ -69,31 +69,31 @@ public class ItemController(IMediator mediator) : ControllerBase
   try
   {
       await connection.ExecuteAsync("""
-          INSERT INTO dbo.IdempotencyKey (UserId, [Key], BodyHash, Estado, CreatedAt, ExpiresAt)
+          INSERT INTO dbo.IdempotencyKey (UserId, [Key], BodyHash, Status, CreatedAt, ExpiresAt)
           VALUES (@UserId, @Key, @BodyHash, 0, SYSUTCDATETIME(), DATEADD(HOUR, 24, SYSUTCDATETIME()))
           """, new { UserId = userId, Key = key, BodyHash = SHA256.HashData(body) });
-      // ganó: ejecutar la operación y después UPDATE ... SET Estado = 1, StatusCode, ResponseBody
+      // won: run the operation, then UPDATE ... SET Status = 1, StatusCode, ResponseBody
   }
-  catch (SqlException e) when (e.Number is 2627 or 2601)          // UNIQUE violada: otro la reservó antes
+  catch (SqlException e) when (e.Number is 2627 or 2601)          // UNIQUE violated: someone else reserved it first
   {
-      // leer la fila (UserId, Key) y decidir según la tabla de abajo
+      // read the row (UserId, Key) and decide per the table below
   }
   ```
 
-  | Caso | Respuesta |
+  | Case | Response |
   | :--- | :--- |
-  | Key nueva | Ejecuta, guarda `StatusCode` y `ResponseBody`, `Estado = 1` |
-  | Misma key, `Estado = 0` (todavía en curso) | `ConflictException` ⇒ `409` (el front avisa que sigue en curso; el usuario reintenta) |
-  | Misma key, `Estado = 1`, mismo `BodyHash` | La respuesta guardada, mismo status y body, sin ejecutar de nuevo |
-  | Misma key, otro `BodyHash` | `SystemValidationException` ⇒ `400` (la key se reusó para otra intención; el status de validación del equipo es `400`, [07](./07-errors-responses.md)) |
+  | New key | Runs, stores `StatusCode` and `ResponseBody`, `Status = 1` |
+  | Same key, `Status = 0` (still in progress) | `ConflictException` ⇒ `409` (the front says it is still in progress; the user retries) |
+  | Same key, `Status = 1`, same `BodyHash` | The stored response, same status and body, without running again |
+  | Same key, different `BodyHash` | `SystemValidationException` ⇒ `400` (the key was reused for another intention; the team's validation status is `400`, [07](./07-errors-responses.md)) |
 
-  La key se acota por `UserId` del token (nunca global: otro usuario podría pisarla). `BodyHash` incluye el método y la ruta además del body: la misma key en otro endpoint no devuelve la respuesta del primero. `ResponseBody` queda guardado en claro hasta que vence: si la respuesta trae datos sensibles, se guarda solo el id del recurso creado y la respuesta se rearma. Vencimiento: `ExpiresAt` (24 h) y un job que borra `WHERE ExpiresAt < SYSUTCDATETIME()`. Si el proceso cae con la reserva en curso, la fila queda en `Estado = 0`: pasado un tiempo mayor al timeout máximo de la operación (si no, la primera instancia puede seguir viva y se ejecuta dos veces) se retoma con `UPDATE ... SET CreatedAt = SYSUTCDATETIME() WHERE UserId = @UserId AND [Key] = @Key AND Estado = 0 AND CreatedAt < @Limite` y filas afectadas = 1 (solo una instancia la toma). Si la operación falla sin efecto, borrar la reserva para que el reintento pueda ejecutar.
-- Query complejas: `[FromQuery]` sobre el request record. Body: sin atributo (inferido por `[ApiController]`).
-- Método HTTP `QUERY` (RFC 10008, junio 2026): lectura como `GET` (segura, idempotente) con los filtros en el body,
-  para búsquedas que no entran en la URL. **Todavía no es el default del equipo.** .NET 10 trae `HttpMethods.Query` y
-  `HttpMethod.Query`, pero no `[HttpQuery]` ni `MapQuery` (se declara con `[AcceptVerbs("QUERY")]` o `MapMethods`), y
-  el OpenAPI generado no incluye esos endpoints, así que el contrato con el front ([17](./17-contrato-openapi.md)) no
-  los ve. Usarlo solo con pedido explícito y después de verificar que IIS, el proxy y CORS dejan pasar el verbo
-  (`Access-Control-Allow-Methods: QUERY`); documentar el endpoint a mano. Si no, `GET` + `[FromQuery]`, o `POST`
-  cuando los filtros no entran en la URL.
-- Endpoint nuevo ⇒ su `.md` en la carpeta de docs que el repo ya usa (`Documentacion/<Feature>/` por defecto). Si el repo no documenta endpoints (o es nuevo y el usuario no lo pidió), no se crea la carpeta: alcanza con el OpenAPI.
+  The key is scoped by the token's `UserId` (never global: another user could overwrite it). `BodyHash` includes the method and the route besides the body: the same key on another endpoint does not return the first one's response. `ResponseBody` is stored in clear until it expires: if the response carries sensitive data, store only the id of the created resource and rebuild the response. Expiry: `ExpiresAt` (24 h) and a job that deletes `WHERE ExpiresAt < SYSUTCDATETIME()`. If the process dies with the reservation in progress, the row stays at `Status = 0`: after a time longer than the operation's maximum timeout (otherwise the first instance may still be alive and it runs twice) it is taken over with `UPDATE ... SET CreatedAt = SYSUTCDATETIME() WHERE UserId = @UserId AND [Key] = @Key AND Status = 0 AND CreatedAt < @Limit` and affected rows = 1 (only one instance takes it). If the operation fails without effect, delete the reservation so the retry can run.
+- Complex queries: `[FromQuery]` on the request record. Body: no attribute (inferred by `[ApiController]`).
+- HTTP method `QUERY` (RFC 10008, June 2026): a read like `GET` (safe, idempotent) with the filters in the body,
+  for searches that do not fit in the URL. **Not the team default yet.** .NET 10 brings `HttpMethods.Query` and
+  `HttpMethod.Query`, but not `[HttpQuery]` or `MapQuery` (declare it with `[AcceptVerbs("QUERY")]` or `MapMethods`), and
+  the generated OpenAPI does not include those endpoints, so the contract with the front ([17](./17-contrato-openapi.md)) does not
+  see them. Use it only on explicit request and after checking that IIS, the proxy and CORS let the verb through
+  (`Access-Control-Allow-Methods: QUERY`); document the endpoint by hand. Otherwise, `GET` + `[FromQuery]`, or `POST`
+  when the filters do not fit in the URL.
+- New endpoint ⇒ its `.md` in the docs folder the repo already uses (`Documentation/<Feature>/` by default). If the repo does not document endpoints (or is new and the user did not ask), the folder is not created: the OpenAPI is enough.

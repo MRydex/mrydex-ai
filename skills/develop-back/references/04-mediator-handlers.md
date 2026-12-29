@@ -1,12 +1,12 @@
-## 4. Mediator y handlers
+## 4. Mediator and handlers
 
-Requests, handlers y uso del mediator del equipo. Leer al crear o modificar un caso de uso.
+Requests, handlers and use of the team mediator. Read when creating or changing a use case.
 
-> Forma Clean. En un repo MVC (§23.1) no hay mediator: §23.4 y §23.5.
+> Clean form. In an MVC repo (§23.1) there is no mediator: §23.4 and §23.5.
 
 ```csharp
 // Application/Dtos/ItemDtos/CreateItemRequest.cs
-// EmptyResult es el del mediator del equipo: en el controller choca con Microsoft.AspNetCore.Mvc.EmptyResult (usar alias o nombre completo)
+// EmptyResult is the team mediator's: in the controller it clashes with Microsoft.AspNetCore.Mvc.EmptyResult (use an alias or the full name)
 public record CreateItemRequest(string Code, string Name, IEnumerable<int> Services) : IRequest<EmptyResult>;
 
 // Application/Services/ItemHandlers/CreateItemHandler.cs
@@ -17,7 +17,7 @@ internal class CreateItemHandler(
     public async Task<EmptyResult> Handle(CreateItemRequest request, CancellationToken cancellationToken)
     {
         await Guard.AgainstInvalidSpecification(validator, request);
-        // Modificar o borrar: primero que el recurso exista (404); después, reglas contra otros datos (duplicados = 400)
+        // Modify or delete: first the resource must exist (404); then rules against other data (duplicates = 400)
 
         await unitOfWork.BeginTransactionAsync(cancellationToken);
         try
@@ -28,7 +28,7 @@ internal class CreateItemHandler(
         }
         catch
         {
-            await unitOfWork.RollbackAsync(CancellationToken.None);   // sin el token del request: si se canceló, el rollback igual tiene que correr
+            await unitOfWork.RollbackAsync(CancellationToken.None);   // without the request token: if it was canceled, the rollback still has to run
             throw;
         }
 
@@ -37,9 +37,12 @@ internal class CreateItemHandler(
 }
 ```
 
-- Transacción: `BeginTransactionAsync` / `CommitAsync` / `RollbackAsync` (`DbTransaction` las trae async). Si el `UnitOfWork` del repo todavía es sincrónico (`BeginTransaction` / `Commit` / `Rollback`, deuda de [12](./12-tech-debt.md)), el código nuevo usa la forma del repo y no lo reescribe sin pedido. Dentro de la transacción solo SQL: sin `HttpClient`, colas, mails ni esperas (§5.1); hacer eso antes de abrirla o después del `Commit`.
-- Un handler por caso de uso. El handler orquesta: valida, llama repos/clientes, arma la respuesta. Sin SQL ni `HttpClient` directo.
-- Handlers `internal`; el mediator los resuelve por reflexión con `ActivatorUtilities` (no se registran en DI). Dependencias del handler sí deben estar registradas.
-- Sin resultado ⇒ `IRequest<EmptyResult>`. Listado o búsqueda vacía ⇒ devolver `null` y el controller responde `204`. Recurso puntual pedido por id o código que no existe ⇒ `NotFoundException` (404).
-- Un handler **no** llama a otro handler ni a `mediator.Send`. Lógica compartida ⇒ servicio en `Services/<Feature>Handlers/` con interfaz.
-- "No existe" ⇒ `throw new NotFoundException(ErrorMessage.X)`. Regla de negocio violada ⇒ `SystemValidationException`.
+- Transaction: `BeginTransactionAsync` / `CommitAsync` / `RollbackAsync` (`DbTransaction` provides them async). If the
+  repo's `UnitOfWork` is still synchronous (`BeginTransaction` / `Commit` / `Rollback`, debt in [12](./12-tech-debt.md)),
+  new code uses the repo's form and does not rewrite it without a request. Inside the transaction only SQL: no
+  `HttpClient`, queues, mails or waits (§5.1); do that before opening it or after the `Commit`.
+- One handler per use case. The handler orchestrates: validates, calls repos/clients, builds the response. No SQL or direct `HttpClient`.
+- Handlers are `internal`; the mediator resolves them by reflection with `ActivatorUtilities` (they are not registered in DI). The handler's dependencies must be registered.
+- No result ⇒ `IRequest<EmptyResult>`. Empty list or search ⇒ return `null` and the controller answers `204`. A specific resource requested by id or code that does not exist ⇒ `NotFoundException` (404).
+- A handler does **not** call another handler or `mediator.Send`. Shared logic ⇒ a service in `Services/<Feature>Handlers/` with an interface.
+- "Does not exist" ⇒ `throw new NotFoundException(ErrorMessage.X)`. Business rule violated ⇒ `SystemValidationException`.

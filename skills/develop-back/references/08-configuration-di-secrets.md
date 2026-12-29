@@ -1,34 +1,34 @@
-## 8. Configuración, DI y secretos
+## 8. Configuration, DI and secrets
 
-Options pattern, DI por capa, lifetimes, secretos en Key Vault y trabajo en segundo plano. Leer al tocar `Program.cs`, `appsettings` o registros de DI, o al crear un worker o job.
+Options pattern, DI per layer, lifetimes, secrets in Key Vault and background work. Read when touching `Program.cs`, `appsettings` or DI registrations, or when creating a worker or job.
 
-Índice: [Trabajo en segundo plano y varias instancias](#trabajo-en-segundo-plano-y-varias-instancias) ·
-[Data Protection con varias instancias](#data-protection-con-varias-instancias).
+Index: [Background work and multiple instances](#background-work-and-multiple-instances) ·
+[Data Protection with multiple instances](#data-protection-with-multiple-instances).
 
-- Settings tipados con Options pattern: `services.AddOptions<T>().Bind(config.GetSection("X")).ValidateDataAnnotations().ValidateOnStart()` o `IValidateOptions<T>`. Consumir con `IOptions<T>` / `IOptionsMonitor<T>`. **No** `configuration.GetValue<>` disperso en código nuevo.
-- `appsettings.json`: estructura y nombres de secretos (`"ConnectionStrings:MainDb": "<nombre-del-secret>"`). Valores sensibles **solo** en Key Vault. Claves sin espacios ni typos.
-- Única excepción a "solo Key Vault": un repo que ya corre en un ambiente sin Key Vault (on-prem, IIS)
-  y el usuario lo confirma. No es alternativa para una API que ya tiene Key Vault. Ahí, valores sensibles por variable de entorno con `__` como
-  separador de sección (`ConnectionStrings__MainDb`), cargadas con `AddEnvironmentVariables()` después
-  de los `appsettings`, así los pisan. En IIS, en el app pool o a nivel máquina; nunca en
-  `web.config` ni en `appsettings.<Ambiente>.json` versionado.
-- Fail-fast: una clave requerida que falta corta el arranque con un mensaje que nombra la variable
-  exacta a setear (`Falta 'ConnectionStrings:MainDb': setear la variable de entorno 'ConnectionStrings__MainDb'`),
-  no en la primera consulta. `ValidateOnStart` lo cubre para Options; para connection strings sueltas,
-  chequearlas en `Program.cs` antes de `Build()`. El mensaje nombra la clave, nunca el valor.
-- DI por capa con extension methods: `AddApplicationServices` (Application), `AddInfrastructureServices` (Infrastructure), `AddKeyVault` / `AddObservability` / `AddApiDependencies` (Api). Registrar donde vive la implementación.
-- Lifetimes: contextos de conexión `Singleton`; `DbSession`, `UnitOfWork`, servicios con estado por request `Scoped`; repositorios `Transient` (o `Scoped`, consistente con el resto). Nunca inyectar `Scoped` en `Singleton`: un `BackgroundService` o `IHostedService` es singleton, así que no recibe `DbSession`, `UnitOfWork` ni handlers por constructor (ver "Trabajo en segundo plano" abajo).
-- Keyed services: resolver con la clave concreta (`GetRequiredKeyedService<IPaymentGateway>("card")`). Nunca `KeyedService.AnyKey` para resolver uno o enumerar: en .NET 10 `GetKeyedService(..., AnyKey)` lanza `InvalidOperationException` y `GetKeyedServices(..., AnyKey)` ya no devuelve los registros `AnyKey`.
-- Feature flags por config (`EnableX:IsEnable`), leídos con Options.
-- Validar Options con FluentValidation: una clase que es `AbstractValidator<T>` e `IValidateOptions<T>` a la vez, registrada `Singleton` como `IValidateOptions<T>`, más `.ValidateOnStart()`. Rangos explícitos (timeouts, reintentos) para que un valor fuera de rango no arranque la app.
-- Ambiente con `IHostEnvironment` (`IsDevelopment()`, `IsProduction()`), no con una clave propia tipo `AppConfiguration:Environment == "DEV"`.
+- Typed settings with the Options pattern: `services.AddOptions<T>().Bind(config.GetSection("X")).ValidateDataAnnotations().ValidateOnStart()` or `IValidateOptions<T>`. Consume with `IOptions<T>` / `IOptionsMonitor<T>`. **No** scattered `configuration.GetValue<>` in new code.
+- `appsettings.json`: structure and secret names (`"ConnectionStrings:MainDb": "<secret-name>"`). Sensitive values **only** in Key Vault. Keys without spaces or typos.
+- The only exception to "only Key Vault": a repo that already runs in an environment without Key Vault (on-prem, IIS)
+  and the user confirms it. It is not an alternative for an API that already has Key Vault. There, sensitive values
+  go in an environment variable with `__` as the section separator (`ConnectionStrings__MainDb`), loaded with
+  `AddEnvironmentVariables()` after the `appsettings`, so they override them. In IIS, in the app pool or at machine
+  level; never in `web.config` nor in a versioned `appsettings.<Environment>.json`.
+- Fail-fast: a missing required key stops startup with a message that names the exact variable to set
+  (`Falta 'ConnectionStrings:MainDb': setear la variable de entorno 'ConnectionStrings__MainDb'`),
+  not at the first query. `ValidateOnStart` covers it for Options; for loose connection strings,
+  check them in `Program.cs` before `Build()`. The message names the key, never the value.
+- DI per layer with extension methods: `AddApplicationServices` (Application), `AddInfrastructureServices` (Infrastructure), `AddKeyVault` / `AddObservability` / `AddApiDependencies` (Api). Register where the implementation lives.
+- Lifetimes: connection contexts `Singleton`; `DbSession`, `UnitOfWork`, services with per-request state `Scoped`; repositories `Transient` (or `Scoped`, consistent with the rest). Never inject `Scoped` into `Singleton`: a `BackgroundService` or `IHostedService` is a singleton, so it does not receive `DbSession`, `UnitOfWork` or handlers by constructor (see "Background work" below).
+- Keyed services: resolve with the concrete key (`GetRequiredKeyedService<IPaymentGateway>("card")`). Never `KeyedService.AnyKey` to resolve one or enumerate: in .NET 10 `GetKeyedService(..., AnyKey)` throws `InvalidOperationException` and `GetKeyedServices(..., AnyKey)` no longer returns the `AnyKey` registrations.
+- Feature flags by config (`EnableX:IsEnable`), read with Options.
+- Validate Options with FluentValidation: a class that is `AbstractValidator<T>` and `IValidateOptions<T>` at once, registered `Singleton` as `IValidateOptions<T>`, plus `.ValidateOnStart()`. Explicit ranges (timeouts, retries) so an out-of-range value does not start the app.
+- Environment with `IHostEnvironment` (`IsDevelopment()`, `IsProduction()`), not with a custom key like `AppConfiguration:Environment == "DEV"`.
 
-### Trabajo en segundo plano y varias instancias
+### Background work and multiple instances
 
-- **Un scope por iteración.** `BackgroundService` / `IHostedService` inyecta `IServiceScopeFactory` y crea el scope dentro del loop; nunca captura un servicio scoped. Cada iteración lleva su `try / catch` con log y sigue: una excepción sin atrapar en `ExecuteAsync` detiene el host entero.
+- **One scope per iteration.** `BackgroundService` / `IHostedService` injects `IServiceScopeFactory` and creates the scope inside the loop; it never captures a scoped service. Each iteration has its own `try / catch` with a log and goes on: an uncaught exception in `ExecuteAsync` stops the whole host.
 
   ```csharp
-  internal sealed class PendientesWorker(IServiceScopeFactory scopeFactory) : BackgroundService
+  internal sealed class PendingWorker(IServiceScopeFactory scopeFactory) : BackgroundService
   {
       protected override async Task ExecuteAsync(CancellationToken stoppingToken)
       {
@@ -37,22 +37,22 @@ Options pattern, DI por capa, lifetimes, secretos en Key Vault y trabajo en segu
           {
               try
               {
-                  await using var scope = scopeFactory.CreateAsyncScope();     // scope nuevo por iteración
-                  await scope.ServiceProvider.GetRequiredService<ProcesarPendientes>().RunAsync(stoppingToken);
+                  await using var scope = scopeFactory.CreateAsyncScope();     // new scope per iteration
+                  await scope.ServiceProvider.GetRequiredService<ProcessPending>().RunAsync(stoppingToken);
               }
               catch (Exception) when (!stoppingToken.IsCancellationRequested)
               {
-                  // loguear con contexto (§10.1) y seguir con la próxima iteración
+                  // log with context (§10.1) and continue with the next iteration
               }
           }
       }
   }
   ```
 
-- **Fire-and-forget en un request, nunca.** `_ = Task.Run(() => servicio.Hacer())` usa servicios cuyo scope se cierra al terminar el request (quedan `Disposed`) y sus errores no los ve nadie. El trabajo va a una cola en memoria (`Channel<T>` acotado, singleton) que consume un `BackgroundService`, con un scope por mensaje: el handler solo hace `await channel.Writer.WriteAsync(job, cancellationToken)`.
+- **Fire-and-forget in a request, never.** `_ = Task.Run(() => service.Do())` uses services whose scope closes when the request ends (they end up `Disposed`) and nobody sees their errors. The work goes to an in-memory queue (bounded `Channel<T>`, singleton) that a `BackgroundService` consumes, with one scope per message: the handler only does `await channel.Writer.WriteAsync(job, cancellationToken)`.
 
   ```csharp
-  builder.Services.AddSingleton(Channel.CreateBounded<EnviarMailJob>(
+  builder.Services.AddSingleton(Channel.CreateBounded<SendMailJob>(
       new BoundedChannelOptions(500) { FullMode = BoundedChannelFullMode.Wait, SingleReader = true }));
   builder.Services.AddHostedService<MailWorker>();
 
@@ -64,51 +64,51 @@ Options pattern, DI por capa, lifetimes, secretos en Key Vault y trabajo en segu
           await using var scope = scopeFactory.CreateAsyncScope();
           await scope.ServiceProvider.GetRequiredService<IMailSender>().SendAsync(job, stoppingToken);
       }
-      catch (Exception) when (!stoppingToken.IsCancellationRequested) { /* loguear y seguir */ }
+      catch (Exception) when (!stoppingToken.IsCancellationRequested) { /* log and continue */ }
   }
   ```
 
-  El `Channel` vive en la memoria de **una** instancia: si el proceso cae, lo encolado se pierde. Lo que no puede perderse (pagos, mails obligatorios) va a una tabla de **outbox**: se inserta en la misma transacción que el cambio y un job lo toma como abajo.
-- **`Parallel.ForEachAsync` con servicios scoped**: un scope por ítem y `MaxDegreeOfParallelism` explícito. Un `DbContext` o `UnitOfWork` compartido entre las tareas rompe ([02](./02-csharp-design.md)).
+  The `Channel` lives in the memory of **one** instance: if the process dies, what was queued is lost. What cannot be lost (payments, mandatory emails) goes to an **outbox** table: it is inserted in the same transaction as the change and a job picks it up as below.
+- **`Parallel.ForEachAsync` with scoped services**: one scope per item and explicit `MaxDegreeOfParallelism`. A `DbContext` or `UnitOfWork` shared between the tasks breaks ([02](./02-csharp-design.md)).
 
   ```csharp
   await Parallel.ForEachAsync(ids, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct },
       async (id, token) =>
       {
           await using var scope = scopeFactory.CreateAsyncScope();
-          await scope.ServiceProvider.GetRequiredService<IProcesador>().RunAsync(id, token);
+          await scope.ServiceProvider.GetRequiredService<IProcessor>().RunAsync(id, token);
       });
   ```
 
-- **Jobs con dos instancias corren duplicados**: cada instancia tiene su `PeriodicTimer`. El trabajo se toma de forma atómica en la base, nunca con un `lock` ni leyendo "pendientes" y marcándolos después. Con `READPAST`, dos instancias reciben lotes distintos y no se bloquean entre sí:
+- **Jobs with two instances run duplicated**: each instance has its own `PeriodicTimer`. The work is taken atomically in the database, never with a `lock` nor by reading "pending" and marking them afterwards. With `READPAST`, two instances receive different batches and do not block each other:
 
   ```sql
-  ;WITH cola AS (
-      SELECT TOP (@Lote) * FROM dbo.Trabajo WITH (UPDLOCK, READPAST, ROWLOCK)
-      WHERE Estado = 'Pendiente' ORDER BY Id)
-  UPDATE cola SET Estado = 'EnProceso', TomadoPor = @Instancia, TomadoEn = SYSUTCDATETIME()
+  ;WITH queue AS (
+      SELECT TOP (@BatchSize) * FROM dbo.Job WITH (UPDLOCK, READPAST, ROWLOCK)
+      WHERE Status = 'Pending' ORDER BY Id)
+  UPDATE queue SET Status = 'InProgress', TakenBy = @Instance, TakenAt = SYSUTCDATETIME()
   OUTPUT inserted.Id, inserted.Payload;
   ```
 
-  Un `EnProceso` viejo (la instancia cayó) vuelve a `Pendiente` con otro `UPDATE ... WHERE Estado = 'EnProceso' AND TomadoEn < @Limite`. Si lo que debe correr en una sola instancia es el job entero (cierre diario), `sp_getapplock` con `@LockOwner = 'Session'` y `@LockTimeout = 0`: devuelve `>= 0` si lo obtuvo y `< 0` si otra instancia lo tiene; vale mientras la misma conexión siga abierta durante todo el job, y se libera con `sp_releaseapplock` en un `finally`. Para algo más grande, outbox en la base o una cola de mensajes (Service Bus, el broker que el equipo ya use): sin sumar librerías por esta regla.
+  An old `InProgress` (the instance died) goes back to `Pending` with another `UPDATE ... WHERE Status = 'InProgress' AND TakenAt < @Limit`. If what must run on a single instance is the whole job (daily close), `sp_getapplock` with `@LockOwner = 'Session'` and `@LockTimeout = 0`: it returns `>= 0` if it got the lock and `< 0` if another instance holds it; it holds as long as the same connection stays open during the whole job, and it is released with `sp_releaseapplock` in a `finally`. For something bigger, an outbox in the database or a message queue (Service Bus, the broker the team already uses): without adding libraries because of this rule.
 
-### Data Protection con varias instancias
+### Data Protection with multiple instances
 
-Aplica solo si el repo usa cookies de auth, antiforgery, tokens de Identity (reseteo de contraseña, confirmación de mail) o `IDataProtector`. Una API solo con JWT de un IdP externo no lo necesita: no agregar nada.
+Applies only if the repo uses auth cookies, antiforgery, Identity tokens (password reset, email confirmation) or `IDataProtector`. An API with only JWT from an external IdP does not need it: add nothing.
 
-- Por defecto las claves viven en la máquina y eso sirve para **una** instancia. Con 2 o más, o un contenedor sin volumen, lo que protegió una no lo abre la otra: falla según a qué instancia cae el request y no se reproduce en local.
-- Claves persistidas fuera de la instancia, cifradas en reposo (fuera de la ubicación por defecto no se cifran solas) y con nombre de aplicación fijo:
+- By default the keys live on the machine and that works for **one** instance. With 2 or more, or a container without a volume, what one protected the other cannot open: it fails depending on which instance gets the request and does not reproduce locally.
+- Keys persisted outside the instance, encrypted at rest (outside the default location they are not encrypted on their own) and with a fixed application name:
 
   ```csharp
-  // DON'T con 2+ instancias: builder.Services.AddDataProtection();
+  // DON'T with 2+ instances: builder.Services.AddDataProtection();
 
-  // Azure: paquetes Azure.Extensions.AspNetCore.DataProtection.Blobs y .Keys
+  // Azure: packages Azure.Extensions.AspNetCore.DataProtection.Blobs and .Keys
   builder.Services.AddDataProtection()
       .SetApplicationName("corp-items-api")
       .PersistKeysToAzureBlobStorage(new Uri(settings.KeysBlobUri), credential)
       .ProtectKeysWithAzureKeyVault(new Uri(settings.KeyVaultKeyId), credential);
   ```
 
-- On-premise (IIS, varias máquinas): `PersistKeysToFileSystem` sobre un share o `PersistKeysToDbContext<T>` (`Microsoft.AspNetCore.DataProtection.EntityFrameworkCore`), siempre con `ProtectKeysWithCertificate`. Solo la identidad de la app lee y escribe el almacén: cifrar en reposo no frena a quien puede **escribir** una clave nueva.
-- Nunca: claves en Redis sin persistencia (un reinicio las borra y caen todas las sesiones); el mismo almacén para apps que no deben leerse entre sí; los paquetes viejos `Microsoft.AspNetCore.DataProtection.AzureStorage` / `.AzureKeyVault` (se reemplazan por los `Azure.Extensions.*`).
-- En una revisión: `AddDataProtection()` sin `PersistKeys*` más `replicas`, `instances` o un `Dockerfile` sin volumen ⇒ hallazgo `Medium`.
+- On-premise (IIS, several machines): `PersistKeysToFileSystem` on a share or `PersistKeysToDbContext<T>` (`Microsoft.AspNetCore.DataProtection.EntityFrameworkCore`), always with `ProtectKeysWithCertificate`. Only the app identity reads and writes the store: encrypting at rest does not stop whoever can **write** a new key.
+- Never: keys in Redis without persistence (a restart deletes them and all sessions drop); the same store for apps that must not read each other; the old packages `Microsoft.AspNetCore.DataProtection.AzureStorage` / `.AzureKeyVault` (replace them with the `Azure.Extensions.*` ones).
+- In a review: `AddDataProtection()` without `PersistKeys*` plus `replicas`, `instances` or a `Dockerfile` without a volume ⇒ `Medium` finding.

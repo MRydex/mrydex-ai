@@ -1,10 +1,10 @@
-// Package jsre compila expresiones regulares escritas con la sintaxis de JavaScript sobre el motor de Go.
+// Package jsre compiles regular expressions written in JavaScript syntax onto Go's engine.
 //
-// Las reglas de los hooks y de la revisión nacieron en JavaScript. Los dos motores difieren en detalles que
-// cambian qué se detecta: `\s` y `.` de JavaScript conocen los espacios y saltos de línea de Unicode, y la
-// opción `i` no une letras ASCII con letras de otros alfabetos. Este paquete traduce el patrón para que la
-// regla detecte lo mismo en los dos. Lo que el motor de Go no tiene (lookahead, lookbehind, referencias) no se
-// traduce: Compile entra en pánico y esa regla se escribe a mano donde se usa.
+// The rules of the hooks and of the review were born in JavaScript. The two engines differ in details that
+// change what is detected: JavaScript's `\s` and `.` know Unicode spaces and line breaks, and the
+// `i` option does not match ASCII letters with letters of other alphabets. This package translates the pattern so the
+// rule detects the same in both. What Go's engine lacks (lookahead, lookbehind, backreferences) is not
+// translated: Compile panics and that rule is written by hand where it is used.
 package jsre
 
 import (
@@ -15,10 +15,10 @@ import (
 	"unicode/utf8"
 )
 
-// space es el contenido de la clase `\s` de JavaScript.
+// space is the content of JavaScript's `\s` class.
 const space = `\t\n\x0b\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}`
 
-// IsSpace dice si r es un espacio para `\s` de JavaScript.
+// IsSpace says whether r is a space for JavaScript's `\s`.
 func IsSpace(r rune) bool {
 	switch r {
 	case '\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff:
@@ -27,7 +27,7 @@ func IsSpace(r rune) bool {
 	return r >= 0x2000 && r <= 0x200a
 }
 
-// SpaceAt dice si en text[i:] empieza un espacio de JavaScript.
+// SpaceAt says whether a JavaScript space starts at text[i:].
 func SpaceAt(text string, i int) bool {
 	if i < 0 || i >= len(text) {
 		return false
@@ -36,15 +36,15 @@ func SpaceAt(text string, i int) bool {
 	return IsSpace(r)
 }
 
-// TrimSpace quita los espacios de JavaScript de las dos puntas, como String.prototype.trim.
+// TrimSpace removes JavaScript spaces from both ends, like String.prototype.trim.
 func TrimSpace(text string) string { return strings.TrimFunc(text, IsSpace) }
 
-// TrimRight quita los espacios de JavaScript del final, como String.prototype.trimEnd.
+// TrimRight removes JavaScript spaces from the end, like String.prototype.trimEnd.
 func TrimRight(text string) string { return strings.TrimRightFunc(text, IsSpace) }
 
-// LineNorm deja `\n` como único fin de línea sin cambiar el largo del texto: un `\r` suelto pasa a `\n` y los
-// separadores U+2028 y U+2029 (tres bytes) a tres `\n`. Con la opción `m`, JavaScript toma esos cuatro como fin
-// de línea y Go solo `\n`: se busca sobre el texto normalizado y los índices valen para el original.
+// LineNorm leaves `\n` as the only line ending without changing the text's length: a lone `\r` becomes `\n` and the
+// separators U+2028 and U+2029 (three bytes) become three `\n`. With the `m` option, JavaScript takes those four as line
+// endings and Go only `\n`: the search runs on the normalized text and the indices are valid for the original.
 func LineNorm(text string) string {
 	if !strings.ContainsAny(text, "\r\u2028\u2029") {
 		return text
@@ -62,22 +62,22 @@ func LineNorm(text string) string {
 	return string(out)
 }
 
-// Compile traduce un patrón de JavaScript. flags admite `i` y `m`; la búsqueda global la decide quien llama.
+// Compile translates a JavaScript pattern. flags accepts `i` and `m`; the global search is decided by the caller.
 func Compile(pattern, flags string) *regexp.Regexp {
 	translated, err := translate(pattern, strings.Contains(flags, "i"), strings.Contains(flags, "m"))
 	if err != nil {
-		panic(fmt.Sprintf("jsre: %v en /%s/%s", err, pattern, flags))
+		panic(fmt.Sprintf("jsre: %v in /%s/%s", err, pattern, flags))
 	}
 	return regexp.MustCompile(translated)
 }
 
-// Fold devuelve el patrón que une las dos cajas de una letra, como la opción `i` de JavaScript sin `u`.
+// Fold returns the pattern that joins the two cases of a letter, like JavaScript's `i` option without `u`.
 func fold(r rune) (rune, rune, bool) {
 	lower, upper := unicode.ToLower(r), unicode.ToUpper(r)
 	if lower == upper {
 		return r, r, false
 	}
-	// JavaScript no une una letra ASCII con una que no lo es (k con el signo Kelvin, s con la s larga)
+	// JavaScript does not match an ASCII letter with a non-ASCII one (k with the Kelvin sign, s with the long s)
 	if (lower < 0x80) != (upper < 0x80) {
 		return r, r, false
 	}
@@ -96,7 +96,7 @@ func translate(pattern string, ignoreCase, multiline bool) (string, error) {
 		r := runes[i]
 		if r == '\\' {
 			if i+1 >= len(runes) {
-				return "", fmt.Errorf("barra invertida al final")
+				return "", fmt.Errorf("trailing backslash")
 			}
 			next := runes[i+1]
 			i++
@@ -109,20 +109,20 @@ func translate(pattern string, ignoreCase, multiline bool) (string, error) {
 				}
 			case 'S':
 				if inClass {
-					return "", fmt.Errorf(`\S dentro de una clase`)
+					return "", fmt.Errorf(`\S inside a class`)
 				}
 				b.WriteString("[^" + space + "]")
 			case '/':
 				b.WriteByte('/')
 			case 'u':
 				if i+4 >= len(runes) {
-					return "", fmt.Errorf(`\u incompleto`)
+					return "", fmt.Errorf(`incomplete \u`)
 				}
 				b.WriteString(`\x{` + string(runes[i+1:i+5]) + `}`)
 				i += 4
 			case 'x':
 				if i+2 >= len(runes) {
-					return "", fmt.Errorf(`\x incompleto`)
+					return "", fmt.Errorf(`incomplete \x`)
 				}
 				b.WriteString(`\x` + string(runes[i+1:i+3]))
 				i += 2
@@ -132,7 +132,7 @@ func translate(pattern string, ignoreCase, multiline bool) (string, error) {
 					end++
 				}
 				if end >= len(runes) {
-					return "", fmt.Errorf(`\p incompleto`)
+					return "", fmt.Errorf(`incomplete \p`)
 				}
 				b.WriteString(`\` + string(runes[i:end+1]))
 				i = end
@@ -144,10 +144,10 @@ func translate(pattern string, ignoreCase, multiline bool) (string, error) {
 				}
 			default:
 				if next >= '0' && next <= '9' {
-					return "", fmt.Errorf("referencia a un grupo")
+					return "", fmt.Errorf("reference to a group")
 				}
 				if unicode.IsLetter(next) {
-					return "", fmt.Errorf(`escape \%c sin traducción`, next)
+					return "", fmt.Errorf(`escape \%c has no translation`, next)
 				}
 				b.WriteString(`\` + string(next))
 			}
@@ -159,7 +159,7 @@ func translate(pattern string, ignoreCase, multiline bool) (string, error) {
 				b.WriteByte(']')
 				continue
 			}
-			// Un rango de letras ASCII de una sola caja suma el de la otra
+			// A range of single-case ASCII letters adds the other case's
 			if ignoreCase && i+2 < len(runes) && runes[i+1] == '-' && runes[i+2] != ']' {
 				from, to := r, runes[i+2]
 				b.WriteString(string(from) + "-" + string(to))
@@ -201,7 +201,7 @@ func translate(pattern string, ignoreCase, multiline bool) (string, error) {
 		case '(':
 			if i+1 < len(runes) && runes[i+1] == '?' {
 				if i+2 >= len(runes) || runes[i+2] != ':' {
-					return "", fmt.Errorf("lookahead, lookbehind o grupo con nombre")
+					return "", fmt.Errorf("lookahead, lookbehind or named group")
 				}
 			}
 			b.WriteByte('(')
@@ -230,13 +230,13 @@ func translate(pattern string, ignoreCase, multiline bool) (string, error) {
 		}
 	}
 	if inClass {
-		return "", fmt.Errorf("clase sin cerrar")
+		return "", fmt.Errorf("unclosed class")
 	}
 	return b.String(), nil
 }
 
-// ReplaceFirst reemplaza la primera coincidencia, como String.prototype.replace con una regex sin `g`.
-// repl usa la sintaxis de Go (`${1}`).
+// ReplaceFirst replaces the first match, like String.prototype.replace with a regex without `g`.
+// repl uses Go syntax (`${1}`).
 func ReplaceFirst(re *regexp.Regexp, text, repl string) string {
 	match := re.FindStringSubmatchIndex(text)
 	if match == nil {
@@ -245,7 +245,7 @@ func ReplaceFirst(re *regexp.Regexp, text, repl string) string {
 	return text[:match[0]] + string(re.ExpandString(nil, repl, text, match)) + text[match[1]:]
 }
 
-// FoldPrefix dice si text empieza con word sin distinguir mayúsculas de letras ASCII. word va en minúsculas.
+// FoldPrefix says whether text starts with word, ignoring the case of ASCII letters. word is lowercase.
 func FoldPrefix(text, word string) bool {
 	if len(text) < len(word) {
 		return false

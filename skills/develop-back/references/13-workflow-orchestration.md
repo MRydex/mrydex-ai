@@ -1,409 +1,407 @@
-## 13. Orquestación del flujo de trabajo
+## 13. Workflow orchestration
 
-Cómo encara el agente una tarea de principio a fin: qué mirar antes de tocar código, cuándo planificar,
-cómo verificar antes de decir "terminado" y cómo aprender de las correcciones. No repite [14-agent-efficiency.md](./14-agent-efficiency.md)
-(modo de comunicación, consulta a otros agentes, reparto orquestador/subagentes): eso vive ahí.
+How the agent approaches a task from start to finish: what to look at before touching code, when to plan,
+how to verify before saying "done" and how to learn from corrections. It does not repeat [14-agent-efficiency.md](./14-agent-efficiency.md)
+(communication mode, consulting other agents, orchestrator/subagent split): that lives there.
 
-Índice: [13.1](#131-explorar-antes-de-editar) Explorar antes de editar ·
-[13.2](#132-plan-para-tareas-no-triviales) Plan para tareas no triviales ·
-[13.3](#133-verificación-antes-de-dar-por-terminado) Verificación antes de "terminado" ·
-[13.4](#134-commits-pequeños-y-acotados) Commits pequeños ·
-[13.5](#135-no-ampliar-el-alcance) No ampliar el alcance ·
-[13.6](#136-preguntar-todo-lo-necesario-una-sola-vez-antes-de-empezar) Preguntar todo antes de empezar ·
-[13.7](#137-causa-raíz-y-simplicidad) Causa raíz, simplicidad y sin sobreingeniería ·
-[13.8](#138-ciclo-de-auto-mejora-taskslessonsmd) Ciclo de auto-mejora ·
-[13.9](#139-archivos-de-ia-en-gitignore) Archivos de IA en `.gitignore` ·
-[13.10](#1310-auditoría-de-calidad-legibilidad-escalabilidad-eficiencia-duplicado-y-sin-uso) Auditoría de calidad ·
-[13.11](#1311-gotchas-de-build-y-entorno) Gotchas de build y entorno.
+Index: [13.1](#131-explore-before-editing) Explore before editing ·
+[13.2](#132-plan-for-non-trivial-tasks) Plan for non-trivial tasks ·
+[13.3](#133-verification-before-declaring-done) Verification before "done" ·
+[13.4](#134-small-bounded-commits) Small commits ·
+[13.5](#135-do-not-widen-the-scope) Do not widen the scope ·
+[13.6](#136-ask-everything-needed-once-before-starting) Ask everything before starting ·
+[13.7](#137-root-cause-and-simplicity) Root cause, simplicity and no over-engineering ·
+[13.8](#138-self-improvement-loop-taskslessonsmd) Self-improvement loop ·
+[13.9](#139-ai-files-in-gitignore) AI files in `.gitignore` ·
+[13.10](#1310-quality-audit-readability-scalability-efficiency-duplication-and-unused-code) Quality audit ·
+[13.11](#1311-build-and-environment-gotchas) Build and environment gotchas.
 
-### 13.1 Explorar antes de editar
+### 13.1 Explore before editing
 
-- Un pedido de solo lectura (pregunta, explicación, revisión, "¿cómo funciona X?") **sigue siendo de
-  solo lectura**: se responde sin editar archivos. Excepción: un pedido de auditoría ("auditá",
-  "revisá todo") corre §13.10, que corrige. Si la respuesta sugiere un cambio, proponerlo en una
-  línea y esperar a que el usuario lo pida.
-- Antes de tocar un archivo: leerlo completo (no solo el fragmento del pedido) y revisar quién lo usa
-  (callers, interfaces que implementa, registros en DI, tests que lo cubren). Editar a ciegas sobre un
-  fragmento genera regresiones que el diff no deja ver.
-- Quién lo usa se busca con `grep` por el símbolo **y** por el texto con que otros lo nombran: ruta, nombre del
-  SP, evento del hub, clave de `appsettings` o de cache, `operationId`. El grep por símbolo no ve reflexión, DI
-  por interfaz ni strings. Si lo tocado es un contrato, un paquete o un SP que usa otro proyecto, y ese proyecto
-  está en el workspace o en una carpeta hermana, se busca ahí también, solo leyendo y solo por lo tocado.
-  Si no está a mano, el reporte lo dice ("consumidores fuera de alcance: no verificados").
-- Buscar la convención ya usada en el feature (naming, estructura, forma de resolver un caso parecido:
-  otro handler, otro repositorio, otro validador) antes de imponer un patrón propio nuevo.
-- Si el pedido es ambiguo sobre **qué** archivos toca, localizar primero (`grep` / `Glob` por
-  símbolo; `graphify query` solo sin nombre conocido) y confirmar el alcance real antes de escribir una línea.
-- La exploración pesada (soluciones grandes, buscar en varios proyectos) se delega a
-  `Explore` (Claude Code; en el resto `investigador`); ver [14-agent-efficiency.md](./14-agent-efficiency.md) §14.3.
+- A read-only request (question, explanation, review, "¿cómo funciona X?") **stays read-only**: it is answered
+  without editing files. Exception: an audit request ("auditá", "revisá todo") runs §13.10, which fixes. If the
+  answer suggests a change, propose it in one line and wait for the user to ask for it.
+- Before touching a file: read it whole (not only the fragment from the request) and check who uses it
+  (callers, interfaces it implements, DI registrations, tests that cover it). Editing blind on a fragment
+  produces regressions that the diff does not show.
+- Who uses it is searched with `grep` for the symbol **and** for the text others use to name it: route, SP name,
+  hub event, `appsettings` or cache key, `operationId`. A grep by symbol does not see reflection, DI by
+  interface or strings. If what is touched is a contract, a package or an SP that another project uses, and that
+  project is in the workspace or in a sibling folder, search there too, read-only and only for what was touched.
+  If it is not at hand, the report says so ("consumers out of scope: not verified").
+- Look for the convention already used in the feature (naming, structure, how a similar case was solved: another
+  handler, another repository, another validator) before imposing a new pattern of your own.
+- If the request is ambiguous about **which** files it touches, locate first (`grep` / `Glob` by
+  symbol; `graphify query` only with no known name) and confirm the real scope before writing a line.
+- Heavy exploration (large solutions, searching across several projects) is delegated to
+  `Explore` (Claude Code; elsewhere `investigador`); see [14-agent-efficiency.md](./14-agent-efficiency.md) §14.3.
 
-### 13.2 Plan para tareas no triviales
+### 13.2 Plan for non-trivial tasks
 
-**Protocolo** (ODD, el mismo de gentle-ai), en cada pedido:
+**Protocol** (ODD, the same as gentle-ai), on every request:
 
-1. **Autorizar**: ¿el pedido autoriza un cambio? Explicar, investigar o proponer queda en solo lectura.
-2. **Explorar** el código y los requisitos antes de escribir, en proporción al pedido (§13.1).
-3. **Resolver dudas**: las que cambian el resultado se preguntan juntas, una vez (§13.6). Sin decisión humana
-   pendiente, se sigue.
-4. **Clasificar** chica o grande (tabla de abajo).
-5. **Registrar antes de escribir**: en una tarea grande, el documento (y, con memoria instalada, su copia en Engram) existe antes del
-   primer cambio de código (salvo la corrida desatendida de la tabla). Avisar en una línea la ruta y cuántas tasks
-   tiene.
-6. **Implementar tarea por tarea** (abajo).
-7. **Cerrar**: reportar el resultado verificado, cada chequeo fallado o pendiente y el siguiente paso.
+1. **Authorize**: does the request authorize a change? Explaining, investigating or proposing stays read-only.
+2. **Explore** the code and the requirements before writing, in proportion to the request (§13.1).
+3. **Resolve doubts**: the ones that change the result are asked together, once (§13.6). With no human decision
+   pending, continue.
+4. **Classify** small or large (table below).
+5. **Record before writing**: in a large task, the document (and, with memory installed, its copy in Engram) exists before the
+   first code change (except the unattended run in the table). Announce the path and how many tasks
+   it has in one line.
+6. **Implement task by task** (below).
+7. **Close**: report the verified result, each failed or pending check and the next step.
 
-**Clasificar**: la pregunta es si la tarea se puede **retomar en otra sesión solo con el pedido y `git diff`**.
-La cantidad de archivos, comandos, tests o arreglos no decide, ni que el usuario pida una lista de pasos.
+**Classify**: the question is whether the task can be **resumed in another session with only the request and `git diff`**.
+The number of files, commands, tests or fixes does not decide, nor does the user asking for a list of steps.
 
-| Clase | Criterio | Cómo se trabaja |
+| Class | Criterion | How to work |
 | :--- | :--- | :--- |
-| **Chica** | Se entiende, el riesgo está acotado y se retoma con el pedido + `git diff` (un arreglo, un ajuste de un handler, un rename) | Directo, sin documento de tarea. Subagentes solo si cumplen §14.3.4 |
-| **Grande** | No se retoma sin más contexto: decisiones de diseño, varias etapas, pasos que dependen de otros, más de una sesión | Documento de tarea en `odd/tasks/<feature>.md` antes de programar (corrida desatendida de una sola sesión: el plan va en el reporte, sin archivo) |
+| **Small** | It is understood, the risk is bounded and it is resumed with the request + `git diff` (a fix, a handler tweak, a rename) | Directly, no task document. Subagents only if they meet §14.3.4 |
+| **Large** | It cannot be resumed without more context: design decisions, several stages, steps that depend on others, more than one session | Task document in `odd/tasks/<feature>.md` before coding (unattended single-session run: the plan goes in the report, no file) |
 
-**Documento de tarea** (`odd/tasks/<feature>.md`, un archivo por feature con nombre en kebab-case: varias features
-en curso conviven sin pisarse). Es la especificación que leen los subagentes:
+**Task document** (`odd/tasks/<feature>.md`, one file per feature with a kebab-case name: several features
+in progress coexist without overwriting each other). It is the specification the subagents read:
 
 ```markdown
 # <feature>
-L1: <pedido del usuario, literal, sin resumir>
-Runner: <`dotnet test Tests/<X>.UnitTest`, o "sin runner: <chequeo funcional>">
-Rama: <rama de trabajo>
+L1: <user request, verbatim, not summarized>
+Runner: <`dotnet test Tests/<X>.UnitTest`, or "no runner: <functional check>">
+Branch: <working branch>
 
 ## Specs
-- S1: <comportamiento esperado; textos, mensajes de error y ejemplos citados literal>
-  - Acepta: <criterio verificable> — Chequeo: <test, build o request que lo prueba>
+- S1: <expected behavior; texts, error messages and examples quoted verbatim>
+  - Accepts: <verifiable criterion> — Check: <test, build or request that proves it>
 
 ## Tasks
-- [ ] T1 (S1) — ruta: inline | <subagente> — riesgo: trivial | medio | alto — commit: <hash o "sin commit">
+- [ ] T1 (S1) — route: inline | <subagent> — risk: trivial | medium | high — commit: <hash or "no commit">
 
 ## Log
-- <fecha> T1 hecho: <evidencia observada, decisión y su porqué, archivos tocados>
-- <fecha> Bloqueo: <qué falta y quién lo decide>
+- <date> T1 done: <observed evidence, decision and its reason, touched files>
+- <date> Blocker: <what is missing and who decides>
 ```
 
-- `L1` guarda el pedido literal: es la referencia para no ampliar el alcance (§13.5). Correcciones del usuario,
-  evidencia y motivos se agregan al `Log`; `Log` va siempre último.
-- Cada task apunta a sus specs y lleva su riesgo (§13.3). Unas 400 líneas escritas por task es una guía para
-  planificar, no un criterio de aceptación: la task se corta por comprensión, riesgo y facilidad de retomar.
-- Un cambio de requisito reescribe solo la spec afectada y reabre solo su task. Agregar o reabrir una task lleva
-  su motivo en el `Log`. La lista no se reescribe entera.
-- **Tarea por tarea**: terminar, verificar y anotar una antes de la siguiente. **Test primero** cuando hay un test
-  determinista que se pueda correr y un resultado esperado claro: verlo fallar (RED) antes de implementar, después
-  GREEN y REFACTOR. Un test por regla pedida, con los casos que la regla nombra, y uno que pruebe que cada
-  comportamiento existente que se toca sigue igual. Sin ese test: decir por qué y correr el chequeo funcional.
-  Nunca inventar un runner.
-- Una task se marca solo con evidencia observada (el comando y su salida) y su línea guarda el commit. El commit
-  lo decide el usuario (§13.4): hasta entonces, `commit: sin commit`.
-- **Delegar una task**: el brief pasa la ruta del documento, el ID de la task y sus `S#`, nunca un resumen del
-  pedido. El subagente lee el documento hasta `## Log` antes de editar y reporta qué specs cubrió.
-- **Copia en Engram** (si el agente tiene la memoria instalada): `mem_save` con `topic_key: odd/<feature>/tasks`,
-  `type: decision` y como contenido la ruta del archivo y el documento completo. Se guarda al crear el documento,
-  cada vez que cambian specs o tasks (una task marcada, una spec reescrita) y antes de `/compact` o `/clear`. Releer
-  las dos escrituras: no son atómicas. El mismo `topic_key` actualiza la misma memoria y no cuenta como el `mem_save` del pedido. Al crear o
-  reabrir el documento, el título va sin `[CERRADA]`: una feature nueva con el nombre de una cerrada no se saltea. Viaja con `engram sync` como cualquier memoria y queda atada al proyecto. Sigue la regla de
-  no guardar secretos: en toda la copia, secretos, tokens, datos personales, hosts y nombres internos de clientes o
-  sistemas van como `[omitido]`, aunque el archivo los tenga literal en `L1` o en una spec; el resto queda igual. Sin Engram disponible: seguir con el archivo y avisar que
-  la copia quedó pendiente.
-- **Al retomar**: listar `odd/tasks/`. Un `tasks/todo.md` del formato anterior se mueve a
-  `odd/tasks/<feature>.md` y se avisa. Con más de una feature en curso, preguntar cuál sigue. Leer el archivo y la
-  copia completa de Engram (`mem_search "odd/"` y `mem_get_observation`). Una copia con `[CERRADA]` en el título
-  se saltea, salvo que su archivo siga en esta máquina: la feature se cerró en otra, se avisa y se pregunta antes de
-  borrarlo. Si falta el archivo (otra máquina, clon nuevo, worktree), recrearlo desde la copia: cada `[omitido]`
-  queda marcado como hueco y se completa con el usuario. Reconciliar con el código: el commit de cada task contra
-  `git log` / `git status`, y `dotnet build` antes de seguir. Al comparar archivo y copia, un `[omitido]` no cuenta como
-  diferencia; si difieren en otra cosa, no pisar ninguna: lo que muestra el repo decide, y si no alcanza, se
-  muestran las dos versiones y se pregunta.
-- **Cerrar la feature**: cada spec con su veredicto y su evidencia; la copia de Engram se guarda por última vez con
-  `[CERRADA]` en el título, la línea `Estado: CERRADA` al principio del contenido y la decisión principal en una
-  línea (una búsqueda no la muestra como pendiente), y recién después se borra el archivo.
-- Un plan no trivial se relee de forma crítica (o se valida con el usuario cuando la tarea lo amerita)
-  antes de arrancar la implementación: cambiar de rumbo después de escribir código sale más caro que
-  ajustar el plan a tiempo.
-- Si a mitad de camino una asunción del plan resulta falsa (el SP no devuelve lo que se pensaba, la API
-  externa responde distinto, el alcance real es otro), **parar y replanificar** en el momento, no seguir
-  forzando el plan original.
+- `L1` keeps the literal request: it is the reference for not widening the scope (§13.5). User corrections,
+  evidence and reasons are added to the `Log`; `Log` always goes last.
+- Each task points to its specs and carries its risk (§13.3). About 400 written lines per task is a guide for
+  planning, not an acceptance criterion: the task is cut by comprehension, risk and ease of resuming.
+- A requirement change rewrites only the affected spec and reopens only its task. Adding or reopening a task carries
+  its reason in the `Log`. The list is not rewritten whole.
+- **Task by task**: finish, verify and note one before the next. **Test first** when there is a deterministic test
+  that can be run and a clear expected result: see it fail (RED) before implementing, then
+  GREEN and REFACTOR. One test per requested rule, with the cases the rule names, and one that proves that each
+  existing behavior that is touched stays the same. Without that test: say why and run the functional check.
+  Never invent a runner.
+- A task is marked only with observed evidence (the command and its output) and its line keeps the commit. The commit
+  is decided by the user (§13.4): until then, `commit: sin commit`.
+- **Delegate a task**: the brief passes the document path, the task ID and its `S#`, never a summary of the
+  request. The subagent reads the document up to `## Log` before editing and reports which specs it covered.
+- **Copy in Engram** (if the agent has memory installed): `mem_save` with `topic_key: odd/<feature>/tasks`,
+  `type: decision` and as content the file path and the whole document. It is saved when the document is created,
+  every time specs or tasks change (a task marked, a spec rewritten) and before `/compact` or `/clear`. Reread
+  the two writes: they are not atomic. The same `topic_key` updates the same memory and does not count as the request's `mem_save`.
+  When creating or reopening the document, the title goes without `[CLOSED]`: a new feature with the name of a
+  closed one is not skipped. It travels with `engram sync` like any memory and stays tied to the project. It follows
+  the rule of not saving secrets: in the whole copy, secrets, tokens, personal data, hosts and internal names of
+  clients or systems go as `[omitted]`, even if the file has them literally in `L1` or in a spec; the rest stays
+  the same. Without Engram available: continue with the file and warn that the copy is pending.
+- **When resuming**: list `odd/tasks/`. A `tasks/todo.md` in the previous format is moved to
+  `odd/tasks/<feature>.md` and the user is told. With more than one feature in progress, ask which one is next. Read the file and the
+  complete Engram copy (`mem_search "odd/"` and `mem_get_observation`). A copy with `[CLOSED]` (or `[CERRADA]`, from an earlier version) in the title
+  is skipped, unless its file is still on this machine: the feature was closed on another one, warn and ask before
+  deleting it. If the file is missing (another machine, new clone, worktree), recreate it from the copy: each `[omitted]`
+  is marked as a gap and filled in with the user. Reconcile with the code: each task's commit against
+  `git log` / `git status`, and `dotnet build` before continuing. When comparing file and copy, an `[omitted]` (or `[omitido]`, from an earlier version) does not count as a
+  difference; if they differ in anything else, do not overwrite either: what the repo shows decides, and if that is not enough, the
+  two versions are shown and the user is asked.
+- **Close the feature**: each spec with its verdict and its evidence; the Engram copy is saved one last time with
+  `[CLOSED]` in the title, the line `Status: CLOSED` at the start of the content and the main decision in one
+  line (a search does not show it as pending), and only then is the file deleted.
+- A non-trivial plan is reread critically (or validated with the user when the task warrants it)
+  before starting the implementation: changing course after writing code costs more than
+  adjusting the plan in time.
+- If midway an assumption of the plan turns out to be false (the SP does not return what was thought, the external
+  API answers differently, the real scope is another), **stop and replan** at that moment, do not keep
+  forcing the original plan.
 
-### 13.3 Verificación antes de dar por "terminado"
+### 13.3 Verification before declaring "done"
 
-- Nunca marcar una tarea como terminada sin probar que funciona: `dotnet build` sin warnings nuevos y,
-  desde riesgo medio, `dotnet test Tests/<X>.UnitTest` en verde (ver [10-logging-tests.md](./10-logging-tests.md) §10.2). Si no se pudo correr, decirlo.
-- Releer el propio código no es verificar. El fallo más repetido en las trazas de un agente de código
-  ([LangChain, feb 2026](https://www.langchain.com/blog/improving-deep-agents-with-harness-engineering)): escribe la solución,
-  la relee, le parece bien y corta. Antes de reportar se corre el chequeo contra lo pedido (el pedido literal y
-  las specs de §13.2), no contra lo que se escribió.
-- El reporte dice explícitamente qué **no** se probó (ej. SPs o queries sin correr contra la base,
-  endpoint sin levantar la API, flujo con token real). Gotchas de build que dan falsos errores: §13.11.
-- Un chequeo en verde prueba una sola cosa: el reporte dice qué cubrió y qué no (`dotnet build` no
-  prueba la query contra la base; un test del camino feliz no prueba los errores). La evidencia va
-  primero: el comando que se corrió y su salida, después el resumen.
-- "Tests en verde" es falso si hubo tests salteados (`Skip`, filtro, proyecto sin compilar): el
-  reporte da la cantidad de pasados, fallados y salteados que imprime `dotnet test`.
-- **No bajar la vara para llegar a verde.** Un build, un test o un analyzer que falla se arregla en el código,
-  no en el chequeo: nada de `Skip`, test comentado o borrado, assert aflojado para que coincida con lo que sale,
-  `#pragma warning disable` o `<NoWarn>` nuevos para tapar el aviso (la excepción con motivo de
-  [02](./02-csharp-design.md) no es para esto), `TreatWarningsAsErrors` apagado ni proyecto sacado del
-  pipeline. Si el chequeo está mal (el test exige lo que el pedido cambia), se cambia a la vista y el reporte lo
-  dice.
-- Warnings y tests rojos preexistentes: se juzgan los **nuevos** del cambio. Los viejos se reportan
-  en una línea, no se arreglan fuera de alcance (§13.5) y no sirven de excusa para dejar uno nuevo.
-- Tope de reintentos: si el mismo error de build o de test sigue después de **3 intentos** de corrección, parar,
-  anotarlo como `Bloqueo` en el `Log` (§13.2; sin documento, en el reporte) con el error exacto y lo probado, y reportarlo. No seguir probando
-  variantes a ciegas. Girar en círculo corta igual, aunque el error cambie: el mismo archivo editado varias
-  veces sin que ningún chequeo avance pide releer el pedido y el plan y cambiar de enfoque, no otra variante.
-- Si el bug o la feature tiene un caso reproducible (excepción en el log, request que falla, `traceId`
-  de producción), demostrar que ahora desaparece: test que lo reproduce o request real contra la API
-  local. No alcanza con "debería andar".
-- Ante un arreglo que se siente parche: preguntarse si resuelve la causa raíz (§13.7) o solo tapa el
-  síntoma.
-- **Regresión: lo que ya andaba sigue andando.** Probar el caso nuevo no alcanza. Antes de editar se anota
-  quién usa lo que se toca (los callers de §13.1: otros endpoints, jobs, hubs, SPs, quien consume el contrato)
-  y al terminar se vuelve a probar eso. Desde riesgo medio: `dotnet test` de la solución entera, no solo el
-  proyecto ni el filtro del cambio. Sin tests que cubran lo tocado: test de caracterización antes de editar
-  (§13.7) o request real del flujo vecino contra la API local, antes y después. Cambio en un SP, una query
-  compartida o una migración: se prueban los otros llamadores del SP o de la tabla. Cambio en un Request, un
-  Response, un enum o un mensaje de hub: se revisa quién lo consume, el front del workspace incluido; un cambio
-  no aditivo sigue §17.8 y §17.12, no queda "para que el front lo ajuste". También conectan el registro o el
-  lifetime en DI, el orden del pipeline, una clave de `appsettings` u Options (renombrada o con otro default),
-  una clave de cache o un formato guardado, un mensaje de cola, un job y un feature flag: quién lo lee y qué pasa
-  con lo ya guardado o en vuelo. El reporte nombra qué flujos y consumidores se volvieron a probar, cuáles no y
-  por qué (sin acceso, sin entorno, fuera de alcance).
-- **El test muerde.** Con el arreglo puesto el test pasa; se revierte solo el arreglo y tiene que
-  fallar, por el motivo del bug (un proyecto que no compila también "falla"). Después se restaura. En
-  lógica de riesgo alto, además, mutar el arreglo de a una línea (negar una condición, sacar un guard,
-  correr un límite `<` / `<=`) y correr su test: una mutación que sobrevive es un assert que falta o una
-  línea que sobra. No sirve un test que no puede fallar: el assert se cumple sin el código bajo prueba
-  (un mock verificado contra sí mismo), el título promete un caso que el cuerpo no ejercita, o depende
-  del orden de ejecución, del reloj o de la cultura de la máquina.
-- **Un arreglo cubre todas las entradas al estado que arregla.** Antes de escribirlo, listar por dónde
-  se llega a ese estado: alta y modificación, endpoint y job, handler y SP, primer intento y reintento.
-  Al revisar, leer el método entero y sus hermanos (la otra rama del `switch`, el `Create` junto al
-  `Update`), no solo las líneas del diff.
-- **Estado derivado o guardado: qué lo invalida.** Por cada cache o diccionario que el cambio agrega o
-  usa: qué pasa cuando el dato cambia y cuando se borra. Un diccionario de vida larga indexado por
-  algo que va y viene necesita su borrado o un tope.
-- **Un fallo silencioso pesa un nivel más.** Si el cambio puede fallar sin error a la vista (`catch`
-  que traga, default que tapa un dato faltante, migración que saltea filas), se revisa con el riesgo
-  de arriba. Un script o un paso de pipeline falla cerrado: salida cortada, timeout o comando fallido
-  nunca se lee como "nada que hacer".
-- Antes de reportar el cambio, releer el diff completo (no solo el archivo pedido): código muerto,
-  usings sin usar, registros de DI faltantes o el error original sin resolver de fondo no deberían
-  llegar a revisión.
-- Código muerto: borrar solo lo que el propio cambio dejó sin uso (usings, variables, métodos). El
-  código muerto que ya existía se reporta en una línea y no se toca (§13.5).
+- Never mark a task as done without proving that it works: `dotnet build` with no new warnings and,
+  from medium risk, `dotnet test Tests/<X>.UnitTest` green (see [10-logging-tests.md](./10-logging-tests.md) §10.2). If it could not be run, say so.
+- Rereading your own code is not verifying. The most repeated failure in a coding agent's traces
+  ([LangChain, Feb 2026](https://www.langchain.com/blog/improving-deep-agents-with-harness-engineering)): it writes the solution,
+  rereads it, it looks fine and it stops. Before reporting, the check runs against what was asked (the literal request and
+  the specs of §13.2), not against what was written.
+- The report says explicitly what was **not** tested (e.g. SPs or queries not run against the database,
+  endpoint without starting the API, flow with a real token). Build gotchas that give false errors: §13.11.
+- A green check proves only one thing: the report says what it covered and what it did not (`dotnet build` does not
+  prove the query against the database; a happy-path test does not prove the errors). Evidence goes
+  first: the command that was run and its output, then the summary.
+- "Tests green" is false if there were skipped tests (`Skip`, filter, project not built): the
+  report gives the number passed, failed and skipped that `dotnet test` prints.
+- **Do not lower the bar to get to green.** A build, a test or an analyzer that fails is fixed in the code,
+  not in the check: no `Skip`, commented-out or deleted test, loosened assert to match what comes out,
+  new `#pragma warning disable` or `<NoWarn>` to hide the warning (the exception with a reason in
+  [02](./02-csharp-design.md) is not for this), `TreatWarningsAsErrors` turned off or project removed from the
+  pipeline. If the check is wrong (the test demands what the request changes), it is changed in plain view and the report
+  says so.
+- Pre-existing warnings and red tests: the **new** ones from the change are judged. The old ones are reported
+  in one line, are not fixed out of scope (§13.5) and are no excuse to leave a new one.
+- Retry cap: if the same build or test error persists after **3 attempts** at a fix, stop,
+  note it as `Blocker` in the `Log` (§13.2; without a document, in the report) with the exact error and what was tried, and report it. Do not keep trying
+  variants blindly. Going in circles stops it too, even if the error changes: the same file edited several
+  times without any check advancing means rereading the request and the plan and changing approach, not another variant.
+- If the bug or the feature has a reproducible case (exception in the log, failing request, production `traceId`),
+  show that it now disappears: a test that reproduces it or a real request against the local API.
+  "It should work" is not enough.
+- Faced with a fix that feels like a patch: ask whether it solves the root cause (§13.7) or only hides the
+  symptom.
+- **Regression: what already worked keeps working.** Testing the new case is not enough. Before editing, note
+  who uses what is touched (the callers of §13.1: other endpoints, jobs, hubs, SPs, whoever consumes the contract)
+  and when finished test that again. From medium risk: `dotnet test` of the whole solution, not only the
+  project or the change's filter. Without tests that cover what is touched: characterization test before editing
+  (§13.7) or a real request of the neighboring flow against the local API, before and after. Change in an SP, a
+  shared query or a migration: the other callers of the SP or the table are tested. Change in a Request, a
+  Response, an enum or a hub message: check who consumes it, the workspace front included; a non-additive
+  change follows §17.8 and §17.12, it is not left "for the front to adjust". Also connected are the DI registration
+  or lifetime, the pipeline order, an `appsettings` key or Options (renamed or with another default),
+  a cache key or a saved format, a queue message, a job and a feature flag: who reads it and what happens
+  with what is already saved or in flight. The report names which flows and consumers were tested again, which were not and
+  why (no access, no environment, out of scope).
+- **The test bites.** With the fix in place the test passes; revert only the fix and it must
+  fail, for the reason of the bug (a project that does not compile also "fails"). Then restore. In
+  high-risk logic, also mutate the fix one line at a time (negate a condition, remove a guard,
+  shift a `<` / `<=` limit) and run its test: a mutation that survives is a missing assert or a
+  superfluous line. A test that cannot fail is useless: the assert holds without the code under test
+  (a mock verified against itself), the title promises a case that the body does not exercise, or it depends
+  on execution order, the clock or the machine's culture.
+- **A fix covers all the entries to the state it fixes.** Before writing it, list the ways
+  that state is reached: create and update, endpoint and job, handler and SP, first attempt and retry.
+  When reviewing, read the whole method and its siblings (the other branch of the `switch`, the `Create` next to
+  the `Update`), not only the diff lines.
+- **Derived or stored state: what invalidates it.** For each cache or dictionary the change adds or
+  uses: what happens when the data changes and when it is deleted. A long-lived dictionary indexed by
+  something that comes and goes needs its removal or a cap.
+- **A silent failure weighs one level more.** If the change can fail with no visible error (a `catch`
+  that swallows, a default that hides missing data, a migration that skips rows), it is reviewed with the risk
+  above. A script or a pipeline step fails closed: cut-off output, timeout or failed command
+  is never read as "nothing to do".
+- Before reporting the change, reread the whole diff (not only the requested file): dead code,
+  unused usings, missing DI registrations or the original error not resolved at the root should not
+  reach review.
+- Dead code: delete only what the change itself left unused (usings, variables, methods). Dead
+  code that already existed is reported in one line and not touched (§13.5).
 
-**Revisión según el riesgo**. El cambio se congela antes de
-revisarlo: la revisión no agrega features.
+**Review according to risk**. The change is frozen before
+reviewing it: the review adds no features.
 
-| Riesgo | Cuándo | Revisión |
+| Risk | When | Review |
 | :--- | :--- | :--- |
-| **Trivial** | No cambia comportamiento: textos, comentarios, formato, rename mecánico | Releer el diff + `dotnet build` + preguntas de [11-security.md](./11-security.md) §11.1 |
-| **Medio** | Todo lo demás: lógica de handler o servicio, validadores, queries Dapper, logs, config | Lo anterior + `ponytail-review` sobre el diff (+ `dotnet test` si hay proyecto de tests) + `security-audit` en modo guía si toca endpoints nuevos, auth, SQL, uploads, HTTP saliente o secretos (§11.5); un endpoint gemelo de otro ya protegido (misma auth, sin SQL ni HTTP saliente nuevos) solo pasa §11.1 a mano |
-| **Alto** | Auth, JWT, permisos, secretos, SQL DDL o migraciones, borrado de datos, pipeline de `Program.cs`, paquetes en `.csproj`, cambio de status o de forma de un error que el front ya maneja (§17.8) (el scaffold inicial de un repo nuevo: `ponytail-review` + revisor de checklist + `security-audit` en modo guía alcanzan) | Lo anterior + revisor independiente (`/code-review`; `revisor-checklist` solo cubre el checklist; en auth, también `revisor-auth`) + revisión ofensiva profunda con la skill del área ([11-security.md](./11-security.md) §11.6) |
+| **Trivial** | Does not change behavior: texts, comments, formatting, mechanical rename | Reread the diff + `dotnet build` + questions of [11-security.md](./11-security.md) §11.1 |
+| **Medium** | Everything else: handler or service logic, validators, Dapper queries, logs, config | The above + `ponytail-review` on the diff (+ `dotnet test` if there is a test project) + `security-audit` in guide mode if it touches new endpoints, auth, SQL, uploads, outbound HTTP or secrets (§11.5); a twin endpoint of another already protected one (same auth, no new SQL or outbound HTTP) only goes through §11.1 by hand |
+| **High** | Auth, JWT, permissions, secrets, SQL DDL or migrations, data deletion, `Program.cs` pipeline, packages in `.csproj`, change of status or shape of an error that the front already handles (§17.8) (the initial scaffold of a new repo: `ponytail-review` + checklist reviewer + `security-audit` in guide mode are enough) | The above + independent reviewer (`/code-review`; `revisor-checklist` covers only the checklist; in auth, also `revisor-auth`) + deep offensive review with the skill of the area ([11-security.md](./11-security.md) §11.6) |
 
-- El revisor independiente recibe el pedido (`L1`), las specs y el diff; no el razonamiento de quien
-  lo escribió. Así juzga contra lo pedido y no hereda sus supuestos.
+- The independent reviewer receives the request (`L1`), the specs and the diff; not the reasoning of whoever
+  wrote it. That way it judges against what was asked and does not inherit its assumptions.
 
-- **Doble juez**, solo en riesgo alto con mucho en juego (auth,
-  migración de datos, manejo de tokens): dos revisores independientes en paralelo, que no ven el
-  resultado del otro, sobre el mismo diff. Hallazgo que marcan los dos: se corrige. Hallazgo de uno
-  solo: lo decide el orquestador leyendo el código. Después de corregir, un solo re-chequeo.
-- Una sola ronda de corrección por hallazgo. Si la corrección no cierra, reportarlo al usuario en vez
-  de iterar.
-- Commit, push y release los decide el usuario.
+- **Double judge**, only in high risk with a lot at stake (auth,
+  data migration, token handling): two independent reviewers in parallel, who do not see
+  each other's result, on the same diff. A finding that both flag: it is fixed. A finding from only
+  one: the orchestrator decides by reading the code. After fixing, a single re-check.
+- One correction round per finding. If the correction does not close it, report it to the user instead
+  of iterating.
+- Commit, push and release are decided by the user.
 
-**Sesiones largas o en la nube (Claude Code)**
+**Long or cloud sessions (Claude Code)**
 
-Cuando nadie aprueba cada paso, cada control pasa al harness o al entorno ([Anthropic, dic 2026](https://claude.dev/blog/rethinking-claude-code-best-practices/)):
+When nobody approves each step, each control moves to the harness or the environment ([Anthropic, Dec 2026](https://claude.dev/blog/rethinking-claude-code-best-practices/)):
 
-- Una regla que no se puede romper no queda solo en `CLAUDE.md`: ahí la cumple el modelo, y en una sesión larga la
-  instrucción se pierde en una compactación. Va a una regla `deny`, un hook o un chequeo del CI, y en `CLAUDE.md`
-  queda una oración con el motivo.
-- Regla `deny` para lo que no se deshace: descartar cambios sin commitear (`git reset --hard`, `git checkout -- .`,
-  `git clean`, `git stash drop`), mergear (`gh pr merge`), publicar y desplegar. Una regla `Bash(...)` compara el
-  texto del comando: `Bash(git checkout -- *)` no frena `git checkout .`. Código mal escrito se revierte: no pide regla.
-- "Terminado" es un chequeo que pasa o falla, definido antes de empezar: `dotnet build` y `dotnet test` (§10.2), y para una migración o un cambio de contrato, tests de aceptación escritos y revisados por el usuario antes de tocar el código.
-- Hook de `Stop` que corre esos chequeos: salir con 2 y el detalle por stderr devuelve al agente a corregir; con 1,
-  Claude Code lo toma como hook roto y el agente termina igual. Con tope de 3 vueltas, para que un chequeo que no
-  puede pasar no retenga la sesión.
-- El merge lo deciden el CI y las reglas de la rama (PR obligatorio, job requerido por nombre, `CODEOWNERS` sobre los
-  archivos que deciden qué pasa), no la sesión: un hilo de Project en la nube no carga las reglas `deny` ni los hooks
-  del repo.
-- `.claude/` está en `.gitignore` (§13.9): compartir `.claude/settings.json` con el equipo pide una excepción, que
-  decide el usuario. Sin ella, las reglas van en el `settings.json` de cada persona.
+- A rule that cannot be broken does not stay only in `CLAUDE.md`: there the model enforces it, and in a long session the
+  instruction is lost in a compaction. It goes to a `deny` rule, a hook or a CI check, and in `CLAUDE.md`
+  one sentence with the reason remains.
+- `deny` rule for what cannot be undone: discarding uncommitted changes (`git reset --hard`, `git checkout -- .`,
+  `git clean`, `git stash drop`), merging (`gh pr merge`), publishing and deploying. A `Bash(...)` rule compares the
+  command text: `Bash(git checkout -- *)` does not stop `git checkout .`. Badly written code is reverted: it needs no rule.
+- "Done" is a check that passes or fails, defined before starting: `dotnet build` and `dotnet test` (§10.2), and for a migration or a contract change, acceptance tests written and reviewed by the user before touching the code.
+- `Stop` hook that runs those checks: exiting with 2 and the detail on stderr sends the agent back to fix; with 1,
+  Claude Code takes it as a broken hook and the agent ends anyway. With a cap of 3 rounds, so that a check that cannot
+  pass does not hold the session.
+- The merge is decided by CI and the branch rules (mandatory PR, job required by name, `CODEOWNERS` over the
+  files that decide what happens), not by the session: a cloud Project thread does not load the repo's `deny` rules or hooks.
+- `.claude/` is in `.gitignore` (§13.9): sharing `.claude/settings.json` with the team needs an exception, which the
+  user decides. Without it, the rules go in each person's `settings.json`.
 
-### 13.4 Commits pequeños y acotados
+### 13.4 Small, bounded commits
 
-- Un commit = un cambio lógico coherente (una corrección, una feature chica, un refactor). No mezclar
-  refactor y feature en el mismo commit: dificulta el review y el revert selectivo.
-- Tamaño: unas **400 líneas escritas** por commit como máximo. Una tarea grande se parte en varios
-  commits, uno por tarea (o grupo de tareas) del documento de §13.2. Un módulo nuevo completo se
-  commitea por capa o por endpoint (estructura, dominio + validación, endpoints, tests), no todo junto.
-- Un cambio de riesgo alto (§13.3) va en su propio commit, sin mezclar con el resto.
-- El mensaje describe el **por qué** del cambio; el **qué** ya lo muestra el diff.
-- Si una tarea terminó tocando features sin relación entre sí, separarlos en commits distintos aunque se
-  hayan hecho en la misma sesión de trabajo.
-- Scripts de base de datos (`.sql` idempotentes) en el mismo PR que el código que los necesita.
+- One commit = one coherent logical change (a fix, a small feature, a refactor). Do not mix
+  refactor and feature in the same commit: it makes review and selective revert harder.
+- Size: about **400 written lines** per commit at most. A large task is split into several
+  commits, one per task (or group of tasks) of the §13.2 document. A complete new module is
+  committed by layer or by endpoint (structure, domain + validation, endpoints, tests), not all together.
+- A high-risk change (§13.3) goes in its own commit, not mixed with the rest.
+- The message describes the **why** of the change; the **what** is already shown by the diff.
+- If a task ended up touching unrelated features, separate them into different commits even if they
+  were done in the same work session.
+- Database scripts (idempotent `.sql`) in the same PR as the code that needs them.
 
-#### 13.4.1 Nombre de ramas (igual en front y back)
+#### 13.4.1 Branch names (same in front and back)
 
-Formato: `tipo/nombre-tarea`.
+Format: `tipo/nombre-tarea`.
 
-- `features/nombre-tarea`: funcionalidad nueva.
-- `bugs/nombre-tarea`: corrección de un error encontrado en desarrollo o pruebas.
-- `hotfix/nombre-tarea`: corrección urgente sobre producción.
-- Puede haber otros tipos: siguen el mismo formato `tipo/nombre-tarea`. Antes de inventar uno, mirar los
-  que ya usa el repo (`git branch -r`).
+- `features/nombre-tarea`: new functionality.
+- `bugs/nombre-tarea`: fix of an error found in development or testing.
+- `hotfix/nombre-tarea`: urgent fix on production.
+- There may be other types: they follow the same format `tipo/nombre-tarea`. Before inventing one, look at the
+  ones the repo already uses (`git branch -r`).
 
-Reglas: minúsculas, palabras separadas por guiones, sin espacios ni tildes, corto y descriptivo
-(ejemplo: `features/login-con-pin`). Si el repo ya tiene otra convención, se sigue la del repo. Si la skill
-externa `git-workflow-and-versioning` propone otro formato, gana este (§14.9).
+Rules: lowercase, words separated by hyphens, no spaces or accents, short and descriptive
+(example: `features/login-con-pin`). If the repo already has another convention, the repo's is followed. If the external
+skill `git-workflow-and-versioning` proposes another format, this one wins (§14.9).
+### 13.5 Do not widen the scope
 
-### 13.5 No ampliar el alcance
+- Solve exactly what was asked, even if the skill prefers another approach: do it and propose the
+  alternative in one line. Do not rewrite the architecture on your own.
+- Respect the style of the file being edited (names, format, shape of comments), even if you
+  would do it differently. Do not reformat or "improve" neighboring lines that the task does not touch.
+- If another problem shows up along the way (a bug unrelated to the task, debt from [12-tech-debt.md](./12-tech-debt.md), an old `TODO`),
+  note it and report it, do not fix it in passing within the same change.
+- In a refactor, business rules are not changed. A strange rule or a bug that appears is noted and
+  raised; it is not fixed in passing. Before "fixing" something that looks strange, check whether the repo's
+  decision record (ADR, `docs/`) sets it on purpose.
+- A "while we're at it" refactor that is not needed for the requested task is proposed separately, not applied
+  unless the user asks.
+- Exception: a minimal change indispensable for the requested task to compile or work (e.g. adjusting an
+  interface signature that breaks with the change) does go in the same commit, documented in the message.
+- Before reporting, the diff is walked block by block and each change has its reason: the request asks for it,
+  a reproduced error demands it (build, test, log, or a broken consumer found by the regression check of
+  §13.3), or another rule of this skill demands it for what was asked to work (DI registration, mapping, contract;
+  the report names the section).
+  A test counts only if it covers what was asked ([10](./10-logging-tests.md) §10.2): writing one does not justify another
+  change. A change without a reason does not go in: it is reverted or proposed separately. It applies equally to an implementation
+  and to a fix.
 
-- Resolver exactamente lo pedido, aunque la skill prefiera otro enfoque: hacerlo y proponer la
-  alternativa en una línea. No reescribir la arquitectura por cuenta propia.
-- Respetar el estilo del archivo que se edita (nombres, formato, forma de los comentarios), aunque se
-  haría distinto. No reformatear ni "mejorar" líneas vecinas que la tarea no toca.
-- Si en el camino aparece otro problema (bug ajeno a la tarea, deuda de [12-tech-debt.md](./12-tech-debt.md), `TODO` viejo),
-  anotarlo y reportarlo, no arreglarlo de paso dentro del mismo cambio.
-- En un refactor no se cambian reglas de negocio. Una regla rara o un bug que aparece se anota y se
-  consulta; no se corrige de paso. Antes de "arreglar" algo que parece raro, buscar si el registro de
-  decisiones del repo (ADR, `docs/`) lo fija a propósito.
-- Un refactor "ya que estamos" que no hace falta para la tarea pedida se propone aparte, no se aplica
-  sin que el usuario lo pida.
-- Excepción: un cambio mínimo indispensable para que la tarea pedida compile o funcione (ej. ajustar una
-  firma de interfaz que rompe con el cambio) sí entra en el mismo commit, documentado en el mensaje.
-- Antes de reportar, el diff se recorre bloque por bloque y cada cambio tiene su razón: lo pide el pedido,
-  lo exige un error que se reprodujo (build, test, log, o un consumidor roto que encontró la regresión de
-  §13.3), o lo exige otra regla de esta skill para que lo pedido funcione (registro en DI, mapeo, contrato;
-  el reporte nombra la sección).
-  Un test cuenta solo si cubre lo pedido ([10](./10-logging-tests.md) §10.2): escribir uno no justifica otro
-  cambio. Un cambio sin razón no entra: se revierte o se propone aparte. Vale igual para una implementación
-  y para un fix.
+### 13.6 Ask everything needed, once, before starting
 
-### 13.6 Preguntar todo lo necesario, una sola vez, antes de empezar
+- Before a non-trivial task (§13.2), identify **everything** that must be known to do it right:
+  endpoint contract (request, response, codes), required role, target table or SP, cache yes/no,
+  edge cases and constraints.
+- Gather those doubts and ask them **in a single turn**, before writing code. Asking one at a time
+  midway cuts the work several times and forces redoing what was done.
+- Each question with concrete options and one **recommended** with its short reason. In Claude Code use
+  `AskUserQuestion` (up to 4 questions per call, with options).
+- If a new doubt appears during the task that changes the result, stop and ask. If it does not
+  change it, choose the reasonable option, continue and mention it in the final report.
+- Assumptions are stated, not hidden: the ones made without asking go in one line at the
+  start (large task: in `Specs`). The final report also lists the decisions the agent made and the request did not
+  fix (defaults, what was left out of scope, which requirement it interpreted).
+- If two sources contradict each other (the request and the skill, two instruction files, the code and the
+  documentation or the SP), show both with their location and ask. Never average them or pick
+  one silently.
+- Do not ask about something the agent can resolve alone with the repo's information: a convention already
+  used in a similar handler, a Request/Response already defined, a pattern already applied in another feature.
+- Bug report with evidence (error, log, failing test or pipeline): go straight to
+  reproducing it and to the root cause (§13.7), without asking for guidance. Ask only if there is no way to
+  reproduce it. If the fix turns out large, it still carries the §13.2 plan.
+- Ask when: the decision is a business one (which rule applies, which role can do what), there is
+  real ambiguity between two valid technical paths with no team convention to break the tie, or the
+  action is irreversible/risky (deleting data, destructive migration, `push --force`, breaking the
+  contract of an endpoint that the frontend consumes).
+- When asking, propose a reasoned default option instead of an open question: "¿Uso X o
+  dejo Y? Recomiendo X porque [short reason]" moves faster than "¿Qué hago acá?".
 
-- Antes de una tarea no trivial (§13.2), identificar **todo** lo que falta saber para hacerla bien:
-  contrato del endpoint (request, response, códigos), rol requerido, tabla o SP destino, cache sí/no,
-  casos borde y restricciones.
-- Juntar esas dudas y preguntarlas **en un solo turno**, antes de escribir código. Preguntar de a una
-  a mitad de camino corta el trabajo varias veces y obliga a rehacer lo ya hecho.
-- Cada pregunta con opciones concretas y una **recomendada** con su razón corta. En Claude Code usar
-  `AskUserQuestion` (hasta 4 preguntas por llamada, con opciones).
-- Si durante la tarea aparece una duda nueva que cambia el resultado, parar y preguntar. Si no lo
-  cambia, elegir la opción razonable, seguir y mencionarla en el reporte final.
-- Los supuestos se dicen, no se esconden: los que se tomaron sin preguntar van en una línea al
-  empezar (tarea grande: en `Specs`). El reporte final lista además las decisiones que tomó el
-  agente y el pedido no fijaba (defaults, qué quedó fuera de alcance, qué requisito interpretó).
-- Si dos fuentes se contradicen (el pedido y la skill, dos archivos de instrucciones, el código y la
-  documentación o el SP), mostrar las dos con su ubicación y preguntar. Nunca promediarlas ni elegir
-  una en silencio.
-- No preguntar por algo que el agente puede resolver solo con la información del repo: convención ya
-  usada en un handler similar, Request/Response ya definido, patrón ya aplicado en otro feature.
-- Reporte de bug con evidencia (error, log, test o pipeline que falla): ir directo a
-  reproducirlo y a la causa raíz (§13.7), sin pedir guía. Preguntar solo si no hay forma de
-  reproducirlo. Si el arreglo resulta grande, igual lleva el plan de §13.2.
-- Preguntar cuando: la decisión es de negocio (qué regla aplica, qué rol puede hacer qué), hay
-  ambigüedad real entre dos caminos técnicos válidos sin una convención del equipo que desempate, o la
-  acción es irreversible/riesgosa (borrar datos, migración destructiva, `push --force`, romper el
-  contrato de un endpoint que consume el frontend).
-- Al preguntar, proponer una opción por defecto razonada en vez de una pregunta abierta: "¿Uso X o
-  dejo Y? Recomiendo X porque [razón corta]" avanza más rápido que "¿Qué hago acá?".
+### 13.7 Root cause and simplicity
 
-### 13.7 Causa raíz y simplicidad
+- Look for the root cause of the problem, not the patch that hides it. A temporary fix is accepted only if
+  it is documented as such (comment + reason + ticket) and is not presented as the final solution.
+- Minimum necessary change: touch only what the task requires. Rewriting around it "to leave it tidy" is
+  scope creep (§13.5), not a free improvement.
+- Refactor requested on code without tests that pin its behavior: first characterization tests
+  (§10.2), which pass green against the original code; then the refactor, with the same tests green.
+- What a command can answer, the command answers: counting, searching usages, validating types,
+  formatting and comparing are solved by `grep`, `graphify query`, the compiler, `dotnet test` or a
+  script; the model is left for judgment decisions.
+- The size limits and when to split are already in [01-solution-structure.md](./01-solution-structure.md) §1.3: they are not repeated here.
 
-- Buscar la causa raíz del problema, no el parche que lo esconde. Un arreglo temporal solo se acepta si
-  queda documentado como tal (comentario + motivo + ticket) y no se presenta como solución definitiva.
-- Cambio mínimo necesario: tocar solo lo que la tarea requiere. Reescribir alrededor "para dejarlo
-  prolijo" es scope creep (§13.5), no una mejora gratis.
-- Refactor pedido sobre código sin tests que fijen su comportamiento: primero tests de caracterización
-  (§10.2), que pasan en verde contra el código original; después el refactor, con los mismos tests en verde.
-- Lo que un comando puede responder lo responde el comando: contar, buscar usos, validar tipos,
-  formatear y comparar los resuelven `grep`, `graphify query`, el compilador, `dotnet test` o un
-  script; el modelo queda para las decisiones de criterio.
-- Los límites de tamaño y cuándo dividir ya están en [01-solution-structure.md](./01-solution-structure.md) §1.3: no se repiten acá.
+#### 13.7.1 No over-engineering
 
-#### 13.7.1 Sin sobreingeniería
+**Rule**: the simplest solution that solves what is asked today. Nothing "just in case". Simple code is
+read, reviewed and changed faster than an abstraction.
 
-**Regla**: la solución más simple que resuelve lo pedido hoy. Nada "por si acaso". Código simple se
-lee, se revisa y se cambia más rápido que una abstracción.
+**Forbidden without a real case that asks for it:**
 
-**Prohibido sin un caso real que lo pida:**
-
-| ❌ Sobreingeniería | ✅ Simple |
+| ❌ Over-engineering | ✅ Simple |
 | :--- | :--- |
-| Interfaz + clase abstracta + factory para una sola implementación (fuera de repos y clientes, que llevan interfaz por convención) | Una clase concreta |
-| `IRepository<T>` / `BaseRepository<T>` genérico | El repositorio Command / Query concreto |
-| MediatR, AutoMapper, `Result<T>`, buses nuevos | El mediator del equipo, mapeo explícito, excepciones tipadas |
-| Handler base genérico o pipeline behaviors para un solo caso | El handler concreto |
-| Options + `IValidateOptions` para un valor que nunca cambia | Una constante en `Domain/Structs/` |
-| Capa de "adapters" sobre Dapper o sobre un typed `HttpClient` | Llamar directo desde el repositorio o el cliente |
-| Extraer métodos o clases de 5 líneas usadas una vez | Dejarlo en el método (§1.3) |
-| Utilidades, extensiones o helpers "para el futuro" | Nada. Se crean cuando aparece el segundo uso |
-| Paquete NuGet nuevo para algo que .NET o el BCL ya resuelven | La API nativa |
+| Interface + abstract class + factory for a single implementation (except repos and clients, which carry an interface by convention) | A concrete class |
+| Generic `IRepository<T>` / `BaseRepository<T>` | The concrete Command / Query repository |
+| MediatR, AutoMapper, `Result<T>`, new buses | The team's mediator, explicit mapping, typed exceptions |
+| Generic base handler or pipeline behaviors for a single case | The concrete handler |
+| Options + `IValidateOptions` for a value that never changes | A constant in `Domain/Structs/` |
+| "Adapters" layer over Dapper or over a typed `HttpClient` | Call directly from the repository or the client |
+| Extracting 5-line methods or classes used once | Leave it in the method (§1.3) |
+| Utilities, extensions or helpers "for the future" | Nothing. They are created when the second use appears |
+| New NuGet package for something .NET or the BCL already solves | The native API |
 
-**Cuándo sí abstraer:** cuando el mismo código aparece **por segunda vez**, o cuando el usuario lo
-pide. Nunca antes.
+**When to abstract:** when the same code appears **a second time**, or when the user
+asks. Never before.
 
-**Chequeo antes de entregar:**
+**Check before delivering:**
 
-- ¿Un dev nuevo entiende el cambio en 5 minutos?
-- ¿Cada archivo, clase, método y parámetro nuevo tiene un uso hoy?
-- ¿Se puede borrar algo y sigue funcionando? Entonces sobra: borrarlo.
-- ¿Hay una forma más simple o más clara, sabiendo ahora todo lo que se sabe? Solo en cambios no
-  triviales: un arreglo obvio no se rediseña.
-- ¿Lo aprobaría un staff engineer al revisar el diff?
-- ¿Qué se rompe primero (dato vacío o nulo, volumen x10, red o servicio caído)? Cubierto, o
-  avisado en una línea.
-- ¿Hubo una corrección del usuario que sirva a sesiones futuras? Entonces `tasks/lessons.md` actualizado (§13.8).
+- Does a new dev understand the change in 5 minutes?
+- Does each new file, class, method and parameter have a use today?
+- Can something be deleted and it still works? Then it is surplus: delete it.
+- Is there a simpler or clearer way, knowing now everything that is known? Only on non-trivial
+  changes: an obvious fix is not redesigned.
+- Would a staff engineer approve it when reviewing the diff?
+- What breaks first (empty or null data, x10 volume, network or service down)? Covered, or
+  flagged in one line.
+- Was there a user correction that serves future sessions? Then `tasks/lessons.md` updated (§13.8).
 
-Si la solución simple tiene un límite real (rendimiento, seguridad), elegir la simple igual y avisar
-el límite en una línea. El usuario decide si vale la complejidad extra.
+If the simple solution has a real limit (performance, security), choose the simple one anyway and flag
+the limit in one line. The user decides whether the extra complexity is worth it.
 
-### 13.8 Ciclo de auto-mejora: `tasks/lessons.md`
+### 13.8 Self-improvement loop: `tasks/lessons.md`
 
-- Después de una corrección del usuario (rechazó un enfoque, señaló un error, pidió deshacer algo),
-  registrar en `tasks/lessons.md` solo lo que ayudaría a sesiones futuras: qué se hizo mal y la regla
-  concreta para no repetirlo. Un tropiezo puntual de esta sesión no se vuelve regla.
-- Formato de cada lección, 5 líneas cortas:
+- After a user correction (they rejected an approach, pointed out an error, asked to undo something),
+  record in `tasks/lessons.md` only what would help future sessions: what was done wrong and the concrete
+  rule to not repeat it. A one-off stumble of this session does not become a rule.
+- Format of each lesson, 5 short lines:
 
   ```markdown
-  ## <tema corto, estable: si el tema vuelve, se actualiza esta entrada>
-  - Qué: <lo que pasó>
-  - Por qué: <causa>
-  - Dónde: <archivo, comando o área>
-  - Regla: <qué hacer la próxima vez>
-  - Chequeo: <cómo detectarlo antes la próxima vez>
+  ## <short, stable topic: if the topic comes back, this entry is updated>
+  - What: <what happened>
+  - Why: <cause>
+  - Where: <file, command or area>
+  - Rule: <what to do next time>
+  - Check: <how to detect it earlier next time>
   ```
 
-- Leer `tasks/lessons.md` al arrancar una sesión nueva sobre el mismo proyecto, antes de planificar. En
-  Claude Code lo carga automáticamente el hook `SessionStart` del instalador (también después de compactar); en
-  otros agentes, leerlo a mano.
-- Iterar sobre las lecciones ya escritas: si una regla no bajó la tasa de errores, reformularla en vez
-  de acumular reglas redundantes o contradictorias.
-- Falla que se repite: antes de escribir la regla, ubicar en la conversación qué le faltó al agente. Otra
-  instrucción solo arregla la última fila; las demás se arreglan fuera del texto de las reglas. "El modelo
-  falló" no es un diagnóstico.
+- Read `tasks/lessons.md` when starting a new session on the same project, before planning. In
+  Claude Code the installer's `SessionStart` hook loads it automatically (also after compacting); in
+  other agents, read it by hand.
+- Iterate on the lessons already written: if a rule did not lower the error rate, reformulate it instead
+  of accumulating redundant or contradictory rules.
+- A failure that repeats: before writing the rule, locate in the conversation what the agent lacked. Another
+  instruction only fixes the last row; the others are fixed outside the text of the rules. "The model
+  failed" is not a diagnosis.
 
-  | Lo que se ve | Qué faltó | Dónde se arregla |
+  | What is seen | What was missing | Where it is fixed |
   | :--- | :--- | :--- |
-  | Explica cómo se hace y no lo hace | La herramienta, el comando o el permiso | Dárselo; no otra instrucción |
-  | Se olvida de lo que ya hizo o decidió | Estado fuera del contexto | `odd/tasks/<feature>.md` y memoria (§13.2, §14.4) |
-  | Dice "listo" y no anda | Un chequeo que no dependa de su opinión | §13.3: comando definido antes de empezar, hook de `Stop` |
-  | Prueba variantes y no avanza | Un tope | §13.3: 3 intentos y reportar |
-  | Edita el archivo equivocado o ignora una convención | El dato no estaba a la vista, o quedó tapado por contexto de más | Mapa del proyecto en `CLAUDE.md` / `AGENTS.md`, regla en `tasks/lessons.md` |
+  | Explains how to do it and does not do it | The tool, the command or the permission | Give it; not another instruction |
+  | Forgets what it already did or decided | State outside the context | `odd/tasks/<feature>.md` and memory (§13.2, §14.4) |
+  | Says "done" and it does not work | A check that does not depend on its opinion | §13.3: command defined before starting, `Stop` hook |
+  | Tries variants and makes no progress | A cap | §13.3: 3 attempts and report |
+  | Edits the wrong file or ignores a convention | The data was not in view, or was covered by too much context | Project map in `CLAUDE.md` / `AGENTS.md`, rule in `tasks/lessons.md` |
 
-- Lección que vuelve aunque ya está escrita: proponer al usuario pasarla a un chequeo que falle
-  (analyzer, test o paso del CI), con el arreglo escrito en el mensaje de error: el agente lo lee justo
-  cuando la rompe
-  ([OpenAI, feb 2026](https://openai.com/index/harness-engineering/)). El archivo de instrucciones queda como
-  mapa corto de dónde está cada cosa (el de ese equipo: unas 100 líneas): uno que acumula todo tapa la tarea y
-  envejece sin que nadie lo note.
+- A lesson that comes back even though it is already written: propose to the user to turn it into a check that fails
+  (analyzer, test or CI step), with the fix written in the error message: the agent reads it right
+  when it breaks it
+  ([OpenAI, Feb 2026](https://openai.com/index/harness-engineering/)). The instructions file stays as a short
+  map of where each thing is (that team's: about 100 lines): one that accumulates everything covers the task and
+  ages without anyone noticing.
 
-### 13.9 Archivos de IA en `.gitignore`
+### 13.9 AI files in `.gitignore`
 
-**Regla**: todo lo relacionado con IA y agentes queda fuera del repositorio. Al empezar a trabajar
-en un proyecto, el agente verifica el `.gitignore` y agrega las entradas que falten:
+**Rule**: everything related to AI and agents stays out of the repository. When starting work
+on a project, the agent checks the `.gitignore` and adds the missing entries:
 
 ```gitignore
 # IA / agentes (mrydex-ai)
@@ -432,104 +430,104 @@ tasks/lessons.md
 tasks/brief-*.md
 ```
 
-- Si aparece otra herramienta de IA con su propia carpeta o archivo de configuración, sumarlo al
-  bloque.
-- El instalador (`npx github:MRydex/mrydex-ai`) agrega este bloque solo cuando instala en
-  el proyecto. Si graphify crea un `.gitattributes` nuevo (merge driver del grafo), también lo ignora.
-  Un `.gitattributes` que ya existía no se toca. Solo suma las entradas que faltan; correrlo de nuevo
-  no duplica nada.
-- `.gitignore` no saca del repo lo que ya estaba commiteado. Para eso hace falta
-  `git rm --cached <archivo>`, que lo borra del repo para todo el equipo en el próximo push. **El
-  agente pregunta antes de correrlo.**
+- If another AI tool shows up with its own folder or configuration file, add it to the
+  block.
+- The installer (`npx github:MRydex/mrydex-ai`) adds this block only when it installs in
+  the project. If graphify creates a new `.gitattributes` (graph merge driver), it ignores it too.
+  A `.gitattributes` that already existed is not touched. It only adds the missing entries; running it again
+  duplicates nothing.
+- `.gitignore` does not remove from the repo what was already committed. That takes
+  `git rm --cached <file>`, which deletes it from the repo for the whole team on the next push. **The
+  agent asks before running it.**
 
-### 13.10 Auditoría de calidad: legibilidad, escalabilidad, eficiencia, duplicado y sin uso
+### 13.10 Quality audit: readability, scalability, efficiency, duplication and unused code
 
-Todo pedido de auditoría que no sea solo de seguridad hace esta pasada completa y corrige lo que
-encuentra. Vale para la solución completa, un proyecto, una feature o el diff. Sin alcance en el
-pedido: la solución completa, sin preguntar.
+Every audit request that is not security-only does this complete pass and fixes what it
+finds. It applies to the whole solution, a project, a feature or the diff. With no scope in the
+request: the whole solution, without asking.
 
-**Qué corre según el pedido:**
+**What runs depending on the request:**
 
-| Pedido | Corre |
+| Request | Runs |
 | :--- | :--- |
-| Auditoría a secas ("auditá", "auditá la app", "revisá todo") | Esta pasada completa + auditoría de seguridad completa red + blue + network (§11.6) |
-| Solo seguridad ("auditá la seguridad", "¿es segura la app?", "pentest", "hardening") | Solo §11.6; con "solo reportá", sin editar y con `security-audit` en modo guía (regla 8) |
-| Pregunta de seguridad sobre algo concreto ("¿es seguro X?") | Solo lectura: `security-audit` en modo guía, sin auditoría completa (§11.6 pasos 5 y 7), más la consulta de CVE en vivo (§11.4) |
-| Solo calidad ("optimizá", "limpiá", "qué sobra", "auditá la calidad / performance") | Esta pasada + seguridad base (§11.1 y auditoría de dependencias, §11.4) |
-| Calidad y seguridad juntas ("auditá la calidad y la seguridad", con o sin alcance) | Esta pasada + §11.6, sobre el alcance pedido (igual que auditoría a secas) |
+| Plain audit ("auditá", "auditá la app", "revisá todo") | This complete pass + complete security audit red + blue + network (§11.6) |
+| Security only ("auditá la seguridad", "¿es segura la app?", "pentest", "hardening") | Only §11.6; with "solo reportá", without editing and with `security-audit` in guide mode (rule 8) |
+| Security question about something concrete ("¿es seguro X?") | Read-only: `security-audit` in guide mode, without the complete audit (§11.6 steps 5 and 7), plus the live CVE lookup (§11.4) |
+| Quality only ("optimizá", "limpiá", "qué sobra", "auditá la calidad / performance") | This pass + base security (§11.1 and dependency audit, §11.4) |
+| Quality and security together ("auditá la calidad y la seguridad", with or without scope) | This pass + §11.6, over the requested scope (same as a plain audit) |
 
-**Áreas.** Cada una termina en **OK** (con evidencia `archivo:línea`), **hallazgo** o **N/A** (con
-motivo). Ninguna se saltea en silencio.
+**Areas.** Each one ends in **OK** (with `file:line` evidence), **finding** or **N/A** (with
+reason). None is skipped silently.
 
-| Área | Qué se busca | Herramienta |
+| Area | What to look for | Tool |
 | :--- | :--- | :--- |
-| Calidad | Bugs de lógica, errores mal manejados (§7), convenciones de la skill ([checklists.md](./checklists.md)), deuda de §12 copiada, sobreingeniería (§13.7.1), handlers sin test (§10.2) | `code-review-and-quality`, `ponytail-audit`, `revisor-checklist` |
-| Legibilidad y mantenimiento | Nombres que no dicen qué hacen, métodos largos o con complejidad ciclomática alta, más de 3 niveles de anidación, clases fuera del límite de §1.3 o con demasiadas dependencias inyectadas, capas que se saltean (Domain o Application que referencian Infrastructure, §1.4), números mágicos, comentarios desactualizados o que repiten el código | CA1502 (complejidad) y CA1506 (acoplamiento) en `warning` en el `.editorconfig`; `dotnet list reference` por proyecto; lectura del código |
-| Escalabilidad | Lo que se rompe cuando crecen los datos, el tráfico o las instancias: endpoints de lista sin paginado, consultas que escanean la tabla (sin índice para el filtro), estado en memoria del proceso (`static`, `IMemoryCache` como fuente de verdad) que se desincroniza con varias instancias, trabajo pesado dentro del request en vez de en segundo plano, endpoints sin rate limiting (§11.2), llamadas externas sin timeout ni resiliencia (§9) | Plan de ejecución SQL, `graphify query` sobre los flujos con más datos, lectura del código |
-| Eficiencia | N+1 y consultas en loop, `SELECT *` o columnas de más, falta de paginado, tracking innecesario en EF (§15.3), LINQ evaluado en memoria (§15.8), sync sobre async (`.Result`, `.Wait()`), `CancellationToken` no propagado, cache que falta o que no se invalida (§5.3), `HttpClient` sin factory (§9), búsquedas dentro de loops (§15.8), allocations en caminos calientes | `performance-optimization`, plan de ejecución SQL, logs de duración |
-| Código duplicado | Handlers, queries, validaciones y mapeos copiados | `npx jscpd src --format csharp --min-tokens 50 --reporters console --ignore "**/bin/**,**/obj/**"`; duplicaciones de SonarCloud si el proyecto lo tiene |
-| Dependencias | Vulnerabilidades (directas y transitivas), paquetes deprecados o sin uso | `dotnet list package --vulnerable --include-transitive`, `--deprecated`, `--outdated` (informativo) |
-| Código sin uso | Usings, miembros privados, parámetros, variables, tipos públicos (handlers, requests, validators, repositorios, DTOs), SPs y queries que nadie llama, secciones de `appsettings` sin `Options`, registros de DI sin consumidor, paquetes NuGet | `dotnet format style --verify-no-changes` con IDE0005, IDE0051, IDE0052 e IDE0060 en `warning` en el `.editorconfig` (en `info`, su default, no se reportan); warnings `CS0168` / `CS0219` / `CS0414` del build; tipos públicos: grafo + búsqueda de referencias |
-| Instrucciones de agentes | `CLAUDE.md`, `AGENTS.md`, `.claude/` (rules, skills, commands, agents): reglas pensadas para modelos viejos, referencias a archivos o comandos que no existen, instrucciones que se contradicen (el modelo elige una al azar), `CLAUDE.md` de más de 200 líneas. N/A si el repo no los tiene | `/claude-api prompt-audit` en Claude Code (informe + diff propuesto; aplica solo si se pide); en otros agentes, la misma revisión a mano |
+| Quality | Logic bugs, badly handled errors (§7), skill conventions ([checklists.md](./checklists.md)), copied debt from §12, over-engineering (§13.7.1), handlers without a test (§10.2) | `code-review-and-quality`, `ponytail-audit`, `revisor-checklist` |
+| Readability and maintenance | Names that do not say what they do, long methods or with high cyclomatic complexity, more than 3 levels of nesting, classes beyond the §1.3 limit or with too many injected dependencies, skipped layers (Domain or Application that reference Infrastructure, §1.4), magic numbers, outdated comments or ones that repeat the code | CA1502 (complexity) and CA1506 (coupling) as `warning` in the `.editorconfig`; `dotnet list reference` per project; reading the code |
+| Scalability | What breaks when data, traffic or instances grow: list endpoints without paging, queries that scan the table (no index for the filter), in-process memory state (`static`, `IMemoryCache` as source of truth) that falls out of sync with several instances, heavy work inside the request instead of in the background, endpoints without rate limiting (§11.2), external calls without timeout or resilience (§9) | SQL execution plan, `graphify query` over the flows with the most data, reading the code |
+| Efficiency | N+1 and queries in a loop, `SELECT *` or extra columns, missing paging, unnecessary tracking in EF (§15.3), LINQ evaluated in memory (§15.8), sync over async (`.Result`, `.Wait()`), `CancellationToken` not propagated, cache that is missing or not invalidated (§5.3), `HttpClient` without factory (§9), lookups inside loops (§15.8), allocations in hot paths | `performance-optimization`, SQL execution plan, duration logs |
+| Duplicated code | Copied handlers, queries, validations and mappings | `npx jscpd src --format csharp --min-tokens 50 --reporters console --ignore "**/bin/**,**/obj/**"`; SonarCloud duplications if the project has it |
+| Dependencies | Vulnerabilities (direct and transitive), deprecated or unused packages | `dotnet list package --vulnerable --include-transitive`, `--deprecated`, `--outdated` (informational) |
+| Unused code | Usings, private members, parameters, variables, public types (handlers, requests, validators, repositories, DTOs), SPs and queries that nobody calls, `appsettings` sections without `Options`, DI registrations without a consumer, NuGet packages | `dotnet format style --verify-no-changes` with IDE0005, IDE0051, IDE0052 and IDE0060 as `warning` in the `.editorconfig` (as `info`, their default, they are not reported); build warnings `CS0168` / `CS0219` / `CS0414`; public types: graph + reference search |
+| Agent instructions | `CLAUDE.md`, `AGENTS.md`, `.claude/` (rules, skills, commands, agents): rules designed for old models, references to files or commands that do not exist, instructions that contradict each other (the model picks one at random), `CLAUDE.md` of more than 200 lines. N/A if the repo does not have them | `/claude-api prompt-audit` in Claude Code (report + proposed diff; applies only if asked); in other agents, the same review by hand |
 
-**Pasos:**
+**Steps:**
 
-1. **Orientar con `grep -rl`** para mapear usos (`graphify query` solo sin nombre conocido). Un símbolo sin
-   referencias es candidato, no prueba.
-2. **Correr las herramientas** (gratis, sin paquetes nuevos en la solución) y revisar a mano lo que no
-   ven. Si el `.editorconfig` no tiene esas IDE y CA en `warning`, agregarlas para la auditoría y
-   revertirlo al terminar, salvo que el usuario quiera dejarlas. En un pedido de solo lectura no se toca:
-   esas áreas se revisan a mano y el reporte lo dice. Calidad y eficiencia se leen en el
-   código, no solo en el reporte de una herramienta.
-3. **Verificar cada candidato** antes de reportarlo o borrarlo. Uso dinámico que las herramientas no
-   ven: registro por assembly scanning (handlers, validators, `ApplyConfigurationsFromAssembly`),
-   reflexión, propiedades mapeadas por nombre (Dapper, EF, serialización JSON), métodos de hub
-   SignalR invocados por el cliente (§16), endpoints consumidos por el front. Falso positivo: se
-   descarta, no se reporta.
-4. **Reporte** con la tabla de cobertura por área y una fila por hallazgo: categoría, `archivo:línea`,
-   evidencia, acción y riesgo. Orden: bugs, paquetes sin uso (supply chain, §11.4), eficiencia con
-   impacto medible, reglas de negocio duplicadas, el resto.
-5. **Corregir**, en tandas chicas (§13.4) y sin cambiar comportamiento:
-   - Vulnerabilidades: corregirlas siempre (§11.4). Subir a la versión con fix dentro de la misma
-     mayor; transitivo vulnerable: fijar la versión segura como referencia directa o en
-     `Directory.Packages.props`. Versión mayor o reemplazo de paquete se pregunta antes. Después:
-     `dotnet restore`, `dotnet build`, `dotnet test` y la auditoría de nuevo hasta que no quede nada
-     corregible. Lo que no tiene fix se reporta con la salida propuesta.
-   - Código sin uso verificado: borrarlo, no comentarlo. Paquete sin uso: `dotnet remove package` y
-     auditoría de dependencias (§11.4).
-   - Duplicados: unificar en la capa que corresponde (§13.7.1), sin genéricos ni capas nuevas "por si
-     acaso".
-   - Eficiencia: aplicar la regla de §5, §9 o §15 que corresponde, la solución más simple. Medir antes
-     y después cuando se pueda (duración de la query, cantidad de roundtrips). Priorizar por
-     impacto medido (camino caliente, volumen, frecuencia); una micro-optimización que empeora la
-     legibilidad sin ganancia medible no se aplica.
-   - Legibilidad y mantenimiento: renombrar, aplanar anidación (guard clauses) y partir solo lo que
-     supera el límite de §1.3, sin cambiar comportamiento y con `dotnet test` en verde.
-     Dependencia entre capas al revés: mover la interfaz a Application (§1.4).
-   - Preguntar antes, todo junto y una sola vez (§13.6): endpoints o contratos públicos sin uso visto
-     (los puede usar otro cliente), cambios de esquema o SPs, refactors de más de ~400 líneas.
-   - Pedido de solo lectura ("solo revisá", "no toques nada"): solo el reporte.
-   - Tras cada tanda: `dotnet build`, `dotnet test` en verde, `ponytail-review` y
-     `revisor-checklist` si la tanda toca 3+ archivos (§13.3).
-6. **Escala.** Barrido por área en subagentes en paralelo si cumple §14.3.4. 5+ unidades
-   independientes (ej. un proyecto o feature por unidad): proponer `/batch <instrucción>`.
+1. **Orient with `grep -rl`** to map usages (`graphify query` only with no known name). A symbol with no
+   references is a candidate, not proof.
+2. **Run the tools** (free, no new packages in the solution) and review by hand what they do not
+   see. If the `.editorconfig` does not have those IDE and CA as `warning`, add them for the audit and
+   revert it when finished, unless the user wants to keep them. In a read-only request it is not touched:
+   those areas are reviewed by hand and the report says so. Quality and efficiency are read in the
+   code, not only in a tool's report.
+3. **Verify each candidate** before reporting or deleting it. Dynamic use that the tools do not
+   see: registration by assembly scanning (handlers, validators, `ApplyConfigurationsFromAssembly`),
+   reflection, properties mapped by name (Dapper, EF, JSON serialization), SignalR hub methods
+   invoked by the client (§16), endpoints consumed by the front. A false positive is
+   discarded, not reported.
+4. **Report** with the coverage table per area and one row per finding: category, `file:line`,
+   evidence, action and risk. Order: bugs, unused packages (supply chain, §11.4), efficiency with
+   measurable impact, duplicated business rules, the rest.
+5. **Fix**, in small batches (§13.4) and without changing behavior:
+   - Vulnerabilities: always fix them (§11.4). Move to the version with the fix within the same
+     major; vulnerable transitive: pin the safe version as a direct reference or in
+     `Directory.Packages.props`. A major version or package replacement is asked about first. Then:
+     `dotnet restore`, `dotnet build`, `dotnet test` and the audit again until nothing fixable is
+     left. What has no fix is reported with the proposed mitigation.
+   - Verified unused code: delete it, do not comment it out. Unused package: `dotnet remove package` and
+     dependency audit (§11.4).
+   - Duplicates: unify in the layer where it belongs (§13.7.1), without generics or new layers "just in
+     case".
+   - Efficiency: apply the rule of §5, §9 or §15 that fits, the simplest solution. Measure before
+     and after when possible (query duration, number of roundtrips). Prioritize by
+     measured impact (hot path, volume, frequency); a micro-optimization that worsens
+     readability without measurable gain is not applied.
+   - Readability and maintenance: rename, flatten nesting (guard clauses) and split only what
+     exceeds the §1.3 limit, without changing behavior and with `dotnet test` green.
+     Dependency between layers the wrong way round: move the interface to Application (§1.4).
+   - Ask first, all together and only once (§13.6): endpoints or public contracts with no seen use
+     (another client may use them), schema or SP changes, refactors of more than ~400 lines.
+   - Read-only request ("solo revisá", "no toques nada"): only the report.
+   - After each batch: `dotnet build`, `dotnet test` green, `ponytail-review` and
+     `revisor-checklist` if the batch touches 3+ files (§13.3).
+6. **Scale.** Sweep per area in parallel subagents if it meets §14.3.4. 5+ independent
+   units (e.g. one project or feature per unit): propose `/batch <instruction>`.
 
-### 13.11 Gotchas de build y entorno
+### 13.11 Build and environment gotchas
 
-Falsos errores que no se diagnostican como bug del código:
+False errors that are not diagnosed as a code bug:
 
-- `MSB3021` / `MSB3027` (dll bloqueada): la API está corriendo en Visual Studio. Compilar a otra
-  carpeta con `dotnet build -p:OutDir=<carpeta-temporal>\`. Nunca matar procesos del usuario.
-- `MSB3073` en un target post-build que usa `$(SolutionDir)` al compilar un `.csproj` suelto:
-  `-p:SolutionDir="<ruta-de-la-solucion>\"`. Si el build incremental dice éxito sin compilar, `-t:Rebuild`.
-- `MSB4278` en `.sqlproj`: no compila con `dotnet` CLI (necesita MSBuild de Visual Studio). Compilar los
-  `.csproj` y avisar que el `.sqlproj` no se compiló.
-- Un `PreBuild` que copia `appsettings.<Config>.json` sobre `appsettings.json` pisa la config local al
-  compilar en otra configuración: avisar antes de compilar `Release`.
-- Development valida el grafo de DI al arrancar (`ValidateOnBuild`): levantar la API detecta registros
-  faltantes que el build no ve. HTTPS local: `dotnet dev-certs https --trust`.
-- IIS `500.30` sin eventos útiles: `stdoutLogEnabled="true"` en `web.config`, crear `logs\` y darle
-  permiso al pool (`icacls .\logs /grant "IIS AppPool\<pool>:(OI)(CI)M"`). Volver a `false` al terminar.
-- Finales de línea: `sed -i` en Git Bash sobre un repo CRLF deja LF y el diff marca el archivo entero.
-  Editar con el editor o Python, o pasar `unix2dos`. Si el repo no lo fija, proponer (no aplicar sin
-  pedido, §13.5) `.gitattributes` (`* text=auto`, `*.cs text eol=crlf`) o `end_of_line` en `.editorconfig`.
+- `MSB3021` / `MSB3027` (locked dll): the API is running in Visual Studio. Build to another
+  folder with `dotnet build -p:OutDir=<temp-folder>\`. Never kill the user's processes.
+- `MSB3073` in a post-build target that uses `$(SolutionDir)` when building a loose `.csproj`:
+  `-p:SolutionDir="<solution-path>\"`. If the incremental build says success without compiling, `-t:Rebuild`.
+- `MSB4278` in `.sqlproj`: it does not build with the `dotnet` CLI (it needs Visual Studio's MSBuild). Build the
+  `.csproj` files and warn that the `.sqlproj` was not built.
+- A `PreBuild` that copies `appsettings.<Config>.json` over `appsettings.json` overwrites the local config when
+  building in another configuration: warn before building `Release`.
+- Development validates the DI graph at startup (`ValidateOnBuild`): starting the API detects missing
+  registrations that the build does not see. Local HTTPS: `dotnet dev-certs https --trust`.
+- IIS `500.30` with no useful events: `stdoutLogEnabled="true"` in `web.config`, create `logs\` and give the pool
+  permission (`icacls .\logs /grant "IIS AppPool\<pool>:(OI)(CI)M"`). Set it back to `false` when finished.
+- Line endings: `sed -i` in Git Bash on a CRLF repo leaves LF and the diff flags the whole file.
+  Edit with the editor or Python, or run `unix2dos`. If the repo does not set it, propose (do not apply without a
+  request, §13.5) `.gitattributes` (`* text=auto`, `*.cs text eol=crlf`) or `end_of_line` in `.editorconfig`.

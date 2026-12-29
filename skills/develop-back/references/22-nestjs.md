@@ -1,88 +1,88 @@
-## 22. APIs NestJS (TypeScript)
+## 22. NestJS APIs (TypeScript)
 
-Reglas para un backend NestJS (`nest-cli.json`, `@nestjs/core` en `package.json`). Leer en todo pedido sobre
-un repo Nest. Las referencias 01 a 10 y 15 a 20 son de .NET y no aplican acá; sí aplican seguridad
-([11](./11-security.md)), flujo de trabajo ([13](./13-workflow-orchestration.md), [14](./14-agent-efficiency.md)),
-PR e issues ([21](./21-pull-requests-issues.md)) y el principio de simplicidad de `SKILL.md`.
-Fuente: docs.nestjs.com (validation, serialization, configuration, TypeORM, authentication, guards,
-rate limiting, migration guide) y los errores vistos en un repo Nest real (§22.14). En un repo existente
-que no cumple estas reglas, leer primero §22.13.
+Rules for a NestJS backend (`nest-cli.json`, `@nestjs/core` in `package.json`). Read for every request about
+a Nest repo. References 01 to 10 and 15 to 20 are .NET and do not apply here; these do apply: security
+([11](./11-security.md)), workflow ([13](./13-workflow-orchestration.md), [14](./14-agent-efficiency.md)),
+PRs and issues ([21](./21-pull-requests-issues.md)) and the simplicity principle of `SKILL.md`.
+Source: docs.nestjs.com (validation, serialization, configuration, TypeORM, authentication, guards,
+rate limiting, migration guide) and the errors seen in a real Nest repo (§22.14). In an existing repo
+that does not follow these rules, read §22.13 first.
 
-Índice: [22.0](#220-versión-y-alcance) Versión y alcance ·
-[22.1](#221-estructura-y-módulos) Estructura y módulos ·
+Index: [22.0](#220-version-and-scope) Version and scope ·
+[22.1](#221-structure-and-modules) Structure and modules ·
 [22.2](#222-maints) `main.ts` ·
 [22.3](#223-controllers) Controllers ·
-[22.4](#224-dtos-y-validación) DTOs y validación ·
-[22.5](#225-respuestas-y-errores) Respuestas y errores ·
-[22.6](#226-services-y-typeorm) Services y TypeORM ·
-[22.7](#227-configuración-y-secretos) Configuración y secretos ·
-[22.8](#228-autenticación-y-autorización) Autenticación y autorización ·
-[22.9](#229-seguridad-de-la-api) Seguridad de la API ·
+[22.4](#224-dtos-and-validation) DTOs and validation ·
+[22.5](#225-responses-and-errors) Responses and errors ·
+[22.6](#226-services-and-typeorm) Services and TypeORM ·
+[22.7](#227-configuration-and-secrets) Configuration and secrets ·
+[22.8](#228-authentication-and-authorization) Authentication and authorization ·
+[22.9](#229-api-security) API security ·
 [22.10](#2210-logging) Logging ·
 [22.11](#2211-tests) Tests ·
-[22.12](#2212-typescript-y-lint) TypeScript y lint ·
-[22.13](#2213-feature-nuevo-en-un-repo-que-no-cumple) Feature nuevo en un repo que no cumple ·
-[22.14](#2214-errores-vistos-en-un-repo-real) Errores vistos en un repo real ·
-[22.15](#2215-auditoría-de-seguridad-de-una-api-nest) Auditoría de seguridad de una API Nest.
+[22.12](#2212-typescript-and-lint) TypeScript and lint ·
+[22.13](#2213-new-feature-in-a-repo-that-does-not-comply) New feature in a repo that does not comply ·
+[22.14](#2214-errors-seen-in-a-real-repo) Errors seen in a real repo ·
+[22.15](#2215-security-audit-of-a-nest-api) Security audit of a Nest API.
 
-### 22.0 Versión y alcance
+### 22.0 Version and scope
 
-- **El repo manda.** Se sigue la mayor de Nest, el ORM, el test runner y el formato de módulos (CommonJS o ESM)
-  que el repo ya tiene. Los ejemplos de la doc actual son de Nest 12 (ESM, imports con `.js`, Vitest,
-  `@nestjs/platform-node`): no se copian tal cual a un repo en 11 con Express y Jest.
-- `latest` de `@nestjs/core` es 12.x (12.6.3 al 02/12/2026); 11.x quedó en la etiqueta `legacy`. Subir de mayor es
-  un cambio de proyecto: solo con pedido, con `nest upgrade` (pide Node 20.19+ o 22.12+, sube TypeScript a 6 y
-  Jest a 30, y lista lo que no migra solo). Una app CommonJS corre en 12 sin pasar a ESM.
-- **El adaptador HTTP tampoco se cambia de paso.** Pasar de `@nestjs/platform-express` a `NodeAdapter`
-  (`@nestjs/platform-node`, desde 12.3.0) es una migración: solo con pedido. Compila igual y cambia el
-  comportamiento (doc de Nest, "Express compatibility"):
-  - Rutas por especificidad, no por orden de declaración, y paths sensibles a mayúsculas (rutas, middleware y
+- **The repo rules.** Follow the major of Nest, the ORM, the test runner and the module format (CommonJS or ESM)
+  that the repo already has. The examples in the current docs are for Nest 12 (ESM, imports with `.js`, Vitest,
+  `@nestjs/platform-node`): do not copy them as is into a repo on 11 with Express and Jest.
+- `latest` of `@nestjs/core` is 12.x (12.6.3 as of 02/12/2026); 11.x moved to the `legacy` tag. Moving up a major is
+  a project change: only on request, with `nest upgrade` (requires Node 20.19+ or 22.12+, raises TypeScript to 6 and
+  Jest to 30, and lists what does not migrate by itself). A CommonJS app runs on 12 without moving to ESM.
+- **The HTTP adapter is not changed in passing either.** Moving from `@nestjs/platform-express` to `NodeAdapter`
+  (`@nestjs/platform-node`, since 12.3.0) is a migration: only on request. It compiles the same and changes
+  behavior (Nest docs, "Express compatibility"):
+  - Routes by specificity, not by declaration order, and case-sensitive paths (routes, middleware and
     `exclude()`).
-  - Sin `ETag` automático: un pedido condicional recibe la respuesta entera, no `304` (salvo `res.sendFile()` y
+  - No automatic `ETag`: a conditional request gets the whole response, not `304` (except `res.sendFile()` and
     `useStaticAssets()`).
-  - Un `string` devuelto por un handler sale como `text/plain`, no `text/html`.
-  - No existen `res.render()` (va `@Render()`), `res.download()`, `res.attachment()`, `res.location()`, `req.host`,
-    `req.accepts()` ni los settings de Express: `app.set('trust proxy', ...)` pasa a la opción `trustProxy` del
-    adaptador (§22.2).
-  - Un parámetro de ruta de más de 100 caracteres no matchea; un JSON con `__proto__` se rechaza.
+  - A `string` returned by a handler goes out as `text/plain`, not `text/html`.
+  - `res.render()` (use `@Render()`), `res.download()`, `res.attachment()`, `res.location()`, `req.host`,
+    `req.accepts()` and the Express settings do not exist: `app.set('trust proxy', ...)` becomes the `trustProxy`
+    option of the adapter (§22.2).
+  - A route parameter longer than 100 characters does not match; a JSON with `__proto__` is rejected.
 
-  Middleware de Express (`helmet`, `cookie-parser`, `express-session`, `passport`) sigue andando (cabeceras:
-  §22.2). Después del cambio, regresión de cada ruta (§13.3): las que dependían del orden, de mayúsculas o de
-  `ETag` cambian de comportamiento sin dar error.
-- `typeorm` 1.x es otra mayor respecto de 0.3.x: no se sube junto con un feature. Qué rompe: §22.6.
-- **Qué leer según el pedido**, además de esta sección:
+  Express middleware (`helmet`, `cookie-parser`, `express-session`, `passport`) keeps working (headers:
+  §22.2). After the change, regression test every route (§13.3): those that depended on order, on case or on
+  `ETag` change behavior without raising an error.
+- `typeorm` 1.x is another major compared with 0.3.x: do not upgrade it together with a feature. What it breaks: §22.6.
+- **What to read according to the request**, besides this section:
 
-| Pedido | Secciones |
+| Request | Sections |
 | :--- | :--- |
-| Feature o endpoint en un repo existente | §22.13 primero; después §22.3 a §22.6 y §22.8 según lo que toque, §22.11 |
-| Arreglo puntual (bug, hallazgo de seguridad) | §22.13 y la sección del tema; tests solo del comportamiento arreglado |
-| Auditoría o pregunta de seguridad | §22.15, §22.14, §22.8 |
-| Repo nuevo | Todo, en orden |
-| Subir Nest o TypeORM | §22.0, §22.6 |
+| Feature or endpoint in an existing repo | §22.13 first; then §22.3 to §22.6 and §22.8 according to what it touches, §22.11 |
+| Targeted fix (bug, security finding) | §22.13 and the section of the topic; tests only of the fixed behavior |
+| Audit or security question | §22.15, §22.14, §22.8 |
+| New repo | Everything, in order |
+| Upgrading Nest or TypeORM | §22.0, §22.6 |
 
-- Cómo se traducen las reglas de `SKILL.md`:
+- How the rules of `SKILL.md` translate:
 
-| Regla .NET | En Nest |
+| .NET rule | In Nest |
 | :--- | :--- |
-| Controller delgado + handler del mediator | Controller delgado + service. Sin `@nestjs/cqrs` si el repo no lo usa. |
-| `CancellationToken` | No tiene equivalente directo: no se inventa. |
-| SQL parametrizado | Repositorio / `QueryBuilder` con parámetros `:nombre` (§22.6). |
-| FluentValidation + `Guard` | DTO con `class-validator` + `ValidationPipe` global (§22.4). |
-| Excepciones tipadas + `ProblemDetails` | `HttpException` y sus subclases (§22.5). |
+| Thin controller + mediator handler | Thin controller + service. No `@nestjs/cqrs` if the repo does not use it. |
+| `CancellationToken` | It has no direct equivalent: do not invent one. |
+| Parameterized SQL | Repository / `QueryBuilder` with `:name` parameters (§22.6). |
+| FluentValidation + `Guard` | DTO with `class-validator` + global `ValidationPipe` (§22.4). |
+| Typed exceptions + `ProblemDetails` | `HttpException` and its subclasses (§22.5). |
 | `IUnitOfWork` | `dataSource.transaction(...)` (§22.6). |
-| Options + Key Vault | `@nestjs/config` validado al arrancar; secretos por variables de entorno (§22.7). |
-| Una clase por archivo, límites de tamaño | Igual: controller 150 líneas, service 300 (el límite de clase), método 40. |
-| Listados paginados con orden estable | Igual: `take` con máximo y `order` estable (§22.6). |
-| xUnit + Moq | Jest o Vitest, el que traiga el repo, + `@nestjs/testing` (§22.11). |
+| Options + Key Vault | `@nestjs/config` validated at startup; secrets via environment variables (§22.7). |
+| One class per file, size limits | Same: controller 150 lines, service 300 (the class limit), method 40. |
+| Paginated listings with stable order | Same: `take` with a maximum and a stable `order` (§22.6). |
+| xUnit + Moq | Jest or Vitest, whichever the repo has, + `@nestjs/testing` (§22.11). |
 
-### 22.1 Estructura y módulos
+### 22.1 Structure and modules
 
 ```text
 src/
   main.ts
   app.module.ts
-  config/            env.validation.ts, <nombre>.config.ts
-  common/            guards, decorators, filters, interceptors que usa más de un feature
+  config/            env.validation.ts, <name>.config.ts
+  common/            guards, decorators, filters, interceptors used by more than one feature
   users/
     users.module.ts
     users.controller.ts
@@ -91,20 +91,20 @@ src/
     entities/        user.entity.ts
 ```
 
-- Un módulo por feature. Lo compartido vive dentro de `src/` (`common/`), no en una carpeta hermana de `src/`:
-  queda fuera de `rootDir`, del lint y de `collectCoverageFrom`.
-- **Un módulo que `AppModule` no importa (directo o por otro módulo) no existe**: sus controllers no responden.
-  Al crear un módulo, importarlo en el mismo commit. Un service o módulo vacío "para después" no se crea.
-- Un módulo exporta solo los providers que otro módulo usa. `@Global()` solo para infraestructura (config).
-- Imports relativos, o un alias declarado en `paths` de `tsconfig.json` **y** en `moduleNameMapper` de Jest.
-  `import ... from 'src/users/...'` resuelve solo por `baseUrl`: Jest no lo encuentra.
-- Nombres: `kebab-case` en archivos con sufijo de rol (`.controller.ts`, `.service.ts`, `.dto.ts`, `.entity.ts`,
-  `.guard.ts`); clases `PascalCase`; campos y parámetros `camelCase` (`private readonly jwtService`). Un solo
-  idioma para identificadores en todo el repo; los mensajes al usuario, en el idioma del producto.
-- Providers son singleton: nunca estado de un request en un campo del service. `Scope.REQUEST` se propaga a todo
-  el que lo inyecta y crea instancias por request: solo con motivo.
-- Dependencia circular entre módulos: se corrige el diseño (extraer lo común a un tercero). `forwardRef` es el
-  último recurso.
+- One module per feature. What is shared lives inside `src/` (`common/`), not in a folder sibling to `src/`:
+  it ends up outside `rootDir`, the lint and `collectCoverageFrom`.
+- **A module that `AppModule` does not import (directly or through another module) does not exist**: its controllers
+  do not respond. When creating a module, import it in the same commit. An empty service or module "for later" is not created.
+- A module exports only the providers that another module uses. `@Global()` only for infrastructure (config).
+- Relative imports, or an alias declared in `paths` of `tsconfig.json` **and** in `moduleNameMapper` of Jest.
+  `import ... from 'src/users/...'` resolves only through `baseUrl`: Jest does not find it.
+- Names: `kebab-case` in files with a role suffix (`.controller.ts`, `.service.ts`, `.dto.ts`, `.entity.ts`,
+  `.guard.ts`); classes `PascalCase`; fields and parameters `camelCase` (`private readonly jwtService`). Identifiers
+  and comments in English; user-facing messages in the language of the product.
+- Providers are singletons: never request state in a field of the service. `Scope.REQUEST` propagates to everything
+  that injects it and creates instances per request: only with a reason.
+- Circular dependency between modules: fix the design (extract the common part into a third one). `forwardRef` is the
+  last resort.
 
 ### 22.2 `main.ts`
 
@@ -124,19 +124,19 @@ async function bootstrap(): Promise<void> {
 void bootstrap();
 ```
 
-- **`ValidationPipe` global siempre.** Sin él, los decoradores del DTO no corren y entra cualquier cuerpo.
-  `whitelist` descarta lo que el DTO no declara; `forbidNonWhitelisted` lo rechaza con `400`; `transform`
-  convierte el cuerpo en instancia del DTO y los tipos primitivos de params y query.
-- **CORS con orígenes explícitos desde la configuración.** `app.enableCors()` sin opciones acepta cualquier origen.
-  Nunca `origin: true` ni `'*'` junto con `credentials: true`.
-- Cabeceras de seguridad: `helmet` con Express, antes de las rutas. En una app Nest 12 sobre
-  `@nestjs/platform-node`, la doc usa `app.useSecurityHeaders()`.
-- `enableShutdownHooks()` para que un deploy cierre conexiones (`onModuleDestroy`, `onApplicationShutdown`).
-- Prefijo y versión: `setGlobalPrefix` con la versión fija sirve mientras haya una sola. Con dos versiones
-  conviviendo, `app.enableVersioning({ type: VersioningType.URI })` y `@Version('2')`.
-- Detrás de un proxy: `app.set('trust proxy', <proxies conocidos>)` (con `NodeAdapter`, su opción
-  `trustProxy`), nunca `true`; sin eso el rate limiting ve una sola IP. Nunca leer `X-Forwarded-For` a mano.
-- Swagger (`@nestjs/swagger`) solo fuera de producción o con auth, y solo si el repo ya lo usa o se pide.
+- **Global `ValidationPipe`, always.** Without it, the DTO decorators do not run and any body gets in.
+  `whitelist` drops what the DTO does not declare; `forbidNonWhitelisted` rejects it with `400`; `transform`
+  turns the body into an instance of the DTO and the primitive types of params and query.
+- **CORS with explicit origins from the configuration.** `app.enableCors()` without options accepts any origin.
+  Never `origin: true` nor `'*'` together with `credentials: true`.
+- Security headers: `helmet` with Express, before the routes. In a Nest 12 app on
+  `@nestjs/platform-node`, the docs use `app.useSecurityHeaders()`.
+- `enableShutdownHooks()` so that a deploy closes connections (`onModuleDestroy`, `onApplicationShutdown`).
+- Prefix and version: `setGlobalPrefix` with the fixed version works while there is only one. With two versions
+  coexisting, `app.enableVersioning({ type: VersioningType.URI })` and `@Version('2')`.
+- Behind a proxy: `app.set('trust proxy', <known proxies>)` (with `NodeAdapter`, its `trustProxy` option),
+  never `true`; without that, rate limiting sees a single IP. Never read `X-Forwarded-For` by hand.
+- Swagger (`@nestjs/swagger`) only outside production or with auth, and only if the repo already uses it or it is requested.
 
 ### 22.3 Controllers
 
@@ -158,21 +158,21 @@ export class UsersController {
 }
 ```
 
-- Action = recibir, llamar al service, devolver. Sin lógica de negocio, sin repositorios, sin `try/catch`.
-- **Nunca `@Body() body: any`** ni un tipo inline: siempre una clase DTO (una `interface` desaparece al compilar
-  y el pipe no valida nada). Params con `ParseIntPipe` / `ParseUUIDPipe`; query con su DTO.
-- **Nunca devolver `req`, la entidad ni el payload crudo del token.** Tipo de retorno explícito con un DTO de
-  respuesta. El usuario autenticado se lee con un decorador de parámetro (`@CurrentUser()` con
-  `createParamDecorator`), no con `@Req() req: any`.
-- Rutas en plural y minúscula (`users`, `roles`); el verbo HTTP dice la acción (`POST /users`, no
-  `POST /users/create`). En un repo con rutas en singular, se sigue lo que hay.
-- Código de estado por defecto: `201` en `POST`, `200` en el resto. Se cambia con `@HttpCode()` (`login` es
-  `200`; borrar sin cuerpo, `204`). `@Res()` saca la respuesta del ciclo de Nest (interceptors, serialización):
-  solo con `{ passthrough: true }` y con motivo (cookies, streams).
-- Todo endpoint nuevo queda detrás del guard global (§22.8); el público lleva `@Public()` a la vista. En un
-  repo sin guard global, lleva el guard de sus rutas vecinas (§22.13).
+- Action = receive, call the service, return. No business logic, no repositories, no `try/catch`.
+- **Never `@Body() body: any`** nor an inline type: always a DTO class (an `interface` disappears on compile
+  and the pipe validates nothing). Params with `ParseIntPipe` / `ParseUUIDPipe`; query with its DTO.
+- **Never return `req`, the entity or the raw token payload.** Explicit return type with a response DTO. The
+  authenticated user is read with a parameter decorator (`@CurrentUser()` with
+  `createParamDecorator`), not with `@Req() req: any`.
+- Routes in plural and lowercase (`users`, `roles`); the HTTP verb says the action (`POST /users`, not
+  `POST /users/create`). In a repo with singular routes, follow what is there.
+- Default status code: `201` on `POST`, `200` on the rest. Change it with `@HttpCode()` (`login` is
+  `200`; delete with no body, `204`). `@Res()` takes the response out of the Nest cycle (interceptors, serialization):
+  only with `{ passthrough: true }` and with a reason (cookies, streams).
+- Every new endpoint stays behind the global guard (§22.8); the public one carries a visible `@Public()`. In a
+  repo with no global guard, it carries the guard of its neighboring routes (§22.13).
 
-### 22.4 DTOs y validación
+### 22.4 DTOs and validation
 
 ```typescript
 export class CreateUserDto {
@@ -189,108 +189,108 @@ export class CreateUserDto {
 export class UpdateUserDto extends PartialType(OmitType(CreateUserDto, ['password'] as const)) {}
 ```
 
-- `class-validator` y `class-transformer` son dependencias directas: sin ellas `ValidationPipe` falla al arrancar.
-- Un DTO por operación (`Create`, `Update`, `Login`, respuesta). No reusar la entidad ni un "DTO" único con
-  `id` y `password` para todo.
-- Cada propiedad lleva al menos un decorador: con `whitelist`, una propiedad sin decorador se descarta.
-  Todo texto con `@MaxLength`. Anidados con `@ValidateNested()` + `@Type(() => Hijo)`; arrays con
+- `class-validator` and `class-transformer` are direct dependencies: without them `ValidationPipe` fails at startup.
+- One DTO per operation (`Create`, `Update`, `Login`, response). Do not reuse the entity nor a single "DTO" with
+  `id` and `password` for everything.
+- Every property carries at least one decorator: with `whitelist`, a property without a decorator is dropped.
+  Every text with `@MaxLength`. Nested ones with `@ValidateNested()` + `@Type(() => Child)`; arrays with
   `@ArrayMaxSize`.
-- `PartialType` / `PickType` / `OmitType` salen de `@nestjs/mapped-types` (o de `@nestjs/swagger` si el repo
-  expone OpenAPI), nunca copiando campos.
-- **Asignación masiva**: rol, id, flags de estado y dueño nunca llegan en el cuerpo de un alta pública. El rol
-  lo asigna el service o un endpoint de admin.
-- bcrypt ignora lo que pasa de 72 **bytes**, y `@MaxLength` cuenta caracteres: con tildes o emojis, 72
-  caracteres ya se pasan. Si el hash es bcrypt, el tope se valida en bytes (`Buffer.byteLength(valor, 'utf8')`
-  en un validador propio) o con un máximo de caracteres más bajo.
-- Query numérica o booleana: `@Type(() => Number)` con `@IsInt() @Min(1) @Max(100)`; el tope de `pageSize` va
-  en el DTO.
+- `PartialType` / `PickType` / `OmitType` come from `@nestjs/mapped-types` (or from `@nestjs/swagger` if the repo
+  exposes OpenAPI), never by copying fields.
+- **Mass assignment**: role, id, state flags and owner never arrive in the body of a public sign-up. The role
+  is assigned by the service or by an admin endpoint.
+- bcrypt ignores what goes past 72 **bytes**, and `@MaxLength` counts characters: with accents or emojis, 72
+  characters already go over. If the hash is bcrypt, the cap is validated in bytes (`Buffer.byteLength(value, 'utf8')`
+  in a custom validator) or with a lower character maximum.
+- Numeric or boolean query: `@Type(() => Number)` with `@IsInt() @Min(1) @Max(100)`; the cap of `pageSize` goes
+  in the DTO.
 
-### 22.5 Respuestas y errores
+### 22.5 Responses and errors
 
 ```typescript
 const user = await this.usersRepository.findOneBy({ id });
 if (!user) throw new NotFoundException('Usuario no encontrado');
 ```
 
-- **El código HTTP dice el resultado.** Nunca un sobre `{ httpCode, message, data }` devuelto con `200` para un
-  error: el front, los proxies, los reintentos y el monitoreo leen el estado, no el cuerpo. Un error es una
-  excepción: `BadRequestException`, `UnauthorizedException`, `ForbiddenException`, `NotFoundException`,
+- **The HTTP code says the result.** Never an envelope `{ httpCode, message, data }` returned with `200` for an
+  error: the front, the proxies, the retries and the monitoring read the status, not the body. An error is an
+  exception: `BadRequestException`, `UnauthorizedException`, `ForbiddenException`, `NotFoundException`,
   `ConflictException`.
-- El service lanza, no devuelve objetos de error. Sin `try/catch` que convierta todo en "500 con
-  `error.message`": lo no previsto sube, Nest responde `500` genérico y lo loguea. `error.message` de la base o
-  de una librería nunca llega al cliente.
-- Cuerpo de error: el de Nest (`{ statusCode, message, error }`) salvo que el repo ya tenga un filtro global.
-  Un filtro (`@Catch()` + `APP_FILTER`) se agrega una sola vez y solo si hace falta otro formato (por ejemplo
-  `ProblemDetails`, para compartir contrato con las APIs .NET del equipo).
-- **La respuesta nunca lleva el hash de la contraseña.** Devolver el resultado de `repository.save()` lo
-  filtra. Se mapea a un DTO de respuesta; como segunda barrera, `@Column({ select: false })` en la entidad
-  (el login lo pide con `select` explícito) o `@Exclude()` + `ClassSerializerInterceptor` global, que solo
-  actúa si se devuelve una instancia de la clase.
-- Cambiar un sobre de respuesta que el front ya consume es un cambio de contrato: se pregunta antes y se
-  coordina con el front, no se corrige de paso.
-- Listado vacío: en una API nueva se pregunta si sigue la convención del equipo (`204`) o `200` con lista
-  vacía; en una existente, lo que el front ya espera.
+- The service throws, it does not return error objects. No `try/catch` that turns everything into "500 with
+  `error.message`": what is not foreseen bubbles up, Nest responds with a generic `500` and logs it. The `error.message` of the database or
+  of a library never reaches the client.
+- Error body: Nest's (`{ statusCode, message, error }`) unless the repo already has a global filter.
+  A filter (`@Catch()` + `APP_FILTER`) is added only once and only if another format is needed (for example
+  `ProblemDetails`, to share a contract with the team's .NET APIs).
+- **The response never carries the password hash.** Returning the result of `repository.save()` leaks
+  it. Map it to a response DTO; as a second barrier, `@Column({ select: false })` on the entity
+  (login asks for it with an explicit `select`) or `@Exclude()` + global `ClassSerializerInterceptor`, which only
+  acts if an instance of the class is returned.
+- Changing a response envelope that the front already consumes is a contract change: ask first and
+  coordinate with the front, do not fix it in passing.
+- Empty listing: in a new API, ask whether it follows the team convention (`204`) or `200` with an empty
+  list; in an existing one, whatever the front already expects.
 
-### 22.6 Services y TypeORM
+### 22.6 Services and TypeORM
 
-- `@InjectRepository(User) private readonly usersRepository: Repository<User>`, con `TypeOrmModule.forFeature`
-  en el módulo del feature. Parámetros y retornos tipados: nunca `create(user)` sin tipo.
-- **Nunca SQL armado con input.** `QueryBuilder` con parámetros (`.where('u.email = :email', { email })`), nunca
-  un template string con el valor adentro, ni en `.where()` ni en `query()`. Columnas de `orderBy` dinámico
-  solo desde una whitelist.
-- Conexión con `TypeOrmModule.forRootAsync({ inject: [ConfigService], useFactory })`. `process.env` leído dentro
-  del decorador `@Module` depende del orden del array de imports y no pasa por la validación.
-- **`synchronize: false` siempre fuera de la máquina local, y el esquema sale de migraciones.** Con
-  `synchronize: false` y sin carpeta de migraciones, el esquema no tiene fuente: un ambiente nuevo no se puede
-  crear. `autoLoadEntities: true` o un glob de `entities`, no los dos.
-- Entidades: tipo y longitud explícitos (`@Column({ type: 'varchar', length: 254 })`); `unique: true` en lo que
-  el negocio trata como único (email); claves foráneas como relación o al menos con el tipo de la clave que
-  referencian (un `idRol` `string` contra un id numérico no). Sin `eager: true` ni `cascade` por defecto: las
-  relaciones se cargan donde se usan.
-- **Unicidad: la garantiza el índice, no un `findOne` previo.** Dos altas a la vez pasan el chequeo juntas.
-  Se inserta y se traduce el error de duplicado (`QueryFailedError`; en MySQL `driverError.code ===
-  'ER_DUP_ENTRY'`) a `ConflictException`.
-- Transacción: `this.dataSource.transaction(async (manager) => { ... })`, y adentro **solo `manager`**: un
-  repositorio inyectado usa otra conexión y queda fuera. Con `QueryRunner` manual, `release()` en `finally` y el
-  `catch` relanza después del rollback (el ejemplo de la doc lo traga).
-- Listados: `take` con máximo, `skip`, `order` estable (con la clave como desempate) y `select` de las columnas
-  que la respuesta usa. Sin consultas dentro de un `for` (N+1): `relations` o un `IN`.
-- Toda promesa se espera o se devuelve. Una promesa suelta pierde el error y, en una transacción, corre fuera
-  de ella.
-- **Nunca `null` ni `undefined` en un `where`.** En TypeORM 0.3, `findOneBy({ id: undefined })` ignora el filtro
-  y devuelve la primera fila de la tabla: con un id que sale del token o de un param sin validar, es el usuario
-  equivocado. El valor se valida antes (`ParseIntPipe`, DTO, chequeo explícito) y el nulo se busca con
-  `IsNull()`. En 1.x eso lanza por defecto (`invalidWhereValuesBehavior`).
-- **Subir a TypeORM 1.x** (solo con pedido; guía `typeorm.io/docs/releases/1.0/upgrading-from-0.3`): pide
-  Node 20+ y `@nestjs/typeorm` 11.0.1 o superior. Se van `Connection`, `getRepository` / `getConnection`
-  globales, `findByIds`, `findOneById`, `@EntityRepository`, `select` y `relations` como array de strings (van
-  como objeto), el driver `mysql` (queda `mysql2`) y la carga automática de `.env` y `TYPEORM_*`. Cambia el
-  comportamiento: `null` / `undefined` en `where` lanza; una relación `ManyToOne` con `nullable: false` pasa a
-  `INNER JOIN` (las filas huérfanas dejan de salir). `npx @typeorm/codemod v1 src/ --dry` muestra lo que migra
-  solo.
+- `@InjectRepository(User) private readonly usersRepository: Repository<User>`, with `TypeOrmModule.forFeature`
+  in the feature module. Typed parameters and returns: never an untyped `create(user)`.
+- **Never SQL built with input.** `QueryBuilder` with parameters (`.where('u.email = :email', { email })`), never
+  a template string with the value inside, neither in `.where()` nor in `query()`. Columns of a dynamic `orderBy`
+  only from a whitelist.
+- Connection with `TypeOrmModule.forRootAsync({ inject: [ConfigService], useFactory })`. `process.env` read inside
+  the `@Module` decorator depends on the order of the imports array and does not go through validation.
+- **`synchronize: false` always outside the local machine, and the schema comes from migrations.** With
+  `synchronize: false` and no migrations folder, the schema has no source: a new environment cannot be
+  created. `autoLoadEntities: true` or a glob of `entities`, not both.
+- Entities: explicit type and length (`@Column({ type: 'varchar', length: 254 })`); `unique: true` on what
+  the business treats as unique (email); foreign keys as a relation or at least with the type of the key they
+  reference (an `idRol` `string` against a numeric id, no). No `eager: true` nor `cascade` by default: relations
+  are loaded where they are used.
+- **Uniqueness: the index guarantees it, not a previous `findOne`.** Two sign-ups at the same time pass the check together.
+  Insert and translate the duplicate error (`QueryFailedError`; in MySQL `driverError.code ===
+  'ER_DUP_ENTRY'`) to `ConflictException`.
+- Transaction: `this.dataSource.transaction(async (manager) => { ... })`, and inside **only `manager`**: an
+  injected repository uses another connection and stays outside. With a manual `QueryRunner`, `release()` in `finally` and the
+  `catch` rethrows after the rollback (the docs example swallows it).
+- Listings: `take` with a maximum, `skip`, stable `order` (with the key as tiebreaker) and `select` of the columns
+  the response uses. No queries inside a `for` (N+1): `relations` or an `IN`.
+- Every promise is awaited or returned. A loose promise loses the error and, in a transaction, runs outside
+  of it.
+- **Never `null` nor `undefined` in a `where`.** In TypeORM 0.3, `findOneBy({ id: undefined })` ignores the filter
+  and returns the first row of the table: with an id that comes from the token or from an unvalidated param, it is the wrong
+  user. Validate the value beforehand (`ParseIntPipe`, DTO, explicit check) and look for null with
+  `IsNull()`. In 1.x that throws by default (`invalidWhereValuesBehavior`).
+- **Upgrading to TypeORM 1.x** (only on request; guide `typeorm.io/docs/releases/1.0/upgrading-from-0.3`): requires
+  Node 20+ and `@nestjs/typeorm` 11.0.1 or higher. Gone are `Connection`, global `getRepository` / `getConnection`,
+  `findByIds`, `findOneById`, `@EntityRepository`, `select` and `relations` as an array of strings (they go
+  as an object), the `mysql` driver (`mysql2` remains) and the automatic loading of `.env` and `TYPEORM_*`. Behavior
+  changes: `null` / `undefined` in `where` throws; a `ManyToOne` relation with `nullable: false` becomes
+  `INNER JOIN` (orphan rows stop appearing). `npx @typeorm/codemod v1 src/ --dry` shows what migrates
+  by itself.
 
-### 22.7 Configuración y secretos
+### 22.7 Configuration and secrets
 
 ```typescript
-ConfigModule.forRoot({ isGlobal: true, validate })   // validate lanza si falta una variable o es inválida
+ConfigModule.forRoot({ isGlobal: true, validate })   // validate throws if a variable is missing or invalid
 ```
 
-- `isGlobal: true` y validación al arrancar (`validate` con `class-validator`, o `validationSchema` con Joi o un
-  esquema Standard Schema en Nest 12): una variable que falta frena el arranque, no el primer request. En un
-  repo sin `class-validator`, `validate` es una función a mano que lanza: no se suma una dependencia para un
-  arreglo puntual.
-- Se lee con `ConfigService.getOrThrow()` o un namespace tipado (`registerAs` + `ConfigType`). `process.env`
-  suelto solo dentro de los archivos de `config/`.
-- **Nunca un secreto en el código, ni como constante "de desarrollo" ni como valor por defecto**
-  (`process.env.JWT_SECRET ?? 'secreto'`): ese valor llega a producción el día que falta la variable, y quien
-  lee el repo puede firmar tokens. El secreto de JWT, la contraseña de la base y las claves de terceros salen
-  de variables de entorno (o del gestor de secretos del ambiente) y se validan al arrancar.
-- `.env` en `.gitignore`; `.env.example` versionado con las claves y sin valores. Puerto, host y nombre de la
-  base también por configuración, no literales.
-- Un secreto que estuvo en un commit se rota: borrarlo del código no alcanza. Se reporta aunque esté fuera de
-  alcance (§11).
+- `isGlobal: true` and validation at startup (`validate` with `class-validator`, or `validationSchema` with Joi or a
+  Standard Schema in Nest 12): a missing variable stops the startup, not the first request. In a
+  repo without `class-validator`, `validate` is a hand-written function that throws: do not add a dependency for a
+  targeted fix.
+- Read with `ConfigService.getOrThrow()` or a typed namespace (`registerAs` + `ConfigType`). Loose `process.env`
+  only inside the `config/` files.
+- **Never a secret in the code, neither as a "development" constant nor as a default value**
+  (`process.env.JWT_SECRET ?? 'secreto'`): that value reaches production the day the variable is missing, and whoever
+  reads the repo can sign tokens. The JWT secret, the database password and third-party keys come from
+  environment variables (or from the secrets manager of the environment) and are validated at startup.
+- `.env` in `.gitignore`; `.env.example` versioned with the keys and without values. Port, host and database name also
+  through configuration, not literals.
+- A secret that was in a commit is rotated: deleting it from the code is not enough. Report it even if it is out of
+  scope (§11).
 
-### 22.8 Autenticación y autorización
+### 22.8 Authentication and authorization
 
 ```typescript
 // app.module.ts
@@ -302,189 +302,188 @@ providers: [
 // roles.guard.ts
 const roles = this.reflector.getAllAndOverride<Role[]>(ROLES_KEY, [context.getHandler(), context.getClass()]);
 if (!roles) return true;
-const user = context.switchToHttp().getRequest().user; // undefined en una ruta @Public()
+const user = context.switchToHttp().getRequest().user; // undefined on a @Public() route
 return !!user && roles.includes(user.role);
 ```
 
-- **Seguro por defecto**: guard de autenticación global (`APP_GUARD`) y `@Public()` en lo que es público (login,
-  alta, health). Con `@UseGuards` ruta por ruta, el endpoint que se olvida queda abierto.
-- **Un solo mecanismo.** Guard propio con `JwtService` **o** Passport (`PassportStrategy` + `AuthGuard('jwt')`),
-  no los dos. `AuthGuard` de `@nestjs/passport` es una función que se llama con el nombre de la estrategia y
-  necesita esa estrategia registrada; el guard propio se llama distinto (`JwtAuthGuard`) para no importar el
-  equivocado. Paquetes de auth que no se usan (`passport`, `passport-jwt`, wrappers de terceros) se quitan de
+- **Secure by default**: global authentication guard (`APP_GUARD`) and `@Public()` on what is public (login,
+  sign-up, health). With `@UseGuards` route by route, the endpoint that gets forgotten stays open.
+- **A single mechanism.** A custom guard with `JwtService` **or** Passport (`PassportStrategy` + `AuthGuard('jwt')`),
+  not both. `AuthGuard` of `@nestjs/passport` is a function that is called with the name of the strategy and
+  needs that strategy registered; the custom guard is named differently (`JwtAuthGuard`) so as not to import the
+  wrong one. Auth packages that are not used (`passport`, `passport-jwt`, third-party wrappers) are removed from
   `package.json`.
-- `JwtModule.registerAsync` con el secreto desde `ConfigService`. El guard verifica con el mismo módulo
-  (`jwtService.verifyAsync(token)`), sin repetir el secreto, y con `algorithms` explícito.
-- Payload: `sub` con el id del usuario y lo mínimo para autorizar (rol). Nunca solo el email (cambia), nunca
-  datos personales ni el hash. Token de acceso corto (minutos); si hace falta sesión larga, refresh token
-  rotado y revocable, no un acceso de un día.
-- Roles: decorador `@Roles()` + guard con `Reflector.getAllAndOverride`. El rol sale del token o de la base,
-  nunca del cuerpo ni de un header. Además del rol, el service verifica que el recurso sea del usuario (BOLA).
-- Login: `UnauthorizedException` con el mismo mensaje para email inexistente y contraseña incorrecta; rate
-  limit propio (§22.9). El alta que responde "ya existe" revela qué emails están registrados: se decide a
-  conciencia (respuesta genérica + mail) o se acepta dicho en el PR.
-- Hash: el que el repo ya usa, sin cambiar de algoritmo de paso. `bcrypt` / `bcryptjs` con costo 10 o más;
-  en un repo nuevo, Argon2id (`argon2`).
-- Un endpoint que crea usuarios fuera del flujo de alta (`POST /users`) pasa por el mismo service que hashea
-  y va con rol de admin: si guarda el cuerpo tal cual, guarda la contraseña en texto plano y deja elegir el rol.
+- `JwtModule.registerAsync` with the secret from `ConfigService`. The guard verifies with the same module
+  (`jwtService.verifyAsync(token)`), without repeating the secret, and with an explicit `algorithms`.
+- Payload: `sub` with the user id and the minimum needed to authorize (role). Never only the email (it changes), never
+  personal data nor the hash. Short access token (minutes); if a long session is needed, a rotated and revocable
+  refresh token, not a one-day access token.
+- Roles: `@Roles()` decorator + guard with `Reflector.getAllAndOverride`. The role comes from the token or from the database,
+  never from the body nor from a header. Besides the role, the service verifies that the resource belongs to the user (BOLA).
+- Login: `UnauthorizedException` with the same message for a nonexistent email and a wrong password; its own rate
+  limit (§22.9). A sign-up that answers "already exists" reveals which emails are registered: decide it
+  deliberately (generic response + email) or accept it, stated in the PR.
+- Hash: the one the repo already uses, without changing the algorithm in passing. `bcrypt` / `bcryptjs` with cost 10 or more;
+  in a new repo, Argon2id (`argon2`).
+- An endpoint that creates users outside the sign-up flow (`POST /users`) goes through the same service that hashes
+  and takes an admin role: if it stores the body as is, it stores the password in plain text and lets the caller choose the role.
+### 22.9 API security
 
-### 22.9 Seguridad de la API
-
-- OWASP API Top 10 aplica igual. Los ejemplos de [11](./11-security.md) están en C#: en un repo Nest se leen
-  de ahí solo el método (§11.1, y §11.6 si se pide una auditoría), con los controles y barridos de §22.15.
-- Rate limiting: `@nestjs/throttler` con `ThrottlerGuard` global (`ttl` en milisegundos) y un límite más
-  estricto en login, alta y recupero, por cuenta además de por IP. Con más de una instancia, storage
-  compartido (Redis): el de memoria cuenta por proceso.
-- Dependencias: `npm audit` al empezar y tras cada cambio de paquetes; `npm ci` con lockfile en CI; sin paquetes
-  sin mantenimiento en la ruta de auth (mirar la fecha del último publish antes de sumar uno). Campañas de
-  supply chain de npm: skill `develop-front` §15.10.
-- Subida de archivos (`FileInterceptor`): `limits.fileSize`, tipo validado por contenido, nombre generado por el
-  servidor.
-- Tamaño de cuerpo: el límite de Express por defecto (100 kb en JSON) se sube solo en la ruta que lo necesita.
+- The OWASP API Top 10 applies equally. The examples in [11](./11-security.md) are in C#: in a Nest repo, read
+  only the method from there (§11.1, and §11.6 if an audit is requested), with the controls and sweeps of §22.15.
+- Rate limiting: `@nestjs/throttler` with a global `ThrottlerGuard` (`ttl` in milliseconds) and a stricter
+  limit on login, sign-up and recovery, per account as well as per IP. With more than one instance, shared
+  storage (Redis): the in-memory one counts per process.
+- Dependencies: `npm audit` at the start and after each package change; `npm ci` with lockfile in CI; no unmaintained
+  packages on the auth path (check the date of the last publish before adding one). npm supply
+  chain campaigns: skill `develop-front` §15.10.
+- File upload (`FileInterceptor`): `limits.fileSize`, type validated by content, name generated by the
+  server.
+- Body size: the default Express limit (100 kb for JSON) is raised only on the route that needs it.
 
 ### 22.10 Logging
 
-- `private readonly logger = new Logger(UsersService.name)`; nunca `console.log`. En producción, JSON
+- `private readonly logger = new Logger(UsersService.name)`; never `console.log`. In production, JSON
   (`new ConsoleLogger({ json: true })`, Nest 11+).
-- Nunca se loguea contraseña, token, cabecera `Authorization`, cuerpo completo de login ni PII.
-- Un `catch` existe solo para manejar el error: traducirlo a una `HttpException`, compensar o reintentar. No
-  loguea y relanza la misma excepción: Nest ya la loguea al responder `500` (§22.5), y cada capa que la loguea
-  la duplica en el log.
+- Never log a password, token, `Authorization` header, full login body or PII.
+- A `catch` exists only to handle the error: translate it to an `HttpException`, compensate or retry. It does not
+  log and rethrow the same exception: Nest already logs it when responding `500` (§22.5), and every layer that logs it
+  duplicates it in the log.
 
 ### 22.11 Tests
 
-- En backend los tests son parte del trabajo. Runner: el del repo (Jest en proyectos hasta 11; Vitest en los
-  generados con Nest 12).
-- Unitarios del service con `Test.createTestingModule` y el repositorio reemplazado
-  (`{ provide: getRepositoryToken(User), useValue: mock }`). E2E con `supertest` sobre la app real y
-  `overrideProvider` para lo externo; el e2e arma la app con los mismos pipes y guards globales que `main.ts`.
-- Se cubren los casos de error con su código (`400` por DTO inválido, `401`, `403`, `404`, `409`) y que la
-  respuesta no traiga `password`.
-- Los specs de la plantilla (`app.controller.spec.ts`, `app.e2e-spec.ts` con "Hello World!") se borran junto con
-  `AppController` / `AppService` de ejemplo al crear el repo: un e2e de plantilla que necesita la base falla y
-  nadie lo mira. En un repo existente se borran solo si el pedido los toca; si no, se reportan (§22.13).
+- In backend, tests are part of the work. Runner: the repo's (Jest in projects up to 11; Vitest in those
+  generated with Nest 12).
+- Service unit tests with `Test.createTestingModule` and the repository replaced
+  (`{ provide: getRepositoryToken(User), useValue: mock }`). E2E with `supertest` on the real app and
+  `overrideProvider` for external things; the e2e builds the app with the same global pipes and guards as `main.ts`.
+- Cover the error cases with their code (`400` for an invalid DTO, `401`, `403`, `404`, `409`) and that the
+  response does not carry `password`.
+- The template specs (`app.controller.spec.ts`, `app.e2e-spec.ts` with "Hello World!") are deleted together with the
+  example `AppController` / `AppService` when creating the repo: a template e2e that needs the database fails and
+  nobody looks at it. In an existing repo they are deleted only if the request touches them; otherwise they are reported (§22.13).
 
-### 22.12 TypeScript y lint
+### 22.12 TypeScript and lint
 
-- Repo nuevo: `"strict": true`. Repo existente con `noImplicitAny: false`: no se endurece de paso (cambio de
-  proyecto), pero el código nuevo no usa `any`: DTO, tipo propio o `unknown` con chequeo.
-- `@typescript-eslint/no-floating-promises` como `error`; `no-explicit-any` no se apaga en un repo nuevo.
-- Propiedades de DTO y entidad con `!` (las llena el framework), no con `strictPropertyInitialization: false`.
-- `nest build` y lint sin errores nuevos, y tests en verde, antes de dar por terminado.
+- New repo: `"strict": true`. Existing repo with `noImplicitAny: false`: do not tighten it in passing (project
+  change), but new code does not use `any`: DTO, own type or `unknown` with a check.
+- `@typescript-eslint/no-floating-promises` as `error`; `no-explicit-any` is not turned off in a new repo.
+- DTO and entity properties with `!` (the framework fills them), not with `strictPropertyInitialization: false`.
+- `nest build` and lint with no new errors, and tests green, before calling it done.
 
-### 22.13 Feature nuevo en un repo que no cumple
+### 22.13 New feature in a repo that does not comply
 
-Lo habitual: el pedido es un feature y el repo no tiene pipe global, guard global, migraciones ni lint limpio.
-El feature nuevo cumple las reglas sin romper lo que hay, y lo demás se reporta en una línea, no se arregla de paso.
+The usual case: the request is a feature and the repo has no global pipe, global guard, migrations or clean lint.
+The new feature follows the rules without breaking what is there, and the rest is reported in one line, not fixed in passing.
 
-- **Sin `ValidationPipe` global y con DTOs sin decoradores**: activar el pipe global con `whitelist` les borra
-  todos los campos (y con `forbidNonWhitelisted` responde `400`): rompe login y alta. El feature nuevo valida
-  con el pipe en su controller (`@UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true,
-  transform: true }))`) y se reporta como pendiente pasarlo a global junto con decorar los DTOs viejos.
-- **Guards ruta por ruta**: la ruta nueva usa el guard de sus vecinas, como mínimo igual de protegida, y un
-  solo mecanismo (si hay dos guards de autenticación, el que de verdad valida el token). El guard global se
-  propone, no se monta de paso.
-- **Token sin rol**: el guard de rol busca al usuario en la base con la identidad del token. No se cambia el
-  payload ni la vida del token dentro de un feature: invalida sesiones y es contrato con el front.
-- **Roles en una tabla**, no en un enum: el guard compara contra una constante con el nombre del rol, definida
-  en un solo lugar; quién crea ese rol inicial se dice en el reporte.
-- **Sin migraciones y `synchronize: false`**: no se monta la infraestructura de migraciones de paso. Se entrega
-  el SQL de la tabla o columna nueva en el reporte o el PR, y se reporta que el esquema no tiene fuente.
-- **Lint con errores previos**: se juzga por fallas nuevas contra la línea base, y solo se corre `--fix` sobre
-  archivos propios. Fin de línea: el que guarda git, no el del disco (`git ls-files --eol`; con
-  `core.autocrlf=true` el índice tiene LF y la copia de trabajo CRLF, y Prettier ya fallaba en todo el repo).
-  Archivo nuevo: el que pide `endOfLine` de Prettier (LF por defecto). Archivo existente: el que ya tiene en
-  disco, sin mezclar.
-- **Quitar de una respuesta un dato que se filtraba** (hash, token, `req`) es un arreglo de seguridad, no un
-  cambio de contrato que se pregunta: se hace y se avisa. Cambiar la forma del resto de la respuesta sí se
-  pregunta (§22.5).
-- **Alcance de un arreglo**: se arregla lo pedido en todas sus entradas (si el hash sale por dos endpoints, los
-  dos) y nada más; el resto de lo que se ve se reporta.
-- **Listado vacío sin usuario que responda**: `200` con `[]`, dicho como supuesto.
-- **Restos de la plantilla** (`AppController`, specs de "Hello World!"): se borran al crear el repo o cuando el
-  pedido los toca; si no, se reportan.
+- **No global `ValidationPipe` and DTOs without decorators**: turning on the global pipe with `whitelist` wipes
+  all their fields (and with `forbidNonWhitelisted` responds `400`): it breaks login and sign-up. The new feature validates
+  with the pipe in its controller (`@UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true,
+  transform: true }))`) and it is reported as pending to make it global together with decorating the old DTOs.
+- **Guards route by route**: the new route uses the guard of its neighbors, at least as protected, and a
+  single mechanism (if there are two authentication guards, the one that really validates the token). The global guard is
+  proposed, not mounted in passing.
+- **Token without a role**: the role guard looks the user up in the database with the identity from the token. Do not change the
+  payload nor the token lifetime inside a feature: it invalidates sessions and is a contract with the front.
+- **Roles in a table**, not in an enum: the guard compares against a constant with the role name, defined
+  in a single place; who creates that initial role is stated in the report.
+- **No migrations and `synchronize: false`**: do not set up the migrations infrastructure in passing. Deliver
+  the SQL of the new table or column in the report or the PR, and report that the schema has no source.
+- **Lint with previous errors**: judge by new failures against the baseline, and run `--fix` only on
+  own files. Line ending: the one git stores, not the one on disk (`git ls-files --eol`; with
+  `core.autocrlf=true` the index has LF and the working copy CRLF, and Prettier was already failing on the whole repo).
+  New file: the one Prettier's `endOfLine` asks for (LF by default). Existing file: the one it already has on
+  disk, without mixing.
+- **Removing from a response data that was leaking** (hash, token, `req`) is a security fix, not a
+  contract change to ask about: do it and say so. Changing the shape of the rest of the response does need
+  asking (§22.5).
+- **Scope of a fix**: fix what was requested in all its entry points (if the hash leaves through two endpoints, both)
+  and nothing else; the rest of what is seen is reported.
+- **Empty listing with no user to answer**: `200` with `[]`, stated as an assumption.
+- **Template leftovers** (`AppController`, "Hello World!" specs): deleted when creating the repo or when the
+  request touches them; otherwise reported.
 
-### 22.14 Errores vistos en un repo real
+### 22.14 Errors seen in a real repo
 
-| Lo que había | Regla |
+| What was there | Rule |
 | :--- | :--- |
-| Sin `ValidationPipe`, sin `class-validator`, `@Body() x: any` | §22.2, §22.3, §22.4 |
-| Secreto de JWT como constante en el código | §22.7 |
-| Alta y `POST` de usuarios que devuelven la entidad con el hash | §22.5 |
-| `POST` de usuarios sin guard que guarda el cuerpo tal cual (contraseña sin hashear, rol elegido por el cliente) | §22.4, §22.8 |
-| Errores como objeto `{ httpCode, message }` con HTTP `200` / `201` | §22.5 |
-| `app.enableCors()` sin opciones | §22.2 |
-| Dos `AuthGuard` distintos (propio y de Passport sin estrategia), `passport-jwt` y un wrapper de auth instalados sin uso | §22.8 |
-| Controller que devuelve `req` entero | §22.3 |
-| Módulo creado y nunca importado en `AppModule`; service vacío | §22.1 |
-| `synchronize: false` sin migraciones; email sin índice único y chequeo previo con `findOne` | §22.6 |
-| `ConfigModule.forRoot()` sin validar y `process.env` en el decorador | §22.6, §22.7 |
-| Token con solo el email y un día de vida | §22.8 |
-| Imports `'src/...'` por `baseUrl`; carpeta compartida fuera de `src/` | §22.1 |
-| Solo los tests de la plantilla | §22.11 |
+| No `ValidationPipe`, no `class-validator`, `@Body() x: any` | §22.2, §22.3, §22.4 |
+| JWT secret as a constant in the code | §22.7 |
+| Sign-up and user `POST` that return the entity with the hash | §22.5 |
+| User `POST` without a guard that stores the body as is (unhashed password, role chosen by the client) | §22.4, §22.8 |
+| Errors as an object `{ httpCode, message }` with HTTP `200` / `201` | §22.5 |
+| `app.enableCors()` without options | §22.2 |
+| Two different `AuthGuard`s (own and Passport's without a strategy), `passport-jwt` and an auth wrapper installed unused | §22.8 |
+| Controller that returns the whole `req` | §22.3 |
+| Module created and never imported in `AppModule`; empty service | §22.1 |
+| `synchronize: false` without migrations; email without a unique index and a previous check with `findOne` | §22.6 |
+| `ConfigModule.forRoot()` without validation and `process.env` in the decorator | §22.6, §22.7 |
+| Token with only the email and a one-day lifetime | §22.8 |
+| `'src/...'` imports through `baseUrl`; shared folder outside `src/` | §22.1 |
+| Only the template tests | §22.11 |
 
-### 22.15 Auditoría de seguridad de una API Nest
+### 22.15 Security audit of a Nest API
 
-Método y formato del reporte: §11.6 (cobertura por área, `archivo:línea`, severidad). Acá, qué mirar en Nest.
-En una auditoría todo lo que se encuentra es hallazgo, aunque sea anterior al pedido.
+Method and report format: §11.6 (coverage per area, `file:line`, severity). Here, what to look at in Nest.
+In an audit everything found is a finding, even if it predates the request.
 
-**Revisión de un cambio (Red Team, traducción de §11.1)**: por cada endpoint tocado,
-¿quién puede llamarlo (guard, `@Public()`)? ¿puede tocar un recurso de otro usuario (BOLA)? ¿qué campos del
-cuerpo llegan a la base (DTO con `whitelist`)? ¿qué devuelve de más (entidad, hash, `req`)? ¿qué pasa con dos
-pedidos a la vez? ¿qué dice el error?
+**Review of a change (Red Team, translation of §11.1)**: for each touched endpoint,
+who can call it (guard, `@Public()`)? Can it touch another user's resource (BOLA)? Which body fields
+reach the database (DTO with `whitelist`)? What does it return in excess (entity, hash, `req`)? What happens with two
+simultaneous requests? What does the error say?
 
-**Barridos** (con `rg`, sobre `src/`):
+**Sweeps** (with `rg`, over `src/`):
 
-| Qué | Patrón |
+| What | Pattern |
 | :--- | :--- |
-| Entrada sin validar | `@Body\(\) \w+: any`, `@Query\(\) \w+: any`, `@Req\(\)`, `@Request\(\)` |
-| Rutas sin guard | cada `@Controller` contra `APP_GUARD`, `@UseGuards` y `@Public` |
-| SQL armado | `\.query\(`, `createQueryBuilder`, `\.where\(\x60` (`\x60` es el backtick), `orderBy\(` con una variable |
-| Secretos | `secret`, `password`, `apiKey`, `process\.env\.\w+ \?\?` (y lo mismo con el operador OR); y en el historial, `git log -S'<texto>' --all` |
-| CORS y cabeceras | `enableCors`, `helmet`, `trust proxy` |
+| Unvalidated input | `@Body\(\) \w+: any`, `@Query\(\) \w+: any`, `@Req\(\)`, `@Request\(\)` |
+| Routes without a guard | each `@Controller` against `APP_GUARD`, `@UseGuards` and `@Public` |
+| Built SQL | `\.query\(`, `createQueryBuilder`, `\.where\(\x60` (`\x60` is the backtick), `orderBy\(` with a variable |
+| Secrets | `secret`, `password`, `apiKey`, `process\.env\.\w+ \?\?` (and the same with the OR operator); and in the history, `git log -S'<text>' --all` |
+| CORS and headers | `enableCors`, `helmet`, `trust proxy` |
 | Token | `JwtModule.register`, `expiresIn`, `verifyAsync`, `signAsync` (payload) |
-| Respuestas | `return .*\.save\(`, `return req`, `error\.message` |
-| Esquema | `synchronize`, `select: false`, `unique` |
-| Módulos muertos | cada `*.module.ts` contra los `imports` de `AppModule` |
-| Rutas con un nombre externo | `path\.join\(` y `path\.resolve\(` con un dato del request, `\.startsWith\(` sobre una ruta, `unzipper`, `tar\.x\(`, `\.extract\(` |
+| Responses | `return .*\.save\(`, `return req`, `error\.message` |
+| Schema | `synchronize`, `select: false`, `unique` |
+| Dead modules | each `*.module.ts` against the `imports` of `AppModule` |
+| Paths with an external name | `path\.join\(` and `path\.resolve\(` with data from the request, `\.startsWith\(` on a path, `unzipper`, `tar\.x\(`, `\.extract\(` |
 
-- Áreas de la tabla de §11.6 que aplican: autorización, asignación masiva, JWT, SQL, CORS, secretos, errores,
-  rate limiting, dependencias, logging, subida de archivos. Las que el repo no tiene (SignalR, LDAP, XML,
-  Key Vault, IIS) van como `N/A` con el motivo en una línea.
-- Código vulnerable en un módulo que `AppModule` no importa: hallazgo latente, una severidad menos, dicho así.
-  El día que alguien lo importa queda expuesto.
-- Dependencias: `npm audit --omit=dev` (con `--package-lock-only` si no hay `node_modules`). Lo que marca en
-  dependencias de desarrollo se lista aparte. Paquetes de auth instalados y sin uso: hallazgo.
-- Node y motor de base: consulta de CVE en vivo de §11.4 (obligatoria en todo pedido de seguridad). Si `npm audit`
-  no se puede correr, OSV con `"ecosystem":"npm"`. Piso de Node al 17/12/2026: 22.24.0, 24.24.0 o 26.15.1 (release
-  de seguridad del 09/12 con 17 CVE, 4 altos, de HTTP/2 y TLS; trae el `undici` embebido en 6.29.2, 7.30.4 y 8.14.1, el piso de la tabla). En la línea 26 el piso es 26.15.1 y no 26.15.0:
-  CVE-2026-143945, use-after-free crítico (9.8) de `JSON.parse` en Node 26.0.0 a 26.15.0, alcanzable por un body parser JSON (detalle en `develop-front` §15.10).
-- Ruta armada con un nombre externo (entrada de un ZIP o TAR, nombre de archivo, clave de storage): la regla de §11.2.
-  En Node, `destino.startsWith(raiz)` deja pasar la carpeta hermana (`/srv/out` acepta `/srv/out-evil/x`, el defecto
-  de CVE-2026-59972 en `unzipper`); se compara con `path.relative`:
+- Areas of the §11.6 table that apply: authorization, mass assignment, JWT, SQL, CORS, secrets, errors,
+  rate limiting, dependencies, logging, file upload. Those the repo does not have (SignalR, LDAP, XML,
+  Key Vault, IIS) go as `N/A` with the reason in one line.
+- Vulnerable code in a module that `AppModule` does not import: latent finding, one severity lower, stated as such.
+  The day someone imports it, it is exposed.
+- Dependencies: `npm audit --omit=dev` (with `--package-lock-only` if there is no `node_modules`). What it flags in
+  development dependencies is listed separately. Installed and unused auth packages: finding.
+- Node and database engine: the live CVE lookup of §11.4 (mandatory in every security request). If `npm audit`
+  cannot be run, OSV with `"ecosystem":"npm"`. Node floor as of 17/12/2026: 22.24.0, 24.24.0 or 26.15.1 (security release
+  of 09/12 with 17 CVEs, 4 high, in HTTP/2 and TLS; it brings the embedded `undici` at 6.29.2, 7.30.4 and 8.14.1, the floor in the table). On line 26 the floor is 26.15.1 and not 26.15.0:
+  CVE-2026-143945, critical use-after-free (9.8) in `JSON.parse` in Node 26.0.0 to 26.15.0, reachable through a JSON body parser (detail in `develop-front` §15.10).
+- Path built with an external name (ZIP or TAR entry, file name, storage key): the rule of §11.2.
+  In Node, `destination.startsWith(root)` lets the sibling folder through (`/srv/out` accepts `/srv/out-evil/x`, the defect
+  of CVE-2026-59972 in `unzipper`); compare with `path.relative`:
 
   ```ts
-  const destino = path.resolve(raiz, nombre);
-  const rel = path.relative(raiz, destino);
+  const destination = path.resolve(root, name);
+  const rel = path.relative(root, destination);
   if (rel === '' || rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) {
     throw new BadRequestException('Ruta inválida');
   }
   ```
 
-**Versiones mínimas con parche** (avisos de GitHub leídos el 02/12/2026; gana lo que diga `npm audit` hoy):
+**Minimum patched versions** (GitHub advisories read on 02/12/2026; what `npm audit` says today wins):
 
-| Paquete | Mínimo | Motivo |
+| Package | Minimum | Reason |
 | :--- | :--- | :--- |
-| `@nestjs/core` | 11.1.18 | CVE-2026-35515, inyección en la salida |
-| `@nestjs/common` | 11.0.16 (10.4.16 en la línea 10) | CVE-2024-29409, ejecución de código por `Content-Type` |
-| `typeorm` | 0.3.31 (1.1.0 en la línea 1) | SQL injection en `save` / `update` (CVE-2025-60542, hasta 0.3.25) y en `orderBy` de update / soft delete con MySQL (hasta 0.3.28); inyección de código en `migration:generate` (CVE-2026-73651) |
-| `mysql2` | 3.26.5 | SQL injection por `query()` con `?` y por `escape()` cuando el servidor tiene `NO_BACKSLASH_ESCAPES` en `sql_mode` (no es el default): la comilla se escapa como `\'` y cierra el literal (CVE-2026-139877, GHSA-f763-mv98-7rv9, 21/12/2026, alto, hasta 3.24.6; `execute()` no está afectado; con ese modo, además `noBackslashEscapes: true` en la conexión). Baja del plugin de auth que filtra la contraseña en claro (hasta 3.21.x); bomba de descompresión (hasta 3.23.0); 3.26.2 a 3.26.5 (09 y 10/12/2026) suman arreglos de seguridad sin CVE: charset del cliente releído antes de escapar, valores que pasan el fin del paquete y tope de `maxAllowedPacket` |
-| `tedious` (viene con `mssql`, el driver de SQL Server de TypeORM; `npm ls tedious`) | 20.6.0 | Solo con SQL Server: un valor `sql_variant` mal formado deja el proceso en un bucle que bloquea el event loop (GHSA-wwm4-gmj2-446j, 16/12/2026, alto, CVSS 7.5, sin CVE; `npm audit` no lo marcaba el 26/12/2026). Por debajo de 20.3.7, `encrypt: true` manda las credenciales en claro si quien está en el medio le saca el cifrado al PRELOGIN, aun con `trustServerCertificate: false` (GHSA-wj7m-ffj3-574h, 11/10/2026, alto). Además, un servidor malicioso, o quien pueda suplantarlo, manda un `PACKET_SIZE` inválido en el login y deja el proceso en un bucle sincrónico que bloquea el event loop (CVE-2026-150442, GHSA-2mw9-3rwf-qwcg, 14/12/2026, alto). Suplantar el servidor pide cifrado apagado o `trustServerCertificate: true`: van `encrypt: true` y `trustServerCertificate: false`. `tedious` 20 pide Node 22. `mssql` 12.x pide `^19.2.2 \|\| ^20.0.0` y la línea 19 no tiene arreglo: `npm update tedious`, o `overrides` si quedó en 19.x |
-| `ws` (directo, o por `@nestjs/platform-ws` y `engine.io`; `npm ls ws`) | 8.23.4 (7.5.16, 6.2.9 o 5.2.10 en sus líneas) | Gateways WebSocket: DoS sin autenticación. Un par que manda pings sin leer agota la memoria con los pong encolados (CVE-2026-140009, 8.23.0); buffers retenidos y un `TypeError` sin atrapar al parsear frames (8.23.2, 09/12/2026); event loop bloqueado al parsear frames y descompresión que sigue después de pasar `maxPayload`, esta con `perMessageDeflate` activo (8.23.4, 18/12/2026). Los de diciembre son GHSA-w7p6-25gg-jppr, GHSA-rx28-c24h-x234, GHSA-8862-65x6-997w y GHSA-25qv-j4h4-x525, altos, sin CVE: `npm audit` no los marcaba el 26/12/2026. `@nestjs/platform-ws` fija la versión exacta: 12.7.6 y 11.2.15 (22/12/2026) ya traen 8.23.4, así que se sube el padre (12.7.4 fija 8.23.0, 12.7.5 8.23.2 y 11.2.14 8.21.2; solo si no se puede subir, `"overrides": { "@nestjs/platform-ws": { "ws": "8.23.4" } }`); `engine.io` 6.6.13 pide `^8.23.0`: `npm update ws` |
-| `multer` (viene con `@nestjs/platform-express` y con `@nestjs/platform-node`) | 2.5.0 | Serie de denegaciones de servicio en subida de archivos |
-| `jsonwebtoken` / `jws` (vienen con `@nestjs/jwt`) | 9.0.0 / 3.2.3 o 4.0.1 | Verificación de firma (CVE-2022-23540, CVE-2025-65945) |
+| `@nestjs/core` | 11.1.18 | CVE-2026-35515, output injection |
+| `@nestjs/common` | 11.0.16 (10.4.16 on line 10) | CVE-2024-29409, code execution through `Content-Type` |
+| `typeorm` | 0.3.31 (1.1.0 on line 1) | SQL injection in `save` / `update` (CVE-2025-60542, up to 0.3.25) and in `orderBy` of update / soft delete with MySQL (up to 0.3.28); code injection in `migration:generate` (CVE-2026-73651) |
+| `mysql2` | 3.26.5 | SQL injection through `query()` with `?` and through `escape()` when the server has `NO_BACKSLASH_ESCAPES` in `sql_mode` (not the default): the quote is escaped as `\'` and closes the literal (CVE-2026-139877, GHSA-f763-mv98-7rv9, 21/12/2026, high, up to 3.24.6; `execute()` is not affected; with that mode, also `noBackslashEscapes: true` in the connection). Fix for the auth plugin that leaks the password in plain text (up to 3.21.x); decompression bomb (up to 3.23.0); 3.26.2 to 3.26.5 (09 and 10/12/2026) add security fixes without a CVE: client charset re-read before escaping, values that go past the end of the packet and cap of `maxAllowedPacket` |
+| `tedious` (comes with `mssql`, the SQL Server driver of TypeORM; `npm ls tedious`) | 20.6.0 | Only with SQL Server: a malformed `sql_variant` value leaves the process in a loop that blocks the event loop (GHSA-wwm4-gmj2-446j, 16/12/2026, high, CVSS 7.5, no CVE; `npm audit` did not flag it on 26/12/2026). Below 20.3.7, `encrypt: true` sends credentials in plain text if someone in the middle strips the encryption from PRELOGIN, even with `trustServerCertificate: false` (GHSA-wj7m-ffj3-574h, 11/10/2026, high). Also, a malicious server, or whoever can impersonate it, sends an invalid `PACKET_SIZE` in the login and leaves the process in a synchronous loop that blocks the event loop (CVE-2026-150442, GHSA-2mw9-3rwf-qwcg, 14/12/2026, high). Impersonating the server requires encryption off or `trustServerCertificate: true`: use `encrypt: true` and `trustServerCertificate: false`. `tedious` 20 requires Node 22. `mssql` 12.x requires `^19.2.2 \|\| ^20.0.0` and line 19 has no fix: `npm update tedious`, or `overrides` if it stayed on 19.x |
+| `ws` (direct, or through `@nestjs/platform-ws` and `engine.io`; `npm ls ws`) | 8.23.4 (7.5.16, 6.2.9 or 5.2.10 on their lines) | WebSocket gateways: unauthenticated DoS. A peer that sends pings without reading exhausts memory with the queued pongs (CVE-2026-140009, 8.23.0); retained buffers and an uncaught `TypeError` when parsing frames (8.23.2, 09/12/2026); event loop blocked when parsing frames and decompression that continues after passing `maxPayload`, the latter with `perMessageDeflate` on (8.23.4, 18/12/2026). The December ones are GHSA-w7p6-25gg-jppr, GHSA-rx28-c24h-x234, GHSA-8862-65x6-997w and GHSA-25qv-j4h4-x525, high, no CVE: `npm audit` did not flag them on 26/12/2026. `@nestjs/platform-ws` pins the exact version: 12.7.6 and 11.2.15 (22/12/2026) already bring 8.23.4, so upgrade the parent (12.7.4 pins 8.23.0, 12.7.5 8.23.2 and 11.2.14 8.21.2; only if it cannot be upgraded, `"overrides": { "@nestjs/platform-ws": { "ws": "8.23.4" } }`); `engine.io` 6.6.13 requires `^8.23.0`: `npm update ws` |
+| `multer` (comes with `@nestjs/platform-express` and with `@nestjs/platform-node`) | 2.5.0 | Series of denial-of-service issues in file upload |
+| `jsonwebtoken` / `jws` (come with `@nestjs/jwt`) | 9.0.0 / 3.2.3 or 4.0.1 | Signature verification (CVE-2022-23540, CVE-2025-65945) |
 | `class-validator` | 0.14.0 | CVE-2019-18413 |
-| `engine.io` (viene con `socket.io`, de `@nestjs/platform-socket.io`) | 6.6.13 | Solo con gateways de Socket.IO: DoS sin autenticación por memoria en el POST de polling y por un upgrade cortado (CVE-2026-144306, CVE-2026-137200). Entra en el rango `~6.6.0`: `npm update engine.io`, sin `overrides`. Si el cliente no usa long-polling, `@WebSocketGateway({ transports: ['websocket'] })` |
-| `undici` (directo, o lo trae otro paquete; `npm ls undici`) | 6.29.2, 7.30.4 u 8.14.1 | 14 CVE del 04/12/2026. Casi todos piden un interceptor (`cache`, `retry`, `redirect`, `dump`) o `ProxyAgent`; CVE-2026-141997 alcanza a `request()` y a `fetch()`: una respuesta HTTP/1.1 armada tira el proceso. Entra casi siempre en el rango del padre: `npm update undici`. El `fetch` global usa el `undici` que trae Node adentro (`node -p process.versions.undici`): ese sube con el parche de Node, no con npm |
+| `engine.io` (comes with `socket.io`, from `@nestjs/platform-socket.io`) | 6.6.13 | Only with Socket.IO gateways: unauthenticated DoS through memory in the polling POST and through a cut-off upgrade (CVE-2026-144306, CVE-2026-137200). It falls within the `~6.6.0` range: `npm update engine.io`, no `overrides`. If the client does not use long-polling, `@WebSocketGateway({ transports: ['websocket'] })` |
+| `undici` (direct, or brought by another package; `npm ls undici`) | 6.29.2, 7.30.4 or 8.14.1 | 14 CVEs of 04/12/2026. Almost all require an interceptor (`cache`, `retry`, `redirect`, `dump`) or `ProxyAgent`; CVE-2026-141997 reaches `request()` and `fetch()`: a crafted HTTP/1.1 response kills the process. It almost always falls within the range of the parent: `npm update undici`. The global `fetch` uses the `undici` that Node embeds (`node -p process.versions.undici`): that one goes up with the Node patch, not with npm |
 
-Un paquete transitivo se sube actualizando el que lo trae o con `overrides` en `package.json`, y se dice cuál.
+A transitive package is upgraded by updating the one that brings it or with `overrides` in `package.json`, and say which.

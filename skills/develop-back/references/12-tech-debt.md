@@ -1,34 +1,41 @@
-## 12. Deuda técnica conocida (no repetir, no arreglar sin pedido)
+## 12. Known technical debt (do not repeat, do not fix unless asked)
 
-Patrones del repo de referencia que el código nuevo no copia. Leer al tocar código existente.
+Patterns from the reference repo that new code does not copy. Read when touching existing code.
 
-Patrones frecuentes en los repos existentes del equipo. Código nuevo **no** los copia. Los de la
-infraestructura compartida (`Mediator`, `Guard`, `UnitOfWork`) se **usan** como están en el repo
-(ejemplos de §4 y §5); lo que no se hace es reimplementarlos así en un repo nuevo ni extenderlos
-con el mismo defecto; arreglarlos solo si el usuario lo pide o si la tarea ya toca esa línea, avisando en una línea.
+Frequent patterns in the team's existing repos. New code does **not** copy them. The ones in the shared
+infrastructure (`Mediator`, `Guard`, `UnitOfWork`) are **used** as they are in the repo
+(examples in §4 and §5); what is not done is reimplementing them that way in a new repo or extending them
+with the same defect; fix them only if the user asks or if the task already touches that line, with a one-line notice.
 
-- Controllers sin `CancellationToken` y `mediator.Send(request)` sin token.
-- `Mediator` resuelve handlers por reflexión en cada request e invoca `Handle` por string.
-- `Guard.AgainstInvalidSpecification` devuelve solo el primer error y no recibe `CancellationToken`.
-- `UnitOfWork` con `BeginTransaction` / `Commit` / `Rollback` sincrónicos.
-- Query repos que mezclan `DbSession` y `context.CreateConnection...`.
-- `ServerCertificateCustomValidationCallback => true` en clientes HTTP de Infrastructure.
-- Hubs `[AllowAnonymous]` que identifican al usuario por `?username=` en la query; gateways que loguean `Path + QueryString` (§16).
-- CORS con cualquier origen + credenciales; `CustomSecurityHeaderMiddleware` existe pero no está registrado.
-- `configuration.GetValue<>` directo en DI y filtros en vez de Options.
-- Paquetes `Microsoft.Extensions.*` de una versión mayor distinta al TFM (ej. 9.x/10.x sobre `net8.0`).
-- Constantes en `struct` en vez de `static class`; typos en nombres de métodos, clases y carpetas.
-- `ConfigureAwait(false)` aislado en algunos clientes; `async/await` innecesario en passthrough de decorators.
-- Claves de `appsettings` con espacios o typos.
-- MediatR / AutoMapper / Mapster: donde ya están se respetan (el código nuevo de esa feature los usa igual) y no se agregan a un repo que no los usa. Sin migrar perfiles existentes; en un repo sin mapper, proyección directa al `Response` (§1.2). Las versiones actuales de MediatR y AutoMapper piden license key comercial, y AutoMapper tiene piso de versión donde ya existe: 15.1.4 o 16.3.0 (CVE-2026-128081 y CVE-2026-128082, 13/11/2026: `MaxDepth` no se aplica en mapas polimórficos ni en parámetros de constructor, y un `StackOverflowException` termina el proceso). No se mapea con AutoMapper un grafo que llega del request sin tope de profundidad. En un repo que los usa, la auditoría de dependencias (§11.4) lo reporta; subir de versión mayor puede cambiar la licencia, se pregunta antes.
-- Validación con `new XValidator().Validate(request)` dentro del handler en vez de `IValidator<T>` inyectado + `Guard`.
-- Constructores clásicos con campos `_x` mezclados con primary constructors; requests `class` con `init` en vez de `record`.
-- `ProblemDetails` propio que duplica el de ASP.NET; `WebExceptionPresenter` por reflexión en vez de `IExceptionHandler`.
-- Ambiente por clave propia (`AppConfiguration:Environment == "DEV"`) en vez de `IHostEnvironment`.
-- `Newtonsoft.Json` junto a `System.Text.Json`.
-- `SmtpClient` sin `using` y HTML del mail con input del usuario sin encode.
-- `connection.BeginTransaction()` manual en repos en vez de `UnitOfWork`.
-- Query inline con `QueryAsync(sql, params)` sin `CommandDefinition`, `CancellationToken` ni timeout; `catch (Exception)` genérico en repos.
-- `KeyVault:ClientSecret` o connection strings en `appsettings.json` versionado.
-- Registros duplicados en DI.
-- Repos MVC: además, la lista de §23.8.
+- Controllers without `CancellationToken` and `mediator.Send(request)` without a token.
+- `Mediator` resolves handlers by reflection on every request and invokes `Handle` by string.
+- `Guard.AgainstInvalidSpecification` returns only the first error and does not receive a `CancellationToken`.
+- `UnitOfWork` with synchronous `BeginTransaction` / `Commit` / `Rollback`.
+- Query repos that mix `DbSession` and `context.CreateConnection...`.
+- `ServerCertificateCustomValidationCallback => true` in HTTP clients of Infrastructure.
+- `[AllowAnonymous]` hubs that identify the user by `?username=` in the query; gateways that log `Path + QueryString` (§16).
+- CORS with any origin + credentials; `CustomSecurityHeaderMiddleware` exists but is not registered.
+- `configuration.GetValue<>` directly in DI and filters instead of Options.
+- `Microsoft.Extensions.*` packages of a different major version than the TFM (e.g. 9.x/10.x on `net8.0`).
+- Constants in a `struct` instead of a `static class`; typos in method, class and folder names.
+- Isolated `ConfigureAwait(false)` in some clients; unnecessary `async/await` in decorator passthroughs.
+- `appsettings` keys with spaces or typos.
+- MediatR / AutoMapper / Mapster: where they already exist they are respected (new code in that feature uses them
+  the same way) and they are not added to a repo that does not use them. Existing profiles are not migrated; in a
+  repo without a mapper, project directly to the `Response` (§1.2). The current versions of MediatR and AutoMapper
+  require a commercial license key, and AutoMapper has a version floor where it already exists: 15.1.4 or 16.3.0
+  (CVE-2026-128081 and CVE-2026-128082, 13/11/2026: `MaxDepth` is not applied in polymorphic maps or constructor
+  parameters, and a `StackOverflowException` ends the process). A graph that comes from the request is not mapped
+  with AutoMapper without a depth cap. In a repo that uses them, the dependency audit (§11.4) reports it; moving to
+  a new major version may change the license, so ask first.
+- Validation with `new XValidator().Validate(request)` inside the handler instead of an injected `IValidator<T>` + `Guard`.
+- Classic constructors with `_x` fields mixed with primary constructors; `class` requests with `init` instead of `record`.
+- Custom `ProblemDetails` that duplicates ASP.NET's; `WebExceptionPresenter` by reflection instead of `IExceptionHandler`.
+- Environment by custom key (`AppConfiguration:Environment == "DEV"`) instead of `IHostEnvironment`.
+- `Newtonsoft.Json` alongside `System.Text.Json`.
+- `SmtpClient` without `using` and mail HTML with unencoded user input.
+- Manual `connection.BeginTransaction()` in repos instead of `UnitOfWork`.
+- Inline query with `QueryAsync(sql, params)` without `CommandDefinition`, `CancellationToken` or timeout; generic `catch (Exception)` in repos.
+- `KeyVault:ClientSecret` or connection strings in the versioned `appsettings.json`.
+- Duplicate registrations in DI.
+- MVC repos: also the list in §23.8.

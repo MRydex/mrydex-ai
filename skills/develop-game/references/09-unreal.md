@@ -1,35 +1,35 @@
 # 9. Unreal Engine 5
 
-Leer la versión en `EngineAssociation` del `.uproject`. Al 14/12/2026 la estable es 5.9. No se sube de versión sin pedido:
-los assets guardados en una versión nueva no abren en la anterior.
+Read the version in `EngineAssociation` of the `.uproject`. As of 14/12/2026 the stable one is 5.9. Do not upgrade the
+version without a request: assets saved in a newer version do not open in the older one.
 
-**No es un backend .NET**: el `.sln` lo genera Unreal y los `*.Build.cs` / `*.Target.cs` son configuración del build. No
-aplican las reglas de `develop-back`.
+**It is not a .NET backend**: Unreal generates the `.sln` and the `*.Build.cs` / `*.Target.cs` are build configuration.
+The rules of `develop-back` do not apply.
 
-## 9.1 Archivos
+## 9.1 Files
 
-- Al repo: el `.uproject`, `Config/`, `Content/`, `Source/` y `Plugins/` (sin sus binarios).
-- Fuera: `Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCache/`, `*.sln`, `.vs/`. `Binaries/` se versiona solo si el
-  equipo decidió repartir binarios a quien no compila.
-- `.uasset` y `.umap` son **binarios**: no se leen ni se editan como texto, y no se fusionan. Git LFS con bloqueo de
-  archivos, o Perforce. Un archivo, una persona por vez.
-- One File Per Actor reduce los choques en un nivel; viene activo con World Partition.
-- Mover o renombrar assets desde el editor, y después arreglar los redirectores.
+- In the repo: the `.uproject`, `Config/`, `Content/`, `Source/` and `Plugins/` (without their binaries).
+- Out: `Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCache/`, `*.sln`, `.vs/`. `Binaries/` is versioned only if the
+  team decided to hand out binaries to whoever does not compile.
+- `.uasset` and `.umap` are **binaries**: they are not read or edited as text, and they do not merge. Git LFS with file
+  locking, or Perforce. One file, one person at a time.
+- One File Per Actor reduces clashes in a level; it is on by default with World Partition.
+- Move or rename assets from the editor, and then fix the redirectors.
 
-**Qué puede hacer el agente**: C++, `Config/*.ini`, Python del editor y comandos. Para un Blueprint, material o widget,
-entregar los pasos exactos (clase base, nodos, variables) y decir en el reporte que falta hacerlo.
+**What the agent can do**: C++, `Config/*.ini`, editor Python and commands. For a Blueprint, material or widget,
+deliver the exact steps (base class, nodes, variables) and say in the report that it still has to be done.
 
-## 9.2 C++ y Blueprint
+## 9.2 C++ and Blueprint
 
-- C++ para sistemas, cálculos, red y lo que corre muchas veces. Blueprint para contenido, valores y efectos. Clase base
-  en C++ con hijo en Blueprint; las rutas a assets, en el Blueprint o en datos, no escritas en C++.
-- Exponer lo mínimo: `BlueprintReadOnly` antes que `BlueprintReadWrite`; `BlueprintImplementableEvent` para que el
-  Blueprint reaccione.
-- Prefijos: `A` actor, `U` objeto, `F` struct, `E` enum, `I` interfaz, `b` booleano. Assets: `BP_`, `WBP_`, `M_`, `MI_`,
-  `T_`, `SM_`, `SK_`, `DA_`, `IA_`, o la convención del repo.
+- C++ for systems, calculations, networking and what runs many times. Blueprint for content, values and effects. Base
+  class in C++ with a Blueprint child; asset paths go in the Blueprint or in data, not written in C++.
+- Expose the minimum: `BlueprintReadOnly` before `BlueprintReadWrite`; `BlueprintImplementableEvent` so the
+  Blueprint can react.
+- Prefixes: `A` actor, `U` object, `F` struct, `E` enum, `I` interface, `b` boolean. Assets: `BP_`, `WBP_`, `M_`, `MI_`,
+  `T_`, `SM_`, `SK_`, `DA_`, `IA_`, or the repo's convention.
 
 ```cpp
-// ❌ DON'T: el recolector no conoce este puntero; puede quedar colgado
+// ❌ DON'T: the collector does not know this pointer; it can be left dangling
 UInventoryComponent* Inventory;
 
 // ✅ DO
@@ -37,51 +37,51 @@ UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Inventory")
 TObjectPtr<UInventoryComponent> Inventory;
 ```
 
-- `TObjectPtr` sin `UPROPERTY` **no** protege del recolector. Para observar sin retener: `TWeakObjectPtr`, y comprobarlo
-  antes de usarlo. `IsValid()` sobre actores que pueden haberse destruido.
-- Nada de `new` para `UObject`: `NewObject`, `CreateDefaultSubobject` (solo en el constructor), `SpawnActor`.
-- El constructor corre también en el editor, para el objeto por defecto: la lógica de juego va en `BeginPlay`.
-- Lambdas y timers: capturar un puntero débil; limpiar los timers en `EndPlay`.
-- Llamar a `Super::` en cada función sobrescrita del motor.
-- **Renombrar una clase, propiedad o función expuesta pierde datos de los assets** sin una entrada en `[CoreRedirects]`
-  de `Config/DefaultEngine.ini`.
-- Después de cambiar un `.h` (propiedades, layout de clase), compilar con el editor cerrado. Live Coding queda para
-  cuerpos de funciones.
+- `TObjectPtr` without `UPROPERTY` does **not** protect from the collector. To observe without retaining:
+  `TWeakObjectPtr`, and check it before using it. `IsValid()` on actors that may have been destroyed.
+- No `new` for `UObject`: `NewObject`, `CreateDefaultSubobject` (only in the constructor), `SpawnActor`.
+- The constructor also runs in the editor, for the default object: game logic goes in `BeginPlay`.
+- Lambdas and timers: capture a weak pointer; clear the timers in `EndPlay`.
+- Call `Super::` in every overridden engine function.
+- **Renaming an exposed class, property or function loses asset data** without an entry in `[CoreRedirects]`
+  of `Config/DefaultEngine.ini`.
+- After changing a `.h` (properties, class layout), compile with the editor closed. Live Coding is left for
+  function bodies.
 
-## 9.3 Clases del framework
+## 9.3 Framework classes
 
-| Dato o regla | Dónde |
+| Data or rule | Where |
 | --- | --- |
-| Reglas de la partida | `GameMode` (solo existe en el servidor) |
-| Estado que ven todos | `GameState` |
-| Estado público de un jugador | `PlayerState` |
-| Input y UI de un jugador | `PlayerController` |
-| Cuerpo en el mundo | `Pawn` / `Character` |
-| Vive entre niveles | `GameInstance` o `UGameInstanceSubsystem` |
+| Match rules | `GameMode` (exists only on the server) |
+| State everyone sees | `GameState` |
+| A player's public state | `PlayerState` |
+| A player's input and UI | `PlayerController` |
+| Body in the world | `Pawn` / `Character` |
+| Lives across levels | `GameInstance` or `UGameInstanceSubsystem` |
 
-- Singletons: subsistemas, no actores buscados con `GetAllActorsOfClass`.
+- Singletons: subsystems, not actors looked up with `GetAllActorsOfClass`.
 - Input: Enhanced Input (`IA_` + mapping context).
-- `Tick` apagado por defecto (`PrimaryActorTick.bCanEverTick = false`); timers o eventos en su lugar.
-- Red: estado replicado, cambios solo con autoridad (`HasAuthority()`), RPC `Server` con validación (§6.2).
-  Probar con 2 clientes y latencia simulada.
+- `Tick` off by default (`PrimaryActorTick.bCanEverTick = false`); timers or events instead.
+- Networking: replicated state, changes only with authority (`HasAuthority()`), `Server` RPC with validation (§6.2).
+  Test with 2 clients and simulated latency.
 
-## 9.4 Datos, carga y guardado
+## 9.4 Data, loading and saving
 
-- `UPrimaryDataAsset` o `DataTable` para contenido. `TSoftObjectPtr` y carga asíncrona para lo pesado: una referencia
-  dura carga todo lo que cuelga de ella. Revisarlo con Reference Viewer y Size Map.
-- `USaveGame` con campo de versión propio (§2.3). `AsyncSaveGameToSlot` para no frenar el frame. Guardar ids, no punteros.
-- Textos visibles: `FText` con `LOCTEXT` / `NSLOCTEXT`, nunca `FString`.
+- `UPrimaryDataAsset` or `DataTable` for content. `TSoftObjectPtr` and async loading for heavy things: a hard
+  reference loads everything that hangs from it. Check it with Reference Viewer and Size Map.
+- `USaveGame` with its own version field (§2.3). `AsyncSaveGameToSlot` so the frame does not stall. Save ids, not pointers.
+- Visible texts: `FText` with `LOCTEXT` / `NSLOCTEXT`, never `FString`.
 
-## 9.5 Línea de comandos
+## 9.5 Command line
 
 ```bash
-"$UE/Engine/Build/BatchFiles/Build.bat" JuegoEditor Win64 Development -Project="C:/ruta/Juego.uproject" -WaitMutex
-"$UE/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" "C:/ruta/Juego.uproject" -ExecCmds="Automation RunTest Juego;Quit" -ReportExportPath="C:/ruta/report" -unattended -nullrhi -nosplash -log
-"$UE/Engine/Build/BatchFiles/RunUAT.bat" BuildCookRun -project="C:/ruta/Juego.uproject" -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -archive -archivedirectory="C:/ruta/build"
+"$UE/Engine/Build/BatchFiles/Build.bat" GameEditor Win64 Development -Project="C:/path/Game.uproject" -WaitMutex
+"$UE/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" "C:/path/Game.uproject" -ExecCmds="Automation RunTest Game;Quit" -ReportExportPath="C:/path/report" -unattended -nullrhi -nosplash -log
+"$UE/Engine/Build/BatchFiles/RunUAT.bat" BuildCookRun -project="C:/path/Game.uproject" -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -archive -archivedirectory="C:/path/build"
 ```
 
-- El resultado de los tests se lee del JSON de `-ReportExportPath`, no solo del código de salida. Cero tests corridos
-  no es un pase.
-- Compilar y cocinar tarda: en segundo plano, y leer solo los errores del log.
-- El cook detecta referencias rotas que el editor tolera: correrlo antes de dar por listo un cambio de contenido.
-- Medir con `stat unit`, `stat game`, `stat gpu` y Unreal Insights, en un build Test o Development, no en el editor.
+- Read the test result from the `-ReportExportPath` JSON, not only from the exit code. Zero tests run is not a
+  pass.
+- Compiling and cooking take time: in the background, and read only the errors from the log.
+- The cook detects broken references that the editor tolerates: run it before calling a content change done.
+- Measure with `stat unit`, `stat game`, `stat gpu` and Unreal Insights, in a Test or Development build, not in the editor.

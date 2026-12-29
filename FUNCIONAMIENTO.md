@@ -1,222 +1,242 @@
-# Cómo funciona mrydex-ai
+# How mrydex-ai works
 
-El detalle de lo que hace el instalador. Para instalarlo y usarlo alcanza con el [README](./README.md).
+The detail of what the installer does. To install and use it, the [README](./README.md) is enough.
 
-## Dónde instala
+## Where it installs
 
-- **Skills**: `~/.claude/skills`, `~/.agents/skills` (Codex) y `~/.gemini/config/skills` (Antigravity: con
-  todos los agentes solo si existe `~/.gemini`; con `--agent antigravity` se crea). Con todos los agentes, además la carpeta de skills de cada agente presente: Gemini CLI, Cursor,
-  Copilot CLI, OpenCode, Kilo Code, Qwen Code, Windsurf y Kiro. Si una herramienta de terceros crea la carpeta de un
-  agente durante la corrida, sus skills se instalan en esa misma corrida.
-- **Subagentes**: carpeta `agents/` de Claude Code, Codex, Cursor, Gemini CLI, Antigravity y Copilot, solo si el
-  agente está. Claude Code recibe además un `Explore` propio en Haiku.
-- **Instrucciones globales**: un bloque entre `<!-- mrydex-ai:start -->` y `<!-- mrydex-ai:end -->` en
+- **Skills**: `~/.claude/skills`, `~/.agents/skills` (Codex) and `~/.gemini/config/skills` (Antigravity: with
+  all agents only if `~/.gemini` exists; with `--agent antigravity` it is created). With all agents, also the skill
+  folder of each agent present: Gemini CLI, Cursor, Copilot CLI, OpenCode, Kilo Code, Qwen Code, Windsurf and Kiro.
+  If a third-party tool creates the folder of an agent during the run, its skills are installed in that same run.
+- **Subagents**: the `agents/` folder of Claude Code, Codex, Cursor, Gemini CLI, Antigravity and Copilot, only if
+  the agent is there. Claude Code also gets its own `Explore` on Haiku.
+- **Global instructions**: a block between `<!-- mrydex-ai:start -->` and `<!-- mrydex-ai:end -->` in
   `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`, `~/.config/opencode/AGENTS.md`,
-  `~/.config/kilo/AGENTS.md`, `~/.qwen/QWEN.md` y `~/.copilot/copilot-instructions.md`. Lo demás del archivo no se toca.
-- **Binario**: `~/.mrydex-ai/bin/mrydex-ai` (`.exe` en Windows). `install` y `sync` dejan ahí una copia del que corrió.
-- **Hooks**: registrados en `~/.claude/settings.json` como `<binario> hook <nombre>` y `<binario> review hook-start|hook-stop`. La ruta va sin comillas si no las necesita, así la línea corre igual en sh, Git Bash y PowerShell; con espacios va entre comillas simples y, en Windows sin Git Bash, como `& '<binario>' …` con `"shell": "powershell"`.
-  Los scripts de Node que dejaban las versiones hasta la 4.2.9 (`~/.claude/hooks/mrydex-ai/` y `~/.mrydex-ai/review.js`)
-  se quitan en el primer `install` o `sync`.
-- **En el repo**: `.agents/skills/<skill>`, `skills/<skill>`, `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, las entradas
-  de IA en `.gitignore`, el grafo de graphify con un hook de git (post-commit) que lo mantiene al día, y las reglas
-  de caveman (salvo con `--no-external`). Solo el stack que el repo usa. Un archivo puente ajeno no se pisa.
-- **Comando `mrydex-ai`**: por `npx`, en el prefijo global de npm (un lanzador que corre el binario; se quita con
-  `npm uninstall -g mrydex-ai`) y el binario que bajó o compiló, en `~/.mrydex-ai/cache/`. Con `install.ps1`,
-  `install.sh` o `mrydex-ai update`, en `~/.mrydex-ai/bin`.
-- **Estado y copias**: `~/.mrydex-ai/state.json` y `~/.mrydex-ai/backups/`. La carpeta de cada skill se reemplaza entera en
-  `install` y `sync` y se borra en `uninstall`. Si le hiciste cambios después de instalar con 2.1.12 o más nueva, antes queda una copia en
-  `~/.mrydex-ai/editadas/` (esa carpeta no se poda sola). Si la copia falla, la skill no se toca. Recibos de revisión: `~/.mrydex-ai/reviews/`.
+  `~/.config/kilo/AGENTS.md`, `~/.qwen/QWEN.md` and `~/.copilot/copilot-instructions.md`. The rest of the file is
+  not touched.
+- **Binary**: `~/.mrydex-ai/bin/mrydex-ai` (`.exe` on Windows). `install` and `sync` leave there a copy of the one
+  that ran.
+- **Hooks**: registered in `~/.claude/settings.json` as `<binary> hook <name>` and
+  `<binary> review hook-start|hook-stop`. The path goes without quotes if it does not need them, so the line runs
+  the same in sh, Git Bash and PowerShell; with spaces it goes between single quotes and, on Windows without Git
+  Bash, as `& '<binary>' …` with `"shell": "powershell"`.
+  The Node scripts that versions up to 4.2.9 left (`~/.claude/hooks/mrydex-ai/` and `~/.mrydex-ai/review.js`)
+  are removed in the first `install` or `sync`.
+- **In the repo**: `.agents/skills/<skill>`, `skills/<skill>`, `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, the AI
+  entries in `.gitignore`, the graphify graph with a git hook (post-commit) that keeps it current, and the caveman
+  rules (except with `--no-external`). Only the stack the repo uses. A bridge file that is not ours is not
+  overwritten.
+- **`mrydex-ai` command**: through `npx`, in the global npm prefix (a launcher that runs the binary; it is removed
+  with `npm uninstall -g mrydex-ai`) and the binary it downloaded or compiled, in `~/.mrydex-ai/cache/`. With
+  `install.ps1`, `install.sh` or `mrydex-ai update`, in `~/.mrydex-ai/bin`.
+- **State and copies**: `~/.mrydex-ai/state.json` and `~/.mrydex-ai/backups/`. The folder of each skill is replaced
+  whole in `install` and `sync` and deleted in `uninstall`. If you changed it after installing with 2.1.12 or
+  newer, a copy is left first in `~/.mrydex-ai/editadas/` (that folder is not pruned by itself). If the copy fails,
+  the skill is not touched. Review receipts: `~/.mrydex-ai/reviews/`.
 
-Se respetan `CODEX_HOME`, `COPILOT_HOME` y `XDG_CONFIG_HOME` (OpenCode). `MRYDEX_AI_HOME` cambia la carpeta de estado.
-`MRYDEX_AI_NO_UPDATE_CHECK` con cualquier valor apaga la consulta de `mrydex-ai version` (y con ella `update` con el
-binario solo). `MRYDEX_AI_RELEASE_URL` y `MRYDEX_AI_VERSION_URL` cambian de dónde se bajan el binario y su
-versión (el lanzador de npx, `update`, `install.sh` e `install.ps1`); aceptan `file://`, para instalar sin red desde un
-release copiado a una carpeta (`<carpeta>/vX.Y.Z/` con los binarios y `checksums.txt`, y `<carpeta>/package.json`); `install.sh` lo hace con curl.
+`CODEX_HOME`, `COPILOT_HOME` and `XDG_CONFIG_HOME` (OpenCode) are respected. `MRYDEX_AI_HOME` changes the state
+folder. `MRYDEX_AI_NO_UPDATE_CHECK` with any value turns off the check of `mrydex-ai version` (and with it `update`
+with the binary alone). `MRYDEX_AI_RELEASE_URL` and `MRYDEX_AI_VERSION_URL` change where the binary and its
+version are downloaded from (the npx launcher, `update`, `install.sh` and `install.ps1`); they accept `file://`, to
+install without network from a release copied to a folder (`<folder>/vX.Y.Z/` with the binaries and
+`checksums.txt`, and `<folder>/package.json`); `install.sh` does it with curl.
 
-## Qué herramientas de terceros baja
+## Which third-party tools it downloads
 
-caveman, graphify (con uv o Python si falta), las skills externas de cada stack (seguridad, ponytail, agent-skills
-y, en frontend, animación, UI y navegador; en juegos, solo `security-audit`, ponytail, arquitectura y parte de agent-skills), los plugins `claude-code-setup` y `claude-security`, el MCP `context7`,
-el CLI de Claude Code, la CLI `agent-browser` (frontend) y Engram.
+caveman, graphify (with uv or Python if missing), the external skills of each stack (security, ponytail,
+agent-skills and, for frontend, animation, UI and browser; for games, only `security-audit`, ponytail, architecture
+and part of agent-skills), the `claude-code-setup` and `claude-security` plugins, the `context7` MCP, the Claude
+Code CLI, the `agent-browser` CLI (frontend) and Engram.
 
-En cada `install`, salvo con `--no-external`, quita las skills `task-observer` y las de Caveman Cloud (`caveman-setup`, `caveman-discover`,
-`caveman-evidence-review`, `caveman-manage`, `caveman-optimize`, `caveman-learn`), que no se usan. Los restos de Headroom se quitan en todo `install`.
+In each `install`, except with `--no-external`, it removes the `task-observer` skills and the Caveman Cloud ones
+(`caveman-setup`, `caveman-discover`, `caveman-evidence-review`, `caveman-manage`, `caveman-optimize`,
+`caveman-learn`), which are not used. The leftovers of Headroom are removed in every `install`.
 
-Las skills externas se bajan del commit revisado de cada repo (`pinned` en `internal/installer/externalskills.go`): un cambio
-posterior en esos repos no llega hasta que una versión de mrydex-ai sube el commit. El resto (caveman, graphify, los
-plugins, `context7`, el CLI de Claude Code, `agent-browser` y Engram) se baja en su última versión, sin fijar: quien
-controle uno de esos repos o paquetes puede correr código en tu máquina. Engram, uv y el binario de mrydex-ai se verifican contra el SHA-256 que publica su mismo release. Las skills de terceros que su autor
-marcó solo para `/nombre` quedan también disponibles para que el agente las cargue solo.
+The external skills are downloaded from the reviewed commit of each repo (`pinned` in
+`internal/installer/externalskills.go`): a later change in those repos does not arrive until a version of
+mrydex-ai raises the commit. The rest (caveman, graphify, the plugins, `context7`, the Claude Code CLI,
+`agent-browser` and Engram) is downloaded at its latest version, not pinned: whoever controls one of those repos or
+packages can run code on your machine. Engram, uv and the mrydex-ai binary are verified against the SHA-256 that
+their own release publishes. The third-party skills that their author marked only for `/name` are also left
+available for the agent to load by itself.
 
-No instala herramientas de pentest dinámico. Antes de una release, opcional: Shannon (`KeygraphHQ/shannon`) o ARTEX
-(`BaaRai/ARTEX`) contra staging, nunca producción, y solo con autorización escrita: lanzan ataques reales, modifican
-datos y consumen API del LLM.
+It does not install dynamic pentest tools. Before a release, optional: Shannon (`KeygraphHQ/shannon`) or ARTEX
+(`BaaRai/ARTEX`) against staging, never production, and only with written authorization: they launch real attacks,
+modify data and consume the LLM's API.
 
-## Qué cambia en Claude Code
+## What it changes in Claude Code
 
-En `~/.claude/settings.json`: autocompactación al 40%, subagentes sin modelo propio en Sonnet, skills del
-paquete listadas solo por nombre (el presupuesto del listado sube al 2,5%), reglas `deny` de secretos y de borrados de raíz o home, y permiso para `graphify query`, `update`,
-`explain` y `path`. Un valor que ya tenías no se pisa.
+In `~/.claude/settings.json`: autocompaction at 40%, subagents with no model of their own on Sonnet, the package's
+skills listed only by name (the listing budget goes up to 2.5%), `deny` rules for secrets and for deletions of
+root or home, and permission for `graphify query`, `update`, `explain` and `path`. A value you already had is not
+overwritten.
 
-Modo de permisos: pone `permissions.defaultMode: auto` solo si no tenías un modo. En ese modo un clasificador de
-Claude Code revisa cada acción y frena las riesgosas; las reglas `deny` siguen valiendo. Claude Code pide aceptarlo
-la primera vez; si tu cuenta, modelo o versión no lo tiene, arranca en el modo normal, sin error. `--no-auto` quita
-el modo que puso el instalador y no pone ninguno; `--bypass` pone `bypassPermissions` (sin revisión ni aprobación,
-pensado para contenedores o máquinas aisladas); `--auto` vuelve al modo por defecto. Lo elegido se recuerda en las
-corridas siguientes. Un `bypassPermissions` que puso una versión hasta la 2.1.6 pasa a `auto` al actualizar.
-`uninstall` quita el modo que puso el instalador.
+Permission mode: it sets `permissions.defaultMode: auto` only if you had no mode. In that mode a Claude Code
+classifier reviews each action and stops the risky ones; the `deny` rules still apply. Claude Code asks you to
+accept it the first time; if your account, model or version does not have it, it starts in the normal mode, with
+no error. `--no-auto` removes the mode the installer set and sets none; `--bypass` sets `bypassPermissions` (no
+review or approval, meant for containers or isolated machines); `--auto` goes back to the default mode. The choice
+is remembered in the following runs. A `bypassPermissions` set by a version up to 2.1.6 becomes `auto` on update.
+`uninstall` removes the mode the installer set.
 
-Uso del plan (`mrydex-ai usage on`, apagado por defecto): copia un mod a `~/.mrydex-ai/mods/uso-plan` y suma esa
-carpeta a `env.CLAUDE_CODE_PLUGIN_DIRS`, sin quitar las que ya tuvieras ahí. Claude Code lo carga en cada sesión
-nueva y dibuja arriba del prompt el uso de la sesión de 5 horas, de la semana y, si tu plan lo informa, de la semana
-de Fable. Para leerlo corre `claude -p "/usage"` desde tu home, como mucho una vez cada 5 minutos por sesión y solo
-mientras la usás: es un comando local, no un pedido al modelo. `usage off` y `uninstall` quitan la carpeta y la
-variable; `sync` e `install` lo dejan al día.
+Plan usage (`mrydex-ai usage on`, off by default): it copies a mod to `~/.mrydex-ai/mods/uso-plan` and adds that
+folder to `env.CLAUDE_CODE_PLUGIN_DIRS`, without removing the ones you already had there. Claude Code loads it in
+each new session and draws above the prompt the usage of the 5-hour session, of the week and, if your plan reports
+it, of the Fable week. To read it, it runs `claude -p "/usage"` from your home, at most once every 5 minutes per
+session and only while you use it: it is a local command, not a request to the model. `usage off` and `uninstall`
+remove the folder and the variable; `sync` and `install` keep it current.
 
-## Versión nueva
+## New version
 
-Ningún comando ni hook avisa de una versión nueva: `mrydex-ai version` consulta la última publicada cuando lo
-corrés. Del número de versión que se lee de GitHub solo se acepta la forma `X.Y.Z`.
+No command or hook tells you about a new version: `mrydex-ai version` checks the latest published one when you
+run it. Of the version number read from GitHub only the form `X.Y.Z` is accepted.
 
-Hasta la 4.0.37 se registraba un hook de inicio de sesión para ese aviso en Codex (`~/.codex/hooks.json`), Gemini
-CLI (`~/.gemini/settings.json`), Cursor (`~/.cursor/hooks.json`), Copilot CLI (`~/.copilot/hooks/mrydex-ai.json`)
-y Antigravity (`~/.gemini/config/hooks.json`). `install`, `sync` y `uninstall` quitan esa entrada y borran el
-archivo si quedó vacío; tus otros hooks no se tocan. Si el archivo no se puede editar (JSON roto u otra forma), avisa
-para que la quites a mano y deja `~/.mrydex-ai/update-notice.js` como un script que no consulta ni avisa, así el
-hook no falla.
+Up to 4.0.37 a session-start hook was registered for that notice in Codex (`~/.codex/hooks.json`), Gemini CLI
+(`~/.gemini/settings.json`), Cursor (`~/.cursor/hooks.json`), Copilot CLI (`~/.copilot/hooks/mrydex-ai.json`) and
+Antigravity (`~/.gemini/config/hooks.json`). `install`, `sync` and `uninstall` remove that entry and delete the
+file if it was left empty; your other hooks are not touched. If the file cannot be edited (broken JSON or another
+shape), it tells you to remove it by hand and leaves `~/.mrydex-ai/update-notice.js` as a script that neither
+checks nor notifies, so the hook does not fail.
 
-## Hooks de Claude Code: cuándo corren
+## Claude Code hooks: when they run
 
-| Momento | Qué hace |
+| When | What it does |
 | --- | --- |
-| Al abrir la sesión | Carga `tasks/lessons.md` del repo (si no está versionado en git ni es un enlace) y borra snapshots viejos de graphify. |
-| Antes de editar | `guard-secrets` frena secretos en lo que el agente edita y, en los comandos de terminal y los pedidos web (`WebFetch`, `WebSearch`), tokens y claves de formato conocido. En Angular, `guard-spec` pide confirmación para crear `*.spec.ts` o `*.test.ts`. |
-| Después de editar | Formatea: `dotnet format` si hay `.editorconfig`, prettier si el repo ya lo usa (corre el prettier que dejó `npm install` en un repo git, con la configuración del repo; uno versionado, fuera de un repo git, o si git no responde, no se ejecuta). |
-| Al terminar el turno | En Angular, `guard-rules` revisa las líneas agregadas. Si hubo un cambio de alto riesgo sin recibo, recuerda la revisión con evidencia. |
+| When the session opens | Loads the repo's `tasks/lessons.md` (if it is not versioned in git and is not a link) and deletes old graphify snapshots. |
+| Before an edit | `guard-secrets` stops secrets in what the agent edits and, in terminal commands and web requests (`WebFetch`, `WebSearch`), tokens and keys of a known format. In Angular, `guard-spec` asks for confirmation to create `*.spec.ts` or `*.test.ts`. |
+| After an edit | Formats: `dotnet format` if there is an `.editorconfig`, prettier if the repo already uses it (it runs the prettier that `npm install` left in a git repo, with the repo's configuration; one that is versioned, outside a git repo, or when git does not answer, is not run). |
+| When the turn ends | In Angular, `guard-rules` checks the added lines. If there was a high-risk change without a receipt, it reminds about the review with evidence. |
 
-`guard-secrets` es una red de seguridad, no una barrera. El recibo de `review run` guarda el comando sin los valores
-que reconoce como secreto; `-p valor` fuera de `docker login`, `az login`, `mysql`, `mysqldump` y `mysqladmin`
-(pegada), `sqlcmd`, `osql` y `bcp` (estos tres, `-P`) no se reconoce (de `dotnet user-secrets set` se tapan la clave y
-el valor), y un valor sin comillas termina en el primer espacio. Dos comandos que solo difieren en ese valor cuentan
-como la misma verificación: vale la última corrida.
+`guard-secrets` is a safety net, not a barrier. The receipt of `review run` saves the command without the values
+it recognizes as a secret; `-p value` outside `docker login`, `az login`, `mysql`, `mysqldump` and `mysqladmin`
+(attached), `sqlcmd`, `osql` and `bcp` (these three, `-P`) is not recognized (of `dotnet user-secrets set` the key
+and the value are covered), and a value without quotes ends at the first space. Two commands that differ only in
+that value count as the same verification: the last run is the one that counts.
 
-## Revisión con evidencia: cómo se dispara
+## Review with evidence: how it is triggered
 
-Las instrucciones globales que deja `install` le indican al agente seguir los pasos de la revisión cuando la pedís, y
-también solo cuando el cambio es de riesgo alto. En Claude Code, además, un hook se lo recuerda si termina un cambio
-de riesgo alto sin recibo.
+The global instructions that `install` leaves tell the agent to follow the steps of the review when you ask for
+it, and also by itself when the change is high risk. In Claude Code, in addition, a hook reminds it if it ends a
+high-risk change without a receipt.
 
-Los revisores son subagentes: el flujo completo corre en Claude Code y en Codex. Sin `mrydex-ai`, el agente puede
-revisar igual, pero a su manera: sin medir el riesgo, sin revisores fijos y sin recibo.
+The reviewers are subagents: the full flow runs in Claude Code and in Codex. Without `mrydex-ai`, the agent can
+still review, but in its own way: without measuring the risk, without fixed reviewers and without a receipt.
 
-Si después de dos correcciones los revisores siguen confirmando hallazgos, el agente deja de corregir y te informa lo
-que queda abierto: decidís vos.
+If after two corrections the reviewers still confirm findings, the agent stops correcting and tells you what is
+still open: you decide.
 
-## Comandos y opciones
+## Commands and options
 
-La lista de comandos está en el [README](./README.md#comandos); `mrydex-ai help` muestra lo mismo que estas tablas.
+The list of commands is in the [README](./README.md#commands); `mrydex-ai help` shows the same as these tables.
 
-| Opción de `install` | Qué hace |
+| `install` option | What it does |
 | --- | --- |
-| `-s, --stack back\|front\|game\|all` | Stack a instalar. Acepta varios con coma: `back,front`. Sin esta opción van todos, también en `update`. Con `--stack` solo se suman los nombrados; para quitar uno, `uninstall --stack`. |
-| `-a, --agent <nombre>` | `all`, `claude`, `codex`, `antigravity`, `cursor` (o `windsurf`), `universal` (o `copilot`). Acepta varios con coma. `cursor`, `windsurf`, `universal` y `copilot` equivalen a `all`. |
-| `-y, --yes` | Sin preguntar: todos los stacks y agentes. En `uninstall`, sin pedir confirmación. |
-| `-g, --global` | Solo el home, aunque estés en un repo. |
-| `-w, --workspace` (o `-b, --bridge`) | También en el repo actual, con archivos puente (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`). Dentro de un repo git ya es así con `--agent all`, `codex`, `cursor`, `windsurf`, `universal` o `copilot`. |
-| `-t, --target <ruta>` | Solo copia las skills a `<ruta>/<skill>`. No configura nada más. |
-| `--no-memory` / `--memory` | Sin memoria persistente / con memoria. |
-| `--no-auto` / `--auto` | Sin modo de permisos en Claude Code / con el modo `auto` (por defecto). |
-| `--bypass` | Claude Code en `bypassPermissions`: las herramientas corren sin revisión ni aprobación. |
-| `--no-external` | No baja caveman, skills externas, plugins, context7, el CLI de Claude Code, `agent-browser` ni la memoria. Graphify se instala igual. |
-| `--advisor <modelo>` | Claude Code: advisor (`fable`, `opus`, `sonnet`, `off`). Sin el flag no se configura. |
+| `-s, --stack back\|front\|game\|all` | Stack to install. Accepts several with a comma: `back,front`. Without this option all of them go, also in `update`. With `--stack` only the ones named are added; to remove one, `uninstall --stack`. |
+| `-a, --agent <name>` | `all`, `claude`, `codex`, `antigravity`, `cursor` (or `windsurf`), `universal` (or `copilot`). Accepts several with a comma. `cursor`, `windsurf`, `universal` and `copilot` are the same as `all`. |
+| `-y, --yes` | Without asking: all stacks and agents. In `uninstall`, without asking for confirmation. |
+| `-g, --global` | Only the home, even inside a repo. |
+| `-w, --workspace` (or `-b, --bridge`) | Also in the current repo, with bridge files (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`). Inside a git repo it is already so with `--agent all`, `codex`, `cursor`, `windsurf`, `universal` or `copilot`. |
+| `-t, --target <path>` | Only copies the skills to `<path>/<skill>`. Configures nothing else. |
+| `--no-memory` / `--memory` | Without persistent memory / with memory. |
+| `--no-auto` / `--auto` | Without a permission mode in Claude Code / with the `auto` mode (default). |
+| `--bypass` | Claude Code in `bypassPermissions`: tools run without review or approval. |
+| `--no-external` | Does not download caveman, external skills, plugins, context7, the Claude Code CLI, `agent-browser` or the memory. Graphify is installed anyway. |
+| `--advisor <model>` | Claude Code: advisor (`fable`, `opus`, `sonnet`, `off`). Without the flag none is configured. |
 
-| Opción de `uninstall` | Qué hace |
+| `uninstall` option | What it does |
 | --- | --- |
-| `-s, --stack <nombre>` | Quita solo ese stack y deja los demás. |
-| `--all` | También las skills externas, los plugins de Claude Code y el MCP context7. |
-| `-y, --yes` | Sin pedir confirmación. |
+| `-s, --stack <name>` | Removes only that stack and keeps the others. |
+| `--all` | Also the external skills, the Claude Code plugins and the context7 MCP. |
+| `-y, --yes` | Without asking for confirmation. |
 
-| Opción común | Qué hace |
+| Common option | What it does |
 | --- | --- |
-| `--dry-run` | Muestra qué haría, sin escribir cambios. Lo aceptan todos los comandos menos `review`. |
-| `-v, --version` | Muestra la versión del paquete. |
-| `-h, --help` | Muestra la ayuda. |
+| `--dry-run` | Shows what it would do, without writing changes. All commands accept it except `review`. |
+| `-v, --version` | Shows the package version. |
+| `-h, --help` | Shows the help. |
 
-## Subagentes
+## Subagents
 
-Se piden por nombre en el mensaje, por ejemplo "revisá este cambio con `auditor-sql`". En Codex los nombres
-llevan guion bajo: `auditor_sql`.
+They are asked for by name in the message, for example "review this change with `auditor-sql`". In Codex the names
+use an underscore: `auditor_sql`.
 
-- Para cualquier stack: `investigador`, `ejecutor`, `revisor-checklist`, `auditor-contrato-api`, `revisor-auth`.
-  `ejecutor` y `revisor-checklist` traen las reglas de los stacks instalados. Migrar (.NET o Angular),
-  escribir los tests que faltan y crear o arreglar un pipeline también se piden a `ejecutor`: el pedido
-  dice qué tipo de trabajo es.
+- For any stack: `investigador`, `ejecutor`, `revisor-checklist`, `auditor-contrato-api`, `revisor-auth`.
+  `ejecutor` and `revisor-checklist` bring the rules of the installed stacks. Migrating (.NET or Angular), writing
+  the missing tests and creating or fixing a pipeline are also asked of `ejecutor`: the request says what kind of
+  work it is.
 - Backend: `auditor-sql`.
-- Revisión con evidencia: `revisor-confiabilidad`, `revisor-riesgo`, `refutador`.
+- Review with evidence: `revisor-confiabilidad`, `revisor-riesgo`, `refutador`.
 
-## Memoria, doctor, estado y revisión: la letra chica
+## Memory, doctor, state and review: the fine print
 
-- **Memoria**: el binario de Engram va a `%LOCALAPPDATA%\engram\bin` o `~/.local/bin`; cada `install` o `update`
-  lo lleva al último release si quedó viejo. El MCP `engram` se registra en
-  Claude Code, Codex, Cursor y Gemini CLI, en los que estén. El protocolo de uso va en las instrucciones globales de
-  Claude Code, Codex y Gemini CLI: ahí el agente busca y guarda solo. Cursor tiene las herramientas, sin el protocolo. `sync` y `--no-external` no la bajan. Un `uninstall`
-  completo quita el MCP, no el binario ni lo guardado; con `--stack` y otro stack instalado, la memoria queda.
-- **`doctor`** chequea: estado y versión, skills por agente, subagentes y bloque global de Claude Code, hooks, reglas
-  `deny`, `context7`, graphify, memoria (binario y MCP en Claude Code, Cursor y Gemini CLI), el mod del uso del plan
-  si está activado y el grafo del repo.
-- **Estado**: `state.json` guarda stacks, agentes, repos, archivos del paquete y lo que agregó a `settings.json`. Una
-  corrida que no cambia nada no deja copia. Si una corrida falla a mitad, tus archivos vuelven solos.
-- **`uninstall`** no toca graphify, caveman, el binario de Engram, los recibos de revisión, las copias de seguridad
-  (`backups/`) ni las copias de skills que habías editado (`editadas/`).
-- **Menú**: sale solo la primera vez, sin opciones y con terminal. Después, `install` repite lo ya instalado.
-- **Revisión**: es de riesgo alto un cambio en autenticación o permisos, SQL o migraciones, contratos de API,
-  entrega o entorno, concurrencia, o de más de 400 líneas. Para aprobar hace falta un `ok` de cada revisor y un
-  `run -- <comando>` que pase.
-- **Paquetes anteriores**: `install` reemplaza lo que dejaron `skills-backend-mrydex` y `skills-frontend-mrydex`.
+- **Memory**: the Engram binary goes to `%LOCALAPPDATA%\engram\bin` or `~/.local/bin`; each `install` or `update`
+  takes it to the latest release if it was old. The `engram` MCP is registered in Claude Code, Codex, Cursor and
+  Gemini CLI, in the ones that are there. The usage protocol goes in the global instructions of Claude Code, Codex
+  and Gemini CLI: there the agent searches and saves by itself. Cursor has the tools, without the protocol. `sync`
+  and `--no-external` do not download it. A full `uninstall` removes the MCP, not the binary or what is saved;
+  with `--stack` and another stack installed, the memory stays.
+- **`doctor`** checks: state and version, skills per agent, subagents and global block of Claude Code, hooks,
+  `deny` rules, `context7`, graphify, memory (binary and MCP in Claude Code, Cursor and Gemini CLI), the plan usage
+  mod if it is on and the repo's graph.
+- **State**: `state.json` keeps stacks, agents, repos, the package's files and what it added to `settings.json`. A
+  run that changes nothing leaves no copy. If a run fails halfway, your files go back by themselves.
+- **`uninstall`** does not touch graphify, caveman, the Engram binary, the review receipts, the backup copies
+  (`backups/`) or the copies of skills you had edited (`editadas/`).
+- **Menu**: it shows only the first time, with no options and with a terminal. After that, `install` repeats what
+  is already installed.
+- **Review**: a change is high risk when it touches authentication or permissions, SQL or migrations, API
+  contracts, delivery or environment, concurrency, or has more than 400 lines. To approve, an `ok` from each
+  reviewer and a `run -- <command>` that passes are needed.
+- **Earlier packages**: `install` replaces what `skills-backend-mrydex` and `skills-frontend-mrydex` left.
 
-## Para quien mantiene el repo
+## For whoever maintains the repo
 
-Hace falta Go 1.24+ (y Node solo para probar el lanzador de npx). Antes de terminar un cambio: corre `go vet`, el
-chequeo del paquete (`go run ./cmd/dev check`) y las pruebas, con el ciclo completo en un home temporal.
+Go 1.24+ is needed (and Node only to test the npx launcher). Before finishing a change: it runs `go vet`, the
+package check (`go run ./cmd/dev check`) and the tests, with the full cycle in a temporary home.
 
 ```bash
 npm test
 ```
 
-Publicar una versión: subir `version` en `package.json`, copiarla a las skills, hacer el commit y crear el tag
-anotado `vX.Y.Z`. El comando `mrydex-ai` se instala desde ese tag; `mrydex-ai version` lee el `package.json` de `main` (por `npx`) o el del último release (binario solo) y, si no puede, esos tags. Todo cambio en lo que lleva el binario (`cmd/`, `internal/`, `skills/`, `templates/`, `mods/`) sube la versión: el lanzador y `update` eligen el binario por versión, y el CI frena el PR que no la sube. Con `npm version` los pasos van juntos.
+Publishing a version: raise `version` in `package.json`, copy it to the skills, make the commit and create the
+annotated tag `vX.Y.Z`. The `mrydex-ai` command is installed from that tag; `mrydex-ai version` reads the
+`package.json` of `main` (through `npx`) or the one of the latest release (binary alone) and, if it cannot, those
+tags. Every change in what the binary carries (`cmd/`, `internal/`, `skills/`, `templates/`, `mods/`) raises the
+version: the launcher and `update` choose the binary by version, and the CI stops the PR that does not raise it.
+With `npm version` the steps go together.
 
-Los binarios los publica el CI: en cada push a `main`, `.github/workflows/release.yml` mira la versión de
-`package.json` y, si todavía no tiene release, compila las seis plataformas (Windows, Linux y macOS, en amd64 y arm64)
-y publica el release `vX.Y.Z` con `checksums.txt`. Hasta que ese release existe (unos minutos después del push),
-`npx` compila con Go si está instalado y, si no, avisa.
+The binaries are published by the CI: on each push to `main`, `.github/workflows/release.yml` looks at the version
+in `package.json` and, if it has no release yet, compiles the six platforms (Windows, Linux and macOS, on amd64
+and arm64) and publishes the release `vX.Y.Z` with `checksums.txt`. Until that release exists (a few minutes after
+the push), `npx` compiles with Go if it is installed and, if not, says so.
 
 ```bash
 npm version minor
 ```
 
-Subir el commit y el tag.
+Push the commit and the tag.
 
 ```bash
 git push --follow-tags
 ```
 
-Si subiste la versión a mano, copiala a las skills.
+If you raised the version by hand, copy it to the skills.
 
 ```bash
 npm run sync-version
 ```
 
-Y crear el tag anotado (`--follow-tags` no sube los livianos).
+And create the annotated tag (`--follow-tags` does not push lightweight ones).
 
 ```bash
 git tag -a vX.Y.Z -m "X.Y.Z"
 ```
 
-## Si falta el comando `mrydex-ai`
+## If the `mrydex-ai` command is missing
 
-`install` lo deja instalado en el npm global cuando corre por `npx`. Con el binario solo, el comando es
-`~/.mrydex-ai/bin/mrydex-ai`: `install` avisa si esa carpeta no está en el `PATH`. No lo instala con `--no-external`, con `--dry-run`, en un servidor
-de CI o si npm falla (avisa el motivo). En ese caso cada comando se corre con
-`npx -y --allow-git=root github:MRydex/mrydex-ai <comando>`. Con `--no-external`, `doctor` marca en falta `context7`, la
-memoria y, en frontend, `agent-browser`: es lo esperado. `doctor` sale con código 1 si falta algo.
+`install` leaves it installed in the global npm when it runs through `npx`. With the binary alone, the command is
+`~/.mrydex-ai/bin/mrydex-ai`: `install` warns if that folder is not in the `PATH`. It does not install it with
+`--no-external`, with `--dry-run`, on a CI server or if npm fails (it says why). In that case each command is run
+with `npx -y --allow-git=root github:MRydex/mrydex-ai <command>`. With `--no-external`, `doctor` marks `context7`,
+the memory and, for frontend, `agent-browser` as missing: that is expected. `doctor` exits with code 1 if
+something is missing.

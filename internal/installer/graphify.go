@@ -1,7 +1,7 @@
 package installer
 
-// Graphify: instala el CLI (paquete PyPI "graphifyy") con el primer instalador de Python que funcione
-// y arma el grafo del repo. Trae uv o el Python oficial si la máquina no tiene ninguno.
+// Graphify: installs the CLI (PyPI package "graphifyy") with the first Python installer that works
+// and builds the repo graph. It brings uv or the official Python if the machine has neither.
 
 import (
 	"os"
@@ -14,10 +14,10 @@ import (
 	"github.com/MRydex/mrydex-ai/internal/jsre"
 )
 
-// Instaladores Python en orden de preferencia para un paquete PyPI
-// pip solo con wheels precompilados: con un Python más nuevo que los wheels publicados (ej. 3.15),
-// pip intenta compilar tree-sitter / pyyaml y falla sin Visual C++ Build Tools. Así falla rápido y
-// pasa a uv, que usa su propio Python 3.13.
+// Python installers in order of preference for a PyPI package
+// pip only with prebuilt wheels: with a Python newer than the published wheels (e.g. 3.15),
+// pip tries to compile tree-sitter / pyyaml and fails without Visual C++ Build Tools. This way it fails fast and
+// moves on to uv, which uses its own Python 3.13.
 var pipArgs = []string{"install", "--upgrade", "--only-binary=:all:"}
 
 func pipInstallArgs(pkg string, prefix ...string) []string {
@@ -25,14 +25,14 @@ func pipInstallArgs(pkg string, prefix ...string) []string {
 }
 
 func uvCandidate(pkg string) command {
-	// Python 3.13 propio de uv: el Python del sistema puede ser uno que las dependencias no soportan todavía
+	// uv's own Python 3.13: the system Python may be one the dependencies do not support yet
 	return command{name: "uv", args: []string{"tool", "install", "--upgrade", "--python", "3.13", pkg}}
 }
 
 func pipCandidates(pkg string) []command {
 	return []command{
-		// `pip` a secas va último: en Windows con Smart App Control, `pip.exe` no está firmado y cada intento
-		// muestra un aviso de Seguridad de Windows, aunque después se instale bien por `python -m pip`.
+		// Bare `pip` goes last: on Windows with Smart App Control, `pip.exe` is not signed and each attempt
+		// shows a Windows Security notice, even though it later installs fine through `python -m pip`.
 		{name: "python", args: pipInstallArgs(pkg, "-m", "pip")},
 		{name: "py", args: pipInstallArgs(pkg, "-m", "pip")},
 		{name: "python3", args: pipInstallArgs(pkg, "-m", "pip")},
@@ -43,13 +43,13 @@ func pipCandidates(pkg string) []command {
 
 func uvBinDir() string { return filepath.Join(homeDir(), ".local", "bin") }
 
-// Carpeta donde uv deja sus ejecutables. Se suma al PATH de este proceso: en una PC recién
-// preparada todavía no está y `graphify` no se encontraría aunque esté instalado.
+// Folder where uv leaves its executables. It is added to this process's PATH: on a freshly
+// prepared PC it is not there yet and `graphify` would not be found even if installed.
 func addUvBinToPath() { prependPath(uvBinDir()) }
 
-// uv de la última versión publicada, verificado con el `sha256.sum` del mismo release: un archivo
-// corrupto o cambiado en el camino no se instala. Sin curl, wget ni tar del sistema,
-// binario estático (musl) en Linux y sin admin. Clave: sistema y arquitectura de Go.
+// uv of the latest published version, verified with the `sha256.sum` of the same release: a corrupt
+// or changed file along the way is not installed. Without the system's curl, wget or tar,
+// static binary (musl) on Linux and without admin. Key: Go's system and architecture.
 const uvRelease = "https://github.com/astral-sh/uv/releases/latest/download"
 
 var uvTargets = map[string]string{
@@ -61,7 +61,7 @@ var uvTargets = map[string]string{
 	"linux-s390x": "s390x-unknown-linux-gnu",
 }
 
-// Copia uv y uvx del archivo descargado a binDir; false si no se pudieron extraer
+// Copies uv and uvx from the downloaded archive to binDir; false if they could not be extracted
 func copyUvBinaries(archivePath, workDir, binDir string) bool {
 	if runtime.GOOS == "windows" {
 		if !extractZip(archivePath, workDir) {
@@ -84,13 +84,13 @@ func copyUvBinaries(archivePath, workDir, binDir string) bool {
 	return true
 }
 
-// Sin Python ni uv: instala uv en ~/.local/bin (mismo lugar que su instalador oficial), que trae su
-// propio Python 3.13.
+// Without Python or uv: installs uv in ~/.local/bin (same place as its official installer), which brings its
+// own Python 3.13.
 func bootstrapUv() bool {
 	platform := runtime.GOOS + "-" + runtime.GOARCH
 	target := uvTargets[platform]
 	if target == "" {
-		logWarn("uv no publica binario para %s: instalar Python 3.11.5 a 3.14 con pip", platform)
+		logWarn("uv does not publish a binary for %s: install Python 3.11.5 to 3.14 with pip", platform)
 		return false
 	}
 	archive := "uv-" + target + pick(runtime.GOOS == "windows", ".zip", ".tar.gz")
@@ -99,11 +99,11 @@ func bootstrapUv() bool {
 	archivePath := filepath.Join(workDir, archive)
 	sumsPath := filepath.Join(workDir, "sha256.sum")
 	if !download(uvRelease+"/"+archive, archivePath) || !download(uvRelease+"/sha256.sum", sumsPath) {
-		logWarn("No se pudo descargar uv de GitHub (¿sin red o proxy?)")
+		logWarn("Could not download uv from GitHub (no network or proxy?)")
 		return false
 	}
 	if !checksumMatches(archive, archivePath, sumsPath) {
-		logWarn("uv descargado no coincide con su SHA-256 publicado: no se instaló")
+		logWarn("The downloaded uv does not match its published SHA-256: not installed")
 		return false
 	}
 	check(os.MkdirAll(uvBinDir(), 0o755))
@@ -113,18 +113,18 @@ func bootstrapUv() bool {
 	addUvBinToPath()
 	ok := runCommand("uv", "--version").ok
 	if ok {
-		logOk("uv instalado")
+		logOk("uv installed")
 	}
 	return ok
 }
 
 var uvUpdated bool
 
-// Instala un paquete PyPI con el primer instalador que funcione; si no hay uv, lo trae y reintenta.
-// Devuelve la salida del último intento fallido para mostrar la causa real.
+// Installs a PyPI package with the first installer that works; if there is no uv, it brings it and retries.
+// Returns the output of the last failed attempt to show the real cause.
 func pipInstall(pkg string) (ok bool, lastError string) {
 	addUvBinToPath()
-	// uv se instala solo si falta: si ya está, se actualiza una vez por corrida (falla si vino de otro gestor)
+	// uv is installed only if missing: if already there, it is updated once per run (fails if it came from another manager)
 	if !uvUpdated && runCommand("uv", "--version").ok {
 		runCommand("uv", "self", "update")
 	}
@@ -144,7 +144,7 @@ func pipInstall(pkg string) (ok bool, lastError string) {
 	if !runCommand("uv", "--version").ok && bootstrapUv() && attempt(uvCandidate(pkg)) {
 		return true, lastError
 	}
-	// Por ruta absoluta: `python` a secas puede seguir resolviendo al alias de la Tienda (WindowsApps)
+	// By absolute path: bare `python` may keep resolving to the Store alias (WindowsApps)
 	if pythonDir := installSignedPython(pkg); pythonDir != "" {
 		lastError = ""
 		if attempt(command{name: filepath.Join(pythonDir, "python.exe"), args: pipInstallArgs(pkg, "-m", "pip")}) {
@@ -156,8 +156,8 @@ func pipInstall(pkg string) (ok bool, lastError string) {
 
 var officialPythonDir = regexp.MustCompile(`^Python3(\d+)$`)
 
-// Carpeta del Python oficial (por usuario o para todos), o "". Primero el 3.13 que instala winget:
-// uno más nuevo puede no tener wheels publicados todavía y pip fallaría con `--only-binary`.
+// Folder of the official Python (per user or for all), or "". First the 3.13 that winget installs:
+// a newer one may not have published wheels yet and pip would fail with `--only-binary`.
 func findOfficialPython() string {
 	rank := func(name string) int {
 		if name == "Python313" {
@@ -184,52 +184,52 @@ func findOfficialPython() string {
 
 var wingetAlreadyThere = jsre.Compile(`already installed|upgrade found|ya está instalado|actualización aplicable`, "i")
 
-// Windows con Smart App Control bloquea el Python que trae uv (no está firmado; "Una directiva de Control de
-// aplicaciones bloqueó este archivo", os error 4551). Plan B: el Python oficial (firmado por la PSF) por
-// winget, por usuario y sin admin, y se saca el shim roto de uv para que no tape al `graphify` de pip.
+// Windows with Smart App Control blocks the Python that uv brings (it is not signed; "Una directiva de Control de
+// aplicaciones bloqueó este archivo", os error 4551). Plan B: the official Python (signed by the PSF) through
+// winget, per user and without admin, and the broken uv shim is removed so it does not cover pip's `graphify`.
 func installSignedPython(pkg string) string {
 	if runtime.GOOS != "windows" || !runCommand("winget", "--version").ok {
 		return ""
 	}
-	say("  %sInstalando Python 3.13 oficial con winget (el de uv quedó bloqueado o no hay Python)...%s", dim, reset)
+	say("  %sInstalling official Python 3.13 with winget (the one from uv is blocked or there is no Python)...%s", dim, reset)
 	result := runCommand("winget", "install", "--id", "Python.Python.3.13", "-e", "--scope", "user", "--silent",
 		"--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity")
 	if !result.ok && !wingetAlreadyThere.MatchString(result.output) {
-		logWarn("winget no pudo instalar Python: %s", errorTail(result.output))
+		logWarn("winget could not install Python: %s", errorTail(result.output))
 		return ""
 	}
 	pythonDir := findOfficialPython()
 	if pythonDir == "" {
-		logWarn(`winget terminó, pero no hay Python en %%LOCALAPPDATA%%\Programs\Python ni en %%ProgramFiles%% (¿se instaló en el perfil de otro usuario?)`)
+		logWarn(`winget finished, but there is no Python in %%LOCALAPPDATA%%\Programs\Python or in %%ProgramFiles%% (was it installed in another user's profile?)`)
 		return ""
 	}
-	// La terminal actual no ve el PATH nuevo: se suman las carpetas de ese Python a este proceso
+	// The current terminal does not see the new PATH: the folders of that Python are added to this process
 	prependPath(pythonDir, filepath.Join(pythonDir, "Scripts"))
 	runCommand("uv", "tool", "uninstall", pkg)
-	logOk("Python oficial instalado en %s", pythonDir)
+	logOk("Official Python installed in %s", pythonDir)
 	return pythonDir
 }
 
-// 0 = todavía no se probó en esta corrida
+// 0 = not tried yet in this run
 var graphifyReady int
 
-// Por qué no quedó instalado graphify
+// Why graphify was not left installed
 func installFailureCause(pipOk bool, lastError string, graphifyCheck result) string {
 	if pipOk {
 		cause := errorTail(graphifyCheck.output)
 		if cause == "" {
-			cause = "no está en el PATH"
+			cause = "not in the PATH"
 		}
-		return "pip instaló el paquete, pero `graphify` no corre: " + cause
+		return "pip installed the package, but `graphify` does not run: " + cause
 	}
 	if lastError != "" {
 		return errorTail(lastError)
 	}
-	return "sin pip/python/uv y falló la instalación de uv"
+	return "no pip/python/uv and the uv installation failed"
 }
 
-// Copias globales de la skill de graphify que `graphify install --platform <clave>` refresca. La de Claude
-// Code la escribe `graphify install` a secas.
+// Global copies of the graphify skill that `graphify install --platform <key>` refreshes. Claude
+// Code's is written by a bare `graphify install`.
 var graphifyPlatforms = []struct {
 	platform string
 	dir      []string
@@ -247,9 +247,9 @@ func graphifySkillDirs() []string {
 	return dirs
 }
 
-// Lo que `graphify install` escribe en su SKILL.md y contradice el bloque global (§14.5): la descripción
-// manda al grafo antes que a grep, y un paso de la extracción grita su regla. Si graphify cambia ese texto,
-// el patrón no encuentra nada y el archivo queda como vino.
+// What `graphify install` writes in its SKILL.md and contradicts the global block (§14.5): the description
+// sends to the graph before grep, and an extraction step shouts its rule. If graphify changes that text,
+// the pattern finds nothing and the file is left as it came.
 var graphifySkillPatches = []struct {
 	from *regexp.Regexp
 	to   string
@@ -266,7 +266,7 @@ var graphifySkillPatches = []struct {
 
 func patchGraphifySkill(text string) string {
 	for _, patch := range graphifySkillPatches {
-		// Las posiciones se buscan con los fines de línea normalizados y valen para el texto original
+		// The positions are searched with normalized line endings and hold for the original text
 		if match := patch.from.FindStringIndex(lineEnds(text)); match != nil {
 			text = text[:match[0]] + patch.to + text[match[1]:]
 		}
@@ -274,7 +274,7 @@ func patchGraphifySkill(text string) string {
 	return text
 }
 
-// `graphify install` reescribe su SKILL.md entero: el parche va después de cada install.
+// `graphify install` rewrites its whole SKILL.md: the patch goes after each install.
 func patchGraphifySkills() {
 	for _, dir := range graphifySkillDirs() {
 		if file := filepath.Join(dir, "SKILL.md"); exists(file) {
@@ -283,14 +283,14 @@ func patchGraphifySkills() {
 	}
 }
 
-// Instala o actualiza el CLI de graphify (paquete PyPI "graphifyy") y su skill global.
+// Installs or updates the graphify CLI (PyPI package "graphifyy") and its global skill.
 func ensureGraphifyCli() bool {
 	if graphifyReady != 0 {
 		return graphifyReady > 0
 	}
 	graphifyReady = -1
 
-	say("\n%s%sGraphify:%s instalando/actualizando el CLI...", bold, cyan, reset)
+	say("\n%s%sGraphify:%s installing/updating the CLI...", bold, cyan, reset)
 	if opts.dryRun {
 		say("%s[dry-run] pip install --upgrade graphifyy && graphify install%s", dim, reset)
 		graphifyReady = 1
@@ -300,46 +300,46 @@ func ensureGraphifyCli() bool {
 	pipOk, lastError := pipInstall("graphifyy")
 	graphifyCheck := runCommand("graphify", "--help")
 	if !graphifyCheck.ok {
-		// Con pip en verde el error viejo de otro intento confunde: se muestra por qué no corre `graphify`
-		say("  %s⚠ No se pudo instalar graphify%s: %s", yellow, reset, installFailureCause(pipOk, lastError, graphifyCheck))
-		say("  %sInstalar a mano: Python 3.13 oficial (python.org o winget install Python.Python.3.13) y correr: pip install graphifyy && graphify install%s", dim, reset)
+		// With pip green, the old error of another attempt is confusing: it shows why `graphify` does not run
+		say("  %s⚠ Could not install graphify%s: %s", yellow, reset, installFailureCause(pipOk, lastError, graphifyCheck))
+		say("  %sInstall by hand: official Python 3.13 (python.org or winget install Python.Python.3.13) and run: pip install graphifyy && graphify install%s", dim, reset)
 		return false
 	}
 
 	runCommand("graphify", "install")
-	// `graphify install` solo refresca el agente detectado: las otras copias globales quedan viejas.
+	// `graphify install` only refreshes the detected agent: the other global copies are left stale.
 	for _, each := range graphifyPlatforms {
 		if existsIn(homeDir(), each.dir...) {
 			runCommand("graphify", "install", "--platform", each.platform)
 		}
 	}
 	patchGraphifySkills()
-	say("  %s✔%s graphify listo", green, reset)
+	say("  %s✔%s graphify ready", green, reset)
 	graphifyReady = 1
 	return true
 }
 
 var rebuiltNodes = regexp.MustCompile(`Rebuilt: (\d+) nodes`)
 
-// Infraestructura graphify de la skill (§14.5): hooks git y grafo inicial. Sin integración por agente.
+// Graphify infrastructure of the skill (§14.5): git hooks and initial graph. No per-agent integration.
 func setupGraphifyProject(projectRoot string) {
 	if !ensureGraphifyCli() {
 		return
 	}
 
 	hadGitattributes := existsIn(projectRoot, ".gitattributes")
-	say("\n%s%sGraphify en el proyecto:%s %s%s%s", bold, cyan, reset, dim, projectRoot, reset)
-	// Solo hooks git (reconstruyen el grafo sin LLM). Sin `graphify <agente> install` ni `--strict`: la regla la
-	// traen la skill y los templates; el hook `hook-guard` sumaba 130-180 tokens a cada tool call (§14.5).
+	say("\n%s%sGraphify in the project:%s %s%s%s", bold, cyan, reset, dim, projectRoot, reset)
+	// Git hooks only (they rebuild the graph without an LLM). Without `graphify <agent> install` or `--strict`: the rule is
+	// brought by the skill and the templates; the `hook-guard` hook added 130-180 tokens to every tool call (§14.5).
 	if opts.dryRun {
 		say("%s[dry-run] graphify hook install%s", dim, reset)
 		say("%s[dry-run] graphify update .%s", dim, reset)
 		return
 	}
 	hooksOk := runIn(projectRoot, "graphify", "hook", "install").ok
-	say("  %s%s hooks git", pick(hooksOk, green+"✔", yellow+"⚠"), reset)
+	say("  %s%s git hooks", pick(hooksOk, green+"✔", yellow+"⚠"), reset)
 
-	// Ignorar lo generado antes de armar el grafo, así no indexa los archivos de los agentes
+	// Ignore the generated files before building the graph, so it does not index the agents' files
 	if !hadGitattributes && existsIn(projectRoot, ".gitattributes") {
 		ensureAiGitignore(projectRoot, ".gitattributes")
 	} else {
@@ -348,8 +348,8 @@ func setupGraphifyProject(projectRoot string) {
 
 	build := runIn(projectRoot, "graphify", "update", ".")
 	if nodes := rebuiltNodes.FindStringSubmatch(build.output); build.ok && nodes != nil {
-		say("  %s✔%s grafo armado: %s nodos (sin LLM)", green, reset, nodes[1])
+		say("  %s✔%s graph built: %s nodes (no LLM)", green, reset, nodes[1])
 	} else {
-		say("  %s⚠%s No se pudo armar el grafo. Correr a mano: graphify update .", yellow, reset)
+		say("  %s⚠%s Could not build the graph. Run by hand: graphify update .", yellow, reset)
 	}
 }

@@ -7,6 +7,8 @@ This is a **game project** (Godot, Unity or Unreal). It follows the team convent
 repo's engine (`07-godot.md`, `08-unity.md` or `09-unreal.md`) and the one that matches the task. Never load all of them.
 The web skills (`develop-back`, `develop-front`) do not apply to the game's files, even if there is a `.csproj` or `.sln`.
 
+**Code in English, always**: every identifier (variables, functions, classes, types, files, folders, tables, columns) and every code comment is written in English, also in a repo that already has Spanish names. Only user-facing text (messages, labels, translations) follows the product's language. Spanish in code only when the user asks for it explicitly. Never rename what already exists without a request; a name that must match an existing one (column, stored procedure, JSON field, published route, saved-game id or key) keeps it.
+
 ## Golden Rules
 
 1. **Simulation does not know the view**: rules and state live in classes without nodes; scenes show and request (§1.1).

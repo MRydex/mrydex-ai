@@ -6,8 +6,8 @@ import (
 	"unsafe"
 )
 
-// isTerminal dice si hay alguien delante para contestar una pregunta: la entrada es una terminal, no un
-// archivo, un pipe ni /dev/null.
+// isTerminal says whether someone is there to answer a question: the input is a terminal, not a
+// file, a pipe or /dev/null.
 func isTerminal() bool {
 	var termios syscall.Termios
 	_, _, errno := syscall.Syscall(syscall.SYS_IOCTL, os.Stdin.Fd(), syscall.TCGETS, uintptr(unsafe.Pointer(&termios)))

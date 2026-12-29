@@ -1,9 +1,9 @@
 ---
 name: develop-back
 description: >
-  Convenciones del equipo para APIs backend .NET 10 (ASP.NET Core, Clean Architecture o MVC, mediator propio, FluentValidation, ProblemDetails, Dapper / EF Core, Key Vault, seguridad OWASP, xUnit + Moq, Azure DevOps con SonarCloud) y forma de trabajar del agente (caveman, graphify, subagentes). Usar siempre, antes de la primera herramienta, en cualquier repo con *.sln, *.csproj o Program.cs, para cualquier pedido: preguntas, explicaciones, revisión, depuración, refactor o cambios, aunque no mencione .NET. Incluye pedidos sobre endpoints, controllers, handlers, validación o errores; acceso a datos (SQL, stored procedures, transacciones, cache); contrato con el front (Request / Response, mapeo, paginado); configuración (appsettings, Options, secretos); integraciones (HttpClient, Polly); logging, tests o pipelines; seguridad de la API ("auditá la seguridad", "¿es seguro?"); y auditorías ("auditá", "optimizá", "limpiá"): calidad, eficiencia, código duplicado y sin uso. También NestJS (nest-cli.json). No en juegos.
+  Team conventions for .NET 10 backend APIs (ASP.NET Core, Clean Architecture or MVC, own mediator, FluentValidation, ProblemDetails, Dapper / EF Core, Key Vault, OWASP security, xUnit + Moq, Azure DevOps with SonarCloud) and the agent's way of working (caveman, graphify, subagents). Use always, before the first tool, in any repo with *.sln, *.csproj or Program.cs, for any request: questions, explanations, review, debugging, refactor or changes, even if it does not mention .NET. Includes requests about endpoints, controllers, handlers, validation or errors; data access (SQL, stored procedures, transactions, cache); the contract with the front (Request / Response, mapping, paging); configuration (appsettings, Options, secrets); integrations (HttpClient, Polly); logging, tests or pipelines; API security audits; and audits of quality, efficiency, duplicated and unused code, asked in English or Spanish. Also NestJS (nest-cli.json). Not in games.
 metadata:
-  version: 5.0.12
+  version: 5.0.13
   triggers:
     files:
       - "**/*.sln"
@@ -28,7 +28,9 @@ metadata:
       - sql
       - stored procedure
       - transacción
+      - transaction
       - validación
+      - validation
       - fluentvalidation
       - nestjs
       - typeorm
@@ -44,151 +46,342 @@ metadata:
       - request
       - response
       - mapeo
+      - mapping
       - logging
       - xunit
       - pipeline
       - sonarcloud
       - seguridad
+      - security
       - auditá
+      - audit
       - código sin usar
+      - unused code
       - código duplicado
+      - duplicated code
 ---
 
-# Desarrollo Backend — Buenas Prácticas del Equipo (.NET 10)
+# Backend Development — Team Best Practices (.NET 10)
 
-Convenciones **obligatorias** para APIs ASP.NET Core (.NET 10) y reglas de cómo trabaja el agente. Orden: reglas, modo de operación. Stack en §0; detalle en `references/`.
+**Mandatory** conventions for ASP.NET Core (.NET 10) APIs and rules for how the agent works. Order: rules, operating
+mode. Stack in §0; detail in `references/`.
 
-> **Repo NestJS** (`nest-cli.json` o `@nestjs/core` en `package.json`): es backend y lo rige [22-nestjs.md](./references/22-nestjs.md); leerla antes que el resto de este archivo. De acá aplican "Alcance de la skill", "Simplicidad", "Modo de operación" y "Antes de entregar", leyendo `dotnet build` / `dotnet test` como los scripts `build`, `lint` y `test` de `package.json`, xUnit + Moq como el runner del repo (§22.11), `dotnet list package` como `npm audit`, y el checklist como su bloque NestJS. **No aplican** la regla maestra, las 9 reglas de abajo (su traducción está en §22.0), §0 ni las referencias 01 a 10 y 15 a 20. Siguen aplicando flujo (§13, §14), PR (§21) y seguridad: de §11 solo el método (§11.1, §11.6), porque sus ejemplos son de C#; los controles, barridos y versiones mínimas de Nest están en §22.15. La tabla de §22.0 dice qué secciones de la 22 leer según el pedido. `develop-front` no se carga por tener TypeScript.
+> **NestJS repo** (`nest-cli.json` or `@nestjs/core` in `package.json`): it is backend and is governed by
+> [22-nestjs.md](./references/22-nestjs.md); read it before the rest of this file. From this file apply "Skill scope",
+> "Simplicity", "Operating mode" and "Before delivering", reading `dotnet build` / `dotnet test` as the `build`, `lint`
+> and `test` scripts of `package.json`, xUnit + Moq as the repo's runner (§22.11), `dotnet list package` as
+> `npm audit`, and the checklist as its NestJS block. **Do not apply** the master rule, the 9 rules below (their
+> translation is in §22.0), §0 or references 01 to 10 and 15 to 20. Still applying: workflow (§13, §14), PR (§21) and
+> security: from §11 only the method (§11.1, §11.6), because its examples are C#; the controls, sweeps and minimum
+> versions for Nest are in §22.15. The table in §22.0 says which sections of 22 to read according to the request.
+> `develop-front` is not loaded just because there is TypeScript.
 
-> **Regla maestra**: si .NET 10 tiene una forma moderna y segura (primary constructors, records, `IExceptionHandler`, `ProblemDetails`, Options con `ValidateOnStart`, typed `HttpClient`, `CancellationToken`, `CommandDefinition` de Dapper), **siempre usarla**. La forma legacy solo por interoperabilidad con código existente, justificada en el PR.
+> **Master rule**: if .NET 10 has a modern and safe way (primary constructors, records, `IExceptionHandler`,
+> `ProblemDetails`, Options with `ValidateOnStart`, typed `HttpClient`, `CancellationToken`, Dapper's
+> `CommandDefinition`), **always use it**. The legacy form only for interoperability with existing code, justified in
+> the PR.
 
-> **Alcance de la skill**:
+> **Skill scope**:
 >
-> - Las referencias son **convenciones con ejemplos**, no el código del proyecto. Nunca describir la app con los ejemplos: responder solo con lo que existe en el repo (`archivo:línea`); si no está, decirlo.
-> - Las reglas aplican al código que se escribe o modifica. Nombres y APIs de paquetes externos (NuGet públicos, `Corp.*` del feed privado) no se juzgan ni se renombran.
-> - `Corp` es un **placeholder** del prefijo de la empresa (`Corp.*`, `ICorpLoggerHandler`, `ICorpAuthHttpService`), igual que `MainDb`. En el repo, usar los nombres reales. En MVC también son placeholder `CorpController`, `RunAsUserAsync`, `CorpException`, `ICorpDb` y el resto de los tipos de §23: los reales se leen del archivo vecino.
-> - La skill no es motivo para negarse. Hacer lo pedido con las convenciones; si hay un enfoque mejor, proponerlo en una línea y el usuario decide. Única excepción: seguridad (§11).
-> - Deuda técnica conocida (§12) **no se repite** en código nuevo ni se arregla fuera de alcance: se reporta en una línea.
-> - **El repo manda sobre la forma.** Si el repo ya resuelve algo de otra manera (Minimal APIs, sin mediator, sin FluentValidation, sin `IExceptionHandler` propio, fakes en vez de Moq, otro naming de tests, otro esquema de auth, otra carpeta de docs), se sigue su patrón y no se introduce el de la skill. Ni el código ni sus comentarios citan la skill (`§6`, "según la skill"): el motivo se escribe con palabras propias. Las reglas de abajo son la forma por defecto en repos nuevos o que ya la usan. La seguridad no baja nunca: un endpoint nuevo queda al menos tan protegido como sus vecinos. En una auditoría, una convención de la skill que el repo no usa se reporta como mejora (BAJO), no como bug.
-> - **Pedido de solo lectura** (pregunta, explicación, revisión o auditoría "solo reportá"): no editar, no instalar, no escribir archivos. Buscar como en la regla 6 (`grep` / Glob; `graphify query` solo sin nombre conocido); lo que falte en `.gitignore`, herramientas o skills se reporta en una línea; `dotnet list package` con `--no-restore`, solo en una revisión o auditoría (si falla por falta de restore: versiones de los `.csproj` y avisar; en una pregunta o explicación `dotnet list package` no corre, ni se cargan skills externas de §14.9 salvo `security-audit` en modo guía (y `security-and-hardening` para el STRIDE) si la pregunta es de seguridad); lo que pediría tocar `.editorconfig` se revisa a mano.
-> - **Repo con front y back** (también se activa `develop-front`): cada skill rige sus archivos (esta, `.cs`, `.sql`, `appsettings`, pipelines); lo de "una vez por sesión" corre una sola vez.
+> - The references are **conventions with examples**, not the project's code. Never describe the app with the
+>   examples: answer only with what exists in the repo (`file:line`); if it is not there, say so.
+> - The rules apply to the code that is written or modified. Names and APIs of external packages (public NuGet,
+>   `Corp.*` from the private feed) are not judged or renamed.
+> - **Code in English, always.** Variables, functions, classes, types, files, folders, tables, columns and code
+>   comments are written in English, also in a repo that already has Spanish names: no programming in Spanish. Only
+>   the texts the user sees (messages, labels, translations) go in the product's language. Spanish in code only if the
+>   user explicitly asks for it for something specific. What already exists is not renamed without a request, and a
+>   name that must match an existing one (column, SP, JSON field, published route) keeps it.
+> - `Corp` is a **placeholder** for the company prefix (`Corp.*`, `ICorpLoggerHandler`, `ICorpAuthHttpService`), like
+>   `MainDb`. In the repo, use the real names. In MVC, `CorpController`, `RunAsUserAsync`, `CorpException`, `ICorpDb`
+>   and the rest of the types in §23 are also placeholders: the real ones are read from the neighboring file.
+> - The skill is no reason to refuse. Do what was asked with the conventions; if there is a better approach, propose it
+>   in one line and the user decides. Only exception: security (§11).
+> - Known technical debt (§12) **is not repeated** in new code nor fixed out of scope: it is reported in one line.
+> - **The repo rules on form.** If the repo already solves something another way (Minimal APIs, no mediator, no
+>   FluentValidation, no own `IExceptionHandler`, fakes instead of Moq, other test naming, another auth scheme, another
+>   docs folder), follow its pattern and do not introduce the skill's; the language of the code is not part of this:
+>   new code goes in English. Neither the code nor its comments cite the skill (`§6`, "per the skill"): the reason is
+>   written in your own words. The rules below are the default form in new repos or ones that already use it. Security
+>   is never lowered: a new endpoint ends up at least as protected as its neighbors. In an audit, a skill convention
+>   that the repo does not use is reported as an improvement (LOW), not as a bug.
+> - **Read-only request** (question, explanation, review or "solo reportá" audit): do not edit, do not install, do not
+>   write files. Search as in rule 6 (`grep` / Glob; `graphify query` only with no known name); what is missing in
+>   `.gitignore`, tools or skills is reported in one line; `dotnet list package` with `--no-restore`, only in a review
+>   or audit (if it fails for lack of restore: versions from the `.csproj` and warn; in a question or explanation
+>   `dotnet list package` does not run, and the external skills of §14.9 are not loaded except `security-audit` in
+>   guide mode (and `security-and-hardening` for STRIDE) if the question is about security); what would require
+>   touching `.editorconfig` is checked by hand.
+> - **Repo with front and back** (`develop-front` is also activated): each skill governs its files (this one, `.cs`,
+>   `.sql`, `appsettings`, pipelines); what says "once per session" runs only once.
 
-> **Simplicidad**: la solución más simple que resuelve lo pedido. Sin abstracciones, capas, genéricos, interfaces de un solo uso (salvo repositorios y clientes externos, que llevan interfaz por convención), patrones ni paquetes "por si acaso": se abstrae recién al segundo uso. Nada de Repository genérico, AutoMapper, MediatR, `Result<T>` ni buses nuevos si el repo no los usa (§13.7.1). En un repo nuevo: la forma elegida en §23.1 sí se crea (Clean, la forma por defecto: los 4 proyectos de §1 y el mediator mínimo de §4, Onion solo si el tipo de uso lo pide, §1.5; MVC: los 2 proyectos de §23.2); se borra lo de la plantilla de `dotnet new` (WeatherForecast, `UnitTest1`, comentarios de ejemplo); sin campos ni servicios que el pedido no nombra (fechas de auditoría, `TimeProvider`); comentarios en el idioma de los mensajes.
-
----
-
-## Forma de la arquitectura: Clean o MVC (leer siempre)
-
-Antes de la primera edición, ver qué forma tiene el repo (§23.1):
-
-- **Clean** (por defecto, con Onion como variante, §1.5): `Api` → `Application` (mediator, handlers) → `Domain`, `Infrastructure`. Rigen las reglas de abajo y 01 a 07.
-- **MVC**: `<Api>` (controllers sobre `CorpController`) → `<Datos>` (el proyecto de datos, con el nombre que tenga en el repo: `Interfaces/`, `Service/`, `Models/`) → `ICorpDb` → stored procedures. Rige [23](./references/23-arquitectura-mvc.md), que reemplaza a 01 §1 a §1.2 y §1.4, 03, 04, 05 §5.1 a §5.3, 06 y 07. De las reglas de abajo valen 1 (vía `RunAsUserAsync`, con el `try/catch` del repo en cada action), 3, 7, los tamaños de 8 y el orden estable de 9; 5 y 6 valen adaptadas (`CorpException` sin `ex.Message` al cliente, transacción del `ICorpDb`); el detalle, en §23.7.
-- **Repo nuevo**: preguntar cuál, con la recomendada de §23.1; sin usuario que responda, Clean. No se mezclan formas ni se migra sin pedido.
-
----
-
-## Las reglas que más se violan (leer siempre)
-
-Forma Clean. En MVC, ver el bloque de arriba.
-
-1. **Controllers delgados.** Action = recibir el request, `await mediator.Send(request, cancellationToken)`, mapear a `ActionResult`. Nunca lógica de negocio, SQL, `try/catch` ni validación en el controller: no se testea con el handler y duplica reglas. [03](./references/03-controllers.md).
-2. **`CancellationToken` de punta a punta.** Todo action lo recibe y lo pasa a `mediator.Send`, handler, repositorio (`CommandDefinition(..., cancellationToken: ...)`) y `HttpClient`. Nunca `CancellationToken.None` salvo en background sin request. [03](./references/03-controllers.md), [05](./references/05-data-access-dapper.md).
-3. **Nunca SQL concatenado con input.** Siempre parámetros (`@param` + objeto anónimo / `DynamicParameters`, o `FromSql` interpolado en EF) o `Dapper.SqlBuilder` / `Where` compuesto para filtros dinámicos. `ORDER BY` / columnas dinámicas solo desde whitelist. [05](./references/05-data-access-dapper.md), [11](./references/11-security.md).
-4. **Validar antes de tocar datos.** Todo request de escritura tiene `AbstractValidator<TRequest>` en `Dtos/<Feature>Dtos/Validators/`; el handler llama `Guard.AgainstInvalidSpecification(validator, request)` como primera línea (con `cancellationToken` si el Guard del repo lo recibe; el del equipo no, §12). Mensajes en `Domain/Structs/ErrorMessage.cs`, nunca literales sueltos. [06](./references/06-validation.md).
-5. **Errores con excepciones tipadas, respuesta `ProblemDetails`.** Lanzar `SystemValidationException` / `NotFoundException` / `CommandException` / `QueryException` / `ExternalApiException`; su `IExceptionHandler` arma el `ProblemDetails` y loguea. Nunca `BadRequest("texto")`, nunca `catch` vacío, nunca `ex.Message` / stack trace al cliente. [07](./references/07-errors-responses.md).
-6. **Transacción solo vía `IUnitOfWork`.** Multi-tabla con Dapper: `BeginTransaction` → repos de comando → `Commit`, con `Rollback` garantizado; con EF, un solo `SaveChangesAsync` (§15.5). Nunca `SqlConnection` / `SqlTransaction` a mano en un handler. [05](./references/05-data-access-dapper.md).
-7. **Nunca secretos en código ni en `appsettings*.json`.** `appsettings` guarda el **nombre** del secreto; el valor sale de Key Vault (`configuration[secretName]`); en un ambiente sin Key Vault, de variables de entorno (§8). Nunca loguear tokens, connection strings, CBU/CVU completos ni PII. [08](./references/08-configuration-di-secrets.md), [11](./references/11-security.md).
-8. **Nunca archivos monolíticos ni capas cruzadas.** Una clase por archivo (archivo = clase). Máximo: controller 150 líneas, handler 150, repositorio 250, clase 300, método 40. Dependencias hacia adentro: Api → Application → Domain; Infrastructure implementa interfaces de Application; Domain no referencia otros proyectos (§1.4). Si el dominio tiene reglas propias o lo usa más de un host, la forma es Onion (§1.5): se decide por tipo de uso al crear el repo. En MVC, las capas de §23.2. [01](./references/01-solution-structure.md), [02](./references/02-csharp-design.md).
-9. **Listados: paginados, con orden estable, y vacío ⇒ `204`.** `PagedResponse<T>` con `PageSize` máximo y `OrderBy` estable antes de `Skip` / `Take` (sin orden, las páginas repiten o saltean filas). Sin resultados: el handler devuelve `null` y el action responde `NoContent()`, con su `[ProducesResponseType(StatusCodes.Status204NoContent)]`. [03](./references/03-controllers.md), [04](./references/04-mediator-handlers.md), [06](./references/06-validation.md).
-
----
-
-## Modo de operación del agente
-
-Rige toda la sesión desde que la skill se carga. Para sesiones que no tocan .NET: archivos puente en el repo (`--bridge`: `CLAUDE.md`, `AGENTS.md`, `.cursorrules`).
-
-0. **Adaptarse al agente y modelos en uso.** Detectar el agente y los modelos disponibles. Nombres concretos (Opus, Sonnet, Haiku, `/compact`, `AskUserQuestion`, `SendMessage`, `Agent`) son **ejemplos**: traducir al equivalente; si no hay, fallback documentado. Cambia la sintaxis, no la regla. §14.7.
-1. **Caveman siempre, conciso y corto.** Todo lo que emite la skill, también reportes de subagentes. Sin relleno ni cortesías. Una línea de estado por fase o paso largo. Respuesta y reporte final: qué cambió, qué falló y qué decide el usuario, y nada más; auditorías, revisiones, hallazgos, seguridad y preguntas previas ocupan lo que necesiten; linkear archivos, no repetirlos. Términos técnicos, código y errores exactos. Nunca omitir negaciones. Prosa normal: advertencias de seguridad, acciones irreversibles, pasos cuyo orden la compresión haría ambiguo, cuando el usuario pide aclaración, y en código, commits, PRs y docs. §14.1.
-2. **Librerías: preguntar antes de investigar.** Primero otra sesión/agente abierto que ya trabaje con esa librería (Claude Code: `ListAgents` + `SendMessage`; si no hay ninguna, al paso siguiente sin preguntarle a sesiones ajenas) → código del repo que ya la usa → MCP de docs → XML docs en `~/.nuget/packages` → web (Microsoft Learn, repo oficial). `Corp.*` no tiene doc pública: sin MCP ni web; si no alcanza, preguntar al usuario. §14.2.
-3. **El modelo seleccionado orquesta, decide y siempre revisa; delega solo si ahorra tokens.** Delegar búsquedas/lecturas grandes (3+ archivos, logs de build, `dotnet test`, docs) y ediciones mecánicas en 8+ archivos a `Explore` (Claude Code; en el resto `investigador`), `ejecutor`, `revisor-checklist` (en 3 archivos delegar costó 38% más, §14.3.4). Regla práctica: delegar si lo que habría que leer es 3 veces o más lo que hace falta saber. Solo por un motivo nombrado (exploración grande, escritores en paralelo, respaldo de contexto, verificador de tarea de riesgo alto o de diff grande (3+ archivos) contra el checklist); ante la duda, lo hace el orquestador. 5+ unidades independientes en todo el codebase: proponer `/batch <instrucción>`. Contexto compartido en `tasks/brief-<tarea>.md`, con solo las reglas compactas que aplican. El ejecutor no adivina: si se traba devuelve `NECESITA_ADVISOR: <duda>`. El orquestador interviene tras la orientación, cuando el ejecutor se traba y antes de dar por terminado; advisor nativo: apagado por defecto, el instalador no lo configura (§14.3.4); si el usuario lo activó (`/advisor <modelo>`, solo uno de nivel superior al de la sesión), consultarlo solo en esos mismos momentos, nunca en pasos mecánicos; `/advisor off` lo quita. §14.3.
-4. **Preguntar todo antes de empezar.** En tareas no triviales, juntar las dudas que cambian el resultado (contrato del endpoint, rol, tabla/SP, cache sí/no) y preguntarlas de una vez, con opciones y una recomendada (Claude Code: `AskUserQuestion`). No preguntar lo que resuelve el repo (§13.6). Sin usuario que responda (ejecución desatendida): tomar la opción recomendada y listarla como supuesto en el reporte. Tarea **chica** si se retoma con el pedido + `git diff` (directo); **grande** si no (`odd/tasks/<feature>.md` con L1 literal, Specs, Tasks con riesgo y Log; tarea por tarea; commits de ~400 líneas). Revisión según riesgo trivial / medio / alto (§13.2, §13.3).
-5. **Autocompactar.** Al cerrar fase o antes de una tarea nueva: estado en `odd/tasks/<feature>.md` y proponer compactar con foco (Claude Code: `/compact Conservar: decisiones, archivos tocados, pendientes`; el agente no puede correrlo solo). Tarea nueva sin relación: proponer `/clear`. Nunca con un cambio a medio aplicar ni con pregunta pendiente. §14.4.
-6. **Graphify sin ceremonia.** Sin paso de arranque ni de cierre: el hook git actualiza el grafo en cada commit. Buscar por nombre con `grep` / `Glob`; `graphify query` solo para preguntas de flujo sin nombre conocido, con `graphify update .` justo antes y `--budget 800`; si devuelve nodos sin relación, `grep`. Si `graphify update .` falla (también con exit code 0: `Rebuild failed`, `worker failed`), avisar con el comando, el error exacto y la causa probable; nunca seguir en silencio. §14.5.
-7. **Herramientas del agente.** ponytail (código mínimo; `ponytail-review` sobre el diff en todo cambio no trivial, cargada en la misma tanda de llamadas que el build final, no en un turno aparte, §13.3); agent-skills por fase; en cada área, además de estas reglas, la skill externa que le toca según la tabla de [§14.9](./references/14-agent-efficiency.md#149-skills-externas-por-área) (gana la regla del repo); claude-code-setup: en un repo sin `.claude/`, ofrecerlo a lo sumo una vez por conversación y correrlo si el usuario acepta. Si falta una, instalarla y avisar en una línea (en un pedido de solo lectura no se instala: solo avisar). §14.8.
-8. **Seguridad siempre (Red + Blue Team).** Todo cambio pasa §11.1 antes de entregarse; riesgo alto suma revisión ofensiva profunda (§13.3). Nunca desactivar protecciones (validación de token, roles, TLS, parametrización). Nunca secretos en código ni en `appsettings*.json`. Toda vulnerabilidad se reporta, aunque esté fuera de alcance. "Auditá" a secas o pedido de seguridad ("auditá la seguridad", "¿es segura la app?", "pentest"): auditoría completa red + blue + network de §11.6, corrigiendo lo que esté en alcance. Pregunta sobre algo concreto ("¿es seguro X?"): solo reporte con fix propuesto y cobertura de la parte preguntada (sus áreas de la tabla), con `security-audit` en modo guía y sin herramientas profundas. Auditoría de solo lectura ("solo reportá") de una feature o del repo: §11.6 completo sin editar (paso 7), con la herramienta profunda de cada área sensible o con hallazgo (paso 4) y `security-audit` en modo guía (en solo lectura su corrida completa, que escribe un reporte, va solo si el usuario la pide; la auditoría que corrige la corre, paso 5). En toda auditoría, de cada fila va una skill por clase de ataque o control que aplica al alcance (esté el control o falte), no la fila entera (si varias cubren lo mismo basta una, la `offensive-*` primero), y si el barrido se delega la carga quien orquesta antes de delegar (§14.9). Nombrar una skill externa no alcanza: se carga antes de reportar (herramienta Skill, o leyendo el `SKILL.md` de la skill instalada en un agente que no la tiene) y no se saltea por costo: cargarla es leer una guía, lo caro es `claude-security` y la corrida completa de `security-audit` con subagentes. La cobertura nombra las que se cargaron; la que no está instalada se avisa en una línea (solo lectura no instala) y se anota en la cobertura. `claude-security` (escaneo multiagente, caro) solo con pedido explícito o si el usuario acepta su costo, también en la auditoría completa (§11.6 paso 5). **Auditoría de dependencias siempre**: una vez por sesión, en la primera tarea no trivial, tras cada cambio de paquetes y antes de entregar si se tocaron paquetes; reportar todo hallazgo (§11.4). [11](./references/11-security.md).
-9. **Archivos de IA en `.gitignore`.** Al empezar en un proyecto, verificar que excluya todo lo de IA y agentes (`.claude/`, `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `graphify-out/`, `odd/tasks/`, etc.) y agregar lo que falte en la primera tarea no trivial (tarea trivial: avisar en una línea). Preguntar antes de `git rm --cached`. §13.9.
-10. **Auditar = control de calidad completo.** Todo pedido de auditoría (solución completa, proyecto, feature o diff; sin alcance, la solución completa) revisa calidad, legibilidad y mantenimiento, escalabilidad, eficiencia, código duplicado y sin uso, e instrucciones de agentes con `/claude-api prompt-audit` (§13.10). Cada candidato verificado contra uso dinámico (assembly scanning, reflexión, mapeo por nombre); reporte con cobertura por área y `archivo:línea`. Corrige en tandas chicas sin cambiar comportamiento y con `dotnet test` en verde: borra lo sin uso, unifica duplicados, optimiza; pregunta antes solo contratos públicos, esquema o refactors grandes. "Auditá" a secas suma la auditoría de seguridad completa de §11.6 (regla 8); solo seguridad corre solo §11.6; solo calidad ("optimizá", "limpiá") suma la seguridad base (§11.1, §11.4).
-11. **Ciclo de trabajo.** Supuestos tomados sin preguntar: en una línea. Cada task con criterio de hecho ejecutable antes de programarla; dos fuentes que se contradicen se muestran y se pregunta, nunca se promedian; lo que responde un comando no lo responde el modelo; el reporte da tests pasados / fallados / salteados; warnings y tests se juzgan por fallas nuevas; 3 intentos fallidos sobre el mismo error = parar y reportar el bloqueo; al retomar, el commit de cada task de `odd/tasks/<feature>.md` contra `git log` y `dotnet build` (§13.2, §13.3, §13.6, §13.7). El reporte final lista las decisiones que el pedido no fijaba y qué cubrió y qué no cada chequeo en verde. Una corrección del usuario que sirva a sesiones futuras se registra en `tasks/lessons.md`, que se lee al arrancar; un tropiezo puntual no (§13.8). Antes del reporte final de un cambio no trivial: la revisión de su riesgo (`ponytail-review` como mínimo; riesgo alto, como auth, pipeline de `Program.cs`, SQL DDL o `.csproj`: la fila completa de §13.3) y la skill de §14.9 del área; lo que se salteó se dice.
-
-`§14.x` está en [14-agent-efficiency.md](./references/14-agent-efficiency.md); cada `§N.x`, en `references/NN-*.md`. Leer solo la sección necesaria.
+> **Simplicity**: the simplest solution that solves what was asked. No abstractions, layers, generics, single-use
+> interfaces (except repositories and external clients, which carry an interface by convention), patterns or packages
+> "just in case": abstract only at the second use. No generic Repository, AutoMapper, MediatR, `Result<T>` or new
+> buses if the repo does not use them (§13.7.1). In a new repo: the form chosen in §23.1 is created (Clean, the default
+> form: the 4 projects of §1 and the minimal mediator of §4, Onion only if the type of use calls for it, §1.5; MVC: the
+> 2 projects of §23.2); what comes from the `dotnet new` template is deleted (WeatherForecast, `UnitTest1`, sample
+> comments); no fields or services the request does not name (audit dates, `TimeProvider`); comments in English.
 
 ---
 
-## 0. Stack y supuestos del proyecto
+## Architecture form: Clean or MVC (always read)
 
-- **.NET 10 LTS** (`net10.0`), C# 14, `Nullable` e `ImplicitUsings` habilitados en todos los proyectos. Paquetes `Microsoft.*` (`Extensions`, `AspNetCore`, `EntityFrameworkCore`) en 10.x, alineados con el TFM.
-  - Repo en `net8.0`: seguir su TFM y paquetes 8.x. Migrar de TFM solo con pedido explícito (cambio de proyecto, no de feature). Sin features de C# 13/14 sobre `net8.0`.
-  - `net8.0` y `net9.0` están fuera de soporte desde el 10/11/2026 (sin parches de seguridad): se reporta como hallazgo de seguridad y se propone migrar a `net10.0` ([19](./references/19-migracion-dotnet.md)), sin migrar sin pedido (§11.4).
-  - Runtime mínimo en producción: el de §11.8. .NET 11 es STS y vence el mismo día que .NET 10 LTS (14/11/2028): se sube solo si hace falta una feature de 11 y con pedido.
-- **ASP.NET Core Web API** con controllers (`ControllerBase` + `[ApiController]`). No introducir Minimal APIs en un repo con controllers; si el repo ya usa Minimal APIs, seguir su forma ("El repo manda sobre la forma").
-- **Versionado por URL**: `Asp.Versioning.Mvc` (+ `.ApiExplorer` con `SubstituteApiVersionInUrl = true` para que el OpenAPI muestre `v1`; con la versión en la URL, `AssumeDefaultVersionWhenUnspecified` no aplica; con `Microsoft.AspNetCore.OpenApi`, `Asp.Versioning.OpenApi` + `MapOpenApi().WithDocumentPerVersion()`) → `api/v{version:apiVersion}/[controller]/[action]`, default `1.0`.
-- **Mediator propio** (`Application/Mediator`: `IMediator`, `IRequest<T>`, `IRequestHandler<TRequest,T>`). **No** MediatR.
-- **MVC** (repos con proyecto de datos sin `Application` ni mediator, §23): `CorpController` + `I<Feature>Service` + `ICorpDb` de la librería corporativa sobre stored procedures; sin mediator, FluentValidation ni Dapper. El resto de §0 vale igual, salvo lo que §23 reemplaza (§23.7).
-- **FluentValidation 12** (`AddValidatorsFromAssembly`, invocado vía `Guard`). Cultura `es`.
-- **Dapper** + `Microsoft.Data.SqlClient` + `Dapper.SqlBuilder` sobre SQL Server por defecto. **EF Core 10** solo en repos que ya tienen `DbContext`. No migrar de uno a otro ni mezclarlos en un feature sin pedido.
-- **Cache**: `IMemoryCache` vía `ICacheService`; Redis (`StackExchangeRedis`) opcional por flag. Decorators con **Scrutor**.
-- **HTTP saliente**: typed clients (`AddHttpClient<IX, X>`) + **Polly** (`RetryPolicy`) + `Corp.Extensions.HttpClient`. Repo nuevo sin precedente: `Microsoft.Extensions.Http.Resilience` (`Microsoft.Extensions.Http.Polly` está deprecado, §9).
-- **Config y secretos**: `appsettings.{Env}.json` + **Azure Key Vault** (`Azure.Extensions.AspNetCore.Configuration.Secrets`).
-- **Observabilidad**: `Corp.Artifact.Observability` (`ICorpLoggerHandler`) + OpenTelemetry. **No** Serilog.
-- **Auth**: token corporativo validado por `ValidateTokenFilter` (`ICorpAuthHttpService.IsValidAsync`) + `[RoleAuthorization(Roles.X)]` por action.
-- **OpenAPI**: `Microsoft.AspNetCore.OpenApi` (`AddOpenApi` / `MapOpenApi`, OpenAPI 3.1) + Swagger UI, solo fuera de Producción. Swashbuckle solo donde ya existe.
-- **Tests**: xUnit + Moq + `Assert` nativo; E2E con `WebApplicationFactory<Program>`. CI corre solo `UnitTest` (§10.2).
-- **CI/CD**: Azure DevOps (`*-<Proyecto>.yml` por ambiente): restore feed privado, dependency-check, SonarCloud, build, test con coverage, artifact zip. Sin Docker.
+Before the first edit, check which form the repo has (§23.1):
+
+- **Clean** (default, with Onion as a variant, §1.5): `Api` → `Application` (mediator, handlers) → `Domain`,
+  `Infrastructure`. The rules below and 01 to 07 apply.
+- **MVC**: `<Api>` (controllers over `CorpController`) → `<Data>` (the data project, with whatever name it has in the
+  repo: `Interfaces/`, `Service/`, `Models/`) → `ICorpDb` → stored procedures. Governed by
+  [23](./references/23-arquitectura-mvc.md), which replaces 01 §1 to §1.2 and §1.4, 03, 04, 05 §5.1 to §5.3, 06 and 07.
+  Of the rules below, 1 (via `RunAsUserAsync`, with the repo's `try/catch` in each action), 3, 7, the sizes in 8
+  and the stable order in 9 are valid; 5 and 6 are valid adapted (`CorpException` without `ex.Message` to the client,
+  `ICorpDb` transaction); the detail is in §23.7.
+- **New repo**: ask which one, with the one recommended in §23.1; with no user to answer, Clean. Forms are not mixed
+  and nothing is migrated without a request.
 
 ---
 
-## Índice de referencias
+## The most violated rules (always read)
 
-Leer solo la referencia (y la sección `§N.x`) que corresponde a la tarea.
+Clean form. In MVC, see the block above.
 
-| Archivo | Temas | Cuándo leerlo |
+1. **Thin controllers.** Action = receive the request, `await mediator.Send(request, cancellationToken)`, map to
+   `ActionResult`. Never business logic, SQL, `try/catch` or validation in the controller: it is not tested with the
+   handler and duplicates rules. [03](./references/03-controllers.md).
+2. **`CancellationToken` end to end.** Every action receives it and passes it to `mediator.Send`, the handler, the
+   repository (`CommandDefinition(..., cancellationToken: ...)`) and `HttpClient`. Never `CancellationToken.None`
+   except in background work with no request. [03](./references/03-controllers.md),
+   [05](./references/05-data-access-dapper.md).
+3. **Never SQL concatenated with input.** Always parameters (`@param` + anonymous object / `DynamicParameters`, or
+   interpolated `FromSql` in EF) or `Dapper.SqlBuilder` / composed `Where` for dynamic filters. Dynamic `ORDER BY` /
+   columns only from a whitelist. [05](./references/05-data-access-dapper.md), [11](./references/11-security.md).
+4. **Validate before touching data.** Every write request has an `AbstractValidator<TRequest>` in
+   `Dtos/<Feature>Dtos/Validators/`; the handler calls `Guard.AgainstInvalidSpecification(validator, request)` as its
+   first line (with `cancellationToken` if the repo's Guard takes it; the team's does not, §12). Messages in
+   `Domain/Structs/ErrorMessage.cs`, never loose literals. [06](./references/06-validation.md).
+5. **Errors with typed exceptions, `ProblemDetails` response.** Throw `SystemValidationException` /
+   `NotFoundException` / `CommandException` / `QueryException` / `ExternalApiException`; its `IExceptionHandler`
+   builds the `ProblemDetails` and logs. Never `BadRequest("text")`, never an empty `catch`, never `ex.Message` / stack
+   trace to the client. [07](./references/07-errors-responses.md).
+6. **Transaction only via `IUnitOfWork`.** Multi-table with Dapper: `BeginTransaction` → command repos → `Commit`,
+   with guaranteed `Rollback`; with EF, a single `SaveChangesAsync` (§15.5). Never `SqlConnection` /
+   `SqlTransaction` by hand in a handler. [05](./references/05-data-access-dapper.md).
+7. **Never secrets in code or in `appsettings*.json`.** `appsettings` stores the **name** of the secret; the value
+   comes from Key Vault (`configuration[secretName]`); in an environment without Key Vault, from environment
+   variables (§8). Never log tokens, connection strings, full CBU/CVU or PII.
+   [08](./references/08-configuration-di-secrets.md), [11](./references/11-security.md).
+8. **Never monolithic files or crossed layers.** One class per file (file = class). Maximum: controller 150 lines,
+   handler 150, repository 250, class 300, method 40. Dependencies point inward: Api → Application → Domain;
+   Infrastructure implements Application interfaces; Domain references no other projects (§1.4). If the domain has
+   its own rules or is used by more than one host, the form is Onion (§1.5): decided by type of use when the repo is
+   created. In MVC, the layers of §23.2. [01](./references/01-solution-structure.md),
+   [02](./references/02-csharp-design.md).
+9. **Lists: paginated, with stable order, and empty ⇒ `204`.** `PagedResponse<T>` with a maximum `PageSize` and a
+   stable `OrderBy` before `Skip` / `Take` (without order, pages repeat or skip rows). No results: the handler returns
+   `null` and the action responds `NoContent()`, with its `[ProducesResponseType(StatusCodes.Status204NoContent)]`.
+   [03](./references/03-controllers.md), [04](./references/04-mediator-handlers.md),
+   [06](./references/06-validation.md).
+
+---
+
+## Agent operating mode
+
+Governs the whole session from the moment the skill is loaded. For sessions that do not touch .NET: bridge files in
+the repo (`--bridge`: `CLAUDE.md`, `AGENTS.md`, `.cursorrules`).
+
+0. **Adapt to the agent and models in use.** Detect the agent and the available models. Concrete names (Opus, Sonnet,
+   Haiku, `/compact`, `AskUserQuestion`, `SendMessage`, `Agent`) are **examples**: translate to the equivalent; if
+   there is none, documented fallback. The syntax changes, not the rule. §14.7.
+1. **Caveman always, concise and short.** Everything the skill emits, also subagent reports. No filler or pleasantries.
+   One status line per phase or long step. Final answer and report: what changed, what failed and what the user
+   decides, and nothing else; audits, reviews, findings, security and prior questions take what they need; link files,
+   do not repeat them. Technical terms, code and errors exact. Never omit negations. Normal prose: security warnings,
+   irreversible actions, steps whose order compression would make ambiguous, when the user asks for clarification, and
+   in code, commits, PRs and docs. §14.1.
+2. **Libraries: ask before researching.** First another open session/agent that already works with that library
+   (Claude Code: `ListAgents` + `SendMessage`; if there is none, go to the next step without asking other people's
+   sessions) → repo code that already uses it → docs MCP → XML docs in `~/.nuget/packages` → web (Microsoft Learn,
+   official repo). `Corp.*` has no public doc: no MCP or web; if that is not enough, ask the user. §14.2.
+3. **The selected model orchestrates, decides and always reviews; delegates only if it saves tokens.** Delegate large
+   searches/reads (3+ files, build logs, `dotnet test`, docs) and mechanical edits across 8+ files to `Explore`
+   (Claude Code; elsewhere `investigador`), `ejecutor`, `revisor-checklist` (with 3 files, delegating cost 38% more,
+   §14.3.4). Rule of thumb: delegate if what would have to be read is 3 times or more what needs to be known. Only for
+   a named reason (big exploration, parallel writers, context backstop, verifier of a high-risk task or of a large
+   diff (3+ files) against the checklist); in doubt, the orchestrator does it. 5+ independent units across the
+   codebase: propose `/batch <instruction>`. Shared context in `tasks/brief-<task>.md`, with only the compact rules
+   that apply. The executor does not guess: if it gets stuck it returns `NEEDS_ADVISOR: <doubt>`. The orchestrator
+   steps in after orientation, when the executor gets stuck and before declaring done; native advisor: off by default,
+   the installer does not configure it (§14.3.4); if the user turned it on (`/advisor <model>`, only one of a higher
+   tier than the session's), consult it only at those same moments, never in mechanical steps; `/advisor off` removes
+   it. §14.3.
+4. **Ask everything before starting.** In non-trivial tasks, gather the doubts that change the result (endpoint
+   contract, role, table/SP, cache yes/no) and ask them all at once, with options and a recommended one (Claude Code:
+   `AskUserQuestion`). Do not ask what the repo resolves (§13.6). With no user to answer (unattended run): take the
+   recommended option and list it as an assumption in the report. A task is **small** if it can be resumed with the
+   request + `git diff` (directly); **large** if not (`odd/tasks/<feature>.md` with literal L1, Specs, Tasks with risk
+   and Log; task by task; commits of ~400 lines). Review according to trivial / medium / high risk (§13.2, §13.3).
+5. **Auto-compact.** When closing a phase or before a new task: state in `odd/tasks/<feature>.md` and propose compacting
+   with a focus (Claude Code: `/compact Conservar: decisiones, archivos tocados, pendientes`; the agent cannot run it
+   alone). Unrelated new task: propose `/clear`. Never with a change half-applied or a pending question. §14.4.
+6. **Graphify without ceremony.** No startup or closing step: the git hook updates the graph on every commit. Search by
+   name with `grep` / `Glob`; `graphify query` only for flow questions with no known name, with `graphify update .`
+   right before and `--budget 800`; if it returns unrelated nodes, `grep`. If `graphify update .` fails (also with exit
+   code 0: `Rebuild failed`, `worker failed`), warn with the command, the exact error and the probable cause; never
+   continue silently. §14.5.
+7. **Agent tools.** ponytail (minimal code; `ponytail-review` on the diff in every non-trivial change, loaded in the
+   same batch of calls as the final build, not in a separate turn, §13.3); agent-skills by phase; in each area, besides
+   these rules, the external skill that applies according to the table in
+   [§14.9](./references/14-agent-efficiency.md#149-external-skills-by-area) (the repo's rule wins); claude-code-setup:
+   in a repo without `.claude/`, offer it at most once per conversation and run it if the user accepts. If one is
+   missing, install it and warn in one line (in a read-only request it is not installed: only warn). §14.8.
+8. **Security always (Red + Blue Team).** Every change goes through §11.1 before delivery; high risk adds deep
+   offensive review (§13.3). Never disable protections (token validation, roles, TLS, parameterization). Never secrets
+   in code or in `appsettings*.json`. Every vulnerability is reported, even if out of scope. Plain "Auditá" or a
+   security request ("auditá la seguridad", "¿es segura la app?", "pentest"): full red + blue + network audit of §11.6,
+   fixing what is in scope. Question about something specific ("¿es seguro X?"): report only, with proposed fix and
+   coverage of the part asked about (its areas in the table), with `security-audit` in guide mode and no deep tools.
+   Read-only audit ("solo reportá") of a feature or of the repo: §11.6 in full without editing (step 7), with the deep
+   tool of each sensitive area or one with a finding (step 4) and `security-audit` in guide mode (in read-only, its
+   full run, which writes a report, happens only if the user asks for it; the audit that fixes runs it, step 5). In
+   every audit, from each row goes one skill per attack class or control that applies to the scope (whether the control
+   is there or missing), not the whole row (if several cover the same thing, one is enough, the `offensive-*` first),
+   and if the sweep is delegated, whoever orchestrates loads it before delegating (§14.9). Naming an external skill is
+   not enough: it is loaded before reporting (Skill tool, or reading the `SKILL.md` of the skill installed in an agent
+   that lacks it) and it is not skipped for cost: loading it is reading a guide, what is expensive is `claude-security`
+   and the full run of `security-audit` with subagents. The coverage names the ones that were loaded; one that is not
+   installed is warned about in one line (read-only does not install) and noted in the coverage. `claude-security`
+   (multi-agent scan, expensive) only with an explicit request or if the user accepts its cost, also in the full audit
+   (§11.6 step 5). **Dependency audit always**: once per session, in the first non-trivial task, after every package
+   change and before delivering if packages were touched; report every finding (§11.4).
+   [11](./references/11-security.md).
+9. **AI files in `.gitignore`.** When starting in a project, verify that it excludes everything from AI and agents
+   (`.claude/`, `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `graphify-out/`, `odd/tasks/`, etc.) and add what is missing
+   in the first non-trivial task (trivial task: warn in one line). Ask before `git rm --cached`. §13.9.
+10. **Audit = complete quality control.** Every audit request (complete solution, project, feature or diff; with no
+    scope, the complete solution) reviews quality, readability and maintenance, scalability, efficiency, duplicated and
+    unused code, and agent instructions with `/claude-api prompt-audit` (§13.10). Each candidate verified against
+    dynamic use (assembly scanning, reflection, mapping by name); report with coverage by area and `file:line`.
+    Fixes in small batches without changing behavior and with `dotnet test` green: deletes what is unused, unifies
+    duplicates, optimizes; asks first only about public contracts, schema or large refactors. Plain "Auditá" adds the
+    complete security audit of §11.6 (rule 8); security only runs only §11.6; quality only ("optimizá", "limpiá") adds
+    the base security (§11.1, §11.4).
+11. **Work cycle.** Assumptions taken without asking: in one line. Each task with an executable definition of done
+    before programming it; two sources that contradict each other are shown and asked about, never averaged; what a
+    command answers the model does not answer; the report gives tests passed / failed / skipped; warnings and tests
+    are judged by new failures; 3 failed attempts on the same error = stop and report the blocker; when resuming, the
+    commit of each task of `odd/tasks/<feature>.md` against `git log` and `dotnet build` (§13.2, §13.3, §13.6, §13.7).
+    The final report lists the decisions the request did not fix and what each green check covered and what it did
+    not. A user correction that serves future sessions is recorded in `tasks/lessons.md`, which is read at startup; a
+    one-off stumble is not (§13.8). Before the final report of a non-trivial change: the review of its risk
+    (`ponytail-review` at minimum; high risk, such as auth, `Program.cs` pipeline, SQL DDL or `.csproj`: the full row
+    of §13.3) and the §14.9 skill of the area; what was skipped is stated.
+
+`§14.x` is in [14-agent-efficiency.md](./references/14-agent-efficiency.md); each `§N.x`, in `references/NN-*.md`.
+Read only the section needed.
+
+---
+## 0. Stack and project assumptions
+
+- **.NET 10 LTS** (`net10.0`), C# 14, `Nullable` and `ImplicitUsings` enabled in all projects. `Microsoft.*` packages
+  (`Extensions`, `AspNetCore`, `EntityFrameworkCore`) on 10.x, aligned with the TFM.
+  - Repo on `net8.0`: follow its TFM and 8.x packages. Migrate the TFM only on explicit request (a project change, not
+    a feature change). No C# 13/14 features on `net8.0`.
+  - `net8.0` and `net9.0` are out of support since 10/11/2026 (no security patches): it is reported as a security
+    finding and migrating to `net10.0` is proposed ([19](./references/19-migracion-dotnet.md)), without migrating
+    without a request (§11.4).
+  - Minimum runtime in production: the one in §11.8. .NET 11 is STS and expires on the same day as .NET 10 LTS
+    (14/11/2028): upgrade only if a feature of 11 is needed and on request.
+- **ASP.NET Core Web API** with controllers (`ControllerBase` + `[ApiController]`). Do not introduce Minimal APIs in a
+  repo with controllers; if the repo already uses Minimal APIs, follow its form ("The repo rules on form").
+- **URL versioning**: `Asp.Versioning.Mvc` (+ `.ApiExplorer` with `SubstituteApiVersionInUrl = true` so the OpenAPI
+  shows `v1`; with the version in the URL, `AssumeDefaultVersionWhenUnspecified` does not apply; with
+  `Microsoft.AspNetCore.OpenApi`, `Asp.Versioning.OpenApi` + `MapOpenApi().WithDocumentPerVersion()`) →
+  `api/v{version:apiVersion}/[controller]/[action]`, default `1.0`.
+- **Own mediator** (`Application/Mediator`: `IMediator`, `IRequest<T>`, `IRequestHandler<TRequest,T>`). **Not**
+  MediatR.
+- **MVC** (repos with a data project and no `Application` or mediator, §23): `CorpController` + `I<Feature>Service` +
+  `ICorpDb` from the corporate library over stored procedures; no mediator, FluentValidation or Dapper. The rest of §0
+  applies the same, except what §23 replaces (§23.7).
+- **FluentValidation 12** (`AddValidatorsFromAssembly`, invoked via `Guard`). Culture `es`.
+- **Dapper** + `Microsoft.Data.SqlClient` + `Dapper.SqlBuilder` on SQL Server by default. **EF Core 10** only in repos
+  that already have a `DbContext`. Do not migrate from one to the other or mix them in a feature without a request.
+- **Cache**: `IMemoryCache` via `ICacheService`; Redis (`StackExchangeRedis`) optional by flag. Decorators with
+  **Scrutor**.
+- **Outgoing HTTP**: typed clients (`AddHttpClient<IX, X>`) + **Polly** (`RetryPolicy`) +
+  `Corp.Extensions.HttpClient`. New repo with no precedent: `Microsoft.Extensions.Http.Resilience`
+  (`Microsoft.Extensions.Http.Polly` is deprecated, §9).
+- **Config and secrets**: `appsettings.{Env}.json` + **Azure Key Vault**
+  (`Azure.Extensions.AspNetCore.Configuration.Secrets`).
+- **Observability**: `Corp.Artifact.Observability` (`ICorpLoggerHandler`) + OpenTelemetry. **Not** Serilog.
+- **Auth**: corporate token validated by `ValidateTokenFilter` (`ICorpAuthHttpService.IsValidAsync`) +
+  `[RoleAuthorization(Roles.X)]` per action.
+- **OpenAPI**: `Microsoft.AspNetCore.OpenApi` (`AddOpenApi` / `MapOpenApi`, OpenAPI 3.1) + Swagger UI, only outside
+  Production. Swashbuckle only where it already exists.
+- **Tests**: xUnit + Moq + native `Assert`; E2E with `WebApplicationFactory<Program>`. CI runs only `UnitTest` (§10.2).
+- **CI/CD**: Azure DevOps (`*-<Project>.yml` per environment): private feed restore, dependency-check, SonarCloud,
+  build, test with coverage, zip artifact. No Docker.
+
+---
+
+## Index of references
+
+Read only the reference (and the `§N.x` section) that fits the task.
+
+| File | Topics | When to read it |
 | :--- | :--- | :--- |
-| [01-solution-structure.md](./references/01-solution-structure.md) | Capas, ubicación, naming, límites de tamaño, cuándo usar Onion (§1.5). | Al crear archivos o carpetas, al armar un repo o módulo nuevo, o si algo supera el límite de líneas. |
-| [02-csharp-design.md](./references/02-csharp-design.md) | Records, nullable, async, concurrencia (I/O vs CPU, `WhenAll` con tope), estado compartido en el proceso, UTC, `decimal`. | Al escribir cualquier código C#. |
-| [03-controllers.md](./references/03-controllers.md) | Rutas, roles, `[ProducesResponseType]`, verbos e idempotencia (`Idempotency-Key`), códigos. | Al crear o modificar un endpoint. |
-| [04-mediator-handlers.md](./references/04-mediator-handlers.md) | Request `record`, handler `internal`, `null` → 204. | Al crear o modificar un caso de uso. |
-| [05-data-access-dapper.md](./references/05-data-access-dapper.md) | `UnitOfWork`, SQL parametrizado, `SqlBuilder`, SP, bulk, cache, consultas lentas: plan e índices (§5.4). | Al tocar repositorios, SQL, transacciones o cache, o ante una consulta lenta. |
-| [06-validation.md](./references/06-validation.md) | `AbstractValidator`, reutilizables, paginado, fechas, texto libre sin etiquetas ni código (§6.1). | Al crear o modificar un request de entrada. |
-| [07-errors-responses.md](./references/07-errors-responses.md) | Excepciones, `ProblemDetails`, `PagedResponse<T>`. | Al manejar errores o definir respuestas. |
-| [08-configuration-di-secrets.md](./references/08-configuration-di-secrets.md) | Options, secretos, DI, lifetimes, flags, `BackgroundService`, colas y jobs con varias instancias. | Al tocar `Program.cs`, `appsettings` o DI, o al crear un worker o job. |
-| [09-http-integrations.md](./references/09-http-integrations.md) | Typed `HttpClient`, timeout, Polly, certificados. | Al integrar un sistema externo. |
-| [10-logging-tests.md](./references/10-logging-tests.md) | Logging (logger corporativo o `ILogger` + `[LoggerMessage]`), qué no se loguea, liveness / readiness, xUnit + Moq, E2E, pruebas de carga (§10.3). | Al loguear, escribir tests, verificar una tarea o afirmar rendimiento. |
-| [11-security.md](./references/11-security.md) | Red/Blue Team, OWASP API, dependencias, auditoría completa (§11.6), JWT, policies, CORS, rate limiting, IdP propio, LDAP y migración de auth (§11.7), consulta de CVE en vivo (§11.4), avisos vigentes y versiones mínimas con parche (§11.8), endurecimiento del runtime, del despliegue, del puesto y de la red (§11.9). | Siempre: todo cambio y code review; §11.6 si se pide seguridad a secas, con la consulta de CVE en vivo siempre. |
-| [12-tech-debt.md](./references/12-tech-debt.md) | Patrones existentes que no se copian ni se arreglan sin pedido. | Al tocar código existente. |
-| [13-workflow-orchestration.md](./references/13-workflow-orchestration.md) | Plan, verificación, commits, alcance, preguntas, sobreingeniería, lecciones, `.gitignore`, auditoría de código sin usar y duplicado (§13.10), gotchas de build y entorno (§13.11). | En toda tarea no trivial y en todo pedido de auditoría. |
-| [14-agent-efficiency.md](./references/14-agent-efficiency.md) | Caveman, librerías, subagentes, advisor, compactar, graphify (fallos), agente, herramientas, skills externas por área (§14.9). | Cuando una regla del modo de operación remite a una §14.x: leer solo esa sección. |
-| [15-data-access-ef-core.md](./references/15-data-access-ef-core.md) | `DbContext`, `AsNoTracking`, N+1, `FromSql`, migraciones, cambios de EF Core 10 (§15.1). | Al tocar datos en un repo con EF Core. |
-| [16-signalr-hubs.md](./references/16-signalr-hubs.md) | Hub delgado, `IHubContext` tras commit, auth, grupos (BOLA), IIS. | Al crear o tocar un hub o eventos en tiempo real. |
-| [17-contrato-openapi.md](./references/17-contrato-openapi.md) | Respuestas tipadas, `operationId`, enums, fechas, cambios aditivos, deploy con pestañas abiertas (`426` + `X-App-Version`, §17.12). | Solo si la API ya expone OpenAPI/Swagger: al crear, cambiar o versionar un endpoint; §17.12 en todo deploy que cambie el contrato. |
-| [18-stored-procedures-sql.md](./references/18-stored-procedures-sql.md) | SP con Dapper/ADO.NET, parámetros de salida, T-SQL seguro, TVP, permisos, SP paginado (§18.10). | Solo si el proyecto ya usa stored procedures o ADO.NET crudo. |
-| [19-migracion-dotnet.md](./references/19-migracion-dotnet.md) | Inventario, orden, `Startup` → `Program`, Newtonsoft, qué hacer si falla. | Solo si el usuario pide subir el target framework a net10. |
-| [20-librerias-nuget-ci.md](./references/20-librerias-nuget-ci.md) | Paquete NuGet, Azure DevOps YAML, Dockerfile, cambio de URL de actualizaciones de una app de escritorio (§20.7), endurecimiento de contenedores y Kubernetes (§20.9), el pipeline como superficie de ataque (§20.10). | Solo si el repo publica un paquete NuGet, tiene pipelines/Dockerfile/manifiestos o cambia el feed de actualizaciones de una app de escritorio. |
-| [21-pull-requests-issues.md](./references/21-pull-requests-issues.md) | Revisar un PR, responder a una revisión, mergear, de un issue a un PR. Sin atarse a una herramienta (Azure DevOps, GitLab, Bitbucket, GitHub). | Solo ante un pedido sobre un PR o un issue. |
-| [22-nestjs.md](./references/22-nestjs.md) | Módulos, `main.ts`, controllers, DTOs y `ValidationPipe`, errores, TypeORM, config y secretos, guards, JWT y roles, tests. | Solo en un repo NestJS: en todo pedido. |
-| [23-arquitectura-mvc.md](./references/23-arquitectura-mvc.md) | Forma MVC: cuándo es MVC y qué elegir en un repo nuevo (§23.1), estructura, controller, service con `ICorpDb` y SPs, qué reglas aplican (§23.7), deuda y checklist. | Antes de la primera edición en un repo MVC y al elegir la forma de un repo nuevo. |
-| [checklists.md](./references/checklists.md) | Do & Don't; código, seguridad, proceso. | Antes de entregar código o al revisar un PR. |
+| [01-solution-structure.md](./references/01-solution-structure.md) | Layers, location, naming, size limits, when to use Onion (§1.5). | When creating files or folders, setting up a new repo or module, or if something exceeds the line limit. |
+| [02-csharp-design.md](./references/02-csharp-design.md) | Records, nullable, async, concurrency (I/O vs CPU, `WhenAll` with a cap), in-process shared state, UTC, `decimal`. | When writing any C# code. |
+| [03-controllers.md](./references/03-controllers.md) | Routes, roles, `[ProducesResponseType]`, verbs and idempotency (`Idempotency-Key`), codes. | When creating or modifying an endpoint. |
+| [04-mediator-handlers.md](./references/04-mediator-handlers.md) | `record` request, `internal` handler, `null` → 204. | When creating or modifying a use case. |
+| [05-data-access-dapper.md](./references/05-data-access-dapper.md) | `UnitOfWork`, parameterized SQL, `SqlBuilder`, SP, bulk, cache, slow queries: plan and indexes (§5.4). | When touching repositories, SQL, transactions or cache, or facing a slow query. |
+| [06-validation.md](./references/06-validation.md) | `AbstractValidator`, reusable ones, pagination, dates, free text without tags or code (§6.1). | When creating or modifying an input request. |
+| [07-errors-responses.md](./references/07-errors-responses.md) | Exceptions, `ProblemDetails`, `PagedResponse<T>`. | When handling errors or defining responses. |
+| [08-configuration-di-secrets.md](./references/08-configuration-di-secrets.md) | Options, secrets, DI, lifetimes, flags, `BackgroundService`, queues and jobs with several instances. | When touching `Program.cs`, `appsettings` or DI, or when creating a worker or job. |
+| [09-http-integrations.md](./references/09-http-integrations.md) | Typed `HttpClient`, timeout, Polly, certificates. | When integrating an external system. |
+| [10-logging-tests.md](./references/10-logging-tests.md) | Logging (corporate logger or `ILogger` + `[LoggerMessage]`), what is not logged, liveness / readiness, xUnit + Moq, E2E, load tests (§10.3). | When logging, writing tests, verifying a task or claiming performance. |
+| [11-security.md](./references/11-security.md) | Red/Blue Team, OWASP API, dependencies, full audit (§11.6), JWT, policies, CORS, rate limiting, own IdP, LDAP and auth migration (§11.7), live CVE lookup (§11.4), current advisories and patched minimum versions (§11.8), hardening of the runtime, the deployment, the workstation and the network (§11.9). | Always: every change and code review; §11.6 if security is requested plainly, with the live CVE lookup always. |
+| [12-tech-debt.md](./references/12-tech-debt.md) | Existing patterns that are not copied or fixed without a request. | When touching existing code. |
+| [13-workflow-orchestration.md](./references/13-workflow-orchestration.md) | Plan, verification, commits, scope, questions, over-engineering, lessons, `.gitignore`, audit of unused and duplicated code (§13.10), build and environment gotchas (§13.11). | In every non-trivial task and every audit request. |
+| [14-agent-efficiency.md](./references/14-agent-efficiency.md) | Caveman, libraries, subagents, advisor, compacting, graphify (failures), agent, tools, external skills by area (§14.9). | When a rule of the operating mode points to a §14.x: read only that section. |
+| [15-data-access-ef-core.md](./references/15-data-access-ef-core.md) | `DbContext`, `AsNoTracking`, N+1, `FromSql`, migrations, EF Core 10 changes (§15.1). | When touching data in a repo with EF Core. |
+| [16-signalr-hubs.md](./references/16-signalr-hubs.md) | Thin hub, `IHubContext` after commit, auth, groups (BOLA), IIS. | When creating or touching a hub or real-time events. |
+| [17-contrato-openapi.md](./references/17-contrato-openapi.md) | Typed responses, `operationId`, enums, dates, additive changes, deploy with open tabs (`426` + `X-App-Version`, §17.12). | Only if the API already exposes OpenAPI/Swagger: when creating, changing or versioning an endpoint; §17.12 in every deploy that changes the contract. |
+| [18-stored-procedures-sql.md](./references/18-stored-procedures-sql.md) | SP with Dapper/ADO.NET, output parameters, safe T-SQL, TVP, permissions, paginated SP (§18.10). | Only if the project already uses stored procedures or raw ADO.NET. |
+| [19-migracion-dotnet.md](./references/19-migracion-dotnet.md) | Inventory, order, `Startup` → `Program`, Newtonsoft, what to do if it fails. | Only if the user asks to raise the target framework to net10. |
+| [20-librerias-nuget-ci.md](./references/20-librerias-nuget-ci.md) | NuGet package, Azure DevOps YAML, Dockerfile, change of the update URL of a desktop app (§20.7), container and Kubernetes hardening (§20.9), the pipeline as an attack surface (§20.10). | Only if the repo publishes a NuGet package, has pipelines/Dockerfile/manifests or changes the update feed of a desktop app. |
+| [21-pull-requests-issues.md](./references/21-pull-requests-issues.md) | Review a PR, respond to a review, merge, from an issue to a PR. Not tied to a tool (Azure DevOps, GitLab, Bitbucket, GitHub). | Only for a request about a PR or an issue. |
+| [22-nestjs.md](./references/22-nestjs.md) | Modules, `main.ts`, controllers, DTOs and `ValidationPipe`, errors, TypeORM, config and secrets, guards, JWT and roles, tests. | Only in a NestJS repo: in every request. |
+| [23-arquitectura-mvc.md](./references/23-arquitectura-mvc.md) | MVC form: when it is MVC and what to choose in a new repo (§23.1), structure, controller, service with `ICorpDb` and SPs, which rules apply (§23.7), debt and checklist. | Before the first edit in an MVC repo and when choosing the form of a new repo. |
+| [checklists.md](./references/checklists.md) | Do & Don't; code, security, process. | Before delivering code or when reviewing a PR. |
 
 ---
 
-## Antes de entregar
+## Before delivering
 
-Releer el diff como un revisor que no vio la tarea: los errores que quedan suelen estar en lo que nadie pidió mirar.
+Reread the diff as a reviewer who did not see the task: the remaining errors tend to be in what nobody asked to look at.
 
-1. **Alcance.** Nada que el pedido no nombre (campos, headers, configuración, refactors de al lado): cada agregado es código que alguien mantiene. Si cambia el contrato con el front, se documenta donde el repo documenta la integración y se avisa (§17.8).
-2. **Corrección.** Casos borde y de error recorridos. Todo "chequear y después hacer" sobre estado compartido (contadores, saldos, estados) es atómico en la base (transacción o `UPDATE ... WHERE` con filas afectadas): dos pedidos a la vez, o dos instancias de la API, pasan juntos el chequeo. `lock` solo si la app corre en una sola instancia, dicho como supuesto. Ningún `catch` traga en silencio: se loguea con contexto (aunque después se reintente) o se deja subir, porque un error invisible no se arregla nunca. La garantía va en el código, no en un comportamiento del SO (que Windows no deje borrar un archivo abierto, por ejemplo): en otro entorno desaparece.
-3. **Seguridad.** §11.1 sobre lo tocado; riesgo alto, la fila completa de §13.3. Auth incluye PIN, contraseñas, OTP y sesiones; borrar datos incluye archivos del usuario. En riesgo alto (lo decide qué toca, no el tamaño del diff: 4 archivos que borran archivos del usuario son riesgo alto), la revisión es parte de terminar, no un extra ni algo que se ahorra: cargar `security-audit` en modo guía (una skill, barata) y pasar `revisor-checklist` (auth, JWT, OIDC o CORS: también `revisor-auth`); si el agente no puede lanzar subagentes, recorrer [checklists.md](./references/checklists.md) completo. Lo que marquen (MEDIO o más) se corrige antes del reporte; sin esa revisión, el reporte lo dice como pendiente bloqueante.
-4. **Escalabilidad.** Estado en memoria del proceso (`static`, `ConcurrentDictionary`, `IMemoryCache` como fuente de verdad) solo si la app corre en una instancia, dicho como supuesto; listas paginadas; trabajo pesado fuera del request.
-5. **Legibilidad.** Nombres del dominio, métodos cortos con una responsabilidad, el estilo de los archivos vecinos; sin comentarios que repiten el código ni código muerto.
-6. **Tests.** Prueban comportamiento y cada caso de error con su campo y mensaje exactos (§10.2). Con estado compartido, un test con pedidos en paralelo. Aislados: carpetas temporales y reloj propios, nunca rutas o datos reales de la app.
+1. **Scope.** Nothing the request does not name (fields, headers, configuration, refactors next door): every addition is
+   code someone maintains. If the contract with the front changes, it is documented where the repo documents the
+   integration and flagged (§17.8).
+2. **Correctness.** Edge and error cases walked through. Every "check and then do" on shared state (counters, balances,
+   statuses) is atomic in the database (transaction or `UPDATE ... WHERE` with affected rows): two requests at once, or
+   two instances of the API, pass the check together. `lock` only if the app runs on a single instance, stated as an
+   assumption. No `catch` swallows silently: it is logged with context (even if it is retried afterwards) or left to
+   propagate, because an invisible error is never fixed. The guarantee goes in the code, not in an OS behavior (that
+   Windows does not allow deleting an open file, for example): in another environment it disappears.
+3. **Security.** §11.1 on what was touched; high risk, the full row of §13.3. Auth includes PIN, passwords, OTP and
+   sessions; deleting data includes user files. In high risk (decided by what it touches, not by the size of the diff:
+   4 files that delete user files are high risk), the review is part of finishing, not an extra or something to save:
+   load `security-audit` in guide mode (one skill, cheap) and run `revisor-checklist` (auth, JWT, OIDC or CORS: also
+   `revisor-auth`); if the agent cannot launch subagents, go through [checklists.md](./references/checklists.md) in
+   full. What they flag (MEDIUM or higher) is fixed before the report; without that review, the report states it as a
+   blocking pending item.
+4. **Scalability.** In-process memory state (`static`, `ConcurrentDictionary`, `IMemoryCache` as source of truth) only
+   if the app runs on one instance, stated as an assumption; paginated lists; heavy work outside the request.
+5. **Readability.** Domain names, short methods with one responsibility, the style of neighboring files; no comments
+   that repeat the code and no dead code.
+6. **Tests.** They test behavior and each error case with its exact field and message (§10.2). With shared state, a
+   test with parallel requests. Isolated: their own temp folders and clock, never real paths or data of the app.
 
-Después, [checklists.md](./references/checklists.md): los bloques que toca el cambio (empieza con el Do & Don't).
+Then, [checklists.md](./references/checklists.md): the blocks the change touches (it starts with the Do & Don't).

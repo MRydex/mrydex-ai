@@ -1,8 +1,8 @@
 package installer
 
-// Mod de Claude Code que muestra el uso del plan arriba del prompt (`mrydex-ai usage on|off`).
-// Se copia a ~/.mrydex-ai/mods/uso-plan y se carga en todas las sesiones por CLAUDE_CODE_PLUGIN_DIRS, en el
-// `env` de ~/.claude/settings.json. Esa variable es una lista: las carpetas del usuario no se tocan.
+// Claude Code mod that shows plan usage above the prompt (`mrydex-ai usage on|off`).
+// It is copied to ~/.mrydex-ai/mods/uso-plan and loaded in every session through CLAUDE_CODE_PLUGIN_DIRS, in the
+// `env` of ~/.claude/settings.json. That variable is a list: the user's folders are not touched.
 
 import (
 	"os"
@@ -19,7 +19,7 @@ const (
 
 func usageModDir() string { return filepath.Join(stateDir(), "mods", "uso-plan") }
 
-// pluginDirs son las carpetas de CLAUDE_CODE_PLUGIN_DIRS en settings.json.
+// pluginDirs are the CLAUDE_CODE_PLUGIN_DIRS folders in settings.json.
 func pluginDirs(settings *jsonx.Object) []string {
 	return strings.Split(settings.Object("env").String(pluginDirsKey), string(os.PathListSeparator))
 }
@@ -37,10 +37,10 @@ func enableUsageMod(settings *jsonx.Object) {
 	if opts.dryRun {
 		return
 	}
-	// Copia limpia: un archivo que una versión nueva del mod ya no trae no queda cargándose
+	// Clean copy: a file that a new version of the mod no longer brings is not left loaded
 	check(os.RemoveAll(usageModDir()))
 	copyAssets(usageModRoot, usageModDir(), func(rel string) bool {
-		return contains(strings.Split(rel, "/"), "tests") // las pruebas del mod no se instalan
+		return contains(strings.Split(rel, "/"), "tests") // the mod's tests are not installed
 	})
 }
 

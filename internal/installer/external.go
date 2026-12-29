@@ -1,7 +1,7 @@
 package installer
 
-// Código de terceros: caveman, skills externas, plugins de Claude Code y el MCP context7.
-// Nada de esto corre con `--no-external` ni en `sync`.
+// Third-party code: caveman, external skills, Claude Code plugins and the context7 MCP.
+// None of this runs with `--no-external` or in `sync`.
 
 import (
 	"io/fs"
@@ -15,16 +15,16 @@ import (
 	"github.com/MRydex/mrydex-ai/internal/jsre"
 )
 
-// Ruta al proxy de Headroom que dejaban versiones anteriores del instalador
+// Route to the Headroom proxy that previous versions of the installer left
 const legacyHeadroomURL = "http://127.0.0.1:8787"
 
-// Caveman: la skill sola no alcanza (medido: +33% de palabras sin el plugin). Se usa el instalador
-// oficial, que detecta los agentes; en un repo, --with-init deja reglas siempre activas.
+// Caveman: the skill alone is not enough (measured: +33% words without the plugin). The official installer is used,
+// which detects the agents; in a repo, --with-init leaves always-on rules.
 const cavemanPkg = "github:JuliusBrussee/caveman"
 
 type claudePlugin struct {
 	id string
-	// Repo del marketplace; "" para el oficial (ya conocido por Claude Code)
+	// Marketplace repo; "" for the official one (already known to Claude Code)
 	repo string
 }
 
@@ -44,7 +44,7 @@ func pluginIDs(plugins []claudePlugin) []string {
 
 func warnLine(format string, args ...any) { say("  "+yellow+"⚠"+reset+" "+format, args...) }
 
-// Activa plugins de Claude Code desde settings.json: Claude Code los instala al arrancar.
+// Enables Claude Code plugins from settings.json: Claude Code installs them on startup.
 func enableClaudePlugins(plugins []claudePlugin) {
 	if !exists(rootOf("claude")) {
 		return
@@ -52,10 +52,10 @@ func enableClaudePlugins(plugins []claudePlugin) {
 	settingsPath := claudeSettingsPath()
 	settings := readJSONObject(settingsPath)
 	if settings == nil {
-		warnLine("~/.claude/settings.json no es JSON válido: no se activaron plugins")
+		warnLine("~/.claude/settings.json is not valid JSON: plugins were not enabled")
 		return
 	}
-	// Un plugin ya activo desde otro marketplace no se duplica (mismo nombre antes de '@')
+	// A plugin already active from another marketplace is not duplicated (same name before '@')
 	enabledNames := map[string]bool{}
 	enabled := settings.Object("enabledPlugins")
 	for _, key := range enabled.Keys() {
@@ -76,13 +76,13 @@ func enableClaudePlugins(plugins []claudePlugin) {
 	enabled = childObject(settings, "enabledPlugins")
 	for _, plugin := range missing {
 		if marketplace := pluginMarketplace(plugin.id); plugin.repo != "" && marketplaces.Value(marketplace) == nil {
-			// Mismo formato que `claude plugin marketplace add`: si difiere, el CLI rechaza el marketplace
+			// Same format as `claude plugin marketplace add`: if it differs, the CLI rejects the marketplace
 			marketplaces.Set(marketplace, jsonx.Obj("source", jsonx.Obj("source", "github", "repo", plugin.repo)))
 		}
 		enabled.Set(plugin.id, true)
 	}
 	writeJSON(settingsPath, settings)
-	logOk("Claude Code: %s activado en ~/.claude/settings.json", strings.Join(pluginIDs(missing), ", "))
+	logOk("Claude Code: %s enabled in ~/.claude/settings.json", strings.Join(pluginIDs(missing), ", "))
 }
 
 var (
@@ -93,15 +93,15 @@ var (
 )
 
 func installCaveman(repoRoots []string) {
-	say("\n%s%sCaveman:%s instalando el plugin para los agentes detectados...", bold, cyan, reset)
-	// --no-hooks: en Claude Code los hooks los trae el plugin; sumarlos en settings.json los duplica
-	// --allow-git=root: npm 12 no baja de un origen git por defecto (EALLOWGIT); npm 10 y 11 ignoran el flag
+	say("\n%s%sCaveman:%s installing the plugin for the detected agents...", bold, cyan, reset)
+	// --no-hooks: in Claude Code the plugin brings the hooks; adding them in settings.json duplicates them
+	// --allow-git=root: npm 12 does not download from a git origin by default (EALLOWGIT); npm 10 and 11 ignore the flag
 	base := []string{"-y", "--allow-git=root", cavemanPkg, "--", "--non-interactive", "--no-color", "--no-hooks"}
 	withInit := append(append([]string{}, base...), "--with-init")
 	if opts.dryRun {
 		say("%s[dry-run] npx %s%s", dim, strings.Join(base, " "), reset)
 		for _, root := range repoRoots {
-			say("%s[dry-run] (en %s) npx %s%s", dim, root, strings.Join(withInit, " "), reset)
+			say("%s[dry-run] (in %s) npx %s%s", dim, root, strings.Join(withInit, " "), reset)
 		}
 		return
 	}
@@ -113,8 +113,8 @@ func installCaveman(repoRoots []string) {
 	}
 	globalOk := global.ok
 	if !globalOk {
-		// En Windows el instalador de caveman no logra lanzar sus propios `npx skills add`:
-		// se reintentan directo los mismos comandos que listó.
+		// On Windows the caveman installer fails to launch its own `npx skills add`:
+		// the same commands it listed are retried directly.
 		ran := 0
 		globalOk = true
 		for _, match := range cavemanNpxLine.FindAllStringSubmatch(lineEnds(global.output), -1) {
@@ -128,32 +128,32 @@ func installCaveman(repoRoots []string) {
 		globalOk = globalOk && ran > 0
 	}
 	if globalOk {
-		detected := "sin agentes detectados"
+		detected := "no agents detected"
 		if len(agents) > 0 {
 			detected = strings.Join(agents, ", ")
 		}
 		logOk("caveman global: %s", detected)
 	} else {
-		warnLine("caveman global falló. Correr a mano: npx -y --allow-git=root %s", cavemanPkg)
+		warnLine("caveman global failed. Run by hand: npx -y --allow-git=root %s", cavemanPkg)
 	}
-	// Si el instalador oficial no encuentra el CLI `claude`, se activa el plugin desde settings.json
+	// If the official installer does not find the `claude` CLI, the plugin is enabled from settings.json
 	enableClaudePlugins([]claudePlugin{{id: "caveman@caveman", repo: "JuliusBrussee/caveman"}})
 
 	for _, root := range repoRoots {
 		if runNpx(root, withInit...).ok {
-			logOk("caveman: reglas siempre activas en %s", root)
+			logOk("caveman: always-on rules in %s", root)
 		} else {
-			warnLine("caveman --with-init falló en %s", root)
+			warnLine("caveman --with-init failed in %s", root)
 		}
 	}
 }
 
-// Sin enlaces: uno dentro de un repo de terceros puede apuntar a cualquier archivo de la máquina
+// Without links: one inside a third-party repo can point to any file on the machine
 func copyWithoutLinks(source, dest string) error {
 	return copyTree(source, dest, func(path string, entry fs.DirEntry) bool { return isSymlink(path) })
 }
 
-// Posiciones donde empieza una línea, como las ve `^` con la opción `m` de JavaScript
+// Positions where a line starts, as `^` sees them with JavaScript's `m` flag
 func lineStarts(text string) []int {
 	starts := []int{0}
 	normalized := lineEnds(text)
@@ -165,7 +165,7 @@ func lineStarts(text string) []int {
 	return starts
 }
 
-// findAtLineStart busca la primera línea donde la regla (anclada con \A) coincide desde su comienzo.
+// findAtLineStart finds the first line where the rule (anchored with \A) matches from its start.
 func findAtLineStart(rule *regexp.Regexp, text string) []int {
 	for _, start := range lineStarts(text) {
 		if match := rule.FindStringSubmatchIndex(text[start:]); match != nil {
@@ -180,7 +180,7 @@ func findAtLineStart(rule *regexp.Regexp, text string) []int {
 	return nil
 }
 
-// Espacio de JavaScript que no es fin de línea (`[^\S\r\n]`)
+// JavaScript whitespace that is not a line end (`[^\S\r\n]`)
 const blank = `[\t\x0b\f \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]`
 
 var (
@@ -189,9 +189,9 @@ var (
 	descriptionTitle = regexp.MustCompile(`\A## Description(?:` + blank + `*\r?\n)+([^\r\n]+)`)
 )
 
-// Skills que su autor marcó solo para `/nombre` (`disable-model-invocation: true`): el agente no las ve en su
-// listado ni las puede cargar solo. Se quita la marca en la copia instalada, así todas las skills que trae
-// el paquete quedan usables por el agente. Devuelve las que cambió.
+// Skills their author marked as `/name` only (`disable-model-invocation: true`): the agent does not see them in its
+// listing nor can it load them on its own. The mark is removed in the installed copy, so all the skills the
+// package brings are usable by the agent. Returns the ones it changed.
 func enableModelInvocation(names []string) []string {
 	var enabled []string
 	for _, name := range names {
@@ -217,19 +217,19 @@ func enableModelInvocation(names []string) []string {
 	return unique(enabled)
 }
 
-// `skills add` sale con 0 aunque saltee una skill: pasa cuando el repo de origen publica el SKILL.md sin
-// frontmatter. Esas se copian desde un clon con un frontmatter mínimo (nombre de la carpeta y el párrafo
-// de "## Description"), así el agente las lista y las puede cargar. Devuelve las que quedaron instaladas.
+// `skills add` exits with 0 even if it skips a skill: it happens when the source repo publishes the SKILL.md without
+// frontmatter. Those are copied from a clone with a minimal frontmatter (folder name and the paragraph
+// of "## Description"), so the agent lists them and can load them. Returns the ones that ended up installed.
 func installWithoutFrontmatter(repo, ref string, names []string) []string {
 	tmp := must(os.MkdirTemp("", "skills-src-"))
 	defer os.RemoveAll(tmp)
-	// El mismo commit fijado que `skills add`: un clon de HEAD traería código sin revisar
+	// The same pinned commit as `skills add`: a clone of HEAD would bring unreviewed code
 	git := func(args ...string) bool { return runCommand("git", append([]string{"-C", tmp}, args...)...).ok }
 	if !(git("init", "--quiet") && git("fetch", "--depth", "1", "--quiet", "https://github.com/"+repo+".git", ref) && git("checkout", "--quiet", "FETCH_HEAD")) {
-		warnLine("%s: no se pudo bajar el commit %s (¿se borró del repo?)", repo, ref[:7])
+		warnLine("%s: could not download commit %s (was it deleted from the repo?)", repo, ref[:7])
 		return nil
 	}
-	// Carpeta de cada skill del clon, por nombre
+	// Folder of each skill in the clone, by name
 	sources := map[string]string{}
 	check(filepath.WalkDir(tmp, func(path string, entry fs.DirEntry, err error) error {
 		if err == nil && !entry.IsDir() && entry.Name() == "SKILL.md" {
@@ -265,7 +265,7 @@ func installWithoutFrontmatter(repo, ref string, names []string) []string {
 	return installed
 }
 
-// Informa qué skills de un repo quedaron instaladas, copiadas sin frontmatter o sin instalar
+// Reports which skills of a repo ended up installed, copied without frontmatter or not installed
 func reportRepoSkills(source pinnedSource) {
 	isInstalled := func(name string) bool {
 		return name == "*" || existsIn(homeDir(), ".agents", "skills", name, "SKILL.md") || existsIn(homeDir(), ".claude", "skills", name, "SKILL.md")
@@ -278,16 +278,16 @@ func reportRepoSkills(source pinnedSource) {
 	missing := filter(skipped, func(name string) bool { return !contains(copied, name) })
 	logOk("%s: %s", source.repo, strings.Join(filter(source.skills, func(name string) bool { return !contains(missing, name) }), ", "))
 	if len(copied) > 0 {
-		say("  %s%s: %d sin frontmatter en el origen, copiadas con uno mínimo (%s)%s", dim, source.repo, len(copied), strings.Join(copied, ", "), reset)
+		say("  %s%s: %d without frontmatter at the source, copied with a minimal one (%s)%s", dim, source.repo, len(copied), strings.Join(copied, ", "), reset)
 	}
-	// En Windows, Defender puede poner en cuarentena un SKILL.md con payloads de ejemplo (falso positivo).
-	// No se agregan exclusiones (regla §11.9 / §15.15): se dice dónde mirar y el usuario decide.
+	// On Windows, Defender may quarantine a SKILL.md with example payloads (false positive).
+	// No exclusions are added (rule §11.9 / §15.15): it says where to look and the user decides.
 	if len(missing) > 0 {
-		antivirus := pick(runtime.GOOS == "windows", ". Si fue el antivirus: Seguridad de Windows > Protección contra virus y amenazas > Historial de protección", "")
-		warnLine("%s: no se instalaron %s%s", source.repo, strings.Join(missing, ", "), antivirus)
+		antivirus := pick(runtime.GOOS == "windows", ". If it was the antivirus: Windows Security > Virus & threat protection > Protection history", "")
+		warnLine("%s: %s not installed%s", source.repo, strings.Join(missing, ", "), antivirus)
 	}
 	if enabled := enableModelInvocation(source.skills); len(enabled) > 0 {
-		say("  %s%s: el agente ya puede cargar solo %s (venían solo para /nombre)%s", dim, source.repo, strings.Join(enabled, ", "), reset)
+		say("  %s%s: the agent can now load %s on its own (they came only for /name)%s", dim, source.repo, strings.Join(enabled, ", "), reset)
 	}
 }
 
@@ -300,7 +300,7 @@ func installRepoSkills(source pinnedSource) {
 	if runNpx(homeDir(), args...).ok {
 		reportRepoSkills(source)
 	} else {
-		warnLine("%s falló. Correr a mano: npx %s. Si vuelve a fallar, el commit fijado %s ya no está en el repo: avisar en github.com/MRydex/mrydex-ai", source.repo, strings.Join(args, " "), source.ref[:7])
+		warnLine("%s failed. Run by hand: npx %s. If it fails again, the pinned commit %s is no longer in the repo: report it at github.com/MRydex/mrydex-ai", source.repo, strings.Join(args, " "), source.ref[:7])
 	}
 }
 
@@ -309,7 +309,7 @@ func removeSkillsArgs(names []string) []string {
 }
 
 func installExternalSkills(sources []pinnedSource) {
-	say("\n%s%sSkills externas:%s instalando el commit revisado de cada repo (global)...", bold, cyan, reset)
+	say("\n%s%sExternal skills:%s installing the reviewed commit of each repo (global)...", bold, cyan, reset)
 	for _, source := range sources {
 		installRepoSkills(source)
 	}
@@ -317,22 +317,22 @@ func installExternalSkills(sources []pinnedSource) {
 	if opts.dryRun {
 		say("%s[dry-run] npx %s%s", dim, strings.Join(removeArgs, " "), reset)
 	} else if runNpx(homeDir(), removeArgs...).ok {
-		logOk("sin skills que no se usan: %s", strings.Join(unusedSkills, ", "))
+		logOk("no unused skills: %s", strings.Join(unusedSkills, ", "))
 	}
 }
 
-// Plugins solo de Claude Code (sin equivalente como skill suelta).
-// claude-mem quedó afuera: su memoria hosteada es paga y, sin suscripción, gasta tokens del plan.
+// Claude Code-only plugins (no equivalent as a standalone skill).
+// claude-mem was left out: its hosted memory is paid and, without a subscription, spends plan tokens.
 var claudePlugins = []claudePlugin{
 	{id: "claude-code-setup@claude-plugins-official"},
-	// Escaneo profundo de vulnerabilidades del código propio, con verificación de cada hallazgo
+	// Deep vulnerability scan of the own code, with verification of each finding
 	{id: "claude-security@claude-plugins-official"},
 }
 
-// Headroom de versiones anteriores fuera de settings.json (MCP, variables de usuario, tarea programada).
-// La variable de usuario ANTHROPIC_BASE_URL al proxy sigue desviando cada sesión aunque settings.json esté
-// limpio, y la tarea relanza el proxy cada 2 min. El plugin y su marketplace se desinstalan acá; si el CLI falla,
-// applyClaudeSettings (claude.go) igual los saca de settings.json.
+// Headroom of previous versions outside settings.json (MCP, user variables, scheduled task).
+// The ANTHROPIC_BASE_URL user variable pointing at the proxy keeps diverting every session even if settings.json is
+// clean, and the task relaunches the proxy every 2 min. The plugin and its marketplace are uninstalled here; if the CLI fails,
+// applyClaudeSettings (claude.go) removes them from settings.json anyway.
 func removeLegacyHeadroom() {
 	home := homeDir()
 	if runCommand("headroom", "--version").ok {
@@ -352,23 +352,23 @@ func removeLegacyHeadroom() {
 		}, "; ")
 		runCommand("powershell", "-NoProfile", "-NonInteractive", "-Command", script)
 	}
-	logOk("Claude Code: restos de Headroom quitados (cerrar el editor y la terminal para que tome las variables)")
+	logOk("Claude Code: Headroom leftovers removed (close the editor and the terminal so the variables take effect)")
 }
 
-// Deja el CLI `claude` instalado y actualizado; devuelve si quedó disponible
+// Leaves the `claude` CLI installed and updated; returns whether it ended up available
 func ensureClaudeCli() bool {
 	home := homeDir()
 	works := func() bool { return runShell("claude --version", "").ok }
 	if works() {
 		runShell("claude update", home)
 	}
-	// npm 12 no corre el postinstall sin aprobación y el CLI queda sin su binario nativo ("claude native
-	// binary not installed"). Se aprueba solo este paquete; npm 10 y 11 aceptan el flag. Un `claude update`
-	// por npm 12 lo vuelve a romper (doc de Claude Code, "Fix an npm 12 install"): se reinstala después.
+	// npm 12 does not run the postinstall without approval and the CLI is left without its native binary ("claude native
+	// binary not installed"). Only this package is approved; npm 10 and 11 accept the flag. A `claude update`
+	// through npm 12 breaks it again (Claude Code doc, "Fix an npm 12 install"): it is reinstalled afterwards.
 	if !works() {
 		runNpm("npm", command{args: []string{"install", "-g", "--allow-scripts=@anthropic-ai/claude-code", "@anthropic-ai/claude-code"}, dir: home})
 	}
-	// Con esa versión ya en disco npm no reinstala ni corre el postinstall: se corre a mano
+	// With that version already on disk npm neither reinstalls nor runs the postinstall: it is run by hand
 	if !works() {
 		root := runNpm("npm", command{args: []string{"root", "-g"}, dir: home})
 		script := filepath.Join(lastLine(root.output), "@anthropic-ai", "claude-code", "install.cjs")
@@ -386,55 +386,55 @@ func installOneClaudePlugin(plugin claudePlugin) {
 		runShell("claude plugin marketplace add "+plugin.repo, home)
 	}
 	install := runShell("claude plugin install "+plugin.id+" --scope user", home)
-	// Versiones nuevas de Claude Code renombraron el marketplace oficial
+	// New Claude Code versions renamed the official marketplace
 	if !install.ok && official {
 		install = runShell("claude plugin install "+pluginName(plugin.id)+"@anthropic-plugin-directory --scope user", home)
 	}
-	// El directorio integrado no lista todos los plugins oficiales (claude-security falta en una instalación
-	// nueva): el marketplace del repo oficial sí
+	// The built-in directory does not list all the official plugins (claude-security is missing in a fresh
+	// installation): the official repo's marketplace does
 	if !install.ok && official {
 		runShell("claude plugin marketplace add anthropics/claude-plugins-official", home)
 		install = runShell("claude plugin install "+plugin.id+" --scope user", home)
 	}
 	if !install.ok {
-		warnLine("%s falló: %s", plugin.id, lastLine(install.output))
+		warnLine("%s failed: %s", plugin.id, lastLine(install.output))
 		return
 	}
-	// `install` sobre un plugin ya instalado no lo actualiza
+	// `install` on an already installed plugin does not update it
 	runShell("claude plugin update "+plugin.id+" --scope user", home)
 	logOk("Claude Code: plugin %s", plugin.id)
 }
 
 const context7URL = "https://mcp.context7.com/mcp"
 
-// Context7: docs vigentes de librerías por MCP (gratis, sin API key). Paso 2 de §14.2.
+// Context7: current library docs through MCP (free, no API key). Step 2 of §14.2.
 func installContext7() {
 	if runShell("claude mcp get context7", homeDir()).ok {
-		logOk("Claude Code: MCP context7 ya instalado")
+		logOk("Claude Code: MCP context7 already installed")
 		return
 	}
 	mcp := runShell("claude mcp add --transport http --scope user context7 "+context7URL, homeDir())
 	if mcp.ok {
 		logOk("Claude Code: MCP context7")
 	} else {
-		warnLine("context7 falló: %s", lastLine(mcp.output))
+		warnLine("context7 failed: %s", lastLine(mcp.output))
 	}
 }
 
-// Plugins con el CLI de Claude Code, que los descarga en el momento: activarlos solo en settings.json
-// puede dejarlos registrados sin descargar.
+// Plugins with the Claude Code CLI, which downloads them on the spot: enabling them only in settings.json
+// can leave them registered without downloading.
 func installClaudePlugins() {
 	if !exists(rootOf("claude")) {
 		return
 	}
 	if !ensureClaudeCli() {
-		warnLine("sin CLI de Claude Code: plugins activados en settings.json (se descargan al reiniciar)")
+		warnLine("no Claude Code CLI: plugins enabled in settings.json (they are downloaded on restart)")
 		enableClaudePlugins(claudePlugins)
 		return
 	}
-	// Un plugin ya activo desde otro marketplace no se duplica (mismo nombre antes de '@', otro id).
-	// El mismo id se reinstala igual: puede estar activo sin descargar.
-	// Sin settings.json válido no hay plugins previos que respetar
+	// A plugin already active from another marketplace is not duplicated (same name before '@', other id).
+	// The same id is reinstalled anyway: it may be active without being downloaded.
+	// Without a valid settings.json there are no previous plugins to respect
 	enabled := readJSONObject(claudeSettingsPath()).Object("enabledPlugins")
 	fromOtherMarketplace := func(id string) bool {
 		for _, key := range enabled.Keys() {
@@ -457,8 +457,8 @@ func installClaudePlugins() {
 	installContext7()
 }
 
-// CLIs de npm que alguna skill necesita para funcionar (agent-browser: Chromium no se baja acá, pesa;
-// lo trae `agent-browser install` al usarla). Sin versión fija: cada corrida deja la última.
+// npm CLIs that some skill needs to work (agent-browser: Chromium is not downloaded here, it is heavy;
+// `agent-browser install` brings it when used). No pinned version: each run leaves the latest.
 func installNpmGlobals(names []string) {
 	for _, name := range names {
 		switch {
@@ -467,9 +467,9 @@ func installNpmGlobals(names []string) {
 		case runNpm("npm", command{args: []string{"install", "-g", name}, dir: homeDir()}).ok:
 			logOk("CLI %s", name)
 		case runShell(name+" --version", homeDir()).ok:
-			logOk("CLI %s ya instalada (no se pudo actualizar: npm install -g %s)", name, name)
+			logOk("CLI %s already installed (could not update: npm install -g %s)", name, name)
 		default:
-			warnLine("CLI %s falló. Correr a mano: npm install -g %s", name, name)
+			warnLine("CLI %s failed. Run by hand: npm install -g %s", name, name)
 		}
 	}
 }

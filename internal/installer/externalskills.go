@@ -1,15 +1,15 @@
 package installer
 
-// Skills de terceros por stack, cada repo fijado a un commit (pinned): un tag o la rama se pueden mover, y un
-// repo tomado (TrojanPony) llegaría solo en la próxima instalación. Con varios stacks se instala la unión, una
-// sola vez por repo de origen. `go run ./cmd/dev check --online` verifica que cada skill exista en ese commit y
-// avisa cuando HEAD avanzó: se lee el diff (enlace de compare) y recién entonces se sube el sha acá.
+// Third-party skills per stack, each repo pinned to a commit (pinned): a tag or the branch can move, and a
+// taken-over repo (TrojanPony) would arrive on its own in the next installation. With several stacks the union is installed, once
+// per source repo. `go run ./cmd/dev check --online` verifies that each skill exists at that commit and
+// warns when HEAD moved: the diff is read (compare link) and only then is the sha bumped here.
 
-// CLI de skills.sh en versión exacta: una versión nueva podría cambiar cómo lee `owner/repo#<sha>` o traer código
-// sin revisar. Se sube a mano, con la fila de skills externas de FUENTES.md
+// skills.sh CLI at an exact version: a new version could change how it reads `owner/repo#<sha>` or bring unreviewed
+// code. It is bumped by hand, together with the external skills row of FUENTES.md
 const skillsCLI = "skills@1.10.1"
 
-// Commit fijado de cada repo de origen (`skills add owner/repo#<sha>`); revisado el 2026-12-08
+// Pinned commit of each source repo (`skills add owner/repo#<sha>`); reviewed on 2026-12-08
 var pinned = map[string]string{
 	"cloudflare/security-audit-skill":         "c1c8a8c1471069fb0e188eeaff69b8e8db6564a8",
 	"mukul975/Anthropic-Cybersecurity-Skills": "54a798831d2266a3ca61ce68a7acb80b81160d57",
@@ -21,28 +21,28 @@ var pinned = map[string]string{
 	"vercel-labs/agent-skills":                "5a37a6329fbad3666c3207392a6a7c0110e92efb",
 	"vercel-labs/agent-browser":               "5e837c34b155d745e8d21b3e16726b53feded2b9",
 	"vercel-labs/skills":                      "fc1cc73bceaeba2ffa1d1d8f8a0096663f504c6b",
-	// Bajo demanda: no está en ninguna lista de abajo, el instalador no la baja. §14.9 del front cita este commit
-	// en el comando que se le propone al usuario; leído el 2026-12-17
+	// On demand: it is in none of the lists below, the installer does not download it. §14.9 of the front cites this commit
+	// in the command proposed to the user; read on 2026-12-17
 	"erkamyaman/unslop-anything": "b132a03a9767cb554e83274fcafbc0ab02ce73bc",
 }
 
-// skillSource son las skills que se instalan de un repo. `*` = todas las que trae.
+// skillSource are the skills installed from a repo. `*` = all it brings.
 type skillSource struct {
 	repo   string
 	skills []string
 }
 
-// Backend. Primero las skills de seguridad de la auditoría por áreas (§11.5, §11.6), globales con el Skills
-// CLI; después las que no son de seguridad, misma instalación global.
-// No se instalan colecciones genéricas de skills de Angular o TypeScript (revisado en 2026-11): se activan en
-// las mismas tareas que esta skill y la contradicen (Reactive Forms en producción, effect() para llamadas HTTP,
-// uniones de tipos prohibidas); lo útil (Scope Rule, NgOptimizedImage, @defer) ya está en las referencias.
+// Backend. First the security skills of the area-by-area audit (§11.5, §11.6), global with the Skills
+// CLI; then the non-security ones, same global installation.
+// Generic collections of Angular or TypeScript skills are not installed (reviewed in 2026-11): they activate on
+// the same tasks as this skill and contradict it (Reactive Forms in production, effect() for HTTP calls,
+// forbidden type unions); what is useful (Scope Rule, NgOptimizedImage, @defer) is already in the references.
 var backExternal = []skillSource{
 	{repo: "cloudflare/security-audit-skill", skills: []string{"security-audit"}},
 	{
 		repo: "mukul975/Anthropic-Cybersecurity-Skills",
-		// El repo trae 818 skills (~40k tokens de descripciones por sesión): solo las de APIs, auth y supply chain,
-		// y las de Network y Blue Team de la auditoría de seguridad (§11.6)
+		// The repo brings 818 skills (~40k tokens of descriptions per session): only the API, auth and supply chain ones,
+		// and the Network and Blue Team ones of the security audit (§11.6)
 		skills: []string{
 			"testing-api-security-with-owasp-top-10", "testing-cors-misconfiguration",
 			"testing-for-json-web-token-vulnerabilities", "implementing-jwt-signing-and-verification",
@@ -62,7 +62,7 @@ var backExternal = []skillSource{
 	},
 	{
 		repo: "SnailSploit/claude-red",
-		// Solo la superficie de una API .NET, como Red Team sobre el código propio (§11.6), nunca contra terceros
+		// Only the surface of a .NET API, as Red Team on the own code (§11.6), never against third parties
 		skills: []string{
 			"offensive-sqli", "offensive-ssrf", "offensive-ssti", "offensive-idor", "offensive-xxe",
 			"offensive-deserialization", "offensive-file-upload", "offensive-business-logic", "offensive-open-redirect",
@@ -72,14 +72,14 @@ var backExternal = []skillSource{
 			"offensive-network-attacks", "offensive-cloud",
 		},
 	},
-	// Revisión de arquitectura, solo si el usuario la pide (§14.9): `improve-codebase-architecture` llama a las
-	// otras tres
+	// Architecture review, only if the user asks for it (§14.9): `improve-codebase-architecture` calls the
+	// other three
 	{repo: "mattpocock/skills", skills: []string{
 		"improve-codebase-architecture", "codebase-design", "domain-modeling", "grilling",
 	}},
-	// Código mínimo: reglas de ponytail en todos los agentes (las 6 skills)
+	// Minimal code: ponytail rules in all agents (the 6 skills)
 	{repo: "DietrichGebert/ponytail", skills: []string{"*"}},
-	// Skills de ingeniería por fase; sin browser-testing-with-devtools ni frontend-ui-engineering (no aplican a backend)
+	// Engineering skills by phase; without browser-testing-with-devtools or frontend-ui-engineering (they do not apply to backend)
 	{
 		repo: "addyosmani/agent-skills",
 		skills: []string{
@@ -94,14 +94,14 @@ var backExternal = []skillSource{
 	},
 }
 
-// Frontend: seguridad y el resto en una sola lista (las colecciones genéricas tampoco, ver arriba)
+// Frontend: security and the rest in a single list (generic collections neither, see above)
 var frontExternal = []skillSource{
 	{repo: "cloudflare/security-audit-skill", skills: []string{"security-audit"}},
 	{
 		repo: "mukul975/Anthropic-Cybersecurity-Skills",
-		// El repo trae 818 skills: todas juntas suman ~40k tokens de descripciones en cada sesión.
-		// Solo las de AppSec web, APIs y supply chain de npm, que aplican a Angular + .NET, y las de Network y
-		// Blue Team de la auditoría de seguridad (§15.14)
+		// The repo brings 818 skills: together they add ~40k tokens of descriptions in every session.
+		// Only the web AppSec, API and npm supply chain ones, which apply to Angular + .NET, and the Network and
+		// Blue Team ones of the security audit (§15.14)
 		skills: []string{
 			"testing-for-xss-vulnerabilities", "testing-cors-misconfiguration", "performing-csrf-attack-simulation",
 			"exploiting-prototype-pollution-in-javascript", "testing-for-json-web-token-vulnerabilities",
@@ -119,10 +119,10 @@ var frontExternal = []skillSource{
 	},
 	{
 		repo: "SnailSploit/claude-red",
-		// Librería ofensiva entera (exploit-dev, shellcode, EDR-evasion, C2, AD, k8s, wireless...).
-		// Solo la superficie de ataque de una web app Angular + .NET: web, API, auth y supply chain.
-		// Se usan como Red Team para endurecer el código propio contra esos ataques (§15.2), nunca
-		// contra sistemas de terceros. Fuera: exploit binario, evasión, persistencia, post-explotación.
+		// The whole offensive library (exploit-dev, shellcode, EDR-evasion, C2, AD, k8s, wireless...).
+		// Only the attack surface of an Angular + .NET web app: web, API, auth and supply chain.
+		// They are used as Red Team to harden the own code against those attacks (§15.2), never
+		// against third-party systems. Out: binary exploitation, evasion, persistence, post-exploitation.
 		skills: []string{
 			"offensive-sqli", "offensive-xss", "offensive-ssrf", "offensive-ssti", "offensive-idor", "offensive-xxe",
 			"offensive-deserialization", "offensive-file-upload", "offensive-business-logic", "offensive-open-redirect",
@@ -134,33 +134,33 @@ var frontExternal = []skillSource{
 	},
 	{
 		repo: "emilkowalski/skills",
-		// Solo estas 9, las de web sin React. El resto del repo no se instala: nativo (write-swift, animate-expo,
-		// mobile-native, apple-design), consultas (ask-emil, ask-sonner, learn-taste) y las que repiten a
+		// Only these 9, the web ones without React. The rest of the repo is not installed: native (write-swift, animate-expo,
+		// mobile-native, apple-design), queries (ask-emil, ask-sonner, learn-taste) and those that repeat
 		// improve-animations / review-animations (animation-performance, choreograph, gestures, remove-animations)
 		skills: []string{
 			"animate", "animation-vocabulary", "break-ui", "emil-design-eng", "find-animation-opportunities",
 			"improve-animations", "pick-ui-library", "prototype", "review-animations",
 		},
 	},
-	// Web Interface Guidelines de Vercel: audita .html/.scss (a11y + UX) y devuelve archivo:línea (§14.9)
+	// Vercel Web Interface Guidelines: audits .html/.scss (a11y + UX) and returns file:line (§14.9)
 	{repo: "vercel-labs/agent-skills", skills: []string{"web-design-guidelines"}},
-	// Navegador headless para verificar una pantalla sin dejar archivos de test (§8, §14.9).
-	// La skill usa la CLI `agent-browser` de npm, que instala installNpmGlobals; Chromium baja con `agent-browser install`.
+	// Headless browser to verify a screen without leaving test files (§8, §14.9).
+	// The skill uses the npm `agent-browser` CLI, which installNpmGlobals installs; Chromium is downloaded with `agent-browser install`.
 	{repo: "vercel-labs/agent-browser", skills: []string{"agent-browser"}},
-	// Interroga al usuario hasta cerrar las decisiones antes de programar (alternativa a interview-me).
-	// `grill-me` es solo el comando: su SKILL.md delega en `grilling`, que trae el método. Van las dos.
-	// `improve-codebase-architecture` (revisión de arquitectura, solo si el usuario la pide, §14.9) llama a
-	// `codebase-design`, `domain-modeling` y `grilling`. No va el plugin `mattpocock-skills`: trae las 27 skills
-	// del repo, y varias repiten o contradicen las del equipo (`tdd`, `code-review`, `implement`).
+	// Questions the user until the decisions are closed before coding (alternative to interview-me).
+	// `grill-me` is only the command: its SKILL.md delegates to `grilling`, which brings the method. Both go.
+	// `improve-codebase-architecture` (architecture review, only if the user asks for it, §14.9) calls
+	// `codebase-design`, `domain-modeling` and `grilling`. The `mattpocock-skills` plugin does not go: it brings all 27 skills
+	// of the repo, and several repeat or contradict the team's (`tdd`, `code-review`, `implement`).
 	{repo: "mattpocock/skills", skills: []string{
 		"grill-me", "grilling", "improve-codebase-architecture", "codebase-design", "domain-modeling",
 	}},
-	// Busca e instala skills de skills.sh según la tarea (alternativa a using-agent-skills)
+	// Finds and installs skills from skills.sh according to the task (alternative to using-agent-skills)
 	{repo: "vercel-labs/skills", skills: []string{"find-skills"}},
-	// Código mínimo: reglas de ponytail en todos los agentes (las 6 skills)
+	// Minimal code: ponytail rules in all agents (the 6 skills)
 	{repo: "DietrichGebert/ponytail", skills: []string{"*"}},
-	// Skills de ingeniería por fase; sin test-driven-development (§8: el front no escribe archivos de test).
-	// browser-testing-with-devtools sí va: prueba en el navegador con Chrome DevTools MCP, sin archivos (§8.3)
+	// Engineering skills by phase; without test-driven-development (§8: the front does not write test files).
+	// browser-testing-with-devtools does go: it tests in the browser with Chrome DevTools MCP, without files (§8.3)
 	{
 		repo: "addyosmani/agent-skills",
 		skills: []string{
@@ -175,8 +175,8 @@ var frontExternal = []skillSource{
 	},
 }
 
-// Juegos: lo común de proceso y la auditoría. Nada de skills de seguridad web, UI web ni navegador. Tampoco
-// colecciones de terceros por motor: lo que sirve está en las referencias de develop-game
+// Games: the common process skills and the audit. No web security, web UI or browser skills. Nor
+// third-party collections per engine: what is useful is in the develop-game references
 var gameExternal = []skillSource{
 	{repo: "cloudflare/security-audit-skill", skills: []string{"security-audit"}},
 	{repo: "DietrichGebert/ponytail", skills: []string{"*"}},
@@ -193,20 +193,20 @@ var gameExternal = []skillSource{
 	},
 }
 
-// Se quitan en cada instalación (caveman las reinstala): suman descripciones en cada turno y no se usan.
-// task-observer: ~11k tokens por sesión. caveman-*: skills de Caveman Cloud, servicio que no se usa.
+// Removed in every installation (caveman reinstalls them): they add descriptions on every turn and are not used.
+// task-observer: ~11k tokens per session. caveman-*: Caveman Cloud skills, a service that is not used.
 var unusedSkills = []string{
 	"task-observer", "caveman-setup", "caveman-discover", "caveman-evidence-review", "caveman-manage",
 	"caveman-optimize", "caveman-learn",
 }
 
-// pinnedSource es un repo con su commit fijado y las skills que se instalan de él.
+// pinnedSource is a repo with its pinned commit and the skills installed from it.
 type pinnedSource struct {
 	repo, ref string
 	skills    []string
 }
 
-// Unión de varias listas: un repo aparece una vez, con su commit fijado y las skills de todos sin repetir
+// Union of several lists: a repo appears once, with its pinned commit and the skills of all of them without repeats
 func mergeSkillLists(lists ...[]skillSource) []pinnedSource {
 	var merged []pinnedSource
 	index := map[string]int{}
@@ -224,7 +224,7 @@ func mergeSkillLists(lists ...[]skillSource) []pinnedSource {
 	return merged
 }
 
-// externalFor es la unión de las skills externas de los stacks.
+// externalFor is the union of the external skills of the stacks.
 func externalFor(keys []string) []pinnedSource {
 	lists := make([][]skillSource, len(keys))
 	for i, key := range keys {
@@ -233,7 +233,7 @@ func externalFor(keys []string) []pinnedSource {
 	return mergeSkillLists(lists...)
 }
 
-// skillNames son los nombres de skills de una lista de repos, en orden.
+// skillNames are the skill names of a list of repos, in order.
 func skillNames(sources []pinnedSource) []string {
 	var names []string
 	for _, source := range sources {

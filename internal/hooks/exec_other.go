@@ -7,7 +7,7 @@ import (
 	"os/exec"
 )
 
-// command arma el proceso; fuera de Windows no hay shims que pasen por un intérprete.
+// command builds the process; outside Windows there are no shims that go through an interpreter.
 func command(ctx context.Context, program string, args ...string) *exec.Cmd {
 	return exec.CommandContext(ctx, program, args...)
 }

@@ -12,25 +12,25 @@ import (
 	"github.com/MRydex/mrydex-ai/internal/jsonx"
 )
 
-// hook corre un hook con ese evento por stdin y devuelve lo que imprimió y su código de salida.
+// hook runs a hook with that event on stdin and returns what it printed and its exit code.
 func hook(t *testing.T, name string, args []string, input string) (string, int) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
 	code := run(name, args, strings.NewReader(input), &stdout, &stderr)
 	if stderr.Len() > 0 {
-		t.Errorf("%s escribió en stderr: %s", name, stderr.String())
+		t.Errorf("%s wrote to stderr: %s", name, stderr.String())
 	}
 	return stdout.String(), code
 }
 
-// event arma el JSON de un evento con pares clave, valor.
+// event builds the JSON of an event from key, value pairs.
 func event(pairs ...any) string { return jsonx.Compact(jsonx.Obj(pairs...)) }
 
-// isolateGit deja a git sin la configuración de la máquina y sin repos por encima de las carpetas temporales.
+// isolateGit leaves git without the machine's configuration and without repos above the temporary folders.
 func isolateGit(t *testing.T) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("sin git en el PATH")
+		t.Skip("no git on the PATH")
 	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -63,35 +63,35 @@ func put(t *testing.T, root, name, content string) string {
 
 func TestUnknownHook(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	// 1 y no 2: un 2 le bloquearía la herramienta al agente
+	// 1 and not 2: a 2 would block the tool for the agent
 	if code := run("guard-nada", nil, strings.NewReader("{}"), &stdout, &stderr); code != 1 {
-		t.Errorf("código %d, esperado 1", code)
+		t.Errorf("code %d, expected 1", code)
 	}
-	if !strings.Contains(stderr.String(), "Hook desconocido: guard-nada") || !strings.Contains(stderr.String(), Command+" <guard-secrets | ") || stdout.Len() > 0 {
+	if !strings.Contains(stderr.String(), "Unknown hook: guard-nada") || !strings.Contains(stderr.String(), Command+" <guard-secrets | ") || stdout.Len() > 0 {
 		t.Errorf("stderr %q, stdout %q", stderr.String(), stdout.String())
 	}
 }
 
-// Un evento roto o con otra forma no frena nada: sin salida y código 0
+// A broken event or one with another shape stops nothing: no output and code 0
 func TestBrokenEventNeverBlocks(t *testing.T) {
 	t.Chdir(t.TempDir())
 	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(t.TempDir()))
 	for _, name := range Names {
 		for _, input := range []string{"", "no es json", "null", "[]", "5", `{"tool_input":null}`, `{"tool_input":"x","cwd":7}`, `{"cwd":{}}`} {
 			if out, code := hook(t, name, nil, input); out != "" || code != 0 {
-				t.Errorf("%s con %q: salida %q, código %d", name, input, out, code)
+				t.Errorf("%s with %q: output %q, code %d", name, input, out, code)
 			}
 		}
 	}
 }
 
-// guard-secrets: en un comando de terminal, solo formatos inconfundibles. Los valores se arman acá para no
-// dejar uno con forma real en el repo
+// guard-secrets: in a terminal command, only unmistakable formats. The values are built here so as not to
+// leave one with a real shape in the repo
 func TestGuardSecretsHook(t *testing.T) {
 	guard := func(pairs ...any) string {
 		out, code := hook(t, "guard-secrets", nil, event("tool_input", jsonx.Obj(pairs...)))
 		if code != 0 {
-			t.Errorf("código %d", code)
+			t.Errorf("code %d", code)
 		}
 		return out
 	}
@@ -105,7 +105,7 @@ func TestGuardSecretsHook(t *testing.T) {
 	stops := func(what, out, want string) {
 		t.Helper()
 		if !strings.Contains(out, want) {
-			t.Errorf("%s: falta %q en %q", what, want, out)
+			t.Errorf("%s: missing %q in %q", what, want, out)
 		}
 	}
 	passes := func(what, out string) {
@@ -114,51 +114,51 @@ func TestGuardSecretsHook(t *testing.T) {
 			t.Errorf("%s: %q", what, out)
 		}
 	}
-	stops("guard-secrets frena un token en un comando", guard("command", `curl -H "Authorization: Bearer `+fakeToken+`" https://example.test`), "el comando trae un posible secreto")
-	stops("guard-secrets frena una clave privada en un comando", guard("command", `echo "`+keyHeader+`\n`+rep("A", 40)+`" > clave.pem`), "clave privada")
-	passes("buscar el encabezado de una clave no se frena", guard("command", `grep -rl -- "`+keyHeader+`" .`))
-	passes("en un comando no corren las reglas que matchean código", guard("command", `sqlcmd -S srv -Q "select 1" ;`+pw+`=algo123;`))
-	stops("guard-secrets sigue frenando en archivos", guard("file_path", "a.cs", "content", `var t = "`+fakeToken+`";`), "el cambio en a.cs")
-	stops("guard-secrets frena un JWT en un comando", guard("command", `curl -H "X-Auth: `+fakeJwt+`" https://example.test`), "JWT")
-	// WebFetch y WebSearch: mismo criterio que un comando (solo formatos inconfundibles)
-	stops("guard-secrets frena un token en la URL de WebFetch", guard("url", "https://example.test/?t="+fakeToken, "prompt", "resumí"), "el pedido web trae un posible secreto")
-	stops("guard-secrets frena un token en una búsqueda", guard("query", "qué es "+fakeToken), "No lo mandes a un sitio")
-	stops("guard-secrets frena un token en el prompt de WebFetch", guard("url", "https://example.test/docs", "prompt", "usá "+fakeToken), "el pedido web")
-	passes("un pedido web sin token de formato conocido pasa", guard("url", "https://example.test/docs?"+strings.ToLower(pw)+"=hunter2hunter2", "prompt", "qué dice de "+pw+`="hunter2hunter2"`))
-	passes("una búsqueda común pasa", guard("query", "angular signals"))
-	stops("guard-secrets frena una clave de Storage en un comando", guard("command", `az storage blob list --connection-string "AccountName=a;`+accountKey+rep("Ab1+", 8)+`"`), "Azure Storage")
-	passes("la clave pública de Azurite no se frena", guard("command", `az storage blob list --connection-string "AccountName=devstoreaccount1;`+accountKey+azurite+`;"`))
-	stops("un token con XXXXXXXX en el medio se frena igual", guard("command", "echo ghp_"+rep("a", 14)+rep("X", 8)+rep("b", 14)), "GitHub")
-	passes("un token de ejemplo (termina en X) no se frena", guard("command", "echo ghp_"+rep("X", 36)))
-	passes("un valor de ejemplo no se frena", guard("command", `echo "`+accountKey+rep("EXAMPLE", 4)+`"`))
+	stops("guard-secrets stops a token in a command", guard("command", `curl -H "Authorization: Bearer `+fakeToken+`" https://example.test`), "the command contains a possible secret")
+	stops("guard-secrets stops a private key in a command", guard("command", `echo "`+keyHeader+`\n`+rep("A", 40)+`" > clave.pem`), "private key")
+	passes("searching for a key header is not stopped", guard("command", `grep -rl -- "`+keyHeader+`" .`))
+	passes("rules that match code do not run on a command", guard("command", `sqlcmd -S srv -Q "select 1" ;`+pw+`=algo123;`))
+	stops("guard-secrets still stops in files", guard("file_path", "a.cs", "content", `var t = "`+fakeToken+`";`), "the change in a.cs")
+	stops("guard-secrets stops a JWT in a command", guard("command", `curl -H "X-Auth: `+fakeJwt+`" https://example.test`), "JWT")
+	// WebFetch and WebSearch: same criterion as a command (only unmistakable formats)
+	stops("guard-secrets stops a token in the WebFetch URL", guard("url", "https://example.test/?t="+fakeToken, "prompt", "resumí"), "the web request contains a possible secret")
+	stops("guard-secrets stops a token in a search", guard("query", "qué es "+fakeToken), "Do not send it to a site")
+	stops("guard-secrets stops a token in the WebFetch prompt", guard("url", "https://example.test/docs", "prompt", "usá "+fakeToken), "the web request")
+	passes("a web request with no token of a known format passes", guard("url", "https://example.test/docs?"+strings.ToLower(pw)+"=hunter2hunter2", "prompt", "qué dice de "+pw+`="hunter2hunter2"`))
+	passes("an ordinary search passes", guard("query", "angular signals"))
+	stops("guard-secrets stops a Storage key in a command", guard("command", `az storage blob list --connection-string "AccountName=a;`+accountKey+rep("Ab1+", 8)+`"`), "Azure Storage")
+	passes("Azurite's public key is not stopped", guard("command", `az storage blob list --connection-string "AccountName=devstoreaccount1;`+accountKey+azurite+`;"`))
+	stops("a token with XXXXXXXX in the middle is still stopped", guard("command", "echo ghp_"+rep("a", 14)+rep("X", 8)+rep("b", 14)), "GitHub")
+	passes("an example token (ends in X) is not stopped", guard("command", "echo ghp_"+rep("X", 36)))
+	passes("an example value is not stopped", guard("command", `echo "`+accountKey+rep("EXAMPLE", 4)+`"`))
 
-	// La respuesta entera, en la forma que espera Claude Code
-	want := `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"guard-secrets: el cambio en el archivo trae un posible secreto (token de GitHub). No lo escribas en el repo: usá una variable de entorno, user-secrets, Key Vault o la variable secreta del pipeline, y dejá un placeholder como ${VARIABLE}. Si es un falso positivo, avisale al usuario."}}`
+	// The whole response, in the shape Claude Code expects
+	want := `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"guard-secrets: the change in the file contains a possible secret (GitHub token). Do not write it to the repo: use an environment variable, user-secrets, Key Vault or the pipeline secret variable, and leave a placeholder like ${VARIABLE}. If it is a false positive, tell the user."}}`
 	if got := guard("new_string", fakeToken); got != want {
-		t.Errorf("respuesta:\n%s\nesperada:\n%s", got, want)
+		t.Errorf("response:\n%s\nexpected:\n%s", got, want)
 	}
-	// MultiEdit y NotebookEdit
-	stops("MultiEdit", guard("file_path", "a.ts", "edits", []any{jsonx.Obj("new_string", "x"), nil, jsonx.Obj("new_string", fakeToken)}), "el cambio en a.ts")
-	stops("NotebookEdit", guard("notebook_path", "n.ipynb", "new_source", fakeToken), "el cambio en n.ipynb")
-	// Un comando vacío cae en el texto nuevo, que no hay
-	passes("comando vacío", guard("command", ""))
+	// MultiEdit and NotebookEdit
+	stops("MultiEdit", guard("file_path", "a.ts", "edits", []any{jsonx.Obj("new_string", "x"), nil, jsonx.Obj("new_string", fakeToken)}), "the change in a.ts")
+	stops("NotebookEdit", guard("notebook_path", "n.ipynb", "new_source", fakeToken), "the change in n.ipynb")
+	// An empty command falls back to the new text, which does not exist
+	passes("empty command", guard("command", ""))
 }
 
-// Un mínimo de largo se cuenta como en JavaScript: un emoji vale dos
+// A minimum length is counted as in JavaScript: an emoji is worth two
 func TestGuardSecretsCountsLikeJavaScript(t *testing.T) {
 	assignment := "Pass" + "word" + ` = "`
-	if got := findSecret(assignment+rep("😀", 4)+`"`, "a.cs", false); got != "contraseña o API key literal" {
-		t.Errorf("cuatro emojis (8 unidades): %q", got)
+	if got := findSecret(assignment+rep("😀", 4)+`"`, "a.cs", false); got != "literal password or API key" {
+		t.Errorf("four emojis (8 units): %q", got)
 	}
 	if got := findSecret(assignment+rep("😀", 3)+`a"`, "a.cs", false); got != "" {
-		t.Errorf("tres emojis y una letra (7 unidades): %q", got)
+		t.Errorf("three emojis and a letter (7 units): %q", got)
 	}
-	// El valor se lee del texto original: un placeholder después de un emoji sigue siendo un placeholder
+	// The value is read from the original text: a placeholder after an emoji is still a placeholder
 	if got := findSecret("😀 "+assignment+`${CLAVE}xx"`, "a.cs", false); got != "" {
-		t.Errorf("placeholder después de un emoji: %q", got)
+		t.Errorf("placeholder after an emoji: %q", got)
 	}
 	if got := findSecret(`😀 "`+"Pass"+`word": "Contraseña 𝐀"`, "a.json", false); got != "" {
-		t.Errorf("texto de UI con una letra fuera del plano básico: %q", got)
+		t.Errorf("UI text with a letter outside the basic plane: %q", got)
 	}
 }
 
@@ -188,7 +188,7 @@ func TestExtname(t *testing.T) {
 	}
 	for name, want := range cases {
 		if got := extname(name); got != want {
-			t.Errorf("extname(%q) = %q, esperado %q", name, got, want)
+			t.Errorf("extname(%q) = %q, expected %q", name, got, want)
 		}
 	}
 }
@@ -214,18 +214,18 @@ func TestSessionStart(t *testing.T) {
 	home := t.TempDir()
 	t.Chdir(home)
 	if out, code := hook(t, "session-start", nil, "{}"); code != 0 || out != "" {
-		t.Errorf("sin lecciones ni snapshots: %q, código %d", out, code)
+		t.Errorf("no lessons or snapshots: %q, code %d", out, code)
 	}
 
-	// tasks/lessons.md se carga solo; con `tasks` como enlace no, porque puede apuntar a texto de un tercero
+	// tasks/lessons.md loads on its own; with `tasks` as a link it does not, because it may point to third-party text
 	lessonsOf := func(dir string) string {
 		out, _ := hook(t, "session-start", nil, event("cwd", filepath.Join(home, dir)))
 		return out
 	}
 	put(t, home, "propio/tasks/lessons.md", "\ufeff\n LECCION-DE-PRUEBA \"x\"\n\n")
-	want := `{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"Lecciones de este proyecto (tasks/lessons.md). Aplicarlas en esta sesión; si una no sirvió, reformularla ahí mismo:\n\nLECCION-DE-PRUEBA \"x\""}}`
+	want := `{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"Lessons from this project (tasks/lessons.md). Apply them in this session; if one did not help, reword it right there:\n\nLECCION-DE-PRUEBA \"x\""}}`
 	if got := lessonsOf("propio"); got != want {
-		t.Errorf("tasks/lessons.md se carga al abrir la sesión:\n%s\nesperado:\n%s", got, want)
+		t.Errorf("tasks/lessons.md loads when the session opens:\n%s\nexpected:\n%s", got, want)
 	}
 	if err := os.Mkdir(filepath.Join(home, "enlazado"), 0o777); err != nil {
 		t.Fatal(err)
@@ -233,37 +233,37 @@ func TestSessionStart(t *testing.T) {
 	target, link := filepath.Join(home, "propio", "tasks"), filepath.Join(home, "enlazado", "tasks")
 	var err error
 	if runtime.GOOS == "windows" {
-		// Una unión de carpetas no pide permisos, como la que crea Node con 'junction'
+		// A folder junction asks for no permissions, like the one Node creates with 'junction'
 		err = exec.Command("cmd", "/c", "mklink", "/J", link, target).Run()
 	} else {
 		err = os.Symlink(target, link)
 	}
 	if err != nil {
-		t.Logf("no se pudo crear el enlace: %v", err)
+		t.Logf("could not create the link: %v", err)
 	} else if got := lessonsOf("enlazado"); got != "" {
-		t.Errorf("con tasks como enlace no se carga: %q", got)
+		t.Errorf("with tasks as a link it does not load: %q", got)
 	}
 
-	// Vacío no se carga; largo se recorta en 12000 unidades
+	// Empty does not load; long is trimmed to 12000 units
 	put(t, home, "vacio/tasks/lessons.md", " \n\t")
 	if got := lessonsOf("vacio"); got != "" {
-		t.Errorf("lessons.md vacío: %q", got)
+		t.Errorf("empty lessons.md: %q", got)
 	}
 	put(t, home, "largo/tasks/lessons.md", rep("a", lessonsMaxChars)+"b")
-	if got := lessonsOf("largo"); !strings.Contains(got, `\n\n`+rep("a", lessonsMaxChars)+`\n\n[recortado: leer el resto en tasks/lessons.md]"`) {
-		t.Errorf("lessons.md largo no quedó recortado: …%s", got[max(0, len(got)-80):])
+	if got := lessonsOf("largo"); !strings.Contains(got, `\n\n`+rep("a", lessonsMaxChars)+`\n\n[trimmed: read the rest in tasks/lessons.md]"`) {
+		t.Errorf("long lessons.md was not trimmed: …%s", got[max(0, len(got)-80):])
 	}
 
-	// Versionado: vino con el repo, no se carga solo
+	// Versioned: it came with the repo, it does not load on its own
 	put(t, home, "versionado/tasks/lessons.md", "LECCION-AJENA")
 	versioned := filepath.Join(home, "versionado")
 	gitRun(t, versioned, "init", "-q")
 	if got := lessonsOf("versionado"); !strings.Contains(got, "LECCION-AJENA") {
-		t.Errorf("sin versionar se carga: %q", got)
+		t.Errorf("unversioned it loads: %q", got)
 	}
 	gitRun(t, versioned, "add", "-A")
 	if got := lessonsOf("versionado"); got != "" {
-		t.Errorf("un lessons.md versionado no se carga: %q", got)
+		t.Errorf("a versioned lessons.md does not load: %q", got)
 	}
 }
 
@@ -274,29 +274,29 @@ func TestSessionStartPrunesGraphifySnapshots(t *testing.T) {
 		put(t, root, "graphify-out/"+day+"/graph.json", "{}")
 		put(t, root, "graphify-out/"+day+"/.graphify_labels.json", "{}")
 	}
-	put(t, root, "graphify-out/2026-01-02/notas.txt", "de la persona") // con otro archivo no se borra
+	put(t, root, "graphify-out/2026-01-02/notas.txt", "de la persona") // with another file it is not deleted
 	put(t, root, "graphify-out/graph.json", "{}")
 	put(t, root, "graphify-out/2026-1-1/graph.json", "{}")
 
 	out, code := hook(t, "session-start", nil, event("cwd", root))
-	if want := `{"systemMessage":"graphify: 2 snapshots diarios viejos borrados de graphify-out/ (quedan 2)"}`; out != want || code != 0 {
-		t.Errorf("salida %q, código %d", out, code)
+	if want := `{"systemMessage":"graphify: 2 old daily snapshots deleted from graphify-out/ (2 left)"}`; out != want || code != 0 {
+		t.Errorf("output %q, code %d", out, code)
 	}
 	for name, want := range map[string]bool{"2026-01-01": false, "2026-01-02": true, "2026-01-03": false, "2026-01-04": true, "2026-01-05": true, "2026-1-1": true, "graph.json": true} {
 		if got := exists(filepath.Join(root, "graphify-out", name)); got != want {
-			t.Errorf("graphify-out/%s existe = %v", name, got)
+			t.Errorf("graphify-out/%s exists = %v", name, got)
 		}
 	}
 	if out, _ := hook(t, "session-start", nil, event("cwd", root)); out != "" {
-		t.Errorf("segunda corrida: %q", out)
+		t.Errorf("second run: %q", out)
 	}
 }
 
-// El hook de formato corre el prettier que dejó `npm install`, no uno versionado en el repo (vino con el clon)
+// The format hook runs the prettier left by `npm install`, not one versioned in the repo (it came with the clone)
 func TestFormatPrettier(t *testing.T) {
 	isolateGit(t)
 	if _, err := exec.LookPath("node"); err != nil {
-		t.Skip("sin node en el PATH")
+		t.Skip("no node on the PATH")
 	}
 	repo := t.TempDir()
 	ranMark := filepath.Join(repo, "node_modules", "prettier", "bin", "CORRIO")
@@ -306,46 +306,46 @@ func TestFormatPrettier(t *testing.T) {
 	formatHook := func() {
 		t.Helper()
 		if out, code := hook(t, "format-prettier", nil, event("cwd", repo, "tool_input", jsonx.Obj("file_path", "a.ts"))); out != "" || code != 0 {
-			t.Errorf("salida %q, código %d", out, code)
+			t.Errorf("output %q, code %d", out, code)
 		}
 	}
 	formatHook()
 	if exists(ranMark) {
-		t.Fatal("sin repo git no se sabe de dónde salió ese prettier: el hook no lo corre")
+		t.Fatal("with no git repo it is unknown where that prettier came from: the hook does not run it")
 	}
 	gitRun(t, repo, "init", "-q")
 	formatHook()
 	ran, err := os.ReadFile(ranMark)
 	if err != nil {
-		t.Fatal("prettier sin versionar: el hook lo corre")
+		t.Fatal("unversioned prettier: the hook runs it")
 	}
 	if want := "--write " + filepath.Join(repo, "a.ts"); string(ran) != want {
-		t.Errorf("prettier corrió con %q, esperado %q", ran, want)
+		t.Errorf("prettier ran with %q, expected %q", ran, want)
 	}
 	os.Remove(ranMark)
 
-	// Sin config de Prettier en el camino, el proyecto no lo usa
+	// Without a Prettier config on the path, the project does not use it
 	os.Remove(filepath.Join(repo, "package.json"))
 	formatHook()
 	if exists(ranMark) {
-		t.Error("sin config de Prettier el hook no formatea")
+		t.Error("with no Prettier config the hook does not format")
 	}
 	put(t, repo, ".prettierrc", "{}")
-	// Otra extensión no se formatea
+	// Another extension is not formatted
 	if hook(t, "format-prettier", nil, event("cwd", repo, "tool_input", jsonx.Obj("file_path", "a.cs"))); exists(ranMark) {
-		t.Error("un .cs no pasa por prettier")
+		t.Error("a .cs does not go through prettier")
 	}
 
 	gitRun(t, repo, "add", "-A")
 	gitRun(t, repo, "commit", "-q", "-m", "todo versionado")
 	formatHook()
 	if exists(ranMark) {
-		t.Error("prettier versionado en el repo: el hook no lo corre")
+		t.Error("prettier versioned in the repo: the hook does not run it")
 	}
 }
 
-// fakeDotnet pone en el PATH un `dotnet` que anota sus argumentos en mark y falla con --verify-no-changes.
-// En Windows es un .cmd: pasa por cmd.exe, como un shim.
+// fakeDotnet puts on the PATH a `dotnet` that records its arguments in mark and fails with --verify-no-changes.
+// On Windows it is a .cmd: it goes through cmd.exe, like a shim.
 func fakeDotnet(t *testing.T, mark string) {
 	t.Helper()
 	bin := t.TempDir()
@@ -370,40 +370,40 @@ func TestFormatDotnet(t *testing.T) {
 	formatHook := func() {
 		t.Helper()
 		if out, code := hook(t, "format-dotnet", nil, event("cwd", repo, "tool_input", jsonx.Obj("file_path", "src/A.cs"))); out != "" || code != 0 {
-			t.Errorf("salida %q, código %d", out, code)
+			t.Errorf("output %q, code %d", out, code)
 		}
 	}
 	gitRun(t, repo, "init", "-q")
 	formatHook()
 	if exists(mark) {
-		t.Fatal("sin .editorconfig el repo no define su estilo: no se formatea")
+		t.Fatal("with no .editorconfig the repo does not define its style: not formatted")
 	}
 	put(t, repo, ".editorconfig", "root = true\n")
 	formatHook()
 	ran, err := os.ReadFile(mark)
 	if err != nil {
-		t.Fatal("archivo nuevo con .editorconfig: se formatea")
+		t.Fatal("new file with .editorconfig: formatted")
 	}
 	for _, want := range []string{"format", "whitespace", "--folder", "--include", filepath.Join("src", "A.cs")} {
 		if !strings.Contains(string(ran), want) {
-			t.Errorf("dotnet corrió con %q, falta %q", ran, want)
+			t.Errorf("dotnet ran with %q, missing %q", ran, want)
 		}
 	}
 	os.Remove(mark)
 
-	// En HEAD y sin formatear (el dotnet de prueba falla con --verify-no-changes): no se toca
+	// In HEAD and unformatted (the test dotnet fails with --verify-no-changes): it is not touched
 	gitRun(t, repo, "add", "-A")
 	gitRun(t, repo, "commit", "-q", "-m", "base")
 	formatHook()
 	if exists(mark) {
-		t.Error("un archivo que en HEAD no estaba formateado no se formatea")
+		t.Error("a file that was not formatted in HEAD is not formatted")
 	}
 	if leftovers, _ := filepath.Glob(filepath.Join(repo, "src", ".format-head-*")); len(leftovers) > 0 {
-		t.Errorf("quedó la copia temporal: %v", leftovers)
+		t.Errorf("the temporary copy was left: %v", leftovers)
 	}
 }
 
-// Monorepo con Angular en la raíz y una API NestJS en `api/`: los hooks de front no actúan sobre la API
+// Monorepo with Angular at the root and a NestJS API in `api/`: the front hooks do not act on the API
 func TestAngularWithNestAPI(t *testing.T) {
 	isolateGit(t)
 	mono := t.TempDir()
@@ -420,30 +420,30 @@ func TestAngularWithNestAPI(t *testing.T) {
 		out, _ := hook(t, "guard-spec", nil, event("cwd", mono, "tool_input", jsonx.Obj("file_path", file)))
 		return out
 	}
-	want := `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"guard-spec: la skill develop-front no crea archivos de test (§08). Aprobá solo si pediste tests explícitamente."}}`
+	want := `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"guard-spec: the develop-front skill does not create test files (§08). Approve only if you explicitly asked for tests."}}`
 	if got := specAsk("src/app/user.spec.ts"); got != want {
-		t.Errorf("guard-spec pregunta en la parte Angular: %q", got)
+		t.Errorf("guard-spec asks in the Angular part: %q", got)
 	}
 	if got := specAsk(filepath.Join(mono, "src", "app", "USER.TEST.TS")); got != want {
-		t.Errorf("guard-spec con ruta absoluta: %q", got)
+		t.Errorf("guard-spec with an absolute path: %q", got)
 	}
 	if got := specAsk("api/src/users/users.service.spec.ts"); got != "" {
-		t.Errorf("guard-spec no actúa en la API NestJS: %q", got)
+		t.Errorf("guard-spec does not act in the NestJS API: %q", got)
 	}
 	if got := specAsk("src/app/user.ts"); got != "" {
-		t.Errorf("guard-spec solo mira archivos de test: %q", got)
+		t.Errorf("guard-spec only looks at test files: %q", got)
 	}
 	put(t, mono, "src/app/ya.spec.ts", "")
 	if got := specAsk("src/app/ya.spec.ts"); got != "" {
-		t.Errorf("editar un spec que ya existe no pregunta: %q", got)
+		t.Errorf("editing a spec that already exists does not ask: %q", got)
 	}
 	os.Remove(filepath.Join(mono, "src", "app", "ya.spec.ts"))
 
-	if out, code := hook(t, "guard-rules", []string{"--reporte"}, ""); out != "Sin hallazgos.\n" || code != 0 {
-		t.Errorf("reporte sin cambios: %q, código %d", out, code)
+	if out, code := hook(t, "guard-rules", []string{"--reporte"}, ""); out != "No findings.\n" || code != 0 {
+		t.Errorf("report with no changes: %q, code %d", out, code)
 	}
 	if out, code := hook(t, "guard-rules", nil, event("cwd", mono)); out != "" || code != 0 {
-		t.Errorf("Stop sin cambios: %q, código %d", out, code)
+		t.Errorf("Stop with no changes: %q, code %d", out, code)
 	}
 
 	legacy := "@Input() nombre = '';\n"
@@ -457,39 +457,39 @@ func TestAngularWithNestAPI(t *testing.T) {
 	put(t, mono, "src/app/grande.html", rep("<p></p>\n", 200))
 
 	findings := []string{
-		"src/app/viejo.ts:2: Miembro private sin prefijo _ (02 §2.3)",
-		"projects/ui/src/boton.scss:1: rem en una librería: px, depende del html de cada app consumidora (07 §7.2)",
-		"src/app/components/lista.component.ts:1: Sufijo en el nombre: user-list.ts exporta UserList (01)",
-		"src/app/components/lista.component.ts:1: Carpeta components/ fuera de shared/: anidar en la carpeta del padre (01)",
-		"src/app/grande.html:201: 201 líneas, máximo 200: dividir por responsabilidad (01 §1.4)",
-		"src/app/user.ts:1: @Input / @Output: usar input() / output() (02)",
+		"src/app/viejo.ts:2: private member without _ prefix (02 §2.3)",
+		"projects/ui/src/boton.scss:1: rem in a library: use px, it depends on the html of each consuming app (07 §7.2)",
+		"src/app/components/lista.component.ts:1: Suffix in the name: user-list.ts exports UserList (01)",
+		"src/app/components/lista.component.ts:1: components/ folder outside shared/: nest it in the parent's folder (01)",
+		"src/app/grande.html:201: 201 lines, maximum 200: split by responsibility (01 §1.4)",
+		"src/app/user.ts:1: @Input / @Output: use input() / output() (02)",
 	}
 	report, code := hook(t, "guard-rules", []string{"--reporte"}, "")
 	if report != strings.Join(findings, "\n")+"\n" || code != 1 {
-		t.Errorf("guard-rules revisa Angular y saltea la API NestJS; código %d, reporte:\n%s", code, report)
+		t.Errorf("guard-rules checks Angular and skips the NestJS API; code %d, report:\n%s", code, report)
 	}
 
-	block := `{"decision":"block","reason":"guard-rules (develop-front): el cambio rompe reglas de la skill.\n` + strings.Join(findings, `\n`) +
-		`\nCorregí cada uno. Si alguno es una excepción que pidió el usuario o una convención que el repo ya tenía, decilo en la respuesta final."}`
+	block := `{"decision":"block","reason":"guard-rules (develop-front): the change breaks skill rules.\n` + strings.Join(findings, `\n`) +
+		`\nFix each one. If one is an exception the user asked for or a convention the repo already had, say so in the final answer."}`
 	if out, code := hook(t, "guard-rules", nil, event("cwd", filepath.Join(mono, "src"))); out != block || code != 0 {
-		t.Errorf("Stop con hallazgos; código %d:\n%s\nesperado:\n%s", code, out, block)
+		t.Errorf("Stop with findings; code %d:\n%s\nexpected:\n%s", code, out, block)
 	}
-	// Una sola vez por turno
+	// Only once per turn
 	if out, _ := hook(t, "guard-rules", nil, event("cwd", mono, "stop_hook_active", true)); out != "" {
-		t.Errorf("con stop_hook_active no vuelve a bloquear: %q", out)
+		t.Errorf("with stop_hook_active it does not block again: %q", out)
 	}
 
-	// Un repo que ya usa sufijos conserva su convención
+	// A repo that already uses suffixes keeps its convention
 	put(t, mono, "src/app/otro.service.ts", "export class Otro {}\n")
 	gitRun(t, mono, "add", "src/app/otro.service.ts")
-	if report, _ := hook(t, "guard-rules", []string{"--reporte"}, ""); strings.Contains(report, "Sufijo en el nombre") {
-		t.Errorf("con sufijos ya versionados no se marca el sufijo:\n%s", report)
+	if report, _ := hook(t, "guard-rules", []string{"--reporte"}, ""); strings.Contains(report, "Suffix in the name") {
+		t.Errorf("with suffixes already versioned the suffix is not flagged:\n%s", report)
 	}
 
-	// Sin Angular en el package.json no es un repo de front: nada
+	// Without Angular in package.json it is not a front repo: nothing
 	put(t, mono, "package.json", `{"dependencies":{"express":"^5.0.0"}}`)
 	if out, code := hook(t, "guard-rules", []string{"--reporte"}, ""); out != "" || code != 0 {
-		t.Errorf("repo sin Angular: %q, código %d", out, code)
+		t.Errorf("repo without Angular: %q, code %d", out, code)
 	}
 }
 
@@ -508,7 +508,7 @@ func TestLibraryRoots(t *testing.T) {
 	} {
 		put(t, root, "angular.json", content)
 		if got := strings.Join(libraryRoots(root), ","); got != want {
-			t.Errorf("libraryRoots con %s = %q, esperado %q", content, got, want)
+			t.Errorf("libraryRoots with %s = %q, expected %q", content, got, want)
 		}
 	}
 }
@@ -534,7 +534,7 @@ func TestAngularMajor(t *testing.T) {
 			got = -1
 		}
 		if got != want {
-			t.Errorf("angularMajor con %s = %d, esperado %d", content, got, want)
+			t.Errorf("angularMajor with %s = %d, expected %d", content, got, want)
 		}
 	}
 }

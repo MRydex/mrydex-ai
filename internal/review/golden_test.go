@@ -14,11 +14,11 @@ import (
 	"github.com/MRydex/mrydex-ai/internal/jsonx"
 )
 
-// Las salidas de referencia de testdata salieron de la versión en JavaScript, con entradas armadas por un
-// generador determinista. Acá se rearman las mismas entradas (el hash lo comprueba) y se compara cada salida
-// por los primeros 12 dígitos de su sha256.
+// The reference outputs in testdata came from the JavaScript version, with inputs built by a
+// deterministic generator. Here the same inputs are rebuilt (the hash checks it) and each output is compared
+// by the first 12 digits of its sha256.
 
-// mulberry32, el mismo generador que usó el script que armó las referencias.
+// mulberry32, the same generator used by the script that built the references.
 func rng(seed uint32) func() float64 {
 	a := seed
 	return func() float64 {
@@ -49,7 +49,7 @@ func readTestdata(t *testing.T, name string, into any) {
 	}
 }
 
-// Fragmentos de comandos. Los que tienen forma de secreto se arman acá: son valores de prueba.
+// Command fragments. Those that look like secrets are built here: they are test values.
 func redactFrags() []string {
 	rep := strings.Repeat
 	upper, word, short, apiKey := "Pass"+"word", "pass"+"word", "p"+"wd", "Api_"+"Key"
@@ -92,18 +92,18 @@ func TestRedactGolden(t *testing.T) {
 		inputs[i] = text.String()
 	}
 	if hashOf(inputs) != golden.Inputs || len(golden.Outputs) != len(inputs) {
-		t.Fatal("las entradas rearmadas no son las de la referencia")
+		t.Fatal("the rebuilt inputs are not the reference ones")
 	}
 	failed := 0
 	for i, input := range inputs {
 		if out := redact(input); shortHash(out) != golden.Outputs[i] {
 			if failed++; failed <= 5 {
-				t.Errorf("caso %d: redact(%q) = %q", i, input, out)
+				t.Errorf("case %d: redact(%q) = %q", i, input, out)
 			}
 		}
 	}
 	if failed > 0 {
-		t.Errorf("%d de %d casos difieren de la referencia", failed, len(inputs))
+		t.Errorf("%d of %d cases differ from the reference", failed, len(inputs))
 	}
 }
 
@@ -112,16 +112,16 @@ func TestRedactCases(t *testing.T) {
 		command, hidden, kept, expected := each[0], each[1], each[2], each[3]
 		out := redact(command)
 		if out != expected {
-			t.Errorf("redact(%q) = %q, se esperaba %q", command, out, expected)
+			t.Errorf("redact(%q) = %q, expected %q", command, out, expected)
 		}
-		// Tampoco queda el final del valor (un valor tapado a medias)
+		// Nor is the end of the value left (a half-covered value)
 		if strings.Contains(out, hidden) || strings.Contains(out, hidden[len(hidden)-3:]) || !strings.Contains(out, kept) {
 			t.Errorf("redact: %q", out)
 		}
 	}
-	// Un heredoc sin cierre ni salto final se tapa hasta el último carácter
+	// A heredoc with no closing or final newline is covered up to the last character
 	if out := redact("dotnet user-secrets set Clave <<EOF\nvalor-136"); out != "dotnet user-secrets set *** <<EOF\n***" {
-		t.Errorf("heredoc sin cierre: %q", out)
+		t.Errorf("heredoc with no closing: %q", out)
 	}
 }
 
@@ -132,7 +132,7 @@ func TestRedactLongCommand(t *testing.T) {
 	redact(strings.Repeat("mysql -u r ", 20000))
 	redact(strings.Repeat(`dotnet user-secrets set "a `, 8000))
 	if elapsed := time.Since(start); elapsed > 2*time.Second {
-		t.Errorf("redact se degrada con un comando largo: %v", elapsed)
+		t.Errorf("redact degrades with a long command: %v", elapsed)
 	}
 }
 
@@ -187,15 +187,15 @@ func TestAssessGolden(t *testing.T) {
 		result := jsonx.Compact(assess(filepath.Join(home, "repo"), change, escalated).json())
 		if shortHash(result) != golden.Results[i] {
 			if failed++; failed <= 5 {
-				t.Errorf("caso %d: %s -> %s", i, inputs[i], result)
+				t.Errorf("case %d: %s -> %s", i, inputs[i], result)
 			}
 		}
 	}
 	if hashOf(inputs) != golden.Inputs || len(golden.Results) != len(inputs) {
-		t.Fatal("las entradas rearmadas no son las de la referencia")
+		t.Fatal("the rebuilt inputs are not the reference ones")
 	}
 	if failed > 0 {
-		t.Errorf("%d casos difieren de la referencia", failed)
+		t.Errorf("%d cases differ from the reference", failed)
 	}
 }
 
@@ -203,7 +203,7 @@ func TestWordsOf(t *testing.T) {
 	var golden [][2]json.RawMessage
 	readTestdata(t, "wordsof.json", &golden)
 	if len(golden) != len(assessPaths) {
-		t.Fatalf("%d rutas en la referencia", len(golden))
+		t.Fatalf("%d paths in the reference", len(golden))
 	}
 	for _, each := range golden {
 		var file string
@@ -211,12 +211,12 @@ func TestWordsOf(t *testing.T) {
 		json.Unmarshal(each[0], &file)
 		json.Unmarshal(each[1], &words)
 		if got := wordsOf(file); !reflect.DeepEqual(got, words) {
-			t.Errorf("wordsOf(%q) = %q, se esperaba %q", file, got, words)
+			t.Errorf("wordsOf(%q) = %q, expected %q", file, got, words)
 		}
 	}
 }
 
-// Reglas de riesgo, caso por caso: archivos, líneas agregadas, líneas por archivo, riesgo y motivos
+// Risk rules, case by case: files, added lines, lines per file, risk and reasons
 func TestRiskRules(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("MRYDEX_AI_HOME", home)
@@ -257,7 +257,7 @@ func TestRiskRules(t *testing.T) {
 			codes = append(codes, why.code)
 		}
 		if got := result.risk + " " + strings.Join(codes, ","); got != each.expected {
-			t.Errorf("riesgo de %s: %q, se esperaba %q", strings.Join(each.paths, " + "), got, each.expected)
+			t.Errorf("risk of %s: %q, expected %q", strings.Join(each.paths, " + "), got, each.expected)
 		}
 	}
 }
@@ -274,7 +274,7 @@ func TestDecodeUTF8(t *testing.T) {
 		"\xf0\x9f\x98":       "\ufffd",
 	} {
 		if got := decodeUTF8([]byte(input)); got != expected {
-			t.Errorf("decodeUTF8(%q) = %q, se esperaba %q", input, got, expected)
+			t.Errorf("decodeUTF8(%q) = %q, expected %q", input, got, expected)
 		}
 	}
 }
@@ -288,7 +288,7 @@ func TestLower(t *testing.T) {
 		"Σ":                    "σ",
 	} {
 		if got := lower(input); got != expected {
-			t.Errorf("lower(%q) = %q, se esperaba %q", input, got, expected)
+			t.Errorf("lower(%q) = %q, expected %q", input, got, expected)
 		}
 	}
 }

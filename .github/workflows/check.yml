@@ -1,7 +1,7 @@
 name: check
 
-# Los mismos chequeos para todo PR, venga de donde venga. Sin condiciones en el job (un job salteado cuenta como
-# aprobado) y sin secretos: también corre con PRs de forks.
+# The same checks for every PR, wherever it comes from. No conditions on the job (a skipped job counts as
+# passed) and no secrets: it also runs on PRs from forks.
 on:
   pull_request:
   push:
@@ -23,42 +23,42 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        # El piso de `go.mod` y la versión actual
+        # The `go.mod` floor and the current version
         go: ['1.24', 'stable']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # En un PR, HEAD es el merge con la rama base y HEAD^1 es esa base: el paso de la versión compara contra ella
+          # In a PR, HEAD is the merge with the base branch and HEAD^1 is that base: the version step compares against it
           fetch-depth: 2
-      # El lanzador y `update` eligen el binario por versión: un cambio en lo que el binario lleva adentro, sin
-      # versión nueva, no le llegaría a nadie (release.yml no publica dos veces la misma versión)
-      - name: versión nueva si cambia lo que se publica
+      # The launcher and `update` pick the binary by version: a change in what the binary carries, without a
+      # new version, would reach nobody (release.yml does not publish the same version twice)
+      - name: new version if what is published changes
         if: github.event_name == 'pull_request' && matrix.os == 'ubuntu-latest' && matrix.go == 'stable'
         run: |
           if git diff --quiet HEAD^1 HEAD -- cmd internal skills templates mods embed.go go.mod; then
-            echo "Sin cambios en lo que lleva el binario."
+            echo "No changes in what the binary carries."
             exit 0
           fi
           version() { sed -n 's/^ *"version": *"\([0-9][0-9.]*\)".*/\1/p' | head -n 1; }
           before="$(git show HEAD^1:package.json | version)"
           after="$(version < package.json)"
           if [ "$before" = "$after" ]; then
-            echo "::error::Cambia lo que lleva el binario y package.json sigue en $after: subir la versión (npm version patch)."
+            echo "::error::What the binary carries changed and package.json is still at $after: bump the version (npm version patch)."
             exit 1
           fi
-          echo "Versión $before -> $after"
+          echo "Version $before -> $after"
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version: ${{ matrix.go }}
           cache: false
-      # Node solo para probar el lanzador de npx (bin/mrydex-ai.js): el instalador no lo necesita
+      # Node only to test the npx launcher (bin/mrydex-ai.js): the installer does not need it
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - run: npm test
-      # Las seis plataformas de un release compilan
-      - name: compilar para cada plataforma
+      # The six platforms of a release build
+      - name: build for each platform
         if: matrix.os == 'ubuntu-latest'
         run: |
           for target in windows/amd64 windows/arm64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do

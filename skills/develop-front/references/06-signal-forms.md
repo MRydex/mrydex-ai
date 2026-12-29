@@ -1,56 +1,56 @@
-## 6. Formularios — solo Signal Forms
+## 6. Forms — Signal Forms only
 
-Índice: [6.1](#61-modelo-mental) Modelo mental · [6.2](#62-patrón-estándar) Patrón estándar ·
-[6.3](#63-reglas-del-equipo-para-signal-forms) Reglas del equipo ·
-[6.4](#64-formularios-anidados-y-arrays-apply--applyeach) Anidados y arrays (`apply`/`applyEach`) ·
-[6.5](#65-validación-cruzada-entre-campos-validatetree) Validación cruzada (`validateTree`) ·
-[6.6](#66-validación-asíncrona-validateasync--validatehttp) Validación asíncrona ·
-[6.7](#67-errores-accesibles-en-el-template) Errores accesibles · [6.8](#68-reset-y-estado-imperativo) Reset y estado imperativo ·
-[6.9](#69-controles-propios-e-integración-con-ng-zorro) Controles propios / NG-ZORRO ·
-[6.10](#610-formulario-reutilizable-con-campos-envoltorio-patrón-del-equipo) Formulario reutilizable con campos envoltorio
+Index: [6.1](#61-mental-model) Mental model · [6.2](#62-standard-pattern) Standard pattern ·
+[6.3](#63-team-rules-for-signal-forms) Team rules ·
+[6.4](#64-nested-forms-and-arrays-apply--applyeach) Nested and arrays (`apply`/`applyEach`) ·
+[6.5](#65-cross-field-validation-validatetree) Cross-field validation (`validateTree`) ·
+[6.6](#66-async-validation-validateasync--validatehttp) Async validation ·
+[6.7](#67-accessible-errors-in-the-template) Accessible errors · [6.8](#68-reset-and-imperative-state) Reset and imperative state ·
+[6.9](#69-custom-controls-and-integration-with-ng-zorro) Custom controls / NG-ZORRO ·
+[6.10](#610-reusable-form-with-wrapper-fields-team-pattern) Reusable form with wrapper fields
 
-> **Regla del equipo: todos los formularios se hacen con Signal Forms
-> (`@angular/forms/signals`).** Nada de Reactive Forms (`FormGroup` / `FormControl` /
-> `FormBuilder`), nada de template-driven (`ngModel`), nada de `valueChanges` /
-> `statusChanges`. Signal Forms es **estable desde Angular 22** (experimental en v21: se usa igual) y
-> es el stack de formularios oficial del equipo.
+> **Team rule: all forms are built with Signal Forms
+> (`@angular/forms/signals`).** No Reactive Forms (`FormGroup` / `FormControl` /
+> `FormBuilder`), no template-driven (`ngModel`), no `valueChanges` /
+> `statusChanges`. Signal Forms is **stable since Angular 22** (experimental in v21: use it anyway) and
+> is the team's official forms stack.
 >
-> **v20 o menor** (no existe `@angular/forms/signals`): `signal` por campo + `computed` de errores +
-> `[value]` / `(input)` nativos, sin `FormsModule`, con los errores accesibles de §6.7. `touched` = signal que se
-> marca en `(blur)`; `dirty` = `computed` que compara con el valor inicial; reset = volver a setear los signals. Datos que llegan
-> async: `linkedSignal` sobre el resource, sin `effect`, con estado de error y reintentar si el GET falla.
-> Pocos campos: escritos en el template, sin array de configuración + `@for`. Sin `FormsModule`, `(submit)` llama a `event.preventDefault()`
-> o el navegador recarga la página.
-> Los ítems del checklist de formularios con `[formField]` / `form().valid()` se juzgan con estos equivalentes. Si el formulario
-> ya está en Reactive Forms, se sigue en Reactive Forms hasta migrar (§20).
+> **v20 or lower** (`@angular/forms/signals` does not exist): one `signal` per field + a `computed` for errors +
+> native `[value]` / `(input)`, without `FormsModule`, with the accessible errors of §6.7. `touched` = a signal
+> set on `(blur)`; `dirty` = a `computed` that compares with the initial value; reset = set the signals again. Data
+> that arrives async: `linkedSignal` over the resource, no `effect`, with an error state and retry if the GET fails.
+> Few fields: write them in the template, no configuration array + `@for`. Without `FormsModule`, `(submit)` calls `event.preventDefault()`
+> or the browser reloads the page.
+> The checklist items for forms with `[formField]` / `form().valid()` are judged with these equivalents. If the form
+> is already in Reactive Forms, stay in Reactive Forms until you migrate (§20).
 
-Los formularios existentes en Reactive Forms se pueden dejar como están, pero **todo formulario nuevo
-o refactorizado va en Signal Forms**. Si hay que convivir con controles legacy (un `FormGroup` que no
-se puede migrar de una), hay un puente en `@angular/forms/signals/compat`: `compatForm` /
-`SignalFormControl` permiten definir las reglas con validadores de Signal Forms (`required`,
-`minLength`, etc.) y seguir conectando el control a un `FormGroup`/`FormArray` clásico. Es para
-migración incremental (control por control); el objetivo es no necesitarlo en código nuevo.
+Existing forms in Reactive Forms can be left as they are, but **every new or refactored form
+goes in Signal Forms**. If you have to live with legacy controls (a `FormGroup` that cannot be
+migrated at once), there is a bridge in `@angular/forms/signals/compat`: `compatForm` /
+`SignalFormControl` let you define the rules with Signal Forms validators (`required`,
+`minLength`, etc.) and keep connecting the control to a classic `FormGroup`/`FormArray`. It is for
+incremental migration (control by control); the goal is not to need it in new code.
 
-### 6.1 Modelo mental
+### 6.1 Mental model
 
-1. El **modelo** es un `signal` con la forma de los datos → es la única fuente de verdad.
-2. `form(modelo, schema?, options?)` devuelve un **`FieldTree`**: una estructura de signals que
-   espeja el modelo. `form` no copia el modelo: lee y escribe directamente sobre el signal que le
-   pasás.
-3. Cada campo, invocado como función (`miForm.email()`), devuelve su **`FieldState`**: `value`
-   (`WritableSignal`), `controlValue` (el valor crudo del control, sin debounce — ver nota abajo),
+1. The **model** is a `signal` with the shape of the data → it is the only source of truth.
+2. `form(model, schema?, options?)` returns a **`FieldTree`**: a structure of signals that
+   mirrors the model. `form` does not copy the model: it reads and writes directly on the signal you
+   pass it.
+3. Each field, invoked as a function (`myForm.email()`), returns its **`FieldState`**: `value`
+   (`WritableSignal`), `controlValue` (the raw value of the control, without debounce — see the note below),
    `valid()`, `invalid()`, `pending()`, `touched()`, `dirty()`, `disabled()`, `hidden()`,
-   `readonly()`, `required()`, `errors()`, `errorSummary()`, y también `min()`/`max()`/`minLength()`/
-   `maxLength()`/`pattern()` (las restricciones activas: en un control nativo `[formField]` ya pone el
-   atributo solo, §6.3; sirven para pasarlas a un componente propio o de NG-ZORRO — ver §6.9).
-4. En el template se ata con **`[formField]`** (y el `<form>` con **`[formRoot]`**).
+   `readonly()`, `required()`, `errors()`, `errorSummary()`, and also `min()`/`max()`/`minLength()`/
+   `maxLength()`/`pattern()` (the active constraints: on a native `[formField]` control it already sets the
+   attribute itself, §6.3; they are useful to pass them to a custom or NG-ZORRO component — see §6.9).
+4. In the template it is bound with **`[formField]`** (and the `<form>` with **`[formRoot]`**).
 
-> **`value` vs. `controlValue`**: `value` es el que sincroniza con el modelo y puede llegar
-> debounceado (`debounce(path.campo, ms)` en el schema); `controlValue` refleja el valor crudo tal
-> cual lo tipeó el usuario, sin esperar el debounce. Usar `controlValue` para feedback instantáneo en
-> UI (ej. contador de caracteres) y `value`/el modelo para todo lo demás.
+> **`value` vs. `controlValue`**: `value` is the one that syncs with the model and can arrive
+> debounced (`debounce(path.field, ms)` in the schema); `controlValue` reflects the raw value exactly
+> as the user typed it, without waiting for the debounce. Use `controlValue` for instant feedback in the
+> UI (e.g. a character counter) and `value`/the model for everything else.
 
-### 6.2 Patrón estándar
+### 6.2 Standard pattern
 
 ```ts
 import { Component, inject, signal } from '@angular/core';
@@ -58,169 +58,169 @@ import { form, FormField, FormRoot, FieldTree, email, required, minLength, Valid
 import { firstValueFrom } from 'rxjs';
 
 @Component({
-  selector: 'app-registro',
-  templateUrl: './registro.html',
-  styleUrl: './registro.scss',
+  selector: 'app-register',
+  templateUrl: './register.html',
+  styleUrl: './register.scss',
   imports: [FormRoot, FormField],
 })
-export class Registro {
-  private readonly _usuariosHttp = inject(UsuariosHttp);
+export class Register {
+  private readonly _usersHttp = inject(UsersHttp);
 
-  // El modelo tiene su propia interface en models/ (nunca declarada en el componente)
-  protected readonly modelo = signal<RegistroModel>({ nombre: '', email: '', edad: 18 });
+  // The model has its own interface in models/ (never declared in the component)
+  protected readonly model = signal<RegisterModel>({ name: '', email: '', age: 18 });
 
-  protected readonly registroForm = form(
-    this.modelo,
+  protected readonly registerForm = form(
+    this.model,
     (path) => {
-      required(path.nombre, { message: 'El nombre es obligatorio' });
-      minLength(path.nombre, 3);
+      required(path.name, { message: 'El nombre es obligatorio' });
+      minLength(path.name, 3);
       required(path.email, { message: 'El email es obligatorio' });
       email(path.email, { message: 'Ingresá un email válido' });
     },
     {
       submission: {
-        action: async (f) => this._guardar(f),
-        onInvalid: (f) => this._reportarErrores(f),
+        action: async (f) => this._save(f),
+        onInvalid: (f) => this._reportErrors(f),
         ignoreValidators: 'none',   // 'pending' (default) | 'all' | 'none'
       },
     },
   );
 
-  // Devuelve errores del servidor como errores de campo (§6.3 "Errores del servidor");
-  // `undefined` = éxito. `submit()` los muestra en `errors()` del campo y bloquea el doble envío.
-  private async _guardar(f: FieldTree<RegistroModel>): Promise<ValidationError.WithFieldTree[] | undefined> {
-    const resultado = await firstValueFrom(this._usuariosHttp.create(f().value()));
-    if (resultado.error === 'EMAIL_TAKEN') {
+  // Returns server errors as field errors (§6.3 "Errores del servidor");
+  // `undefined` = success. `submit()` shows them in the field's `errors()` and blocks double submit.
+  private async _save(f: FieldTree<RegisterModel>): Promise<ValidationError.WithFieldTree[] | undefined> {
+    const result = await firstValueFrom(this._usersHttp.create(f().value()));
+    if (result.error === 'EMAIL_TAKEN') {
       return [{ fieldTree: f.email, kind: 'server', message: 'Ese email ya está registrado' }];
     }
-    f().reset({ nombre: '', email: '', edad: 18 });   // limpia valores + touched/dirty
+    f().reset({ name: '', email: '', age: 18 });      // clears values + touched/dirty
     return undefined;
   }
 
-  private _reportarErrores(f: FieldTree<RegistroModel>): void {
-    const errores = f().errorSummary();
-    errores[0]?.fieldTree().focusBoundControl();      // foco en el primer campo inválido
+  private _reportErrors(f: FieldTree<RegisterModel>): void {
+    const errors = f().errorSummary();
+    errors[0]?.fieldTree().focusBoundControl();       // focus on the first invalid field
   }
 }
 ```
 
 ```html
-<section class="registro">
-  <form class="registro__form" [formRoot]="registroForm">
-    <label class="registro__form-label" for="nombre">Nombre</label>
-    <input id="nombre" class="registro__form-input" [formField]="registroForm.nombre" />
-    @if (registroForm.nombre().touched() && registroForm.nombre().invalid()) {
-      <p class="registro__form-error">{{ registroForm.nombre().errors()[0].message }}</p>
+<section class="register">
+  <form class="register__form" [formRoot]="registerForm">
+    <label class="register__form-label" for="name">Nombre</label>
+    <input id="name" class="register__form-input" [formField]="registerForm.name" />
+    @if (registerForm.name().touched() && registerForm.name().invalid()) {
+      <p class="register__form-error">{{ registerForm.name().errors()[0].message }}</p>
     }
 
-    <label class="registro__form-label" for="email">Email</label>
-    <input id="email" type="email" class="registro__form-input" [formField]="registroForm.email" />
-    @if (registroForm.email().pending()) {
-      <p class="registro__form-hint">Verificando disponibilidad…</p>
+    <label class="register__form-label" for="email">Email</label>
+    <input id="email" type="email" class="register__form-input" [formField]="registerForm.email" />
+    @if (registerForm.email().pending()) {
+      <p class="register__form-hint">Verificando disponibilidad…</p>
     }
-    @if (registroForm.email().touched() && registroForm.email().invalid()) {
-      <!-- mismo bloque para validadores y para errores del servidor (kind: 'server') -->
-      <p class="registro__form-error">{{ registroForm.email().errors()[0].message }}</p>
+    @if (registerForm.email().touched() && registerForm.email().invalid()) {
+      <!-- same block for validators and for server errors (kind: 'server') -->
+      <p class="register__form-error">{{ registerForm.email().errors()[0].message }}</p>
     }
 
-    <button class="registro__form-submit" [disabled]="!registroForm().valid() || registroForm().submitting()">Registrarse</button>
+    <button class="register__form-submit" [disabled]="!registerForm().valid() || registerForm().submitting()">Registrarse</button>
   </form>
 </section>
 ```
 
-`submission.ignoreValidators` controla qué pasa si se envía el formulario mientras hay validación en
-curso: `'pending'` (default) ignora solo los validadores asíncronos pendientes; `'all'` ignora
-cualquier validador (síncrono incluido); `'none'` no ignora nada — el submit no corre si hay algo
-inválido o pendiente.
+`submission.ignoreValidators` controls what happens if the form is submitted while validation is
+running: `'pending'` (default) ignores only the pending async validators; `'all'` ignores
+any validator (sync included); `'none'` ignores nothing — the submit does not run if anything is
+invalid or pending.
 
-### 6.3 Reglas del equipo para Signal Forms
+### 6.3 Team rules for Signal Forms
 
-- **`[formRoot]` siempre** en el `<form>`: agrega `novalidate` (mata los tooltips nativos), conecta el
-  `action` de `submission` con el evento `submit` y evita mensajes de validación duplicados. Con él
-  alcanza un `<button type="submit">` para disparar el submit; no hace falta un `(submit)` manual.
-- **Lo que maneja el campo no se escribe en el template** (NG8022, el build falla): en un elemento con
-  `[formField]` no van `value`, `checked`, `required`, `min`, `max`, `minlength`, `maxlength`, `pattern`,
-  `disabled`, `readonly`, `hidden` ni `name`, ni como atributo fijo ni como binding. Las reglas van en el
-  schema (`min(path.nivel, 1)`, `required(...)`, `disabled(path.x, { when: ... })`) y el valor inicial en el
-  modelo. En un control nativo, `[formField]` pone solo `required`, `min`, `max`, `minlength` y `maxlength`
-  desde el schema; `pattern` no, porque un campo admite varios. Así hay una sola fuente de verdad.
-- **Mostrar errores solo tras interacción**: `touched() && invalid()`. Nunca errores en rojo apenas
-  se pinta el formulario.
-- **Usar `invalid()`, no `!valid()`** cuando hay validación asíncrona: durante `pending()`, `valid()`
-  e `invalid()` pueden ser ambos `false`.
-- **Habilitar/deshabilitar el submit** con el estado **del form**, no campo por campo: deshabilitado
-  mientras sea inválido o esté guardando (`!registroForm().valid() || registroForm().submitting()`, §6.2).
-  Un alta que arranca vacía sigue esta regla: el botón arranca deshabilitado. **Excepción**: si el form
-  arranca con datos ya cargados que pueden ser inválidos sin que el usuario haya tocado nada (precarga,
-  filtros guardados en `localStorage`), **no** deshabilitar por `valid()`, solo por `submitting()`: el error no se ve
-  (falta `touched()`) y el botón queda gris sin explicación. `submit()` marca todo como `touched`
-  y `onInvalid` lleva el foco al primer error.
-- **Condicionales de campo con `disabled` / `readonly` / `hidden` + `when`**, no con lógica suelta en
-  el template ni con `valueChanges.subscribe` + `setValidators`:
+- **`[formRoot]` always** on the `<form>`: it adds `novalidate` (kills the native tooltips), connects the
+  `action` of `submission` with the `submit` event and avoids duplicate validation messages. With it,
+  a `<button type="submit">` is enough to trigger the submit; no manual `(submit)` is needed.
+- **What the field manages is not written in the template** (NG8022, the build fails): on an element with
+  `[formField]` do not put `value`, `checked`, `required`, `min`, `max`, `minlength`, `maxlength`, `pattern`,
+  `disabled`, `readonly`, `hidden` or `name`, neither as a fixed attribute nor as a binding. The rules go in the
+  schema (`min(path.level, 1)`, `required(...)`, `disabled(path.x, { when: ... })`) and the initial value in the
+  model. On a native control, `[formField]` sets only `required`, `min`, `max`, `minlength` and `maxlength`
+  from the schema; `pattern` it does not, because a field admits several. This way there is a single source of truth.
+- **Show errors only after interaction**: `touched() && invalid()`. Never red errors as soon as
+  the form is painted.
+- **Use `invalid()`, not `!valid()`** when there is async validation: during `pending()`, `valid()`
+  and `invalid()` can both be `false`.
+- **Enable/disable the submit** with the state **of the form**, not field by field: disabled
+  while it is invalid or saving (`!registerForm().valid() || registerForm().submitting()`, §6.2).
+  A create form that starts empty follows this rule: the button starts disabled. **Exception**: if the form
+  starts with already loaded data that can be invalid without the user having touched anything (preload,
+  filters saved in `localStorage`), **do not** disable by `valid()`, only by `submitting()`: the error is not visible
+  (`touched()` is missing) and the button stays grey with no explanation. `submit()` marks everything as `touched`
+  and `onInvalid` moves the focus to the first error.
+- **Field conditionals with `disabled` / `readonly` / `hidden` + `when`**, not with loose logic in
+  the template nor with `valueChanges.subscribe` + `setValidators`:
 
   ```ts
-  disabled(path.cupon,  { when: ({ valueOf }) => valueOf(path.total) < 50 });
-  readonly(path.usuario);
-  hidden(path.direccionEnvio, { when: ({ valueOf }) => !valueOf(path.requiereEnvio) });
-  required(path.direccionEnvio); // solo valida mientras está visible
+  disabled(path.coupon,  { when: ({ valueOf }) => valueOf(path.total) < 50 });
+  readonly(path.user);
+  hidden(path.shippingAddress, { when: ({ valueOf }) => !valueOf(path.requiresShipping) });
+  required(path.shippingAddress); // only validates while visible
   ```
 
-  Usar la forma `{ when: ... }`, la de la documentación (pasar la función directa, `hidden(path, fn)`, está deprecado): deja lugar a otras opciones y se lee igual en todas las reglas.
-  Los campos `hidden` / `disabled` / `readonly` **no participan de la validación** ni afectan el
-  estado del padre.
-  > **Campo `hidden` ⇒ sacarlo del DOM con `@if`.** Angular avisa en dev mode si un campo marcado
-  > `hidden` sigue renderizado. `hidden()` es un signal de estado, no aplica ningún CSS por sí
-  > solo — hay que envolver el control en `@if (!registroForm.direccionEnvio().hidden()) { ... }`.
-- **`Infinity` no es un valor de campo numérico**: desde 22.3.2 `required` lo trata como vacío y el
-  `<input type="number">` nativo se limpia. "Sin límite" se modela con `null`:
+  Use the `{ when: ... }` form, the one in the documentation (passing the function directly, `hidden(path, fn)`, is deprecated): it leaves room for other options and reads the same in all the rules.
+  `hidden` / `disabled` / `readonly` fields **do not take part in validation** and do not affect the
+  state of the parent.
+  > **`hidden` field ⇒ remove it from the DOM with `@if`.** Angular warns in dev mode if a field marked
+  > `hidden` is still rendered. `hidden()` is a state signal, it applies no CSS by
+  > itself — you have to wrap the control in `@if (!registerForm.shippingAddress().hidden()) { ... }`.
+- **`Infinity` is not a numeric field value**: since 22.3.2 `required` treats it as empty and the
+  native `<input type="number">` is cleared. "No limit" is modeled with `null`:
 
   ```ts
   // DON'T
-  readonly modelo = signal({ tope: Infinity });
+  readonly model = signal({ cap: Infinity });
   // DO
-  readonly modelo = signal<{ tope: number | null }>({ tope: null });
+  readonly model = signal<{ cap: number | null }>({ cap: null });
   ```
 
-- **Arrays y objetos anidados**: ver §6.4.
-- **Validación con esquemas externos** (Zod / Valibot) vía `validateStandardSchema`, incluso dinámica
-  (pasando una función que lee signals para alternar de esquema, ej.
-  `validateStandardSchema(path, () => z.object({ nombre: z.string().min(minimo()) }))`).
-- **Clases CSS de estado**: configurarlas una vez en `app.config.ts` con `provideSignalFormsConfig`
-  (o `NG_STATUS_CLASSES` de `@angular/forms/signals/compat` para replicar `ng-valid` / `ng-invalid` /
-  `ng-dirty` en controles puenteados), y estilarlas en SCSS. Nada de `[class.error]` repetido en cada
+- **Nested arrays and objects**: see §6.4.
+- **Validation with external schemas** (Zod / Valibot) via `validateStandardSchema`, also dynamic
+  (passing a function that reads signals to switch schema, e.g.
+  `validateStandardSchema(path, () => z.object({ name: z.string().min(min()) }))`).
+- **State CSS classes**: configure them once in `app.config.ts` with `provideSignalFormsConfig`
+  (or `NG_STATUS_CLASSES` from `@angular/forms/signals/compat` to replicate `ng-valid` / `ng-invalid` /
+  `ng-dirty` on bridged controls), and style them in SCSS. No `[class.error]` repeated on every
   input.
-- **Controles propios y NG-ZORRO**: ver §6.9.
-- **Submit manual** (workflows con varias acciones): `submit(this.miForm, { action, onInvalid })` —
-  devuelve `Promise<boolean>`. Si `submission.action` ya está definido en `form(...)`, no hace falta
-  pasar `action` de nuevo: `submit()` usa esos defaults salvo que se los pisen explícitamente.
-- **Reset tras guardar**: `f().reset(valorInicial)` a nivel del form, o `campo().reset(valor?)` a
-  nivel de un campo puntual — ambos limpian valor y estado de interacción (§6.8).
-- **Errores del servidor como errores de campo.** La `action` de `submission` (o la de `submit()`)
-  devuelve `undefined` en éxito o un array de `{ fieldTree, kind: 'server', message }` por cada campo
-  que el backend rechazó: el form los suma a `errors()` de ese campo y el template los muestra con el
-  **mismo** `@if (touched() && invalid())` que los validadores. Nunca un `signal` aparte
-  (`errorServidor`), ni un `alert`, ni un toast genérico para un error que pertenece a un campo. Mapear
-  en la `action`, no en el servicio HTTP: la respuesta de .NET (`ProblemDetails.errors`, diccionario
-  `campo → mensajes[]`, §10.3) se recorre y cada clave se traduce a su `f.<campo>`; una clave sin campo en
-  el form va al `fieldTree: f` (error del form entero, visible en `f().errors()`). Las claves pueden venir
-  con otra mayúscula (`Email`): comparar sin distinguirla. Una API que responde la validación solo con
-  `detail` (un mensaje, sin `errors`: las de la skill de backend) no dice qué campo falló: ese `detail` va al
-  form entero. El error del form se muestra arriba del botón de envío, en un bloque con `role="alert"`. Mientras la `action`
-  no resuelve, `submitting()` es `true` (ver siguiente punto). Ejemplo en §6.2 (`_guardar`).
-- **Doble envío bloqueado siempre.** Un doble click en "Guardar" crea dos altas. Con `submit()`, el
-  form expone `submitting()` mientras la `action` no resuelve: `submitting()` va en el `[disabled]` del
-  botón junto con `valid()` (punto anterior). Sin `submit()` (envío manual), un `signal` `enviando` que se pone en `true` al entrar,
-  `return` si ya estaba, y vuelve a `false` en éxito **y** en error (`finally`): si solo se limpia
-  en el éxito, el botón queda muerto tras el primer fallo.
-- **Ningún campo de texto acepta etiquetas ni código.** Formato conocido: `pattern()` con los
-  caracteres permitidos. Texto libre (`<input>` o `<textarea>`): `maxLength()` + `sinCodigo()`
-  ([15](./15-security.md) §15.3.1). Se rechaza con error de campo, nunca se limpia en silencio.
-- **Select hijo de un select padre**: al cambiar el padre, el hijo vuelve a vacío en el mismo
-  handler (`f.idLocalidad().reset()`), y sus opciones salen de un `computed` del padre (§6.10). Si no se
-  resetea, queda un valor que no existe en la lista nueva y viaja así al back.
+- **Custom controls and NG-ZORRO**: see §6.9.
+- **Manual submit** (workflows with several actions): `submit(this.myForm, { action, onInvalid })` —
+  returns `Promise<boolean>`. If `submission.action` is already defined in `form(...)`, there is no need to
+  pass `action` again: `submit()` uses those defaults unless they are explicitly overridden.
+- **Reset after saving**: `f().reset(initialValue)` at form level, or `field().reset(value?)` at
+  the level of a single field — both clear the value and the interaction state (§6.8).
+- **Server errors as field errors.** The `action` of `submission` (or the one of `submit()`)
+  returns `undefined` on success or an array of `{ fieldTree, kind: 'server', message }` for each field
+  the backend rejected: the form adds them to that field's `errors()` and the template shows them with the
+  **same** `@if (touched() && invalid())` as the validators. Never a separate `signal`
+  (`serverError`), nor an `alert`, nor a generic toast for an error that belongs to a field. Map
+  in the `action`, not in the HTTP service: the .NET response (`ProblemDetails.errors`, a dictionary
+  `field → messages[]`, §10.3) is walked and each key is translated to its `f.<field>`; a key with no field in
+  the form goes to `fieldTree: f` (error of the whole form, visible in `f().errors()`). The keys can come
+  with other casing (`Email`): compare without distinguishing it. An API that answers validation only with
+  `detail` (one message, no `errors`: those of the backend skill) does not say which field failed: that `detail` goes to the
+  whole form. The form error is shown above the submit button, in a block with `role="alert"`. While the `action`
+  has not resolved, `submitting()` is `true` (see next point). Example in §6.2 (`_save`).
+- **Double submit always blocked.** A double click on "Guardar" creates two records. With `submit()`, the
+  form exposes `submitting()` while the `action` has not resolved: `submitting()` goes in the button's `[disabled]`
+  together with `valid()` (previous point). Without `submit()` (manual submit), a `signal` `submitting` that is set to `true` on entry,
+  `return` if it already was, and goes back to `false` on success **and** on error (`finally`): if it is only cleared
+  on success, the button stays dead after the first failure.
+- **No text field accepts tags or code.** Known format: `pattern()` with the allowed
+  characters. Free text (`<input>` or `<textarea>`): `maxLength()` + `withoutCode()`
+  ([15](./15-security.md) §15.3.1). It is rejected with a field error, never silently cleaned.
+- **Child select of a parent select**: when the parent changes, the child goes back to empty in the same
+  handler (`f.cityId().reset()`), and its options come from a `computed` of the parent (§6.10). If it is not
+  reset, a value that does not exist in the new list remains and travels like that to the back.
 
 ```ts
-// app.config.ts — clases de estado una sola vez
+// app.config.ts — state classes once
 provideSignalFormsConfig({
   classes: {
     'ng-invalid':  (formField) => formField.state().invalid(),
@@ -232,75 +232,75 @@ provideSignalFormsConfig({
 }),
 ```
 
-### 6.4 Formularios anidados y arrays (`apply` / `applyEach`)
+### 6.4 Nested forms and arrays (`apply` / `applyEach`)
 
-Para un **campo objeto anidado** (ej. una dirección dentro de un formulario de usuario), se reutiliza
-un schema con `apply()`:
+For a **nested object field** (e.g. an address inside a user form), a schema is reused
+with `apply()`:
 
 ```ts
-const direccionSchema = schema<Direccion>((direccion) => {
-  required(direccion.calle);
-  required(direccion.ciudad);
+const addressSchema = schema<Address>((address) => {
+  required(address.street);
+  required(address.city);
 });
 
-const usuarioForm = form(usuarioModelo, (usuario) => {
-  required(usuario.nombre);
-  apply(usuario.direccion, direccionSchema);   // aplica el schema al sub-objeto
+const userForm = form(userModel, (user) => {
+  required(user.name);
+  apply(user.address, addressSchema);          // applies the schema to the sub-object
 });
 ```
 
-Para un **array**, `applyEach()` aplica un schema a cada ítem:
+For an **array**, `applyEach()` applies a schema to each item:
 
 ```ts
-const itemSchema = schema<{ producto: string; cantidad: number }>((item) => {
-  required(item.producto);
-  min(item.cantidad, 1);
+const itemSchema = schema<{ product: string; quantity: number }>((item) => {
+  required(item.product);
+  min(item.quantity, 1);
 });
 
-const pedidoForm = form(signal({ items: [{ producto: '', cantidad: 1 }] }), (pedido) => {
-  applyEach(pedido.items, itemSchema);
+const orderForm = form(signal({ items: [{ product: '', quantity: 1 }] }), (order) => {
+  applyEach(order.items, itemSchema);
 });
 ```
 
-En el template, se itera el `FieldTree` del array y se **trackea por identidad del field** (el
-sistema la mantiene estable entre recargas, no hace falta un `id` propio):
+In the template, iterate the array's `FieldTree` and **track by the field's identity** (the
+system keeps it stable across reloads, no own `id` is needed):
 
 ```html
-@for (item of pedidoForm.items; track item) {
-  <input [formField]="item.producto" />
-  <input type="number" [formField]="item.cantidad" />
+@for (item of orderForm.items; track item) {
+  <input [formField]="item.product" />
+  <input type="number" [formField]="item.quantity" />
 }
 ```
 
-Para agregar/quitar ítems, se muta el **modelo** (el array del signal), no el `FieldTree`:
+To add/remove items, mutate the **model** (the signal's array), not the `FieldTree`:
 
 ```ts
-agregarItem(): void {
-  this.modelo.update((m) => ({ ...m, items: [...m.items, { producto: '', cantidad: 1 }] }));
+addItem(): void {
+  this.model.update((m) => ({ ...m, items: [...m.items, { product: '', quantity: 1 }] }));
 }
-quitarItem(i: number): void {
-  this.modelo.update((m) => ({ ...m, items: m.items.filter((_, idx) => idx !== i) }));
+removeItem(i: number): void {
+  this.model.update((m) => ({ ...m, items: m.items.filter((_, idx) => idx !== i) }));
 }
 ```
 
-### 6.5 Validación cruzada entre campos (`validateTree`)
+### 6.5 Cross-field validation (`validateTree`)
 
-Cuando la validación depende de **más de un campo** (ej. "confirmar contraseña" o "fecha fin >= fecha
-inicio"), no se puede resolver con `required`/`min` sobre un solo path: se usa `validateTree`, que se
-declara sobre el **campo padre** (o la raíz) y puede reportar el error en un **campo hijo**:
+When the validation depends on **more than one field** (e.g. "confirm password" or "end date >= start
+date"), it cannot be solved with `required`/`min` on a single path: use `validateTree`, which is
+declared on the **parent field** (or the root) and can report the error on a **child field**:
 
 ```ts
-const registroForm = form(modelo, (path) => {
+const registerForm = form(model, (path) => {
   required(path.password);
-  required(path.confirmarPassword);
+  required(path.confirmPassword);
 
   validateTree(path, ({ value }) => {
     const v = value();
-    if (v.password !== v.confirmarPassword) {
+    if (v.password !== v.confirmPassword) {
       return [{
-        kind: 'passwordsNoCoinciden',
+        kind: 'passwordsMismatch',
         message: 'Las contraseñas no coinciden',
-        field: path.confirmarPassword,   // el error se muestra en este campo, no en la raíz
+        field: path.confirmPassword,     // the error is shown on this field, not on the root
       }];
     }
     return [];
@@ -309,22 +309,22 @@ const registroForm = form(modelo, (path) => {
 ```
 
 ```html
-@if (registroForm.confirmarPassword().touched() && registroForm.confirmarPassword().invalid()) {
-  <p class="error">{{ registroForm.confirmarPassword().errors()[0].message }}</p>
+@if (registerForm.confirmPassword().touched() && registerForm.confirmPassword().invalid()) {
+  <p class="error">{{ registerForm.confirmPassword().errors()[0].message }}</p>
 }
 ```
 
-### 6.6 Validación asíncrona (`validateAsync` / `validateHttp`)
+### 6.6 Async validation (`validateAsync` / `validateHttp`)
 
-- **`validateAsync(path, { params, factory, onSuccess, onError, debounce? })`**: para lógica async
-  genérica. `params` arma el input reactivo, `factory` recibe ese `Signal` de params y devuelve un
-  `Resource` (típicamente un `resource()` propio, ver [04-resource-api.md](./04-resource-api.md) §4.11),
-  `onSuccess`/`onError` mapean el resultado/error del resource a errores de validación. Mientras
-  corre, el campo está `pending()`.
-- **`validateHttp(path, { request, onSuccess, onError, options?, debounce? })`**: variante pensada
-  para pegarle directo a un endpoint HTTP de validación (ej. "¿este email ya existe?"), sin armar el
-  `resource()` a mano. `request` devuelve la URL (o un `HttpResourceRequest` con method/body) y
-  Angular arma el `httpResource` por debajo.
+- **`validateAsync(path, { params, factory, onSuccess, onError, debounce? })`**: for generic
+  async logic. `params` builds the reactive input, `factory` receives that params `Signal` and returns a
+  `Resource` (typically your own `resource()`, see [04-resource-api.md](./04-resource-api.md) §4.11),
+  `onSuccess`/`onError` map the resource's result/error to validation errors. While it
+  runs, the field is `pending()`.
+- **`validateHttp(path, { request, onSuccess, onError, options?, debounce? })`**: a variant meant
+  to hit an HTTP validation endpoint directly (e.g. "does this email already exist?"), without building the
+  `resource()` by hand. `request` returns the URL (or an `HttpResourceRequest` with method/body) and
+  Angular builds the `httpResource` underneath.
 
 ```ts
 required(path.email, { message: 'El email es obligatorio' });
@@ -332,289 +332,288 @@ email(path.email, { message: 'Ingresá un email válido' });
 
 validateHttp(path.email, {
   request: ({ value }) =>
-    `${environment.API_URL}usuarios/existe?email=${encodeURIComponent(value())}`,
-  onSuccess: (existe: boolean) =>
-    existe ? [{ kind: 'emailDuplicado', message: 'Ese email ya está registrado' }] : [],
+    `${environment.API_URL}users/exists?email=${encodeURIComponent(value())}`,
+  onSuccess: (exists: boolean) =>
+    exists ? [{ kind: 'duplicateEmail', message: 'Ese email ya está registrado' }] : [],
   onError: () => [{ kind: 'emailCheckFailed', message: 'No se pudo verificar el email' }],
 });
 ```
 
 ```html
-@if (registroForm.email().pending()) {
+@if (registerForm.email().pending()) {
   <p class="hint">Verificando disponibilidad…</p>
-} @else if (registroForm.email().touched() && registroForm.email().invalid()) {
-  <p class="error">{{ registroForm.email().errors()[0].message }}</p>
+} @else if (registerForm.email().touched() && registerForm.email().invalid()) {
+  <p class="error">{{ registerForm.email().errors()[0].message }}</p>
 }
 ```
 
-> La validación async **no** se dispara en cada tecla: usar `debounce(path.email, 300)` en el schema
-> antes del validador async para no ametrallar al backend.
+> Async validation is **not** fired on every keystroke: use `debounce(path.email, 300)` in the schema
+> before the async validator so as not to hammer the backend.
 
-### 6.7 Errores accesibles en el template
+### 6.7 Accessible errors in the template
 
-- **`aria-invalid`** en el control cuando está inválido y tocado, y **`aria-describedby`** apuntando
-  al `id` del mensaje de error, para que el lector de pantalla lo anuncie al enfocar el campo:
+- **`aria-invalid`** on the control when it is invalid and touched, and **`aria-describedby`** pointing
+  to the `id` of the error message, so the screen reader announces it when the field is focused:
 
   ```html
   <input
     id="email"
     type="email"
-    [formField]="registroForm.email"
-    [attr.aria-invalid]="registroForm.email().touched() && registroForm.email().invalid()"
-    [attr.aria-describedby]="registroForm.email().invalid() ? 'email-error' : null"
+    [formField]="registerForm.email"
+    [attr.aria-invalid]="registerForm.email().touched() && registerForm.email().invalid()"
+    [attr.aria-describedby]="registerForm.email().invalid() ? 'email-error' : null"
   />
-  @if (registroForm.email().touched() && registroForm.email().invalid()) {
-    <p id="email-error" class="error">{{ registroForm.email().errors()[0].message }}</p>
+  @if (registerForm.email().touched() && registerForm.email().invalid()) {
+    <p id="email-error" class="error">{{ registerForm.email().errors()[0].message }}</p>
   }
   ```
 
-- El error de campo se asocia con `aria-describedby` + `aria-invalid`, sin `role="alert"` por campo (al enviar
-  dispararía varias alertas juntas). Al enviar con errores: un resumen con `role="alert"` y foco en el primer
-  campo inválido. Un error que aparece al salir del campo o mientras se escribe se anuncia con **una sola**
-  región `polite` para toda la página (`LiveAnnouncer` del CDK), no con `aria-live` en cada mensaje: una región
-  que se inserta ya con texto (un `@if`) no se anuncia de forma confiable.
-- `[attr.aria-invalid]` con un booleano deja `aria-invalid="false"` explícito, y es lo correcto: sin el atributo,
-  Firefox y Safari anuncian como inválido un `required` vacío desde la carga. No cambiarlo por `null`.
-- El mensaje es texto visible que dice cómo corregir ("Ingresá un correo con formato usuario@dominio"), nunca
-  solo borde o color rojo. La ayuda del campo va arriba del input (abajo la tapa el autocompletado del navegador)
-  y primero en `aria-describedby`: `'email-ayuda email-error'`.
-- Error del guardado: si el interceptor global ya lo muestra (modal o toast), no repetirlo inline;
-  para mostrarlo solo inline, `SKIP_ERROR_HANDLER` en esa request (§5.4).
-- **Resumen de errores en submit fallido**: `f().errorSummary()` da la lista completa de errores del
-  form con su `fieldTree()`, útil para un bloque "revisá estos campos" al principio del formulario
-  además de mover el foco (§6.2).
-- **`disabledReasons()`**: si un campo está `disabled` por una regla de negocio (no solo por estado
-  del form), `disabledReasons()` expone la razón para poder mostrarla ("Disponible solo con compra
-  mínima de $50") en vez de dejar el campo gris sin explicación.
+- The field error is associated with `aria-describedby` + `aria-invalid`, without `role="alert"` per field (on submit
+  it would fire several alerts together). On submit with errors: a summary with `role="alert"` and focus on the first
+  invalid field. An error that appears when leaving the field or while typing is announced with **a single**
+  `polite` region for the whole page (`LiveAnnouncer` from the CDK), not with `aria-live` on every message: a region
+  that is inserted already with text (an `@if`) is not announced reliably.
+- `[attr.aria-invalid]` with a boolean leaves an explicit `aria-invalid="false"`, and that is correct: without the attribute,
+  Firefox and Safari announce an empty `required` as invalid from the load. Do not change it to `null`.
+- The message is visible text that says how to fix it ("Ingresá un correo con formato usuario@dominio"), never
+  only a red border or color. The field's help goes above the input (below it, the browser's autocomplete covers it)
+  and first in `aria-describedby`: `'email-help email-error'`.
+- Save error: if the global interceptor already shows it (modal or toast), do not repeat it inline;
+  to show it only inline, `SKIP_ERROR_HANDLER` on that request (§5.4).
+- **Error summary on a failed submit**: `f().errorSummary()` gives the complete list of the form's errors
+  with their `fieldTree()`, useful for a "revisá estos campos" block at the top of the form
+  besides moving the focus (§6.2).
+- **`disabledReasons()`**: if a field is `disabled` by a business rule (not only by the form's
+  state), `disabledReasons()` exposes the reason so it can be shown ("Disponible solo con compra
+  mínima de $50") instead of leaving the field grey with no explanation.
+### 6.8 Reset and imperative state
 
-### 6.8 Reset y estado imperativo
+- **At form level**: `f().reset(initialValue)` — replaces the model's value and clears
+  `touched`/`dirty` for the whole tree.
+- **At field level**: `field().reset(value?)` — same effect, limited to that field (and its children if it is a
+  sub-tree).
+- **Mark state without touching the value** (useful in guided flows): `field().markAsDirty()`,
+  `field().markAsTouched({ includeChildren?: boolean })`.
+- **Force re-validation** (e.g. after changing a business rule at runtime): `field().reloadValidation()`.
+- **Read a specific error** reactively: `field().getError('required')` (or the corresponding `kind`)
+  returns the error if it exists, or `undefined`.
 
-- **A nivel form**: `f().reset(valorInicial)` — reemplaza el valor del modelo y limpia
-  `touched`/`dirty` de todo el árbol.
-- **A nivel campo**: `campo().reset(valor?)` — mismo efecto, acotado a ese campo (y sus hijos si es un
-  sub-árbol).
-- **Marcar estado sin tocar el valor** (útil en flujos guiados): `campo().markAsDirty()`,
-  `campo().markAsTouched({ includeChildren?: boolean })`.
-- **Forzar re-validación** (ej. tras cambiar una regla de negocio en runtime): `campo().reloadValidation()`.
-- **Leer un error puntual** de forma reactiva: `campo().getError('required')` (o el `kind` que
-  corresponda) devuelve el error si existe, o `undefined`.
+### 6.9 Custom controls and integration with NG-ZORRO
 
-### 6.9 Controles propios e integración con NG-ZORRO
-
-> Qué librería usar (NG-ZORRO → Angular Material → controles propios): ver §6.10.
+> Which library to use (NG-ZORRO → Angular Material → custom controls): see §6.10.
 >
-> `[formField]` con controles NG-ZORRO requiere `ng-zorro-antd` **22.1.2 o superior**. Versión mínima
-> y setup base (adaptador de fechas, i18n): [10](./10-environment-tooling.md) §10.10.
+> `[formField]` with NG-ZORRO controls requires `ng-zorro-antd` **22.1.2 or higher**. Minimum version
+> and base setup (date adapter, i18n): [10](./10-environment-tooling.md) §10.10.
 
-- **Controles propios**: implementar `FormValueControl<T>` (expone `value = model<T>()`) o
-  `FormCheckboxControl` (expone `checked = model<boolean>()`) para que `[formField]` pueda bindearlos.
-  Es la **única** vía para controles nuevos: **prohibido escribir un `ControlValueAccessor` propio**
-  (ni `NG_VALUE_ACCESSOR`, `writeValue`, `registerOnChange`, `registerOnTouched`). El hook
-  `guard-rules` lo marca ([10](./10-environment-tooling.md) §10.12).
+- **Custom controls**: implement `FormValueControl<T>` (exposes `value = model<T>()`) or
+  `FormCheckboxControl` (exposes `checked = model<boolean>()`) so `[formField]` can bind them.
+  It is the **only** way for new controls: **writing your own `ControlValueAccessor` is forbidden**
+  (also `NG_VALUE_ACCESSOR`, `writeValue`, `registerOnChange`, `registerOnTouched`). The `guard-rules`
+  hook flags it ([10](./10-environment-tooling.md) §10.12).
 
   ```ts
   @Component({
-    selector: 'app-estrellas',
+    selector: 'app-stars',
     template: `
-      @for (estrella of [1, 2, 3, 4, 5]; track estrella) {
+      @for (star of [1, 2, 3, 4, 5]; track star) {
         <button
           type="button"
-          class="estrellas__boton"
-          [class.estrellas__boton--activa]="estrella <= value()"
+          class="stars__button"
+          [class.stars__button--active]="star <= value()"
           [disabled]="disabled()"
-          [attr.aria-label]="estrella + ' de 5'"
-          [attr.aria-pressed]="estrella <= value()"
-          (click)="value.set(estrella)"
+          [attr.aria-label]="star + ' de 5'"
+          [attr.aria-pressed]="star <= value()"
+          (click)="value.set(star)"
           (blur)="touch.emit()"
         >★</button>
       }
     `,
   })
-  export class Estrellas implements FormValueControl<number> {
-    readonly value = model(0);          // único obligatorio
-    readonly disabled = input(false);   // opcional: lo llena [formField]
-    readonly touch = output<void>();    // opcional: marca el campo como touched
+  export class Stars implements FormValueControl<number> {
+    readonly value = model(0);          // only required one
+    readonly disabled = input(false);   // optional: filled by [formField]
+    readonly touch = output<void>();    // optional: marks the field as touched
   }
   ```
 
   ```html
-  <app-estrellas [formField]="resenaForm.puntaje" />
+  <app-stars [formField]="reviewForm.score" />
   ```
 
-  Solo `value` (o `checked`) es obligatorio. El resto son **inputs opcionales** que `[formField]` llena
-  solo si el control los declara: declarar únicamente los que el template usa.
-  - Estado: `disabled`, `disabledReasons`, `readonly`, `hidden`, `invalid`, `pending`, `touched`,
+  Only `value` (or `checked`) is required. The rest are **optional inputs** that `[formField]` fills
+  only if the control declares them: declare only the ones the template uses.
+  - State: `disabled`, `disabledReasons`, `readonly`, `hidden`, `invalid`, `pending`, `touched`,
     `dirty`, `errors`, `name`.
-  - Restricciones del schema: `required`, `min`, `max`, `minLength`, `maxLength`, `pattern`.
-  - Salida `touch = output<void>()`: emitir en `blur`. Métodos opcionales `focus()` y `reset()`.
+  - Schema constraints: `required`, `min`, `max`, `minLength`, `maxLength`, `pattern`.
+  - Output `touch = output<void>()`: emit on `blur`. Optional methods `focus()` and `reset()`.
 
-  Si el control contiene varios inputs nativos, implementar `focus()` para que funcione
-  `focusBoundControl()`; si el control es una directiva que envuelve un elemento host,
-  `registerAsBinding()` permite registrarlo sin implementar `FormValueControl` completo.
-- **CVA de terceros**: `[formField]` también bindea directo a un componente que provee
-  `ControlValueAccessor` (interop de compatibilidad con Reactive/Template-driven Forms, documentado en
-  la propia API de `FormField`). Es soporte de compatibilidad, no la vía nativa de Signal Forms: solo
-  se **consume** cuando el control de terceros ya trae CVA y no expone otra API (ver `nz-input-number`
-  más abajo).
-- **`nz-input-number`** (y cualquier otro control NG-ZORRO que ya provea `ControlValueAccessor`): **no
-  hace falta armar un wrapper**. `nz-input-number` registra su propio `NG_VALUE_ACCESSOR`
-  (`useExisting: NzInputNumberComponent`), así que `[formField]` lo bindea directo, vía el caso de
-  interop CVA de arriba:
+  If the control contains several native inputs, implement `focus()` so `focusBoundControl()` works;
+  if the control is a directive that wraps a host element, `registerAsBinding()` lets you register it
+  without implementing a full `FormValueControl`.
+- **Third-party CVA**: `[formField]` also binds directly to a component that provides
+  `ControlValueAccessor` (compatibility interop with Reactive/Template-driven Forms, documented in
+  the `FormField` API itself). It is compatibility support, not the native path of Signal Forms: it is only
+  **consumed** when the third-party control already ships a CVA and exposes no other API (see `nz-input-number`
+  below).
+- **`nz-input-number`** (and any other NG-ZORRO control that already provides `ControlValueAccessor`): **there is
+  no need to build a wrapper**. `nz-input-number` registers its own `NG_VALUE_ACCESSOR`
+  (`useExisting: NzInputNumberComponent`), so `[formField]` binds it directly, via the CVA
+  interop case above:
 
   ```html
-  <nz-input-number [formField]="pedidoForm.items[0].cantidad" [nzMin]="0" [nzMax]="99" />
+  <nz-input-number [formField]="orderForm.items[0].quantity" [nzMin]="0" [nzMax]="99" />
   ```
 
-  Nada de `[ngModel]` / `(ngModelChange)` (prohibido por el equipo, ver la intro de este archivo) ni de `FormsModule`: el `ControlValueAccessor` que ya trae el
-  componente es lo que `[formField]` usa por debajo para leer y escribir el valor.
-- **`transformedValue`**: cuando el control muestra un valor "crudo" distinto al del modelo (ej. un
-  input de texto que el usuario escribe como `"20m"` y el modelo guarda `20` en minutos), se usa
-  `transformedValue(this.value, { parse, format })` dentro del control propio para separar el valor
-  de UI del valor de modelo, reportando errores de parseo al form automáticamente.
-- **`SignalFormControl`** (`@angular/forms/signals/compat`) permite escribir las reglas con
-  validadores de Signal Forms (`required`, `minLength`, etc.) y seguir usando el control dentro de un
-  `FormGroup`/`FormArray` de Reactive Forms — puente para migración incremental, no para código nuevo.
+  No `[ngModel]` / `(ngModelChange)` (forbidden by the team, see the intro of this file) and no `FormsModule`: the `ControlValueAccessor` that the
+  component already ships is what `[formField]` uses underneath to read and write the value.
+- **`transformedValue`**: when the control shows a "raw" value different from the model's (e.g. a text
+  input the user types as `"20m"` and the model stores `20` in minutes), use
+  `transformedValue(this.value, { parse, format })` inside the custom control to separate the UI value
+  from the model value, reporting parse errors to the form automatically.
+- **`SignalFormControl`** (`@angular/forms/signals/compat`) lets you write the rules with
+  Signal Forms validators (`required`, `minLength`, etc.) and keep using the control inside a
+  Reactive Forms `FormGroup`/`FormArray` — a bridge for incremental migration, not for new code.
 
-### 6.10 Formulario reutilizable con campos envoltorio (patrón del equipo)
+### 6.10 Reusable form with wrapper fields (team pattern)
 
-Patrón para formularios que se reutilizan en varias pantallas o dentro de un modal NG-ZORRO
-(ejemplo: alta/edición de un contacto). Un formulario usado en una sola pantalla no lo necesita: campos
-directos en su template (§1.4). Tres piezas:
+Pattern for forms that are reused across several screens or inside an NG-ZORRO modal
+(example: create/edit a contact). A form used on a single screen does not need it: direct fields in its
+template (§1.4). Three pieces:
 
-1. **Campo envoltorio** (`app-campo`): un solo componente genérico que pone etiqueta, asterisco de
-   obligatorio y mensaje de error alrededor de **cualquier** control proyectado (`<input>`,
-   `nz-select`, `nz-date-picker`, `nz-input-number`). No hay un envoltorio por tipo de control ni
-   una lista de inputs que replican atributos del control (`type`, `placeholder`, `options`,
-   `optionLabel`...): esos atributos los pone el padre directo sobre el control.
-2. **Formulario hijo**: dueño del modelo, del schema y del payload. Expone solo lo mínimo
-   (`contacto`, `permiteEmpresa`, `enviado`, `enviar()`, `limpiar()`). No guarda nada.
-3. **Contenedor** (página o modal): decide cuándo enviar y qué hacer con el payload.
+1. **Wrapper field** (`app-field`): a single generic component that puts a label, a required
+   asterisk and an error message around **any** projected control (`<input>`,
+   `nz-select`, `nz-date-picker`, `nz-input-number`). There is no wrapper per control type nor
+   a list of inputs that replicate attributes of the control (`type`, `placeholder`, `options`,
+   `optionLabel`...): the parent sets those attributes directly on the control.
+2. **Child form**: owner of the model, the schema and the payload. It exposes only the minimum
+   (`contact`, `allowsCompany`, `sent`, `send()`, `clear()`). It stores nothing.
+3. **Container** (page or modal): decides when to send and what to do with the payload.
 
-**Qué control proyectar, en este orden** (mirar `package.json` antes de elegir):
+**Which control to project, in this order** (look at `package.json` before choosing):
 
-1. **NG-ZORRO** (`ng-zorro-antd` instalado): `nz-input`, `nz-select`, `nz-date-picker`,
-   `nz-range-picker`, `nz-input-number`, `nz-checkbox`. Traen `ControlValueAccessor`, así que
-   `[formField]` los ata directo (§6.9). Los pickers de fecha necesitan el adaptador de fechas en
+1. **NG-ZORRO** (`ng-zorro-antd` installed): `nz-input`, `nz-select`, `nz-date-picker`,
+   `nz-range-picker`, `nz-input-number`, `nz-checkbox`. They ship `ControlValueAccessor`, so
+   `[formField]` binds them directly (§6.9). Date pickers need the date adapter in
    `app.config.ts` (§10.10).
-2. **Angular Material** (sin NG-ZORRO, con `@angular/material`): `matInput`, `mat-select`,
-   `mat-datepicker`, `mat-checkbox`. También se atan directo con `[formField]`. Acá el envoltorio
-   de cada campo es `mat-form-field` (`mat-label` + `mat-error`) **en vez de** `app-campo`:
-   `matInput` / `mat-select` lo necesitan para verse bien, y no es layout (no arma columnas).
-3. **Controles propios** (sin ninguna de las dos): elementos nativos (`<input>`, `<select>`,
-   `<input type="date">`) con `[formField]`; si hace falta un control compuesto, un componente con
+2. **Angular Material** (without NG-ZORRO, with `@angular/material`): `matInput`, `mat-select`,
+   `mat-datepicker`, `mat-checkbox`. They also bind directly with `[formField]`. Here the wrapper
+   of each field is `mat-form-field` (`mat-label` + `mat-error`) **instead of** `app-field`:
+   `matInput` / `mat-select` need it to look right, and it is not layout (it builds no columns).
+3. **Custom controls** (neither of the two): native elements (`<input>`, `<select>`,
+   `<input type="date">`) with `[formField]`; if a composite control is needed, a component with
    `FormValueControl` / `FormCheckboxControl` (§6.9).
 
-Nunca mezclar dos librerías de componentes en el mismo formulario, ni instalar una para un solo
+Never mix two component libraries in the same form, nor install one for a single
 control.
 
-| Proyecto con… | Envoltorio de cada campo | Grilla de columnas |
+| Project with… | Wrapper of each field | Column grid |
 |---|---|---|
-| NG-ZORRO | `app-campo` | SCSS propio |
-| Angular Material | `mat-form-field` | SCSS propio |
-| Ninguna librería | `app-campo` | SCSS propio |
+| NG-ZORRO | `app-field` | Own SCSS |
+| Angular Material | `mat-form-field` | Own SCSS |
+| No library | `app-field` | Own SCSS |
 
-Layout con **SCSS propio: BEM + CSS Grid** en el SCSS del formulario, reutilizando el `@mixin` o
-partial de grilla que el proyecto ya tenga si hay uno parecido. Nada de componentes de layout de la
-librería (`nz-row`, `nz-col`, `nzGutter`, `nz-space`, `nz-form-item`, `nz-form-label`,
-`nz-form-control`, `mat-grid-list`), nada de clases utilitarias tipo `row` / `col-md-4`, nada de
-`style="..."` inline ([07](./07-styles-scss.md) §7.11).
+Layout with **own SCSS: BEM + CSS Grid** in the form's SCSS, reusing the `@mixin` or
+grid partial the project already has if there is a similar one. No layout components from the
+library (`nz-row`, `nz-col`, `nzGutter`, `nz-space`, `nz-form-item`, `nz-form-label`,
+`nz-form-control`, `mat-grid-list`), no utility classes like `row` / `col-md-4`, no inline
+`style="..."` ([07](./07-styles-scss.md) §7.11).
 
-**Modelo y payload** (en `models/`, nunca en el componente). Los campos solo de UI quedan fuera del
-payload con `Omit`:
+**Model and payload** (in `models/`, never in the component). UI-only fields stay out of the
+payload with `Omit`:
 
 ```ts
-// models/contacto-form.ts
-export interface ContactoFormModel {
-  nombre: string;
-  idCategoria: number | null;
-  fechaAlta: Date | null;
+// models/contact-form.ts
+export interface ContactFormModel {
+  name: string;
+  categoryId: number | null;
+  createdAt: Date | null;
   email: string;
-  responsable: string;
-  esEmpresa: boolean;            // solo UI: muestra/oculta la razón social
-  razonSocial: string;
+  owner: string;
+  isCompany: boolean;            // UI only: shows/hides the company name
+  companyName: string;
 }
 
-/** Valores listos para persistir (sin campos solo de UI). */
-export type ContactoPayload = Omit<ContactoFormModel, 'esEmpresa'>;
+/** Values ready to persist (without UI-only fields). */
+export type ContactPayload = Omit<ContactFormModel, 'isCompany'>;
 
-export const CONTACTO_FORM_VACIO: ContactoFormModel = {
-  nombre: '',
-  idCategoria: null,
-  fechaAlta: null,
+export const CONTACT_FORM_EMPTY: ContactFormModel = {
+  name: '',
+  categoryId: null,
+  createdAt: null,
   email: '',
-  responsable: '',
-  esEmpresa: false,
-  razonSocial: '',
+  owner: '',
+  isCompany: false,
+  companyName: '',
 };
 ```
 
-**Campo envoltorio genérico.** Recibe la etiqueta y el `FieldTree` del campo (para leer su estado,
-no para atarlo). El asterisco y el error salen del **estado del campo**: si el schema dice
-`required`, la etiqueta lo muestra sola; no hay `[required]="true"` duplicado. El `<label>` envuelve
-el control proyectado, así la asociación etiqueta-control es implícita y no hace falta pasar ids.
+**Generic wrapper field.** It receives the label and the field's `FieldTree` (to read its state,
+not to bind it). The asterisk and the error come from the **field's state**: if the schema says
+`required`, the label shows it on its own; there is no duplicated `[required]="true"`. The `<label>` wraps
+the projected control, so the label-control association is implicit and no ids need to be passed.
 
 ```ts
-// shared/components/campo/campo.ts
+// shared/components/field/field.ts
 @Component({
-  selector: 'app-campo',
-  templateUrl: './campo.html',
-  styleUrl: './campo.scss',
-  host: { class: 'campo', '[class.campo--error]': 'mostrarError()' },
+  selector: 'app-field',
+  templateUrl: './field.html',
+  styleUrl: './field.scss',
+  host: { class: 'field', '[class.field--error]': 'showError()' },
 })
-export class Campo {
-  readonly etiqueta = input.required<string>();
+export class Field {
+  readonly label = input.required<string>();
   readonly control = input.required<FieldTree<unknown>>();
 
-  protected readonly estado = computed(() => this.control()());
-  protected readonly mostrarError = computed(
-    () => this.estado().touched() && this.estado().invalid(),
+  protected readonly status = computed(() => this.control()());
+  protected readonly showError = computed(
+    () => this.status().touched() && this.status().invalid(),
   );
-  protected readonly mensajeError = computed(() => this.estado().errors()[0]?.message ?? '');
+  protected readonly errorMessage = computed(() => this.status().errors()[0]?.message ?? '');
 }
 ```
 
 ```html
-<!-- campo.html -->
-<label class="campo__label">
-  <span class="campo__texto">
-    {{ etiqueta() }}
-    @if (estado().required()) {
-      <span class="campo__obligatorio" aria-hidden="true">*</span>
+<!-- field.html -->
+<label class="field__label">
+  <span class="field__text">
+    {{ label() }}
+    @if (status().required()) {
+      <span class="field__required" aria-hidden="true">*</span>
     }
-    <ng-content select="[campoAyuda]" />
+    <ng-content select="[fieldHelp]" />
   </span>
   <ng-content />
 </label>
-<ng-content select="[campoNota]" />
-@if (mostrarError()) {
-  <p class="campo__error">{{ mensajeError() }}</p>
+<ng-content select="[fieldNote]" />
+@if (showError()) {
+  <p class="field__error">{{ errorMessage() }}</p>
 }
 ```
 
 ```scss
-// campo.scss
+// field.scss
 :host {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
 }
 
-.campo {
-  // Grid y no flex: los ítems de grid se estiran solos, así nz-select / mat-select / nz-date-picker
-  // ocupan todo el ancho sin tocarlos desde acá (nada de ::ng-deep, §7.4).
+.field {
+  // Grid and not flex: grid items stretch on their own, so nz-select / mat-select / nz-date-picker
+  // take the full width without touching them from here (no ::ng-deep, §7.4).
   &__label {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 0.25rem;
   }
 
-  &__texto {
+  &__text {
     display: flex;
     align-items: center;
     gap: 0.25rem;
   }
 
-  &__obligatorio,
+  &__required,
   &__error {
     color: var(--color-error);
   }
@@ -626,175 +625,175 @@ export class Campo {
 }
 ```
 
-> **Slots opcionales**: `[campoAyuda]` va dentro de la etiqueta (ej. ícono con tooltip) y
-> `[campoNota]` debajo del control (ej. una aclaración condicional). Los dos son elementos del
-> template del padre, así que los estila el SCSS del padre.
+> **Optional slots**: `[fieldHelp]` goes inside the label (e.g. an icon with a tooltip) and
+> `[fieldNote]` below the control (e.g. a conditional clarification). Both are elements of the
+> parent's template, so the parent's SCSS styles them.
 >
 > ```html
-> <app-campo etiqueta="Usuario" [control]="filtroForm.usuario">
->   <span campoAyuda class="filtro__ayuda" nz-tooltip nzTooltipTitle="..." aria-hidden="true"></span>
->   <nz-select [formField]="filtroForm.usuario">...</nz-select>
->   @if (filtroForm.usuario().value() === USUARIO_EXTERNO) {
->     <small campoNota class="filtro__nota">Solo usuarios externos</small>
+> <app-field label="Usuario" [control]="filterForm.user">
+>   <span fieldHelp class="filter__help" nz-tooltip nzTooltipTitle="..." aria-hidden="true"></span>
+>   <nz-select [formField]="filterForm.user">...</nz-select>
+>   @if (filterForm.user().value() === EXTERNAL_USER) {
+>     <small fieldNote class="filter__note">Solo usuarios externos</small>
 >   }
-> </app-campo>
+> </app-field>
 > ```
 
-**Formulario hijo.**
+**Child form.**
 
 ```ts
 @Component({
-  selector: 'app-form-contacto',
-  templateUrl: './form-contacto.html',
-  styleUrl: './form-contacto.scss',
-  imports: [FormRoot, FormField, NzInputModule, NzSelectModule, NzDatePickerModule, NzCheckboxModule, Campo],
+  selector: 'app-contact-form',
+  templateUrl: './contact-form.html',
+  styleUrl: './contact-form.scss',
+  imports: [FormRoot, FormField, NzInputModule, NzSelectModule, NzDatePickerModule, NzCheckboxModule, Field],
 })
-export class FormContacto {
-  private readonly _modalData = inject<ContactoModalData | null>(NZ_MODAL_DATA, { optional: true });
-  private readonly _categoriasHttp = inject(CategoriasHttp);
+export class ContactForm {
+  private readonly _modalData = inject<ContactModalData | null>(NZ_MODAL_DATA, { optional: true });
+  private readonly _categoriesHttp = inject(CategoriesHttp);
 
-  readonly contacto = input<Partial<ContactoFormModel> | null>(null);
-  readonly permiteEmpresa = input(true);
-  readonly enviado = output<ContactoPayload>();
+  readonly contact = input<Partial<ContactFormModel> | null>(null);
+  readonly allowsCompany = input(true);
+  readonly sent = output<ContactPayload>();
 
-  protected readonly categorias = this._categoriasHttp.listarResource();
+  protected readonly categories = this._categoriesHttp.listResource();
 
-  // Se recalcula si cambia el input (edición) y sigue siendo editable por el usuario.
-  protected readonly modelo = linkedSignal<ContactoFormModel>(() => ({
-    ...CONTACTO_FORM_VACIO,
-    ...this._modalData?.contacto,
-    ...this.contacto(),
+  // Recomputed if the input changes (edit) and stays editable by the user.
+  protected readonly model = linkedSignal<ContactFormModel>(() => ({
+    ...CONTACT_FORM_EMPTY,
+    ...this._modalData?.contact,
+    ...this.contact(),
   }));
 
-  protected readonly contactoForm = form(this.modelo, (path) => {
-    required(path.nombre, { message: '"Nombre" es obligatorio.' });
-    required(path.idCategoria, { message: '"Categoría" es obligatoria.' });
-    required(path.fechaAlta, { message: '"Fecha de alta" es obligatoria.' });
+  protected readonly contactForm = form(this.model, (path) => {
+    required(path.name, { message: '"Nombre" es obligatorio.' });
+    required(path.categoryId, { message: '"Categoría" es obligatoria.' });
+    required(path.createdAt, { message: '"Fecha de alta" es obligatoria.' });
     required(path.email, { message: '"Email" es obligatorio.' });
 
-    hidden(path.esEmpresa, { when: () => !this.permiteEmpresa() });
-    hidden(path.razonSocial, {
-      when: ({ valueOf }) => !this.permiteEmpresa() || !valueOf(path.esEmpresa),
+    hidden(path.isCompany, { when: () => !this.allowsCompany() });
+    hidden(path.companyName, {
+      when: ({ valueOf }) => !this.allowsCompany() || !valueOf(path.isCompany),
     });
-    required(path.razonSocial, { message: 'Ingresá la razón social.' });
+    required(path.companyName, { message: 'Ingresá la razón social.' });
   }, {
-    // Obligatorio con [formRoot]: un Enter en un input dispara submit(); sin action tira NG01915.
+    // Required with [formRoot]: an Enter in an input fires submit(); without action it throws NG01915.
     submission: {
-      action: () => Promise.resolve(this.enviado.emit(this._payload())),
+      action: () => Promise.resolve(this.sent.emit(this._payload())),
       onInvalid: (f) => f().errorSummary()[0]?.fieldTree().focusBoundControl(),
     },
   });
 
-  /** Lo llama el contenedor (ej. botón "Guardar" del footer del modal). Usa la submission de arriba. */
-  enviar(): Promise<boolean> {
-    return submit(this.contactoForm);
+  /** Called by the container (e.g. the modal footer's "Save" button). Uses the submission above. */
+  send(): Promise<boolean> {
+    return submit(this.contactForm);
   }
 
-  limpiar(): void {
-    this.contactoForm().reset({ ...CONTACTO_FORM_VACIO });
+  clear(): void {
+    this.contactForm().reset({ ...CONTACT_FORM_EMPTY });
   }
 
-  private _payload(): ContactoPayload {
-    const { esEmpresa: _, ...payload } = this.modelo();
+  private _payload(): ContactPayload {
+    const { isCompany: _, ...payload } = this.model();
     return payload;
   }
 }
 ```
 
 ```html
-<form class="form-contacto" [formRoot]="contactoForm">
-  <app-campo class="form-contacto__campo form-contacto__campo--completo"
-    etiqueta="Nombre" [control]="contactoForm.nombre">
-    <input nz-input [formField]="contactoForm.nombre" />
-  </app-campo>
+<form class="contact-form" [formRoot]="contactForm">
+  <app-field class="contact-form__field contact-form__field--full"
+    label="Nombre" [control]="contactForm.name">
+    <input nz-input [formField]="contactForm.name" />
+  </app-field>
 
-  <app-campo class="form-contacto__campo" etiqueta="Categoría" [control]="contactoForm.idCategoria">
-    <nz-select [formField]="contactoForm.idCategoria" [nzLoading]="categorias.isLoading()">
-      @for (categoria of categorias.value() ?? []; track categoria.id) {
-        <nz-option [nzValue]="categoria.id" [nzLabel]="categoria.descripcion" />
+  <app-field class="contact-form__field" label="Categoría" [control]="contactForm.categoryId">
+    <nz-select [formField]="contactForm.categoryId" [nzLoading]="categories.isLoading()">
+      @for (category of categories.value() ?? []; track category.id) {
+        <nz-option [nzValue]="category.id" [nzLabel]="category.description" />
       }
     </nz-select>
-  </app-campo>
+  </app-field>
 
-  <app-campo class="form-contacto__campo" etiqueta="Fecha de alta" [control]="contactoForm.fechaAlta">
-    <nz-date-picker [formField]="contactoForm.fechaAlta" nzFormat="dd/MM/yyyy" />
-  </app-campo>
+  <app-field class="contact-form__field" label="Fecha de alta" [control]="contactForm.createdAt">
+    <nz-date-picker [formField]="contactForm.createdAt" nzFormat="dd/MM/yyyy" />
+  </app-field>
 
-  <app-campo class="form-contacto__campo" etiqueta="Email" [control]="contactoForm.email">
-    <input nz-input type="email" [formField]="contactoForm.email" />
-  </app-campo>
+  <app-field class="contact-form__field" label="Email" [control]="contactForm.email">
+    <input nz-input type="email" [formField]="contactForm.email" />
+  </app-field>
 
-  @if (!contactoForm.esEmpresa().hidden()) {
-    <label class="form-contacto__empresa" nz-checkbox [formField]="contactoForm.esEmpresa">
+  @if (!contactForm.isCompany().hidden()) {
+    <label class="contact-form__company" nz-checkbox [formField]="contactForm.isCompany">
       Es empresa
     </label>
   }
-  @if (!contactoForm.razonSocial().hidden()) {
-    <app-campo class="form-contacto__campo form-contacto__campo--completo"
-      etiqueta="Razón social" [control]="contactoForm.razonSocial">
-      <input nz-input [formField]="contactoForm.razonSocial" />
-    </app-campo>
+  @if (!contactForm.companyName().hidden()) {
+    <app-field class="contact-form__field contact-form__field--full"
+      label="Razón social" [control]="contactForm.companyName">
+      <input nz-input [formField]="contactForm.companyName" />
+    </app-field>
   }
 </form>
 ```
 
 ```scss
-// form-contacto.scss
-.form-contacto {
+// contact-form.scss
+.contact-form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: 1rem 1.5rem;
 
-  &__campo {
-    &--completo {
+  &__field {
+    &--full {
       grid-column: 1 / -1;
     }
   }
 
-  &__empresa {
+  &__company {
     grid-column: 1 / -1;
   }
 }
 ```
 
-> `form-contacto__campo` sobre el host de `app-campo` es un **mix BEM**: el padre posiciona al
-> hijo en su grilla (elemento del bloque padre) y el hijo maneja su interior (bloque `campo`).
-> El hijo nunca sabe en qué columna está.
+> `contact-form__field` on the host of `app-field` is a **BEM mix**: the parent positions the
+> child in its grid (an element of the parent block) and the child manages its interior (`field` block).
+> The child never knows which column it is in.
 
-**Reglas del patrón:**
+**Pattern rules:**
 
-- **Un envoltorio genérico con `<ng-content>`**, no uno por control (`app-input`, `app-select`,
-  `app-datepicker`) que reexpone como inputs los atributos del control. Si el control tiene lógica
-  propia (máscara, parseo), es un control con `FormValueControl` (§6.9), no un envoltorio.
-- **API mínima del formulario hijo**: inputs de datos, un `output` con el payload y métodos
-  públicos `enviar()` / `limpiar()`. Modelo, form y helpers son `protected` o `private`.
-- **Layout con SCSS propio (BEM + Grid)**, nunca `nz-row` / `nz-col` / `nz-form-item` ni otros
-  componentes de layout de la librería, ni clases utilitarias (`row`, `col-md-*`), ni
-  `[class]="'...'"`, ni `style` inline. Si el proyecto ya tiene un `@mixin` de grilla parecido, se
-  reutiliza. Nunca un input llamado `class`.
-- **Cero `effect()` en formularios** ([02](./02-typescript-signals.md) §2.7, regla del equipo). Campos
-  dependientes (ej. usuario ↔ rol): cada lista de opciones es un `computed()` filtrado por el otro
-  campo, así la UI no permite combinaciones inválidas. Si aun así pueden aparecer (datos guardados,
-  opciones que cambian), se marca con `validate()` / `validateTree()` en el schema; nunca un
-  `effect` que hace `campo().value.set(...)` para "limpiar".
-- **Precarga con `linkedSignal`, no con `effect`.** Un `effect` que hace `modelo.update(...)` corre
-  de nuevo cada vez que cambia cualquier signal que lee y pisa lo que el usuario ya tipeó.
-- **Condiciones de `hidden` con `valueOf(path.x)`**, no con `this.modelo().x`. En el template se lee
-  `campo().hidden()`: nunca se repite la lógica con `@if (modelo().x)`.
-- **Un `required` sobre un campo condicional es seguro**: mientras está `hidden`, no valida.
-- **Un signal en el template siempre se invoca**: `@if (permiteEmpresa())`, nunca
-  `@if (permiteEmpresa)` (la función siempre es truthy).
-- **Sin `@if (miForm)` envolviendo el `<form>`**: el `FieldTree` existe desde la construcción.
-- **Sin decoradores mezclados**: todo `input()` / `output()`. Inputs que aceptan `null` lo declaran
+- **One generic wrapper with `<ng-content>`**, not one per control (`app-input`, `app-select`,
+  `app-datepicker`) that re-exposes the control's attributes as inputs. If the control has its own
+  logic (mask, parsing), it is a control with `FormValueControl` (§6.9), not a wrapper.
+- **Minimal API of the child form**: data inputs, an `output` with the payload and public
+  methods `send()` / `clear()`. Model, form and helpers are `protected` or `private`.
+- **Layout with own SCSS (BEM + Grid)**, never `nz-row` / `nz-col` / `nz-form-item` nor other
+  layout components from the library, nor utility classes (`row`, `col-md-*`), nor
+  `[class]="'...'"`, nor inline `style`. If the project already has a similar grid `@mixin`, it is
+  reused. Never an input named `class`.
+- **Zero `effect()` in forms** ([02](./02-typescript-signals.md) §2.7, team rule). Dependent
+  fields (e.g. user ↔ role): each options list is a `computed()` filtered by the other
+  field, so the UI does not allow invalid combinations. If they can still appear (saved data,
+  options that change), flag it with `validate()` / `validateTree()` in the schema; never an
+  `effect` that does `field().value.set(...)` to "clean up".
+- **Preload with `linkedSignal`, not with `effect`.** An `effect` that does `model.update(...)` runs
+  again every time any signal it reads changes and overwrites what the user already typed.
+- **`hidden` conditions with `valueOf(path.x)`**, not with `this.model().x`. In the template read
+  `field().hidden()`: never repeat the logic with `@if (model().x)`.
+- **A `required` on a conditional field is safe**: while it is `hidden`, it does not validate.
+- **A signal in the template is always invoked**: `@if (allowsCompany())`, never
+  `@if (allowsCompany)` (the function is always truthy).
+- **No `@if (myForm)` wrapping the `<form>`**: the `FieldTree` exists from construction.
+- **No mixed decorators**: all `input()` / `output()`. Inputs that accept `null` declare it
   (`input<number | null>(null)`).
-- **Valor inicial en una constante** compartida entre modelo y reset. `reset(valor)` limpia también
-  `touched` / `dirty`; `modelo.set(...)` no.
-- **Datos del modal tipados**: `inject<MiModalData | null>(NZ_MODAL_DATA, { optional: true })`.
-- **Opciones de selects con Resource API** en el formulario (o su servicio), no con un envoltorio
-  que recibe `method="ruta/del/endpoint"` y pide los datos por dentro.
-- **Búsqueda de autocomplete** (ej. responsable): `debounce(path.responsable, 300)` en el
-  schema y un `httpResource` cuyo request lee el campo y devuelve `undefined` con menos de 3
-  caracteres (ver [04-resource-api.md](./04-resource-api.md)). Nada de un signal aparte que copia el
-  resultado del resource.
+- **Initial value in a constant** shared between model and reset. `reset(value)` also clears
+  `touched` / `dirty`; `model.set(...)` does not.
+- **Typed modal data**: `inject<MyModalData | null>(NZ_MODAL_DATA, { optional: true })`.
+- **Select options with the Resource API** in the form (or its service), not with a wrapper
+  that receives `method="route/del/endpoint"` and requests the data inside.
+- **Autocomplete search** (e.g. owner): `debounce(path.owner, 300)` in the
+  schema and an `httpResource` whose request reads the field and returns `undefined` with fewer than 3
+  characters (see [04-resource-api.md](./04-resource-api.md)). No separate signal that copies the
+  resource's result.
 
 ---
