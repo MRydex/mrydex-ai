@@ -3,7 +3,7 @@ name: develop-back
 description: >
   Team conventions for .NET 10 backend APIs (ASP.NET Core, Clean Architecture or MVC, own mediator, FluentValidation, ProblemDetails, Dapper / EF Core, Key Vault, OWASP security, xUnit + Moq, Azure DevOps with SonarCloud) and the agent's way of working (caveman, graphify, subagents). Use always, before the first tool, in any repo with *.sln, *.csproj or Program.cs, for any request: questions, explanations, review, debugging, refactor or changes, even if it does not mention .NET. Includes requests about endpoints, controllers, handlers, validation or errors; data access (SQL, stored procedures, transactions, cache); the contract with the front (Request / Response, mapping, paging); configuration (appsettings, Options, secrets); integrations (HttpClient, Polly); logging, tests or pipelines; API security audits; and audits of quality, efficiency, duplicated and unused code, asked in English or Spanish. Also NestJS (nest-cli.json). Not in games.
 metadata:
-  version: 5.0.13
+  version: 5.0.14
   triggers:
     files:
       - "**/*.sln"
