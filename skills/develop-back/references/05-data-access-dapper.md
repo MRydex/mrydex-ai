@@ -32,6 +32,11 @@ Index: [5.1](#51-connections-and-transactions) Connections and transactions ·
   Never with the database owner or with a role that can `CREATE` / `ALTER` (in PostgreSQL that is the prerequisite of
   several CVEs, §11.8). In a repo that already connects with the owner, report it and propose the script; do not change
   permissions without a request.
+- **Read-only access with its own account**: a reporting tool, a BI connector or an AI agent that runs SQL (an MCP
+  server, a console the agent opens) connects with a separate account that only has `SELECT` on the tables it needs,
+  never with the runtime role. A read-only session or transaction (`SET TRANSACTION READ ONLY` in PostgreSQL) guards
+  against mistakes but does not replace the permissions: an account that can write changes it on the same connection
+  (OWASP *Database Security Cheat Sheet*, 28/12/2026).
 
   ```sql
   -- PostgreSQL

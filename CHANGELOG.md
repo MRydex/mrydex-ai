@@ -1,5 +1,46 @@
 # Changelog
 
+## 5.0.14
+
+- `develop-front` §15.10 and `checklists.md`: the `node-forge` floor goes up from 1.4.4 to 1.6.0. Four releases from 13
+  to 28/12/2026 fix 33 advisories that the skill did not have (16 in 1.4.5, 8 in 1.4.6, 6 in 1.5.0, 3 in 1.6.0; 14
+  high): name constraints and `basicConstraints` skipped in `pki.verifyCertificateChain()`, a certificate changed
+  without invalidating its signature (CVE-2026-161164), two `forge.tls` verification bypasses, and the default check of
+  `forge.http` that ignores `subjectAltName` (CVE-2026-159117). The row now says when it applies (certificates, PEM,
+  PKCS#12, Ed25519, `forge.tls` / `forge.http`), what 1.6.0 stops accepting and that it arrives through `selfsigned` 3.x
+  or lower. `npm audit` flags only seven of them. Source: `CHANGELOG.md` of `digitalbazaar/forge` and the seven GHSAs of
+  28/12 in the GitHub Advisory Database.
+- `develop-front` §15.10 and `checklists.md`: the `tar` floor goes up from 8.2.1 to 8.2.3. Correction of a fact: the
+  8.2.1 floor of the previous review is itself affected on Windows by GHSA-h4px-73qx-fmc4 (27/12/2026, low, only 8.2.0
+  and 8.2.1, fixed in 8.2.2: `extract()` writes through a symlink whose target does not exist). 8.2.3 adds
+  GHSA-9524-3r95-jqrp (a global PAX header with a long `uname` / `gname` inflates the output of `delete()` and of
+  `create()` from an archive), read in the fix commit; its advisory is not published yet. Source: advisory and git log
+  of `isaacs/node-tar`.
+- `develop-back` §5.1 and `checklists.md`: a reporting tool or an AI agent that runs SQL connects with its own account
+  with only `SELECT`; a read-only session does not replace the permissions (OWASP *Database Security Cheat Sheet*,
+  commit `eaba550`, 28/12/2026).
+- Date "Reviewed on" of §11.8 (back) and of §15.10 (front) set to 29/12/2026; §11.8 has no changes.
+- `FUENTES.md`: rows reviewed as of 2026-12-29. Outside the skill: KEV adds on 28/12 SonicWall SMA1000
+  (CVE-2026-152654), Movable Type (CVE-2026-139968) and Rocket Terminal Emulator Web (CVE-2026-155261), deadline 31/12,
+  none in the stack; HTTP.sys CVE-2026-145705 (in KEV since 16/12) keeps the same fixed builds in the CNA record and
+  still no KB; OpenSSL 3.5.11, 4.0.5 and 4.1.2 still unpublished.
+- Not included, with reason: OWASP OAuth2 `7acd740`, issuer check against mix-up (only for a client with more than one
+  authorization server; it becomes a rule if an app federates several issuers); OWASP AI Agent Security `427a9fa` and
+  `05bcb39` (deny with a missing or malformed policy, a repository cannot loosen the user's rules: it touches the
+  installer hooks, a person decides); NUnit Console CVE-2026-160857 (the skill does not name it); MCP TypeScript SDK
+  CVE-2026-160880 (the installer does not use it); `vnu-jar` GHSA-h42g-x9f9-rgvr and `tapflow` (not used); the
+  unreleased commits of DOMPurify and `ws` from 26 to 28/12.
+- Pending: KB per Windows version and workaround for CVE-2026-145705 (MSRC outside the network); fixed 12.x version of
+  GHSA-288g-9q44-phgg (the advisory lists only 10.34.10 and 11.28.0 as patched); CVE of the three `node-forge` 1.6.0
+  advisories and publication of GHSA-9524-3r95-jqrp of `tar`; CVE or GHSA of DOMPurify 3.5.2 and its commits with no
+  release (`1ae7e52`, `6aec275`); commits of `ws` with no release; fixed Cursor version for CVE-2026-156671; "Getting
+  the most out of Opus 5.6" (`claude.dev`); installer, a person decides: remove `--advisor` and `configureAdvisor`
+  before 05/01/2027, `skills` 1.13.0 (29/12; `skillsCLI` is at 1.10.1), 10 of the 11 repos of `pinned` with HEAD
+  further ahead, pin `caveman`, `agent-browser` and the `uv` and Engram downloads that take the latest release, and
+  evaluate `"onFailure": "block"` in `guard-secrets` (OWASP now asks to deny when the policy is missing); NVD, MSRC,
+  OSV, `postgresql.org`, Chrome Releases, blogs of .NET, Angular, TypeScript and Azure DevOps, and `claude.dev` not
+  reviewed (hosts outside the network).
+
 ## 5.0.13
 
 - `develop-game` §4.7 (new) and `checklists.md`: a request for "more realistic" or "better quality", and the visual pass
