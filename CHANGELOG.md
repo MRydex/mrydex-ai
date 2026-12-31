@@ -1,5 +1,47 @@
 # Changelog
 
+## 5.0.15
+
+- `develop-front` §15.10 and `checklists.md`: the `node-forge` floor goes up from 1.6.0 to 1.7.0 (five moderate fixes of
+  30/12/2026 without CVE; an RC2 key passed as a buffer and reused encrypts with an empty key). The row no longer says
+  that `npm audit` flags only seven: at 1.6.0 it flags nothing. Source: `CHANGELOG.md` of `digitalbazaar/forge`.
+- `develop-front` §15.10 and `checklists.md`: `minimatch` from 11.0.10 to 11.0.25 (CVE-2026-162207 to 162211 and 162249)
+  and `glob` from 14.0.6 to 15.0.14, or 14.0.9 in `^14` (CVE-2026-162268, 162270, 162274, 162277). Correction of a fact:
+  the 14.0.6 floor is itself affected by CVE-2026-162277 (incomplete fix of CVE-2026-144291, bundled build). New row
+  `js-yaml` 4.3.3 / 3.15.3 (CVE-2026-162278, high). Source: GitHub Advisory Database and CNA records.
+- `develop-front` §15.10 and `develop-back` §22.15: the four December DoS of `ws` now have CVE-2026-162250 to 162253 and
+  `npm audit` flags them; the floor does not change. `tar`: CVE IDs added to three advisories that had none; the floor
+  does not change.
+- `develop-front` §15.3, §15.10 and `checklists.md`: DOMPurify floor 3.5.3 (31/12/2026), and `SAFE_FOR_TEMPLATES` is not
+  a boundary by itself: guaranteed only for string input, and an AngularJS area with sanitized HTML gets
+  `ng-non-bindable`. Source: `SECURITY.md` and commit `bc4f5e3` of `cure53/DOMPurify`.
+- `develop-front` §15.10 and `checklists.md`: a repo on pnpm 11 goes on 11.29.2 (before 11.28.5); 10.34.11 noted. Source:
+  `CHANGELOG.md` of the `pnpm` 11.29.2 package and commits of `v10.34.11`.
+- `develop-back` and `develop-front` §14.9 and `checklists.md`: MCP reference servers only under their official names;
+  `mcp-*-kit` packages of npm and PyPI run a native binary (MAL-2026-22458 to 22465, 29/12/2026). Source:
+  `ossf/malicious-packages`.
+- `develop-back` §11.7 and `checklists.md`: the `GET` / `HEAD` of a password reset link does not consume the token
+  (OWASP *Forgot Password Cheat Sheet*, commit `0be0d90`, 31/12/2026).
+- Date "Reviewed on" of §11.8 (back) and of §15.10 (front) set to 31/12/2026; §11.8 has no changes.
+- `FUENTES.md`: rows reviewed as of 2026-12-31. Outside the skill: KEV adds on 29 and 30/12 VMware vCenter
+  (CVE-2026-149566), PaperCut NG/MF, Trellix HX, Nu.Validator (CVE-2026-161211), GLPI and CAREL, none in the stack;
+  Node.js revoked the release key `CC68F5A3…A215F` on 09/12 (refresh the keyring where downloads are verified with GPG);
+  HTTP.sys CVE-2026-145705 keeps the same server builds in the CNA record (updated on 30/12); OpenSSL CVE-2026-107495,
+  133887, 136763 and 72896 (Low, 29/12), patch releases still unpublished.
+- Not included, with reason: NG-ZORRO 22.3.0 (features and fixes, no floor); `@angular/*` commits of 30/12 and 22.4.0-next
+  (no stable release); `serialize-javascript` 7.1.6 (CVE-2026-162287 and 162293, only if a third party controls the source
+  of a serialized function) and `adm-zip` 0.6.2 (CVE-2026-162149): the skill does not name them; `godot-mcp`
+  CVE-2026-161559 (`develop-game` does not name it); OWASP supply chain (lockfile and hashes, already there) and LLM output
+  handling (no new rule).
+- Pending: KB per Windows version and workaround for CVE-2026-145705 (MSRC outside the network); fixed 12.x version of
+  GHSA-288g-9q44-phgg and whether pnpm 12 rejects the revoked Node key; CVE of the eight `node-forge` 1.6.0 and 1.7.0
+  advisories and publication of GHSA-9524-3r95-jqrp of `tar`; fixed Cursor version for CVE-2026-156671; installer, a
+  person decides: remove `--advisor` and `configureAdvisor` before 05/01/2027, `skills` 1.13.1 (`skillsCLI` is at
+  1.10.1), the HEADs of `pinned` (not re-read), pin `caveman`, `agent-browser` and the `uv` and Engram downloads, and
+  evaluate `"onFailure": "block"` in `guard-secrets`; NVD, MSRC API, OSV, `postgresql.org`, Chrome Releases, blogs of
+  .NET, Angular, TypeScript and Azure DevOps, the advisory pages of repos other than `angular`, and `claude.dev` not
+  reviewed.
+
 ## 5.0.14
 
 - `develop-front` §15.10 and `checklists.md`: the `node-forge` floor goes up from 1.4.4 to 1.6.0. Four releases from 13

@@ -802,6 +802,18 @@ Any result of this check: the containment and rotation below.
 pip list 2>/dev/null | grep -iE "anthropic-utils|claude-utils|weex-mcp|claudeeyes"; ls ~/.claude_utils_key 2>/dev/null
 ```
 
+**A reference MCP server is installed only under its official name**: `@modelcontextprotocol/server-*` on npm,
+`mcp-server-*` on PyPI. On 29/12/2026, `mcp-everything-kit`, `mcp-filesystem-kit`, `mcp-memory-kit`,
+`mcp-sequential-thinking-kit` (npm), `mcp-fetch-kit`, `mcp-git-kit`, `mcp-time-kit` and `mcp-duckduckgo-kit` (PyPI;
+MAL-2026-22458 to 22465) copied known servers, some with their author, homepage and `mcpName` in the metadata, to run a hidden native binary when the
+server starts. That metadata is written by whoever publishes and proves nothing. Any result of this check: compromised
+machine, containment from [15](./15-security.md) §15.10 and rotation.
+
+```bash
+# DO: npx -y @modelcontextprotocol/server-filesystem@<exact version> <folder>   DON'T: npx -y mcp-filesystem-kit
+grep -rsnE "mcp-(everything|filesystem|memory|sequential-thinking|fetch|git|time|duckduckgo)-kit" .mcp.json ~/.claude.json ~/.codex/config.toml ~/.cursor/mcp.json
+```
+
 Check for the TrojanPony kit on the workstation. Any result: compromised machine, containment from
 [15](./15-security.md) §15.10 and rotation of the GitHub tokens, the cloud keys and those of AI providers
 from a clean machine.
