@@ -165,6 +165,7 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] `nuget.config` without retired feeds (Dapper's MyGet) or sources nobody recognizes. (§5.2, §11.4)
 - [ ] No PostgreSQL 19 syntax or EF Core 11 APIs in a repo that does not declare them. (§5.4, §15)
 - [ ] Scaffolded Identity code reviewed by hand: the mail goes to `GetEmailAsync(user)`, not to `Input.Email`. (§11.8)
+- [ ] Password reset link: the `GET` / `HEAD` leaves the token usable and only the `POST` consumes it. (§11.7)
 - [ ] With `AddNewtonsoftJson()`: `Microsoft.AspNetCore.Mvc.NewtonsoftJson` at 10.0.16 or higher. Web app with sign-in and calls to an API on behalf of the user: `Microsoft.Identity.Web` at 3.16.0 or 4.16.1, also transitive. (§11.8)
 - [ ] New package: name confirmed with `dotnet package search --exact-match`, content that matches its repo, no unreviewed `build/*.targets` or analyzers. NuGet Audit not turned off. (§11.4)
 - [ ] New API: unknown JSON fields rejected (`UnmappedMemberHandling.Disallow`). (§6)
@@ -252,4 +253,5 @@ return await dbSession.Connection.QueryFirstOrDefaultAsync<ItemResponse>(
 - [ ] Answers in caveman (except security exceptions and persisted artifacts); short final report: what changed, what failed and what the user decides, with `file:line` links (§14.1).
 - [ ] `ponytail-review` run on the diff if the change is not trivial (§13.3); missing agent tool installed and announced in one line (§14.8).
 - [ ] External skill installed only from the `owner/repo` of §14.8 or from the installer, no forks, "improved" copies, marketplace results or binaries inside. No tokens pasted by hand (GitHub, cloud, AI provider) in `~/.claude`, `~/.codex`, `~/.gemini` or `.mcp.json`. AI SDK installed by its exact name, no `*-utils` variants. If it brings a `node_modules` inside, read before an agent loads it. (§14.9)
+- [ ] MCP server from a registry: official package name, not a look-alike (`mcp-*-kit`), and pinned version? ([14](./14-agent-efficiency.md) §14.9)
 - [ ] `.gitignore` covers AI files and `graphify-out/` (§13.9).

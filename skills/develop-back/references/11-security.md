@@ -637,6 +637,17 @@ when their LLM provider is Claude. On a block:
 
 Extends §11.2 (JWT, global policy, M2M, CORS); it does not repeat it. Read when touching `AddJwtBearer`, policies, CORS, your own IdP, LDAP or the migration of an auth scheme.
 
+**Password reset link**: the `GET` or `HEAD` that opens it does not consume the token, because mail security scanners
+follow links before the person does. It is consumed only by the `POST` that changes the password (OWASP *Forgot
+Password Cheat Sheet*, 31/12/2026).
+
+```csharp
+// DON'T: the mail scanner spends the link
+[HttpGet("reset")] public Task<IActionResult> Open(string token, CancellationToken ct) => ConsumeAsync(token, ct);
+// DO: only the POST consumes it
+[HttpPost("reset")] public Task<IActionResult> Reset(ResetPasswordRequest request, CancellationToken ct) => ResetAsync(request, ct);
+```
+
 **JWT bearer validation** (when the repo uses `AddJwtBearer`; the four validations set to `true` are already in §11.2):
 
 ```csharp
@@ -812,7 +823,7 @@ builder.Services.AddAuthorizationBuilder()
 5. During coexistence neither scheme relaxes validations (§11.2); tests with a real token from each.
 ### 11.8 Current security advisories (patched minimums)
 
-Reviewed on 2026-12-29 (`FUENTES.md`). It is a hand-maintained snapshot: a floor, not the full list. The audit of §11.4
+Reviewed on 2026-12-31 (`FUENTES.md`). It is a hand-maintained snapshot: a floor, not the full list. The audit of §11.4
 rules and, in a security request, the live CVE lookup of §11.4, which is done before citing this table; take
 from here what to do with each advisory, not whether there are new advisories. A version
 below a minimum that applies to the repo is a `High` finding (blocks delivery). Updating the server is not enough for
