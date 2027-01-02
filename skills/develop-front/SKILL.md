@@ -3,7 +3,7 @@ name: develop-front
 description: >
   Team conventions for Angular 22+ frontend (signals, zoneless, Signal Forms, Resource API, SCSS with BEM, semantic HTML and WCAG AA, Red/Blue Team security, no test files) and the agent's way of working (caveman, graphify, subagents). Use always, before the first tool, in any repo with angular.json or @angular/core, for any request: questions, explanations, review, debugging, refactor or changes, even if it does not mention Angular; in another repo, when the task touches .html, .scss, .css or browser TypeScript. Includes requests about screens, components, forms, tables, modals, styles, layout or text that breaks the UI; calls to the backend (Request / Response, mapping, httpResource, interceptors); real time (WebSocket, SignalR) and microfrontends (Native Federation); performance, accessibility, SEO or deployment on IIS; front security audits; and audits of quality, efficiency, duplicated and unused code, asked in English or Spanish.
 metadata:
-  version: 5.0.15
+  version: 5.0.16
   triggers:
     files:
       - angular.json
