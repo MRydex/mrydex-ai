@@ -823,7 +823,7 @@ builder.Services.AddAuthorizationBuilder()
 5. During coexistence neither scheme relaxes validations (§11.2); tests with a real token from each.
 ### 11.8 Current security advisories (patched minimums)
 
-Reviewed on 2026-12-31 (`FUENTES.md`). It is a hand-maintained snapshot: a floor, not the full list. The audit of §11.4
+Reviewed on 2027-01-02 (`FUENTES.md`). It is a hand-maintained snapshot: a floor, not the full list. The audit of §11.4
 rules and, in a security request, the live CVE lookup of §11.4, which is done before citing this table; take
 from here what to do with each advisory, not whether there are new advisories. A version
 below a minimum that applies to the repo is a `High` finding (blocks delivery). Updating the server is not enough for

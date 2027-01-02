@@ -1,5 +1,38 @@
 # Changelog
 
+## 5.0.16
+
+- `develop-front` §15.10 and `checklists.md`: the `js-yaml` floor goes up from 4.3.3 / 3.15.3 to 4.4.1 / 3.16.1 / 5.7.0.
+  Correction of a fact: 4.3.3 and 3.15.3 are affected by three high advisories (7.5) without CVE: quadratic `load()`
+  with sparse numeric keys (GHSA-g2q5-q47w-mgwf, 01/01/2027) or anchor names (GHSA-82pm-4f9v-ffh7, 02/01/2027, 3.x and
+  4.x only) and a DoS in `dump()` (GHSA-crgq-37j7-w85h, 01/01/2027). Source: advisories of `nodeca/js-yaml`.
+- `develop-front` §15.10 and `checklists.md`: the `tar` floor goes up from 8.2.3 to 8.2.5. Five advisories without CVE
+  published from 01 to 02/01/2027: GHSA-3c99-vr5j-vjcc, GHSA-3p46-7fcv-8jh8, GHSA-qxm3-8v55-5657 (fixed in 8.2.4),
+  GHSA-23fc-gqmc-76f3 and GHSA-7xf5-cm36-hcj7 (8.2.5). Source: advisories of `isaacs/node-tar`.
+- `develop-front` §15.10 and `checklists.md`: `minimatch` from 11.0.25 to 11.0.33 (GHSA-j45f-28x4-x885,
+  GHSA-58cg-cf7x-xrp8) and `glob` from 15.0.14 to 15.0.21 (GHSA-c239-qjhw-c3qg, GHSA-wrmj-w8jm-xw4g, low; 14.x has no
+  patch). Source: advisories of `isaacs/minimatch` and `isaacs/node-glob`.
+- `develop-front` §15.3, §15.10 and `checklists.md`: correction of a fact: DOMPurify 3.5.3 is not only hardening. It
+  fixes GHSA-hj5m-49xm-fr7v (quadratic time with the default configuration under jsdom or WebKit), GHSA-jjh2-wf8h-9r64
+  (XSS with own `ALLOWED_TAGS` / `ALLOWED_ATTR` and a polluted prototype) and GHSA-rx95-p69q-c54q (31/12/2026). The
+  floor does not change; it now applies beyond hybrid apps. Source: advisories of `cure53/DOMPurify`.
+- Date "Reviewed on" of §11.8 (back) and of §15.10 (front) set to 02/01/2027; §11.8 has no changes.
+- `FUENTES.md`: rows reviewed as of 2027-01-02. Outside the skill: KEV adds HaloPSA (CVE-2026-160777), not in the
+  stack; the CNA record of IIS CVE-2026-105519 (exploited) also lists Visual Studio, fixed in 15.9.87, 16.11.65,
+  17.14.47, 18.11.6 and 18.13.1; `Duende.IdentityServer` 8.0.11 (CVE-2026-163766, low, SAML logout).
+- Not included, with reason: GHSA-xm6h-h2mh-rj8c of `node-glob` (needs a prototype already polluted, advisory not
+  published; covered by 15.0.21 anyway); OWASP *MCP Security* §10 (`1cb2aa4`, logging of tool calls: no skill covers
+  building MCP clients or servers); pnpm GHSA-fjv5-c46m-mwj3 (the 12.31.0 floor covers it); NG-ZORRO, `@tiptap/core`
+  3.35.4 and `@azure/msal-angular` 6.4.2 (no security advisory seen; notes not read).
+- Pending: **installer, a person decides, before 05/01/2027:** remove `--advisor` and `configureAdvisor` (Claude Code
+  turns the advisor off that day); `skills` 1.13.1 (`skillsCLI` is at 1.10.1), the HEADs of `pinned` (not re-read), pin
+  `caveman`, `agent-browser` and the `uv` and Engram downloads, and evaluate `"onFailure": "block"` in `guard-secrets`;
+  KB per Windows version and workaround for CVE-2026-145705; fixed 12.x version of GHSA-288g-9q44-phgg and whether
+  pnpm 12 rejects the revoked Node key; CVE of the `node-forge` 1.6.0 and 1.7.0 advisories and publication of
+  GHSA-9524-3r95-jqrp of `tar`; fixed Cursor version for CVE-2026-156671; NVD, MSRC API, OSV, `postgresql.org` and
+  `claude.dev` outside the network; Chrome Releases and blogs of .NET, Angular, TypeScript and Azure DevOps not
+  reviewed.
+
 ## 5.0.15
 
 - `develop-front` §15.10 and `checklists.md`: the `node-forge` floor goes up from 1.6.0 to 1.7.0 (five moderate fixes of
